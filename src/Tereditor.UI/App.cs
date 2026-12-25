@@ -76,7 +76,11 @@ public sealed partial class App : Application
         // edge hang outside it, so every opened popup (menu, submenu, flyout, dropdown, autocomplete; not tooltips) is kept inside.
         Avalonia.Controls.Primitives.Popup.IsOpenProperty.Changed.AddClassHandler<Avalonia.Controls.Primitives.Popup>((popup, change) =>
         {
-            if (change.NewValue is true) Avalonia.Threading.Dispatcher.UIThread.Post(() => KeepPopupInWindow(popup, 3), Avalonia.Threading.DispatcherPriority.Loaded);
+            if (change.NewValue is true)
+            {
+                SlideAtEdges(popup);
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => KeepPopupInWindow(popup, 3), Avalonia.Threading.DispatcherPriority.Loaded);
+            }
             else if (PopupShifts.TryGetValue(popup, out var shift))
             {
                 popup.HorizontalOffset -= shift.Value.X;
@@ -250,6 +254,16 @@ public sealed partial class App : Application
 
     // What the window clamp shifted each popup by, so closing the popup gives back the offset it was opened with.
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Avalonia.Controls.Primitives.Popup, System.Runtime.CompilerServices.StrongBox<Vector>> PopupShifts = [];
+
+    // A menu under or above its button slides in at the window's side. Flipping sideways, a popup's default, would line up the other
+    // edges instead. Menus at the pointer and submenus (left or right of their row) still flip.
+    private static void SlideAtEdges(Avalonia.Controls.Primitives.Popup popup)
+    {
+        if (popup.Placement is PlacementMode.Bottom or PlacementMode.BottomEdgeAlignedLeft or PlacementMode.BottomEdgeAlignedRight
+            or PlacementMode.Top or PlacementMode.TopEdgeAlignedLeft or PlacementMode.TopEdgeAlignedRight && popup.Child is not ToolTip)
+            popup.SetCurrentValue(Avalonia.Controls.Primitives.Popup.PlacementConstraintAdjustmentProperty,
+                popup.PlacementConstraintAdjustment & ~Avalonia.Controls.Primitives.PopupPositioning.PopupPositionerConstraintAdjustment.FlipX);
+    }
 
     // Moves an open popup by the least it takes to lie inside the window that owns it (or aligns it to the window's top left when it is bigger).
     // Positions are compared on screen, so native popup windows and overlay popups are treated alike. A submenu only moves up or down: sideways it

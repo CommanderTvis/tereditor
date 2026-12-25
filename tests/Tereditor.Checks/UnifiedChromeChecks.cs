@@ -547,7 +547,7 @@ internal static class UnifiedChromeChecks
         var name = button.Name;
         var presenter = button.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().First(part => part.Name == "PART_ContentPresenter");
         var parent = (Control)button.Parent!;
-        // Measured at rest, before any state is set: the theme's pressed state scales the whole button to 0.98 through a transition that is still easing back
+        // Measured at rest, before any state is set: the pressed state scales the presenter to 0.98 through a transition that is still easing back
         // when the pseudo-class is cleared, and TranslatePoint includes that render transform (a 0.1 px shift is the transition caught mid-way).
         var origin = presenter.TranslatePoint(default, parent)!.Value;
         var inset = Tereditor.Plugins.UI.Kit.Ui.IconButtonInset;

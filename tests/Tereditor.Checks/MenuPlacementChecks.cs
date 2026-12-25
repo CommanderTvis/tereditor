@@ -2,10 +2,12 @@ using System.Text.RegularExpressions;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 
 using Microsoft.CodeAnalysis.CSharp;
@@ -16,6 +18,7 @@ using Tereditor.Plugins.GitHub;
 using Tereditor.Plugins.GitHub.UI;
 using Tereditor.Plugins.Processes;
 using Tereditor.Plugins.Processes.UI;
+using Tereditor.Plugins.UI.Kit;
 
 using static Tereditor.Checks.E2E.E2eWorkspace;
 
@@ -24,7 +27,8 @@ namespace Tereditor.Checks;
 /// <summary>
 /// Where menus open. Every menu and flyout made in src states its <c>Placement</c>, so a button menu cannot fall back to opening
 /// centered on its button; then one real button of each kind is clicked and its popup measured: below with left edges together,
-/// below with right edges together, above at the bottom of the window, and at the pointer on a right click.
+/// below with right edges together, above at the bottom of the window, and at the pointer on a right click. Near the window's right
+/// edge a button's popup slides in instead of flipping, and has the page zoom's scale, not the pressed button's.
 /// </summary>
 internal static partial class MenuPlacementChecks
 {
@@ -38,7 +42,11 @@ internal static partial class MenuPlacementChecks
         BelowRight();
         Above();
         PointerAndTap();
-        Console.WriteLine("PASS menu placement: every menu in src states where it opens; button menus open below with left or right edges together, or above at the window's bottom; a right click opens at the pointer");
+        PressShrinks();
+        foreach (var zoom in new[] { 1, 1.5 }) NearTheEdge(zoom);
+        PointerStillFlips();
+        Console.WriteLine("PASS menu placement: every menu in src states where it opens; button menus open below with left or right edges together, or above at the window's bottom; "
+            + "near the edge they slide in at full size, also zoomed; a right click opens at the pointer and still flips");
     }
 
     private static void Scan()
@@ -177,9 +185,95 @@ internal static partial class MenuPlacementChecks
         }
     }
 
+    // A held button still looks pressed: its frame shrinks. The button itself, whose transform a popup copies, does not.
+    private static void PressShrinks()
+    {
+        foreach (var button in new Button[] { new() { Content = "Press" }, new ToggleButton { Content = "Press" }, new RepeatButton { Content = "Press" } })
+        {
+            Show(button, window =>
+            {
+                var frame = button.GetVisualDescendants().OfType<ContentPresenter>().Single(part => part.Name == "PART_ContentPresenter");
+                var at = Corner(window, button, button.Bounds.Width / 2, button.Bounds.Height / 2);
+                window.MouseMove(at);
+                window.MouseDown(at, MouseButton.Left);
+                Until(() => frame.RenderTransform is { } shrink && Math.Abs(shrink.Value.M11 - 0.98) < 1e-6);
+                Require(button.RenderTransform is null or { Value.IsIdentity: true }, $"A held {button.GetType().Name} shrinks its frame only: {button.RenderTransform}.");
+                window.MouseUp(at, MouseButton.Left);
+            });
+        }
+    }
+
+    // A button near the window's right edge, with room on its left for a flipped popup: every kind of button popup slides in to the
+    // edge instead, at the page zoom's scale.
+    private static void NearTheEdge(double zoom)
+    {
+        const string Long = "A row long enough to pass the edge";
+        static MenuItem Row() => new() { Header = Long };
+        var kinds = new (string Name, Func<Control> Make)[]
+        {
+            ("menu flyout", () => new Button { Content = "Menu", Flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft, Items = { Row() } } }),
+            ("flyout", () => new Button { Content = "Card", Flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft, Content = new Border { Width = 220, Height = 40 } } }),
+            ("context menu", () =>
+            {
+                var button = new Button { Content = "Menu" };
+                var menu = new ContextMenu { Placement = PlacementMode.BottomEdgeAlignedLeft, Items = { Row() } };
+                button.ContextMenu = menu;
+                button.Click += (_, _) => menu.Open(button);
+                return button;
+            }),
+            ("drop-down", () => new ComboBox { ItemsSource = new[] { Long }, PlaceholderText = "Pick" })
+        };
+        foreach (var (name, make) in kinds)
+        {
+            var button = make();
+            button.Width = 50;
+            button.HorizontalAlignment = HorizontalAlignment.Right;
+            button.VerticalAlignment = VerticalAlignment.Top;
+            button.Margin = new Thickness(0, 20, 30, 0);
+            Show(new LayoutTransformControl { Child = new Panel { Children = { button } }, LayoutTransform = new ScaleTransform(zoom, zoom) }, window =>
+            {
+                Click(window, button, MouseButton.Left);
+                OverlayPopupHost? Host() => window.GetVisualDescendants().OfType<OverlayPopupHost>().FirstOrDefault(host => host.Bounds.Width > 0);
+                Until(() => Host() is not null);
+                Settle();
+                var host = Host()!;
+                var frame = new Rect(host.TranslatePoint(default, window)!.Value, host.Bounds.Size);
+                var under = Corner(window, button, 0, button.Bounds.Height);
+                Require(under.X + frame.Width > window.Bounds.Width && Corner(window, button, button.Bounds.Width, 0).X - frame.Width >= 0,
+                    $"The {name} at zoom {zoom} passes the edge from its button's left edge and would fit flipped: popup {frame}, button bottom left {under}.");
+                Require(Math.Abs(frame.Right - window.Bounds.Width) < 1 && Below(frame.TopLeft, under),
+                    $"The {name} at zoom {zoom} slides in to the window's edge below its button: popup {frame}, button bottom left {under}.");
+                var content = host.GetVisualDescendants().OfType<Control>().First(part => part is MenuFlyoutPresenter or FlyoutPresenter or ContextMenu or ScrollViewer);
+                var scale = content.TransformToVisual(window)!.Value;
+                Require(Math.Abs(scale.M11 - zoom) < 1e-6 && Math.Abs(scale.M22 - zoom) < 1e-6, $"The {name} has the page's scale {zoom}, not the pressed button's: {scale.M11}, {scale.M22}.");
+            });
+        }
+    }
+
+    // A right-click menu keeps the default: with no room to the right of the pointer it flips to its left.
+    private static void PointerStillFlips()
+    {
+        var target = new Border
+        {
+            Width = 50,
+            Height = 30,
+            Background = Brushes.Gray,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 20, 30, 0),
+            ContextMenu = new ContextMenu { Placement = PlacementMode.Pointer, Items = { new MenuItem { Header = "A row long enough to pass the edge" } } }
+        };
+        Show(target, window =>
+        {
+            var at = Corner(window, target, target.Bounds.Width / 2, target.Bounds.Height / 2);
+            var popup = Open(window, target, MouseButton.Right);
+            Require(Near(popup.Right, at.X), $"A right-click menu flips to the left of the pointer: popup {popup}, pointer {at}.");
+        });
+    }
+
     private static void Show(Control content, Action<Window> check)
     {
-        var window = new Window { Width = 700, Height = 500, Content = content };
+        var window = new Window { Width = 700, Height = 500, Content = content, FontFamily = Ui.InterfaceFont };
         window.Show();
         try { Settle(); check(window); }
         finally { window.Close(); }
@@ -210,9 +304,7 @@ internal static partial class MenuPlacementChecks
         return new Rect(host.TranslatePoint(default, window)!.Value, host.Bounds.Size);
     }
 
-    // The popup is placed while the pressed button is still drawn a little smaller, which moves a wide button's edge by a few pixels;
-    // a menu centered on its button would be off by far more.
-    private static bool Near(double first, double second) => Math.Abs(first - second) < 3;
+    private static bool Near(double first, double second) => Math.Abs(first - second) < 1.5;
 
     private static bool Below(Point popup, Point anchor) => popup.Y >= anchor.Y - 1 && popup.Y - anchor.Y < 8;
 

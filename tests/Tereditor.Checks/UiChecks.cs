@@ -291,7 +291,7 @@ internal static class UiChecks
             var presenter = projectTab.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().First(item => item.Name == "PART_ContentPresenter");
             var pressed = projectTab.Classes.Contains(":pressed");
             var tinted = presenter.Background is ISolidColorBrush { Color.A: > 0 };
-            var scaled = projectTab.RenderTransform is { Value.IsIdentity: false };
+            var scaled = projectTab.RenderTransform is { Value.IsIdentity: false } || presenter.RenderTransform is { Value.IsIdentity: false };
             // Released away from the entry, so the pressed (shown) entry does not fold its pane.
             window.MouseUp(pressPoint + new Vector(0, 400), MouseButton.Left); Dispatcher.UIThread.RunJobs();
             Require(pressed && !tinted && !scaled, $"Holding a tab must neither tint nor shrink it: pressed={pressed} background={presenter.Background} transform={projectTab.RenderTransform}.");

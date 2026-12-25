@@ -124,7 +124,7 @@ public sealed partial class DockSurface
             {
                 Setters = { new Setter(ContentPresenter.BackgroundProperty, Brushes.Transparent), new Setter(ContentPresenter.BorderThicknessProperty, new Thickness(0)) }
             }),
-        new Style(selector => selector.OfType<ToggleButton>().Class("rail-entry").Class(":pressed"))
+        new Style(selector => selector.OfType<ToggleButton>().Class("rail-entry").Class(":pressed").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"))
         {
             Setters = { new Setter(RenderTransformProperty, TransformOperations.Identity) }
         }

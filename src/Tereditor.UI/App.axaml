@@ -93,11 +93,26 @@
         <ColorPaletteResources x:Key="Light" />
       </FluentTheme.Palettes>
     </FluentTheme>
+    <!-- A pressed button shrinks its frame, not itself: a popup copies the scale of its opener, so a menu opened by the press would stay shrunk. -->
+    <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter, ToggleButton /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="RenderTransform" Value="none" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:.075" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button:pressed, ToggleButton:pressed, RepeatButton:pressed">
+      <Setter Property="RenderTransform" Value="none" />
+    </Style>
+    <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:pressed /template/ ContentPresenter#PART_ContentPresenter, RepeatButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="RenderTransform" Value="scale(0.98)" />
+    </Style>
     <!-- The tab frame paints hover and selection; pressing a tab (to drag it) must not tint or shrink it. -->
     <Style Selector="Button.dock-tab-button:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dock-tab-button:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
     </Style>
-    <Style Selector="Button.dock-tab-button:pressed">
+    <Style Selector="Button.dock-tab-button:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="RenderTransform" Value="none" />
     </Style>
     <!-- A long menu (a branch's commits) scrolls inside a bounded height and trims its rows instead of growing sideways. -->

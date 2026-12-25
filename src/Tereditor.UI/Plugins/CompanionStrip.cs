@@ -2,11 +2,9 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Transformation;
 
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.UI.Kit;
@@ -104,12 +102,7 @@ internal static class CompanionStrip
         // Built on each press, so it lists what has no chip at this width. It opens below the pressed chip, left edges together.
         overflow = Chips.Button(name + "Items", count, "More", () =>
         {
-            // Near the window's edge it slides in. Flipping sideways, a popup's default, would line up the right edges instead.
-            var menu = new MenuFlyout
-            {
-                Placement = PlacementMode.BottomEdgeAlignedLeft,
-                PlacementConstraintAdjustment = PopupPositionerConstraintAdjustment.SlideX | PopupPositionerConstraintAdjustment.SlideY | PopupPositionerConstraintAdjustment.FlipY
-            };
+            var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
             foreach (var index in row!.Hidden) menu.Items.Add(Item(name, entries[index]));
             overflow.Tag = menu;
             menu.ShowAt(overflow);
@@ -118,8 +111,6 @@ internal static class CompanionStrip
         overflow.Width = 36;
         overflow.Height = ChipHeight;
         overflow.HorizontalContentAlignment = HorizontalAlignment.Center;
-        // Popups take their opener's scale (page zoom), so the theme's shrink of a pressed button would stay on the menu.
-        overflow.RenderTransform = TransformOperations.Identity;
         Above(overflow);
         row = new CompanionChipRow(chips, overflow, count) { Margin = new Thickness(LayoutRoles.PanelInset, 0), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(row, "Companions");

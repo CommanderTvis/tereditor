@@ -261,6 +261,11 @@ Popups never leave the window: every context menu, flyout, dropdown and autocomp
 inside the window that opened it, with a menu's icons inside the menu. Submenus follow the rule below. Tooltips are
 exempt. One app-level rule enforces this, so no menu or dropdown places itself.
 
+A popup that opens under or above its button (`Bottom*` or `Top*` placement) slides in at the window's left or right side.
+It never flips sideways, which would line up the other edges. It may still flip up or down. Menus at the pointer and
+submenus flip as before. A popup copies the scale of its opener, to follow the page zoom. So a pressed `Button`,
+`ToggleButton` or `RepeatButton` shrinks its content presenter, never itself (`App.axaml`), and the popup keeps full size.
+
 A submenu lies beside its parent menu. Their visible edges touch: no part of the submenu is over or under the parent,
 and no gap lies between them for the pointer to fall through. It opens to the right, or to the left when only that side
 has room in the window. A submenu of a submenu that lies left of its parent keeps going left. When neither side has room, a desktop
