@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 
+using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.Chat;
@@ -36,9 +37,12 @@ public sealed class AcpUI : PluginUIModule
         context.SettingsSection(new("ACP", AcpManifest.Manifest.Icon, () => new AcpSettingsView(context)
         {
             Listed = list => agents.Take(context, list),
-            IconsRead = svgs => { if (tabIcons.AddIcons(svgs)) context.Invalidate(); }
+            IconsRead = svgs => { if (tabIcons.AddIcons(svgs)) IconsChanged(context); }
         }));
         agents.Refresh(context);
+        // A child plugin with a Presentation setting starts its agent's chat here: only ACP may open its documents.
+        var chats = AgentChats.Register(new Chats(context, agents, tabIcons));
+        agents.Changed += AgentChats.Invalidate;
         context.AgentPane(PaneRegistration(context, agents, tabIcons));
         // The default agent comes first among the ACP chips.
         var settingsWatch = context.OnSettings<AcpSettings>(settings =>
@@ -78,7 +82,7 @@ public sealed class AcpUI : PluginUIModule
         var buffers = context.Subscribe(AcpContract.Buffer, request => _ = AnswerBufferAsync(context, request));
         // A child plugin came or went: the list says which agents it serves now, so the pane shows or drops its sections.
         var children = context.Subscribe(AcpContract.ChildrenChanged, _ => agents.Refresh(context));
-        return () => { selections.Dispose(); buffers.Dispose(); children.Dispose(); activity.Dispose(); settingsWatch.Dispose(); };
+        return () => { chats.Dispose(); agents.Changed -= AgentChats.Invalidate; selections.Dispose(); buffers.Dispose(); children.Dispose(); activity.Dispose(); settingsWatch.Dispose(); };
     }
 
     /// <summary>
@@ -91,12 +95,39 @@ public sealed class AcpUI : PluginUIModule
         {
             Agents = _ => [.. agents.Chips().Select(agent => new AgentPaneAgent(agent.Id, agent.Name, tabIcons.IconOf(agent.Id)))],
             AddLabel = "Add an ACP agent",
-            Owns = tab => tab is PluginDocumentTabRef { Scheme: AcpContract.DocumentScheme },
-            AgentOf = tab => tab is PluginDocumentTabRef { Scheme: AcpContract.DocumentScheme } chat ? tabIcons.AgentOf(chat.WorkspaceId, chat.Id) : null,
+            // A child's agent in a terminal tab shows what its chat shows.
+            Owns = tab => tab is PluginDocumentTabRef { Scheme: AcpContract.DocumentScheme } || agents.OfTerminal(KindOf(context, tab)) is not null,
+            AgentOf = tab => tab is PluginDocumentTabRef { Scheme: AcpContract.DocumentScheme } chat ? tabIcons.AgentOf(chat.WorkspaceId, chat.Id) : agents.OfTerminal(KindOf(context, tab))?.Id,
             SelectAgent = (pane, id) => (pane as AcpAgentPane)?.Select(id),
             Retarget = (pane, workspace) => pane is AcpAgentPane acp && acp.Retarget(workspace),
             ShowTab = (pane, tab) => (pane as AcpAgentPane)?.ShowTab(tab)
         };
+
+    // The agents' icons are also worn by the terminals of child plugins, which read them through AgentChats.
+    private static void IconsChanged(IPluginUIContext context)
+    {
+        context.Invalidate();
+        AgentChats.Invalidate();
+    }
+
+    private static string? KindOf(IPluginUIContext context, TabRef tab) => tab is TerminalTabRef terminal
+        ? context.Host().Terminals.GetValueOrDefault(terminal.WorkspaceId)?.FirstOrDefault(item => item.TabKey == terminal.TabKey)?.Agent?.Kind : null;
+
+    /// <summary>The chats of the agents child plugins serve, as <see cref="AgentChats"/> offers them: the same starts as the New ACP chat menu's.</summary>
+    private sealed class Chats(IPluginUIContext context, AcpAgents agents, AcpTabIcons tabIcons) : IAgentChatSource
+    {
+        public bool Serves(string pluginId) => agents.OfPlugin(pluginId) is not null;
+
+        public string? IconOf(string pluginId) => agents.OfPlugin(pluginId) is { } agent ? tabIcons.IconOf(agent.Id) : null;
+
+        public async Task StartAsync(string workspaceId, string pluginId, AgentChatStart start, Control? anchor)
+        {
+            if (agents.OfPlugin(pluginId) is not { } agent) return;
+            if (start.Kind == AgentChatStartKind.Continue) await ContinueAsync(context, workspaceId, agent, tabIcons);
+            else if (start.Kind == AgentChatStartKind.Resume && anchor is not null) await ResumeAsync(context, anchor, workspaceId, agent, tabIcons);
+            else await AcpUI.StartAsync(context, workspaceId, agent, tabIcons, start.ResumeSessionId is { } id ? new ChatSessionInfo(id, agent.Name, "") : null, start);
+        }
+    }
 
     /// <summary>Answers the host's read of a file: the unsaved text of the editor that holds it, or nothing. Always replies.</summary>
     private static async Task AnswerBufferAsync(IPluginUIContext context, AcpBufferRequest request)
@@ -119,7 +150,7 @@ public sealed class AcpUI : PluginUIModule
         try { list = await Task.Run(() => context.RequestAsync(AcpContract.Agents, new AcpNoParams()).AsTask()); }
         catch (Exception error) when (error is not OperationCanceledException) { return; }
         var icons = await CachedIconsAsync(context);
-        if (tabIcons.SetIcons(icons)) Dispatcher.UIThread.Post(context.Invalidate);
+        if (tabIcons.SetIcons(icons)) Dispatcher.UIThread.Post(() => IconsChanged(context));
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             agents.Take(context, list);
@@ -165,7 +196,7 @@ public sealed class AcpUI : PluginUIModule
         var choice = AcpLauncher.Resolve(context.Settings<AcpSettings>().DefaultAgent, list.Agents);
         if (choice is { Kind: "start", Agent: { } agent }) { await StartAsync(context, workspace, agent, tabIcons); return; }
         var icons = await CachedIconsAsync(context);
-        if (tabIcons.SetIcons(icons)) Dispatcher.UIThread.Post(context.Invalidate);
+        if (tabIcons.SetIcons(icons)) Dispatcher.UIThread.Post(() => IconsChanged(context));
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (choice.Kind == "none")
@@ -195,7 +226,7 @@ public sealed class AcpUI : PluginUIModule
                 changed |= tabIcons.SetAgents(workspace, chats.Agents);
             }
             catch (Exception error) when (error is not OperationCanceledException) { }
-        if (changed) Dispatcher.UIThread.Post(context.Invalidate);
+        if (changed) Dispatcher.UIThread.Post(() => IconsChanged(context));
     }
 
     /// <summary>Asks the host for the icon of an agent whose chat just started (it fetches one the disk lacks) and refreshes the tabs when it arrives. Never awaited by the chat.</summary>
@@ -204,7 +235,7 @@ public sealed class AcpUI : PluginUIModule
         try
         {
             var set = await Task.Run(() => context.RequestAsync(AcpContract.AgentIcon, new AcpAgentIconParams(agentId)).AsTask());
-            if (tabIcons.AddIcons(set.Svgs)) Dispatcher.UIThread.Post(context.Invalidate);
+            if (tabIcons.AddIcons(set.Svgs)) Dispatcher.UIThread.Post(() => IconsChanged(context));
         }
         catch (Exception error) when (error is not OperationCanceledException) { }
     }
@@ -257,7 +288,7 @@ public sealed class AcpUI : PluginUIModule
         });
     }
 
-    private static async Task StartAsync(IPluginUIContext context, string workspace, AcpAgentEntry agent, AcpTabIcons tabIcons, ChatSessionInfo? resume = null)
+    private static async Task StartAsync(IPluginUIContext context, string workspace, AcpAgentEntry agent, AcpTabIcons tabIcons, ChatSessionInfo? resume = null, AgentChatStart? start = null)
     {
         var id = ChatDocuments.NewId();
         try { await Task.Run(() => context.RequestAsync(AcpContract.Choose, new AcpChooseParams(workspace, id, agent.Id)).AsTask()); }
@@ -268,7 +299,7 @@ public sealed class AcpUI : PluginUIModule
         }
         tabIcons.SetAgent(workspace, id, agent.Id);
         if (agent.Origin == "registry") _ = FetchAgentIconAsync(context, tabIcons, agent.Id);
-        var open = new ChatOpenParams(workspace, id) { ResumeSessionId = resume?.SessionId };
-        await Dispatcher.UIThread.InvokeAsync(() => ChatDocuments.Open(context, AcpChat.Agent, workspace, id, resume?.Title ?? agent.Name, open, null, []));
+        var open = new ChatOpenParams(workspace, id) { ResumeSessionId = resume?.SessionId, Model = start?.Model };
+        await Dispatcher.UIThread.InvokeAsync(() => ChatDocuments.Open(context, AcpChat.Agent, workspace, id, resume?.Title ?? agent.Name, open, start?.Prompt, start?.Images ?? []));
     }
 }

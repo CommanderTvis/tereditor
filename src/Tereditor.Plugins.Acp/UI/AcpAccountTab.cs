@@ -25,7 +25,8 @@ internal sealed class AcpAccountTab : AcpTab
     {
         Name = "AcpAccount";
         surface = Agent.UI.Account.Surface(
-            Agent.UI.Account.Section("Account", new AcpSignInSection(context, entry.Id, 13), logins),
+            // A terminal session signs in inside the agent's own interface: ACP has no connection to run its sign-in on.
+            entry.Origin == "terminal" ? Agent.UI.Account.Section("Account", logins) : Agent.UI.Account.Section("Account", new AcpSignInSection(context, entry.Id, 13), logins),
             entry.Version is { Length: > 0 } version ? Agent.UI.Account.Section(entry.Name + " CLI", Agent.UI.Account.Row("Version", version),
                 entry.Description is { Length: > 0 } description ? Ui.Note(description, Ui.Hint, 12) : null) : null);
         Children.Add(surface);

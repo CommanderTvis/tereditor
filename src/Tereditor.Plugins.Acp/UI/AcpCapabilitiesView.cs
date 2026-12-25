@@ -26,15 +26,22 @@ internal sealed class AcpCapabilitiesView : AcpTab
     private AcpChildInfo? child;
     private IDisposable? languageWatch;
     private int toolsRead;
+    private readonly bool terminal;
+
+    private static string Support(AcpAgentEntry entry) => entry.Origin != "terminal" ? AcpEntryText.SupportLine(entry.TereditorSupport)
+        : entry.TereditorSupport == "both" ? "Sessions that tereditor starts get its tools and instructions."
+        : $"Sessions get neither tereditor's tools nor its instructions. {entry.Name}'s settings say why.";
 
     public AcpCapabilitiesView(IPluginUIContext context, AcpAgentEntry entry, string workspaceId, string? childLabel) : base(context, entry, workspaceId, childLabel)
     {
         Name = "AcpCapabilities";
         servers = new AcpMcpServers(context, entry, this, () => Retired, Sections);
-        Children.Add(AgentCapabilities.Header(entry.Name, "Acp", new AgentAddItem("mcp", "MCP server…", servers.Add, () => servers.Ready)));
+        // The servers added here travel in a chat's session/new, so a terminal session gets none of them and nothing can be added.
+        terminal = entry.Origin == "terminal";
+        Children.Add(terminal ? AgentCapabilities.Header(entry.Name, "Acp") : AgentCapabilities.Header(entry.Name, "Acp", new AgentAddItem("mcp", "MCP server…", servers.Add, () => servers.Ready)));
         Children.Add(list);
         Children.Add(sections);
-        support = AgentCapabilities.Hint(AcpEntryText.SupportLine(entry.TereditorSupport), "AcpAgentSupport");
+        support = AgentCapabilities.Hint(Support(entry), "AcpAgentSupport");
         Children.Add(support);
         Children.Add(applies);
         Children.Add(foot);
@@ -45,13 +52,13 @@ internal sealed class AcpCapabilitiesView : AcpTab
         var away = false;
         AttachedToVisualTree += (_, _) =>
         {
-            servers.Watch();
+            if (!terminal) servers.Watch();
             languageWatch = context.WatchHost(host => host.AppSettings.LspEnabled, (_, _) => ReadTools());
             changes = context.Subscribe(AgentToolsContract.Changed, _ => ReadTools());
             if (away) ReadTools();
         };
         DetachedFromVisualTree += (_, _) => { servers.Unwatch(); languageWatch?.Dispose(); languageWatch = null; changes?.Dispose(); changes = null; away = true; };
-        servers.Read();
+        if (!terminal) servers.Read();
         ReadChild();
         // An agent that takes neither server form gets no tools from tereditor: no request, only the plain note.
         if (entry.TereditorSupport is "instructions" or "none")
@@ -78,7 +85,9 @@ internal sealed class AcpCapabilitiesView : AcpTab
     }
 
     private Control NoTools() =>
-        TereditorToolsRow.Create(TereditorToolsState.Unavailable, [], $"tereditor gives {Entry.Name} no tools of its own. The agent takes no tereditor server, or this host has none to give it.");
+        TereditorToolsRow.Create(TereditorToolsState.Unavailable, [], terminal
+            ? $"tereditor gives {Entry.Name} no tools now. Its settings turn them on, and an old version cannot take them."
+            : $"tereditor gives {Entry.Name} no tools of its own. The agent takes no tereditor server, or this host has none to give it.");
 
     private void ShowTools(ListedTools read)
     {
@@ -87,7 +96,7 @@ internal sealed class AcpCapabilitiesView : AcpTab
         if (read.Support is { } current && current != Entry.TereditorSupport)
         {
             Entry = Entry with { TereditorSupport = current };
-            support.Text = AcpEntryText.SupportLine(current);
+            support.Text = Support(Entry);
         }
         if (Entry.TereditorSupport is "instructions" or "none") { list.Content = NoTools(); return; }
         if (read.Error.Length > 0) { list.Content = TereditorToolsRow.Create(TereditorToolsState.Unavailable, [], read.Error); return; }
@@ -119,7 +128,7 @@ internal sealed class AcpCapabilitiesView : AcpTab
         if (child is { Answer: null } failed) shown.Add(Problem(failed));
         foreach (var (kind, title) in Kinds)
             shown.Add(AgentCapabilities.Section(title, [.. kind == "mcp" ? added : [], .. Own(kind)], Prefix));
-        if (shown.All(part => part is null) && (!servers.Loaded || childLabel is not null && child is null))
+        if (shown.All(part => part is null) && (!servers.Loaded && !terminal || childLabel is not null && child is null))
             shown.Add(AgentCapabilities.Line("Reading the capabilities…", "AcpCapabilitiesReading"));
         AgentCapabilities.Fill(sections, "AcpCapabilities", shown);
     }

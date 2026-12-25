@@ -166,7 +166,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
             if (Path.IsPathRooted(program) && !File.Exists(program)) problems[agent.Id] = "The program is missing: " + program;
             else if (failures.TryGetValue(agent.Id, out var failure)) problems[agent.Id] = "The last start failed: " + failure;
         }
-        return list with { Problems = problems, Children = ChildMap(list) };
+        return WithChildren(list) with { Problems = problems };
     }
 
     public AcpAgentList AddAgent(AcpAgentEntry entry)
@@ -355,7 +355,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
     /// <summary>The tools tereditor's server lists for a session in this workspace, read through a probe address like the one Claude Code's MCP list uses.</summary>
     internal async Task<ListedTools> ToolsAsync(string workspaceId, string agentId, CancellationToken cancellationToken)
     {
-        var support = ListAgents().Agents.FirstOrDefault(agent => agent.Id == agentId)?.TereditorSupport;
+        var support = PaneEntry(agentId)?.TereditorSupport;
         var read = await new AgentToolsReader(context) { Post = PostMcp }.ReadAsync(workspaceId, cancellationToken);
         return read with { Support = support };
     }

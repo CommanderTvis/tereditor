@@ -28,13 +28,27 @@ internal sealed class AcpAgents
     /// <summary>The plugin's default agent (<see cref="AcpSettings.DefaultAgent"/>), kept here from the settings broadcast so the chips never parse settings.</summary>
     public string DefaultId { get; set; } = "";
 
-    /// <summary>The agents that get a chip: the enabled ones, the plugin's default agent first, then in the host's order.</summary>
-    public IReadOnlyList<AcpAgentEntry> Chips() => [.. Enabled.OrderBy(agent => agent.Id == DefaultId ? 0 : 1)];
+    /// <summary>
+    /// The agents that get a chip: the enabled ones, the plugin's default agent first, then in the host's order, then a child's terminal agent that
+    /// has no configured one.
+    /// </summary>
+    public IReadOnlyList<AcpAgentEntry> Chips() => [.. Enabled.OrderBy(agent => agent.Id == DefaultId ? 0 : 1), .. TerminalOnly];
 
-    public AcpAgentEntry? Find(string? id) => list?.Agents.FirstOrDefault(agent => agent.Id == id);
+    private IEnumerable<AcpAgentEntry> TerminalOnly => (list?.Terminals.Values ?? []).Where(entry => entry.Origin == "terminal");
+
+    public AcpAgentEntry? Find(string? id) => list?.Agents.FirstOrDefault(agent => agent.Id == id) ?? TerminalOnly.FirstOrDefault(entry => entry.Id == id);
+
+    /// <summary>The entry the pane shows for a terminal whose agent record has this kind, or null when no child plugin runs it.</summary>
+    public AcpAgentEntry? OfTerminal(string? kind) => kind is not null && list?.Terminals.TryGetValue(kind, out var entry) == true ? entry : null;
 
     /// <summary>The label of the child plugin serving the agent, or null: only then does a tab ask the host about the agent's own files.</summary>
     public string? ChildOf(string? id) => id is not null && list?.Children.TryGetValue(id, out var label) == true ? label : null;
+
+    /// <summary>The id of the child plugin serving the agent, or null.</summary>
+    public string? PluginOf(string? id) => id is null ? null : list?.ChildPlugins.GetValueOrDefault(id);
+
+    /// <summary>The enabled agent a child plugin serves, the plugin's default agent first; null when none is set up.</summary>
+    public AcpAgentEntry? OfPlugin(string pluginId) => Enabled.OrderBy(agent => agent.Id == DefaultId ? 0 : 1).FirstOrDefault(agent => list?.ChildPlugins.GetValueOrDefault(agent.Id) == pluginId);
 
     /// <summary>Reads the agents again off the UI thread (the host's own list, no agent runs); see <see cref="Take"/>.</summary>
     public void Refresh(IPluginUIContext context) => _ = Task.Run(async () =>
@@ -50,7 +64,7 @@ internal sealed class AcpAgents
     /// <summary>Takes a list the host returned, on the UI thread; when it differs, invalidates the plugin's contributions and raises <see cref="Changed"/>.</summary>
     public void Take(IPluginUIContext context, AcpAgentList read)
     {
-        var next = string.Join('\n', read.Agents.Select(agent => $"{agent.Id}|{agent.Name}|{agent.Enabled}|{agent.DefaultMode}|{agent.Command}|{agent.CommandOverride}|{agent.Cwd}|{agent.Version}|{agent.Description}|{agent.TereditorSupport}|{string.Join(',', agent.McpTransports)}|{(read.Children.TryGetValue(agent.Id, out var child) ? child : "")}"));
+        var next = string.Join('\n', read.Terminals.Select(pair => $"{pair.Key}={pair.Value.Id}")) + "\n" + string.Join('\n', read.Agents.Concat(read.Terminals.Values).Select(agent => $"{agent.Id}|{agent.Name}|{agent.Enabled}|{agent.DefaultMode}|{agent.Command}|{agent.CommandOverride}|{agent.Cwd}|{agent.Version}|{agent.Description}|{agent.TereditorSupport}|{string.Join(',', agent.McpTransports)}|{(read.Children.TryGetValue(agent.Id, out var child) ? child : "")}|{read.ChildPlugins.GetValueOrDefault(agent.Id)}"));
         if (list is not null && next == key) return;
         list = read; key = next;
         context.Invalidate();
@@ -120,16 +134,17 @@ internal sealed class AcpAgentPane : DockPanel
         body.Content = shown = tab switch
         {
             AgentPaneTab.Context => new AcpContextTab(context, entry, workspaceId, childLabel),
-            AgentPaneTab.Settings => new AcpSettingsTab(context, entry, workspaceId, childLabel),
+            AgentPaneTab.Settings => new AcpSettingsTab(context, entry, workspaceId, childLabel, agents.PluginOf(entry.Id)),
             AgentPaneTab.Capabilities => new AcpCapabilitiesView(context, entry, workspaceId, childLabel),
             _ => new AcpAccountTab(context, entry, workspaceId, childLabel)
         };
     }
 
-    /// <summary>The button that opens Settings › ACP, where agents are added and edited.</summary>
-    internal static Button SettingsLink(IPluginUIContext context)
+    /// <summary>The button that opens Settings › ACP, where agents are added and edited, or the settings of the child plugin that runs a terminal agent.</summary>
+    internal static Button SettingsLink(IPluginUIContext context, AcpAgentEntry? entry = null, string? childPlugin = null)
     {
-        var link = Ui.Button("Open ACP settings", () => context.OpenSettings(UiPages.PluginSection(AcpManifest.Id)));
+        var own = entry is { Origin: "terminal" } && childPlugin is not null;
+        var link = Ui.Button(own ? $"Open {entry!.Name} settings" : "Open ACP settings", () => context.OpenSettings(UiPages.PluginSection(own ? childPlugin! : AcpManifest.Id)));
         link.Name = "AcpAgentSettings";
         link.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
         return link;

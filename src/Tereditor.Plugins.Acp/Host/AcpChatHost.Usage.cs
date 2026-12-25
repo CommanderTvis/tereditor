@@ -40,7 +40,7 @@ internal sealed partial class AcpChatHost
     // Not tied to the caller's token: a run another press joined finishes for both.
     private async Task RunUsageAsync(string workspaceId, string agentId)
     {
-        var entry = ListAgents().Agents.FirstOrDefault(agent => agent.Id == agentId) ?? throw new InvalidOperationException("That agent is not set up.");
+        var entry = PaneEntry(agentId) ?? throw new InvalidOperationException("That agent is not set up.");
         var child = Children.Of(entry.Id, entry.AgentName) ?? throw new InvalidOperationException("No plugin reads this agent's usage.");
         if (child.UsageArgs.Count == 0) throw new InvalidOperationException("No plugin reads this agent's usage.");
         if (UsageProgram(entry, child) is { } why) throw new InvalidOperationException(why);

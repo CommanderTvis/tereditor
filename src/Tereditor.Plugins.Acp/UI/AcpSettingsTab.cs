@@ -18,16 +18,16 @@ internal sealed class AcpSettingsTab : AcpTab
     private readonly StackPanel foot = new();
     private readonly IReadOnlyList<SettingEntry> launch;
 
-    public AcpSettingsTab(IPluginUIContext context, AcpAgentEntry entry, string workspaceId, string? childLabel) : base(context, entry, workspaceId, childLabel)
+    public AcpSettingsTab(IPluginUIContext context, AcpAgentEntry entry, string workspaceId, string? childLabel, string? childPlugin = null) : base(context, entry, workspaceId, childLabel)
     {
         Name = "AcpSettingsTab";
-        list = new AgentSettingsList("AcpAgent", "Change the mode, the launch command and the folder in Settings › ACP. Adding agents and the registry are there too.",
+        list = new AgentSettingsList("AcpAgent", entry.Origin == "terminal" ? $"Change how {entry.Name} starts in its settings." : "Change the mode, the launch command and the folder in Settings › ACP. Adding agents and the registry are there too.",
             text => context.CopyText(text, "Copied"));
         var mode = entry.DefaultMode.Length > 0 ? entry.KnownModes.FirstOrDefault(known => known.Id == entry.DefaultMode)?.Name ?? entry.DefaultMode : "The agent's default";
-        var runs = string.Join(' ', new[] { entry.CommandOverride.Length > 0 ? entry.CommandOverride : entry.Command }.Concat(entry.Args));
+        var runs = entry.Origin == "terminal" ? entry.Command : string.Join(' ', new[] { entry.CommandOverride.Length > 0 ? entry.CommandOverride : entry.Command }.Concat(entry.Args));
         launch =
         [
-            AgentSettingsList.Entry("mode", "New chats start in", mode),
+            .. entry.Origin == "terminal" ? Array.Empty<SettingEntry>() : [AgentSettingsList.Entry("mode", "New chats start in", mode)],
             // A path or a command prints on one line, cut in the middle to the pane's width; the tooltip has the whole text.
             AgentSettingsList.Entry("command", "Runs", runs) with { Value = new PathText { Name = "AcpAgentRuns", Path = runs, FontFamily = Ui.CodeFont, Foreground = Ui.Muted }, ValueBelow = true },
             AgentSettingsList.Entry("folder", "Folder", entry.Cwd.Length > 0 ? entry.Cwd : workspaceId) with
@@ -40,7 +40,7 @@ internal sealed class AcpSettingsTab : AcpTab
         Children.Add(list);
         Children.Add(foot);
         if (childLabel is not null) foot.Children.Add(AgentCapabilities.Hint("Reading what " + childLabel + " finds…", Prefix + "Reading"));
-        var link = AcpAgentPane.SettingsLink(context);
+        var link = AcpAgentPane.SettingsLink(context, entry, childPlugin);
         link.Margin = new Thickness(8);
         Children.Add(link);
         ReadChild();

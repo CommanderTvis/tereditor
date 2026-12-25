@@ -51,6 +51,22 @@ public sealed record AcpChildProfile(string PluginId, string Label)
     public string UsageFirstArg { get; init; } = "";
     /// <summary>Variables set for the usage run only (for example one that stops the program updating itself); a value the entry sets wins.</summary>
     public IReadOnlyDictionary<string, string> UsageVariables { get; init; } = new Dictionary<string, string>();
+    /// <summary>The agent's own terminal program, while the child runs it in terminal tabs and it is installed; null for a child that serves chats only.</summary>
+    public AcpChildTerminal? Terminal { get; init; }
+}
+
+/// <summary>
+/// An agent the child also runs in terminal tabs. The Agent pane shows such a tab what it shows the agent's chat: the configured agent the child
+/// serves, or, when none is set up, an entry of its own made from this record, which starts no chat and is stored nowhere.
+/// </summary>
+/// <param name="Kind">The kind the child writes in a terminal's agent record.</param>
+/// <param name="Command">The program, for the pane and for Check usage.</param>
+public sealed record AcpChildTerminal(string Kind, string Command)
+{
+    /// <summary>The program's version; null when it did not say.</summary>
+    public string? Version { get; init; }
+    /// <summary>What tereditor gives a terminal session: "both" or "none".</summary>
+    public string TereditorSupport { get; init; } = "none";
 }
 
 /// <summary>Removes a child's profile: the child stopped. Its agents go back to what ACP gives every agent.</summary>

@@ -31,8 +31,19 @@ internal sealed class AcpChildren
     /// <summary>The child serving an agent: by its registry id, else by the <c>agentInfo.name</c> it answered with (compared without case). Null when none is on.</summary>
     public AcpChildProfile? Of(string agentId, string? agentName) =>
         profiles.Values.OrderBy(profile => profile.PluginId, StringComparer.Ordinal).FirstOrDefault(profile =>
-            profile.AgentIds.Contains(agentId, StringComparer.Ordinal) ||
+            profile.AgentIds.Contains(agentId, StringComparer.Ordinal) || TerminalEntry(profile)?.Id == agentId ||
             agentName is { Length: > 0 } && profile.AgentNames.Contains(agentName, StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>The pane's entry for the child's terminal sessions when no agent of it is set up; null for a child without a terminal program.</summary>
+    public static AcpAgentEntry? TerminalEntry(AcpChildProfile profile) => profile.Terminal is not { } terminal ? null
+        : new(terminal.Kind + "-terminal", profile.Label, terminal.Command)
+        {
+            Origin = "terminal",
+            Version = terminal.Version,
+            TereditorSupport = terminal.TereditorSupport,
+            // The argument Check usage looks for: the program is the one that takes the usage arguments.
+            Args = profile.UsageFirstArg.Length > 0 ? [profile.UsageFirstArg] : []
+        };
 
     /// <summary>The name the agent gave in <c>agentInfo.name</c> (not the title), or null.</summary>
     public static string? AgentName(AcpAgentInfo info) => ((info.Raw["agentInfo"] as JsonObject)?["name"] as JsonValue)?.TryGetValue<string>(out var name) == true ? name : null;

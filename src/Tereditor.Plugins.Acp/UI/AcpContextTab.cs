@@ -17,7 +17,7 @@ internal sealed class AcpContextTab : AcpTab
     {
         Name = "AcpContext";
         // Without a child plugin the agent reports its context only in the chat.
-        Children.Add(AgentContextList.Intro($"Showing what a new {entry.Name} chat here would load",
+        Children.Add(AgentContextList.Intro($"Showing what a new {entry.Name} {(entry.Origin == "terminal" ? "session" : "chat")} here would load",
             childLabel is null ? "The agent reports its own context in the chat." : AgentContextList.OpenHint, "AcpContextIntro"));
         Children.Add(list);
         if (childLabel is not null) list.Children.Add(AgentCapabilities.Line("Reading what " + childLabel + " finds…", Prefix + "Reading"));

@@ -20,9 +20,29 @@ internal sealed partial class AcpChatHost
 
     private readonly ConcurrentDictionary<string, TaskCompletionSource<AcpChildAnswer>> childAsks = new();
 
-    /// <summary>The child serving each agent of the list, by agent id: its label.</summary>
-    internal IReadOnlyDictionary<string, string> ChildMap(AcpAgentList list) =>
-        list.Agents.Select(agent => (agent.Id, Child: Children.Of(agent.Id, agent.AgentName))).Where(pair => pair.Child is not null).ToDictionary(pair => pair.Id, pair => pair.Child!.Label);
+    /// <summary>The list with the child serving each agent (its label and plugin id) and what the pane shows for the children's terminals.</summary>
+    private AcpAgentList WithChildren(AcpAgentList list)
+    {
+        var terminals = TerminalMap(list);
+        var served = list.Agents.Concat(terminals.Values.Where(entry => entry.Origin == "terminal"))
+            .Select(agent => (agent.Id, Child: Children.Of(agent.Id, agent.AgentName))).Where(pair => pair.Child is not null).ToArray();
+        return list with
+        {
+            Children = served.ToDictionary(pair => pair.Id, pair => pair.Child!.Label),
+            ChildPlugins = served.ToDictionary(pair => pair.Id, pair => pair.Child!.PluginId),
+            Terminals = terminals
+        };
+    }
+
+    /// <summary>What the pane shows for each child's terminals, by agent record kind: the first enabled agent the child serves, else the child's own entry.</summary>
+    private Dictionary<string, AcpAgentEntry> TerminalMap(AcpAgentList list) =>
+        Children.All.Where(profile => profile.Terminal is not null).ToDictionary(profile => profile.Terminal!.Kind, profile =>
+            list.Agents.FirstOrDefault(agent => agent.Enabled && Children.Of(agent.Id, agent.AgentName)?.PluginId == profile.PluginId) ?? AcpChildren.TerminalEntry(profile)!);
+
+    /// <summary>The configured agent with this id, or the entry of a child's terminal sessions; null when there is neither.</summary>
+    private AcpAgentEntry? PaneEntry(string agentId) =>
+        ListAgents().Agents.FirstOrDefault(agent => agent.Id == agentId)
+        ?? Children.All.Select(AcpChildren.TerminalEntry).FirstOrDefault(entry => entry?.Id == agentId);
 
     /// <summary>
     /// Asks the agent's child about its files in a workspace and waits a few seconds for the answer. The child sees the agent's id, its working
@@ -30,7 +50,7 @@ internal sealed partial class AcpChatHost
     /// </summary>
     internal async Task<AcpChildInfo> ChildInfoAsync(string workspaceId, string agentId, CancellationToken cancellationToken)
     {
-        var entry = ListAgents().Agents.FirstOrDefault(agent => agent.Id == agentId);
+        var entry = PaneEntry(agentId);
         if (entry is null || Children.Of(entry.Id, entry.AgentName) is not { } child) return new("", null);
         var info = await AskChildAsync(entry, child, workspaceId, null, cancellationToken);
         var unavailable = UsageProgram(entry, child);
@@ -64,7 +84,7 @@ internal sealed partial class AcpChatHost
     {
         var info = await ChildInfoAsync(p.WorkspaceId, p.AgentId, cancellationToken);
         if (info.Answer?.Offers.FirstOrDefault(offer => offer.Path == p.Path) is null) throw new InvalidOperationException("The agent's plugin does not offer that file now.");
-        var entry = ListAgents().Agents.First(agent => agent.Id == p.AgentId);
+        var entry = PaneEntry(p.AgentId) ?? throw new InvalidOperationException("That agent is not set up.");
         var root = Path.GetFullPath(entry.Cwd.Length > 0 ? entry.Cwd : (await context.WorkspaceAsync(p.WorkspaceId, cancellationToken))?.Path ?? p.WorkspaceId);
         var path = Path.GetFullPath(p.Path);
         if (!path.StartsWith(root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new InvalidOperationException("Only a file inside the workspace can be created.");

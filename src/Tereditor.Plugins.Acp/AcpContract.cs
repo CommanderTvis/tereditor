@@ -22,7 +22,7 @@ public sealed record AcpAgentEntry(string Id, string Name, string Command)
     public IReadOnlyDictionary<string, string> Env { get; set; } = new Dictionary<string, string>();
     /// <summary>The directory the agent runs in; blank is the workspace.</summary>
     public string Cwd { get; set; } = "";
-    /// <summary>"custom" or "registry".</summary>
+    /// <summary>"custom" or "registry"; "terminal" marks the entry made for a child's terminal sessions (<see cref="AcpChildTerminal"/>), which is never stored and starts no chat.</summary>
     public string Origin { get; set; } = "custom";
     public string? Version { get; init; }
     public string? Description { get; init; }
@@ -71,6 +71,13 @@ public sealed record AcpAgentList(IReadOnlyList<AcpAgentEntry> Agents)
     public IReadOnlyDictionary<string, string> Problems { get; set; } = new Dictionary<string, string>();
     /// <summary>The child plugin serving an agent, by agent id: its label. An agent without one is absent; the pane asks only for agents listed here.</summary>
     public IReadOnlyDictionary<string, string> Children { get; set; } = new Dictionary<string, string>();
+    /// <summary>The id of the child plugin serving an agent, by agent id.</summary>
+    public IReadOnlyDictionary<string, string> ChildPlugins { get; init; } = new Dictionary<string, string>();
+    /// <summary>
+    /// What the Agent pane shows for a terminal that runs a child's agent, by the kind of its agent record: a configured agent, or an entry with
+    /// <see cref="AcpAgentEntry.Origin"/> "terminal" when none is set up.
+    /// </summary>
+    public IReadOnlyDictionary<string, AcpAgentEntry> Terminals { get; init; } = new Dictionary<string, AcpAgentEntry>();
 }
 
 /// <summary>Chooses which agent a chat talks to; sent before the chat is opened.</summary>
@@ -154,7 +161,7 @@ public sealed record AcpBufferReply(string Id, string? Text);
 
 public static class AcpContract
 {
-    public const int WireVersion = 8;
+    public const int WireVersion = 9;
 
     public const string DocumentScheme = "acp-chat";
 
