@@ -516,8 +516,20 @@
       "tereditor.plugins.antigravity.host": {
         "type": "Project",
         "dependencies": {
+          "Tereditor.Plugins.Agent.Host": "[1.0.0, )",
           "Tereditor.Plugins.Antigravity": "[1.0.0, )",
           "Tereditor.Plugins.Api.Host": "[1.0.0, )"
+        }
+      },
+      "tereditor.plugins.antigravity.ui": {
+        "type": "Project",
+        "dependencies": {
+          "Avalonia": "[12.2.1, )",
+          "Tereditor.Plugins.Agent.UI": "[1.0.0, )",
+          "Tereditor.Plugins.Antigravity": "[1.0.0, )",
+          "Tereditor.Plugins.Api.UI": "[1.0.0, )",
+          "Tereditor.Plugins.Chat.UI": "[1.0.0, )",
+          "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
         }
       },
       "tereditor.plugins.api": {
@@ -1319,6 +1331,7 @@
           "Tereditor.Plugins.Acp.UI": "[1.0.0, )",
           "Tereditor.Plugins.AirContext.UI": "[1.0.0, )",
           "Tereditor.Plugins.AirGateway.UI": "[1.0.0, )",
+          "Tereditor.Plugins.Antigravity.UI": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Bedrock.UI": "[1.0.0, )",
           "Tereditor.Plugins.Blueprint.UI": "[1.0.0, )",

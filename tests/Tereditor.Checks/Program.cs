@@ -1924,6 +1924,14 @@ internal static class Program
             OmpChecks.RunUi(Path.Combine(root, "omp-ui"));
             return;
         }
+        if (args.SequenceEqual(["--antigravity"]))
+        {
+            Task.Run(() => AntigravityChecks.RunHost(Path.Combine(root, "antigravity"))).GetAwaiter().GetResult();
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            AntigravityChecks.RunUi(Path.Combine(root, "antigravity-ui"));
+            return;
+        }
         if (args.SequenceEqual(["--omp-extensions"]))
         {
             OmpExtensionsChecks.RunHost(Path.Combine(root, "omp-extensions")).GetAwaiter().GetResult();
@@ -2220,6 +2228,7 @@ internal static class Program
         Gate.Case("VisualizeChecks-Host", () => VisualizeChecks.Host(root).GetAwaiter().GetResult());
         Gate.Case("FileIconsChecks-Host", () => FileIconsChecks.Host(root).GetAwaiter().GetResult());
         Gate.Case("codex-host", () => CodexChecks.RunHost(root).GetAwaiter().GetResult());
+        Gate.Case("antigravity", () => Task.Run(() => AntigravityChecks.RunHost(Path.Combine(root, "antigravity"))).GetAwaiter().GetResult());
         Gate.Case("omp-host", () => OmpChecks.RunHost(Path.Combine(root, "omp")).GetAwaiter().GetResult());
         Gate.Case("providers", () => ProvidersChecks.Run(root));
         Gate.Case("cloud-platforms", () => CloudPlatformChecks.Run(Path.Combine(root, "cloud-platforms")));
@@ -2286,6 +2295,7 @@ internal static class Program
         Gate.Case("BranchGraphChecks-RunUi", () => BranchGraphChecks.RunUi(root));
         Gate.Case("FileIconsChecks-UiChecks", () => FileIconsChecks.UiChecks(root));
         Gate.Case("codex-ui", () => E2E.CodexE2E.Run(root));
+        Gate.Case("antigravity-ui", () => AntigravityChecks.RunUi(Path.Combine(root, "antigravity-ui")));
         Gate.Case("omp-ui", () => OmpChecks.RunUi(Path.Combine(root, "omp-ui")));
         Gate.Case("away-notifications", () => AwayNotificationChecks.Run(root));
         Gate.Case("terminal-signals-ui", () => TerminalSignalUiChecks.Run(root));

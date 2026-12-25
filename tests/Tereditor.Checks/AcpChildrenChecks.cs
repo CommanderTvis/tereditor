@@ -47,6 +47,7 @@ internal static partial class AcpChildrenChecks
     {
         public required PluginRuntime Runtime { get; init; }
         public required HostStateStore State { get; init; }
+        public required AcpSignInChecks.Terminals Terminals { get; init; }
         public required string Workspace { get; init; }
         public ConcurrentDictionary<string, Func<AcpFakeAgent>> Agents { get; } = new();
         /// <summary>The fake agent of each start, newest last.</summary>
@@ -126,17 +127,18 @@ internal static partial class AcpChildrenChecks
                 return Task.FromResult<IAcpTransport>(new Transport(agent));
             }
         };
+        var terminals = new AcpSignInChecks.Terminals();
         var runtime = new PluginRuntime(new PluginHostSeams
         {
             StateDirectory = Path.Combine(directory, "state"),
             State = state,
-            Terminals = new AcpSignInChecks.Terminals(),
+            Terminals = terminals,
             PublicBaseUrl = () => "http://127.0.0.1:1",
             Builtins = [(AcpManifest.Manifest, host), (AntigravityManifest.Manifest, new AntigravityHost { UserHome = userHome ?? Path.Combine(directory, "home") })],
             Log = (scope, level, message) => fixture!.Log.Enqueue($"[{level}] {scope}: {message}"),
             Worktrees = (_, _) => Task.FromResult<IReadOnlyList<WorktreeInfo>>([])
         });
-        fixture = new Fixture { Runtime = runtime, State = state, Workspace = workspace };
+        fixture = new Fixture { Runtime = runtime, State = state, Terminals = terminals, Workspace = workspace };
         if (acpOn) await state.ChangeAsync([HostStateChange.PluginEnabled(AcpManifest.Id, true)]);
         await runtime.Start();
         return fixture;

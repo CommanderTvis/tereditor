@@ -1,0 +1,15 @@
+<ContentControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:agent="using:Tereditor.Plugins.Agent.UI"
+                x:Class="Tereditor.Plugins.Antigravity.UI.AntigravityTerminalFacts" x:ClassModifier="internal"
+                HorizontalContentAlignment="Stretch">
+  <StackPanel x:Name="Row" Margin="8,2" Spacing="2" IsVisible="False">
+    <agent:ManualLaunchNotice x:Name="TerminalManualLaunchNotice" />
+    <WrapPanel x:Name="TerminalAgentFacts" Orientation="Horizontal" VerticalAlignment="Center">
+      <WrapPanel.Styles>
+        <Style Selector="WrapPanel#TerminalAgentFacts > :is(Control)">
+          <Setter Property="Margin" Value="0,0,4,0" />
+        </Style>
+      </WrapPanel.Styles>
+    </WrapPanel>
+  </StackPanel>
+</ContentControl>

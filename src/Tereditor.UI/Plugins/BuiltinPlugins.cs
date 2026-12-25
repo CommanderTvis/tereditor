@@ -4,6 +4,8 @@ using Tereditor.Plugins.AirContext;
 using Tereditor.Plugins.AirContext.UI;
 using Tereditor.Plugins.AirGateway;
 using Tereditor.Plugins.AirGateway.UI;
+using Tereditor.Plugins.Antigravity;
+using Tereditor.Plugins.Antigravity.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.Bedrock;
@@ -25,10 +27,10 @@ using Tereditor.Plugins.Epub;
 using Tereditor.Plugins.Epub.UI;
 using Tereditor.Plugins.Freehand;
 using Tereditor.Plugins.Freehand.UI;
-using Tereditor.Plugins.Gitea;
-using Tereditor.Plugins.Gitea.UI;
 using Tereditor.Plugins.GitHub;
 using Tereditor.Plugins.GitHub.UI;
+using Tereditor.Plugins.Gitea;
+using Tereditor.Plugins.Gitea.UI;
 using Tereditor.Plugins.Omp;
 using Tereditor.Plugins.Omp.UI;
 using Tereditor.Plugins.OpenAi;
@@ -70,6 +72,7 @@ public static class BuiltinPlugins
         (OmpManifest.Manifest, () => new OmpUI()),
         (PiManifest.Manifest, () => new PiUI()),
         (AcpManifest.Manifest, () => new AcpUI()),
+        (AntigravityManifest.Manifest, () => new AntigravityUI()),
         (FreehandManifest.Manifest, () => new FreehandUI()),
         (ProvidersManifest.Manifest, () => new ProvidersUI()),
         (OpenAiManifest.Manifest, () => new OpenAiUI()),
@@ -92,7 +95,7 @@ public static class BuiltinPlugins
     public static IReadOnlyList<PluginContract> Contracts =>
     [
         BlueprintContract.Contract, ClaudeCodeContract.Contract, DiscordContract.Contract, BranchGraphContract.Contract, ReviewContract.Contract,
-        ProcessesContract.Contract, RuntimesContract.Contract, VisualizeContract.Contract, CodexContract.Contract, OmpContract.Contract, PiContract.Contract, AcpContract.Contract, FreehandContract.Contract,
+        ProcessesContract.Contract, RuntimesContract.Contract, VisualizeContract.Contract, CodexContract.Contract, OmpContract.Contract, PiContract.Contract, AcpContract.Contract, AntigravityContract.Contract, FreehandContract.Contract,
         ProvidersContract.Contract, OpenAiManifest.Contract, BedrockManifest.Contract, VertexManifest.Contract, AirGatewayContract.Contract, AirContextContract.Contract, TailscaleContract.Contract, EpubContract.Contract,
         GitHubContract.Contract, GiteaContract.Contract, EnvContract.Contract, CodeIntelligenceContract.Contract
     ];

@@ -107,7 +107,8 @@ public sealed class AcpUI : PluginUIModule
     private static void IconsChanged(IPluginUIContext context)
     {
         context.Invalidate();
-        AgentChats.Invalidate();
+        if (Dispatcher.UIThread.CheckAccess()) AgentChats.Invalidate();
+        else Dispatcher.UIThread.Post(AgentChats.Invalidate);
     }
 
     private static string? KindOf(IPluginUIContext context, TabRef tab) => tab is TerminalTabRef terminal

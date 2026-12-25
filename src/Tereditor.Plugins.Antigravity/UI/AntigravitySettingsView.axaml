@@ -1,0 +1,38 @@
+<StackPanel xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:kit="using:Tereditor.Plugins.UI.Kit" xmlns:agent="using:Tereditor.Plugins.Agent.UI"
+            x:Class="Tereditor.Plugins.Antigravity.UI.AntigravitySettingsView" x:ClassModifier="internal"
+            Name="SettingsAntigravity" Spacing="16">
+  <StackPanel Spacing="4">
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <TextBlock Text="Google Antigravity" FontSize="15" FontWeight="SemiBold" />
+      <agent:EarlySupportBadge />
+    </StackPanel>
+    <TextBlock Classes="detail" Text="Antigravity runs as a chat over ACP, or with its own interface in a terminal tab. It signs in and picks its models by itself." />
+    <TextBlock x:Name="AntigravityVersion" Classes="detail" />
+    <ContentControl x:Name="AntigravityInstall" IsVisible="False" HorizontalAlignment="Left" />
+  </StackPanel>
+  <StackPanel Spacing="4">
+    <TextBlock Text="Presentation" />
+    <kit:OptionCards x:Name="AntigravityPresentation" AutomationProperties.Name="Antigravity presentation" />
+    <TextBlock x:Name="AntigravityPresentationNote" Classes="detail" />
+  </StackPanel>
+  <StackPanel Spacing="4">
+    <TextBlock Text="Launch command" />
+    <TextBox x:Name="AntigravityCommand" PlaceholderText="agy" FontFamily="{x:Static kit:Ui.CodeFont}" FontSize="12" AutomationProperties.Name="Antigravity launch command" />
+    <TextBlock Classes="detail" Text="The program a terminal runs: a name on your PATH or a full path. The settings from here down apply to new terminals. A chat's agent is set up in Settings › ACP." />
+  </StackPanel>
+  <StackPanel Spacing="4">
+    <TextBlock Text="Model (--model)" />
+    <TextBox x:Name="AntigravityModel" PlaceholderText="Use Antigravity's default" FontFamily="{x:Static kit:Ui.CodeFont}" FontSize="12" AutomationProperties.Name="Antigravity model" />
+    <TextBlock Classes="detail" Text="Run agy models in a terminal to see the names your account has." />
+  </StackPanel>
+  <agent:EffortPicker x:Name="AntigravityEffort" Label="Reasoning effort (--effort)" BoxName="AntigravityEffortLevel" AccessibleName="Antigravity reasoning effort" Note="Not every model has every level." />
+  <agent:EffortPicker x:Name="AntigravityMode" Label="Mode (--mode)" BoxName="AntigravityModeLevel" AccessibleName="Antigravity mode" />
+  <CheckBox x:Name="AntigravityMcp" AutomationProperties.Name="Give Antigravity tereditor's tools">
+    <StackPanel Spacing="2">
+      <TextBlock Text="Give sessions tereditor's tools, instructions and editor selection" />
+      <TextBlock Classes="detail" Text="Each terminal gets a small folder of its own in tereditor's data, added with --add-dir. Your Antigravity files and your project are not changed. Antigravity may ask you to trust that folder." />
+    </StackPanel>
+  </CheckBox>
+  <TextBlock x:Name="AntigravityExtras" Classes="detail" IsVisible="False" />
+</StackPanel>

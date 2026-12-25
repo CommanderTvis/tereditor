@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
 
+using Tereditor.Plugins.Api;
+
 namespace Tereditor.Plugins.Antigravity;
 
 /// <summary>What a terminal launch of Antigravity carries besides the program.</summary>
@@ -20,6 +22,8 @@ public sealed record AntigravityLaunchOptions
     public string? SystemPrompt { get; init; }
     public string? InitialPrompt { get; init; }
     public IReadOnlyList<string> Images { get; init; } = [];
+    /// <summary>What other plugins add to the launch.</summary>
+    public IReadOnlyList<AgentLaunchContribution> Contributions { get; init; } = [];
 }
 
 /// <summary>
@@ -65,7 +69,8 @@ public static partial class AntigravityLaunch
     /// </summary>
     public static string Line(string command, AntigravityLaunchOptions options)
     {
-        var parts = new List<string> { Executable(command) };
+        var executable = Executable(command);
+        var parts = new List<string> { options.Contributions.Count > 0 ? AgentLaunchComposition.Apply(executable, Program, options.Contributions, options.Windows) : executable };
         if (options.Report && !options.Windows) parts.AddRange(["--settings", $"\"${DirectoryVariable}/{SettingsFile}\""]);
         // A shared server the user turned on would not take this session's folder (Antigravity's Agent View docs), so the session runs its own.
         if (options.Tools && !options.Windows) parts.AddRange(["--no-server", "--add-dir", $"\"${DirectoryVariable}\""]);
@@ -82,7 +87,7 @@ public static partial class AntigravityLaunch
     }
 
     // agy has no flag for a session's own system text, so a start that brings one (a blueprint) says it at the head of its first message.
-    // Images are @ mentions, which agy reads from the message text.
+    // Images are named as @ paths at the head of the message, as in the other terminal agents. agy sends such a path as plain text; its model opens the file with its own tools.
     private static string Opening(AntigravityLaunchOptions options)
     {
         var message = string.Join(" ", options.Images.Select(image => "@" + image).Append(options.InitialPrompt ?? "").Where(part => part.Length > 0));

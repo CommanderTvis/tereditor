@@ -164,27 +164,18 @@ internal static class BoundaryChecks
         rules[Checks] = [.. rules[Checks], Forge, ForgeHost, ForgeUi, "Tereditor.ForgeFixture.UI"];
         // The OpenAI plugin depends on Model providers: it reads its contract and fills its page.
         rules["Tereditor.Plugins.OpenAi"] = [.. rules["Tereditor.Plugins.OpenAi"], "Tereditor.Plugins.Providers"];
-        // ACP's child plugins (src/Tereditor.Plugins.Acp/Children.SPEC.md) are host-only: they read the ACP contract and call it, and only the host core and the checks reference them.
-        foreach (var child in new[] { "Antigravity" })
+        // ACP's child plugins (src/Tereditor.Plugins.Acp/Children.SPEC.md) read the ACP contract and call it. Each has a UI half for its launcher and
+        // settings page; the pane is ACP's. Antigravity also runs a terminal agent, so it uses the shared agent host code and the session picker.
+        foreach (var (child, host, ui) in new (string, string[], string[])[] { ("Antigravity", ["Tereditor.Plugins.Agent.Host"], ["Tereditor.Plugins.Chat.UI"]), ("Freehand", [], []) })
         {
             const string Acp = "Tereditor.Plugins.Acp";
             var contract = "Tereditor.Plugins." + child;
             rules[contract] = [Api, Acp, Chat];
-            rules[contract + ".Host"] = [Api, ApiHost, contract, Acp, Chat];
+            rules[contract + ".Host"] = [Api, ApiHost, contract, Acp, Chat, .. host];
+            rules[contract + ".UI"] = [Api, ApiUi, Kit, contract, Acp, Chat, "Tereditor.Plugins.Agent.UI", .. ui];
             rules[Core] = [.. rules[Core], contract, contract + ".Host"];
-            rules[Checks] = [.. rules[Checks], contract, contract + ".Host"];
-        }
-        // Freehand is an ACP child with a UI half of its own (the launcher and the settings page); its pane is still ACP's.
-        {
-            const string Acp = "Tereditor.Plugins.Acp", Freehand = "Tereditor.Plugins.Freehand";
-            rules[Freehand] = [Api, Acp, Chat];
-            rules[Freehand + ".Host"] = [Api, ApiHost, Freehand, Acp, Chat];
-            rules[Freehand + ".UI"] = [Api, ApiUi, Kit, Freehand, Acp, Chat, "Tereditor.Plugins.Agent.UI"];
-            rules[Core] = [.. rules[Core], Freehand, Freehand + ".Host"];
-            rules[UI] = [.. rules[UI], Freehand, Freehand + ".UI"];
-            rules[Android] = [.. rules[Android], Freehand, Freehand + ".UI"];
-            rules[Browser] = [.. rules[Browser], Freehand, Freehand + ".UI"];
-            rules[Checks] = [.. rules[Checks], Freehand, Freehand + ".Host", Freehand + ".UI"];
+            foreach (var client in new[] { UI, Android, Browser }) rules[client] = [.. rules[client], contract, contract + ".UI"];
+            rules[Checks] = [.. rules[Checks], contract, contract + ".Host", contract + ".UI"];
         }
         rules["Tereditor.Plugins.OpenAi.UI"] = [.. rules["Tereditor.Plugins.OpenAi.UI"], "Tereditor.Plugins.Providers"];
         // The cloud platform plugins depend on Model providers in all three halves: they contribute a provider and fill its page.

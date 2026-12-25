@@ -135,7 +135,7 @@ internal sealed class AntigravityTerminals : IDisposable
         {
             var token = context.TerminalToken(terminal);
             var own = context.PublicBaseUrl();
-            AntigravitySession.Write(folder, new(AgentToolsReader.McpUrl(context, terminal), $"{own}/status/{token}", $"{own}/prompt/{token}",
+            AntigravitySession.Write(folder, new(AgentMcpAddress.Of(context, terminal), $"{own}/status/{token}", $"{own}/prompt/{token}",
                 AgentInstructions.Compose("terminal", context.PromptTexts(AntigravityManifest.Id, PromptPlacement.ToolList, terminal.WorkspaceId), context.PromptTexts(AntigravityManifest.Id, PromptPlacement.Section, terminal.WorkspaceId)))
             {
                 OwnTitle = AntigravitySession.OwnTitle(userHome)

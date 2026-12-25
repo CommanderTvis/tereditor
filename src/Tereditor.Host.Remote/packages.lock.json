@@ -153,6 +153,7 @@
       "tereditor.plugins.antigravity.host": {
         "type": "Project",
         "dependencies": {
+          "Tereditor.Plugins.Agent.Host": "[1.0.0, )",
           "Tereditor.Plugins.Antigravity": "[1.0.0, )",
           "Tereditor.Plugins.Api.Host": "[1.0.0, )"
         }

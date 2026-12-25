@@ -49,22 +49,13 @@ internal sealed class AgentToolsReader(IPluginHostContext context)
     /// <summary>Publishes <see cref="AgentToolsContract.Changed"/> when a plugin says its tools changed, so open tabs read again.</summary>
     public static void Announce(IPluginHostContext context) => context.OnToolsChanged(() => context.Publish(AgentToolsContract.Changed, new AgentToolsChanged()));
 
-    /// <summary>The address of tereditor's MCP server for a terminal: what the host puts in its <c>THINKRAIL_MCP_URL</c>. Throws <see cref="InvalidOperationException"/> on a host without one.</summary>
-    public static string McpUrl(IPluginHostContext context, TerminalRef terminal)
-    {
-        var root = context.PublicBaseUrl();
-        var route = PluginIdentity.Route(context.Id);
-        if (root.EndsWith(route, StringComparison.Ordinal)) root = root[..^route.Length];
-        return $"{root}/mcp/{context.TerminalToken(terminal)}";
-    }
-
     /// <summary>Reads the list for a workspace. Never throws for a server that is missing or answers badly: the reply carries a plain sentence instead.</summary>
     public async Task<ListedTools> ReadAsync(string workspaceId, CancellationToken cancellationToken)
     {
         string url;
         try
         {
-            url = McpUrl(context, new TerminalRef(workspaceId, ProbeKey));
+            url = AgentMcpAddress.Of(context, new TerminalRef(workspaceId, ProbeKey));
         }
         catch (InvalidOperationException error) { return new([], "This host has no tools address: " + error.Message); }
         try { return Parse(await Post(url, Request, cancellationToken)); }

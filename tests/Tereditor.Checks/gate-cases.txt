@@ -96,6 +96,7 @@ BranchGraphChecks-RunHostAsync
 VisualizeChecks-Host
 FileIconsChecks-Host
 codex-host
+antigravity
 omp-host
 providers
 cloud-platforms
@@ -252,6 +253,7 @@ environment
 BranchGraphChecks-RunUi
 FileIconsChecks-UiChecks
 codex-ui
+antigravity-ui
 omp-ui
 away-notifications
 terminal-signals-ui

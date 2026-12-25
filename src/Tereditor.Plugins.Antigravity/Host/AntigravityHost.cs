@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization.Metadata;
+
 using System.Collections.Concurrent;
 
 using Tereditor.Plugins.Acp;
@@ -13,13 +15,18 @@ namespace Tereditor.Plugins.Antigravity.Host;
 /// </summary>
 public sealed class AntigravityHost : PluginHostModule
 {
-    /// <summary>The user's home folder; a check sets its own.</summary>
-    internal string UserHome { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    public override IJsonTypeInfoResolver Json => AntigravityHostJson.Default;
+
+    private readonly string? userHome;
+
+    /// <summary>The user's home folder, read when the plugin starts; a check sets its own.</summary>
+    internal string UserHome { get => userHome ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); init => userHome = value; }
 
     public override PluginContract Contract => AntigravityContract.Contract;
 
     public override async ValueTask<PluginDisposer?> ActivateAsync(IPluginHostContext context)
     {
+        var home = UserHome;
         var acp = context.Dependency(AcpContract.Contract);
         // The files each workspace's last answer listed, by workspace id and root (the host asks by root): they open in the editor even outside
         // the workspace. Credentials are never listed.
@@ -32,7 +39,7 @@ public sealed class AntigravityHost : PluginHostModule
             _ = Task.Run(async () =>
             {
                 AcpChildAnswer answer;
-                try { answer = ask.UsageOutput is { } usage ? new(ask.QueryId) { Usage = AntigravityUsage.Read(usage) } : Answer(ask, UserHome); }
+                try { answer = ask.UsageOutput is { } usage ? new(ask.QueryId) { Usage = AntigravityUsage.Read(usage) } : Answer(ask, home); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
                 {
                     context.Log.Warn("could not read Antigravity's files: " + error.Message);
@@ -50,7 +57,7 @@ public sealed class AntigravityHost : PluginHostModule
                 catch (PluginCallException error) { context.Log.Debug("ACP did not take the answer: " + error.Message); }
             });
         });
-        var terminals = new AntigravityTerminals(context, UserHome);
+        var terminals = new AntigravityTerminals(context, home);
         // One registration at a time, each with the newest probe: ACP keeps the last one it got.
         var turn = new SemaphoreSlim(1, 1);
         var stopped = false;

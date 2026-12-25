@@ -39,6 +39,7 @@ internal static partial class CiCoverageChecks
         ["--agent-session-ownership"] = Cases("agent-session-ownership"),
         ["--air-gateway"] = Cases("air-gateway", "air-gateway-ui"),
         ["--freehand"] = Cases("freehand"),
+        ["--antigravity"] = Cases("antigravity", "antigravity-ui"),
         ["--android"] = Cases("android-client"),
         ["--android-package"] = new Exempt("Not in the argument-free suite (docs/develop/agent-reference.md): needs the built APK from scripts/mise run package:android; nightly.yml builds it but runs no check on it yet"),
         ["--blueprint"] = Cases("blueprint", "blueprint-ui"),
