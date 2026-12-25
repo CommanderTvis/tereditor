@@ -32,7 +32,7 @@ the module owns no session, account or terminal state.
   accessible name say the work, a press does nothing, and no text line repeats it: the values already shown stay in place. A first read with
   nothing to show may keep its text. The turn is a style animation, which Avalonia pauses while the icon is not visible; after the work the
   icon finishes its turn (one timer shot), so a short run still shows one without delaying the result. The app has no reduced-motion
-  setting. A canceled read leaves what is shown. Checked by `--agent-refresh`.
+  setting. A canceled read stops the icon too; a canceled Codex read also leaves what is shown. Checked by `--agent-refresh`.
 - `AgentConfigPane` subclasses set `Reading` around their reads; a move to another workspace clears it.
 - `EarlySupportBadge` is the compact tag of both panes and both settings pages.
 - `AgentConfirm.ShowAsync` is the confirmation an agent pane shows before it installs, uninstalls or deletes something (omp's and Pi's
