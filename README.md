@@ -80,7 +80,6 @@ Headless tereditor runs inside a cloud session of Claude Code on <a href="https:
 - <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/omp-dark.svg"><img src="docs/icons/omp-light.svg" alt="" height="20" align="top"></picture> [omp](https://omp.sh) has basic early support. It runs in a workspace terminal, from a pinned copy that runs on Bun or from your own command.
 - Agents over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) have early support, in the chat view. Each ACP agent has its own chip in the Agent pane. Each agent handles its own sign-in, and tereditor does not ask for credentials.
 - Model providers keeps your provider API keys. It can start Claude Code, Codex, Pi and omp with a provider, when the agent takes that provider's API.
-- Claude Code, Codex and Pi can run through [JetBrains Air Gateway](https://www.jetbrains.com/air/gateway/).
 
 ## Install
 
