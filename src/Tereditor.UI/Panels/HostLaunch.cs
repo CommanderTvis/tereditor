@@ -48,7 +48,7 @@ public static class HostLaunch
     public static IReadOnlyList<LaunchOption> All { get; } =
     [
         new("windows-script", HostOs.Windows, "PowerShell script",
-            "Run this in PowerShell, as a normal user, in the folder of your project. It downloads the Windows build from the nightly release, checks it against SHA256SUMS, and starts the host there. It installs only into " + WindowsDirectory + " and writes manifest.txt there. It adds no service, no PATH entry and no registry key.",
+            "Run in PowerShell as a normal user, in your project folder. It downloads the nightly build, checks it against SHA256SUMS and starts the host. It installs only into " + WindowsDirectory + " and writes manifest.txt there. It adds no service, PATH entry or registry key.",
             $$"""
             $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
             $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -75,7 +75,7 @@ public static class HostLaunch
             $run.WaitForExit()
             """),
         new("macos-script", HostOs.MacOs, "Shell script",
-            "Run this in Terminal, as a normal user, in the folder of your project. It downloads the nightly disk image, checks it against SHA256SUMS, copies the app into " + UnixDirectory + ", unmounts the image, and runs the app's host without a window. It needs an Apple silicon Mac. It writes manifest.txt there and changes nothing else.",
+            "Run in Terminal as a normal user, in your project folder. Needs an Apple silicon Mac. It downloads the nightly disk image, checks it against SHA256SUMS, copies the app into " + UnixDirectory + " and runs its host without a window. It writes manifest.txt there and changes nothing else.",
             $$"""
             {{UnixGuard}}
             name=tereditor-nightly.dmg
@@ -96,7 +96,7 @@ public static class HostLaunch
             TEREDITOR_ROOT="$PWD" sh -c 'echo $$ >"$0"; exec "$@"' "$dir/host.pid" "$dir/tereditor.app/Contents/MacOS/tereditor" --host-only
             """),
         new("linux-script", HostOs.Linux, "Shell script",
-            "Run this in a terminal, as a normal user, in the folder of your project. It downloads the nightly AppImage for your processor, checks it against SHA256SUMS, unpacks it into " + UnixDirectory + ", and runs its host without a window. It writes manifest.txt there and changes nothing else.",
+            "Run in a terminal as a normal user, in your project folder. It downloads the nightly AppImage, checks it against SHA256SUMS, unpacks it into " + UnixDirectory + " and runs its host without a window. It writes manifest.txt there and changes nothing else.",
             $$"""
             {{UnixGuard}}
             case "$(uname -m)" in x86_64) arch=x64 ;; aarch64 | arm64) arch=arm64 ;; *) echo 'No build for this processor.' >&2; exit 1 ;; esac
@@ -118,27 +118,29 @@ public static class HostLaunch
     ];
 
     private const string UnixUninstallSteps =
-        "Run this in a terminal to remove the host that the start command above installed. It stops that host if it still runs (only the process recorded in the install folder), " +
-        "removes " + UnixDirectory + " and everything its manifest.txt lists, and prints what it removed. It refuses to touch a folder without the manifest marker, and it is safe to run twice. " +
-        "It keeps your own settings and projects in ~/.tereditor/host. Paired browser grants and pairing codes live only in the host's memory, so stopping it ends them. " +
-        "To delete ~/.tereditor/host as well, change purge=0 to purge=1 on the second line first.";
+        "Run in a terminal. It stops the host if it still runs (only the process recorded in the install folder), removes " + UnixDirectory + " and what its manifest.txt lists, " +
+        "and prints what it removed. It refuses a folder without the manifest marker and is safe to run twice. Then it asks whether to delete ~/.tereditor/host too. The answer is No unless you type y. " +
+        "Pairing codes and browser grants live only in the host's memory, so they end when it stops.";
 
     // The same script serves macOS and Linux: it detaches a macOS volume left by an interrupted install when hdiutil exists.
+    // It is pasted into an interactive shell. The function is parsed whole before it runs, its subshell body keeps set -e and
+    // exit away from that shell, and the answer comes from /dev/tty, never from the pasted text or a piped script.
+    // Interactive zsh expands "!" followed by a character as history, so no pattern is written [!...].
     private const string UnixUninstall = $$"""
+        uninstall_tereditor_host() (
         set -eu
-        purge=0
         [ -n "${HOME:-}" ] && [ "$HOME" != / ] || { echo 'HOME is not set.' >&2; exit 1; }
         {{UnixDirLine}}
         [ -e "$dir" ] || { echo "Nothing to uninstall: $dir does not exist."; exit 0; }
         [ -d "$dir" ] && [ ! -L "$dir" ] && [ "$(head -n 1 "$dir/manifest.txt" 2>/dev/null)" = '{{Marker}}' ] || { echo "Refusing: $dir has no tereditor manifest marker. Nothing was removed." >&2; exit 1; }
         pid=$(head -n 1 "$dir/host.pid" 2>/dev/null || true)
-        case "$pid" in '' | *[!0-9]*) ;; *)
+        if printf '%s\n' "$pid" | grep -qx '[0-9][0-9]*'; then
           if ps -p "$pid" -o command= 2>/dev/null | grep -qF -- "$dir/"; then
             pkill -P "$pid" 2>/dev/null || true
             kill "$pid" 2>/dev/null || true
             echo "Stopped the host (process $pid)."
-          fi ;;
-        esac
+          fi
+        fi
         if command -v hdiutil > /dev/null 2>&1 && [ -d "$dir/mnt" ]; then hdiutil detach -quiet "$dir/mnt" 2>/dev/null || true; fi
         state=$(sed -n 's/^state=//p' "$dir/manifest.txt" | head -n 1)
         while IFS= read -r line; do
@@ -151,27 +153,34 @@ public static class HostLaunch
             esac ;;
           esac
         done < "$dir/manifest.txt"
-        if [ "$purge" = 1 ]; then
-          case "$state" in
-            "$HOME"/.tereditor/?*) if [ -e "$state" ]; then rm -rf -- "$state" && echo "Removed $state (host settings and projects)."; fi ;;
-            *) echo "Skipped state folder '$state' (not under ~/.tereditor)." ;;
-          esac
-        else
-          echo "Kept $state (your settings and projects)."
-        fi
         rm -f -- "$dir/manifest.txt"
         if rmdir "$dir" 2>/dev/null; then echo "Removed $dir"; else echo "Left $dir: it holds files this install did not record."; fi
+        case "$state" in
+          *..*) echo "Kept '$state' (not a plain path)."; exit 0 ;;
+          "$HOME"/.tereditor/?*) [ -e "$state" ] || exit 0 ;;
+          *) echo "Kept '$state' (not under ~/.tereditor)."; exit 0 ;;
+        esac
+        if ! (exec < /dev/tty) 2>/dev/null; then echo "Kept $state: there is no terminal to ask in."; exit 0; fi
+        echo "$state holds the host's settings and projects list, and the workspaces it created, with any uncommitted work in them."
+        printf 'Delete it too? [y/N] '
+        answer=
+        IFS= read -r answer < /dev/tty || answer=
+        case "$answer" in
+          [yY] | [yY][eE][sS]) rm -rf -- "$state" && echo "Deleted $state" ;;
+          *) echo "Kept $state" ;;
+        esac
+        )
+        uninstall_tereditor_host
         """;
 
     private const string WindowsUninstallSteps =
-        "Run this in PowerShell to remove the host that the start command above installed. It stops that host if it still runs (only the process recorded in the install folder), " +
-        "removes " + WindowsDirectory + " and everything its manifest.txt lists, and prints what it removed. It refuses to touch a folder without the manifest marker, and it is safe to run twice. " +
-        "It keeps your own settings and projects in .tereditor\\host in your user folder. Paired browser grants and pairing codes live only in the host's memory, so stopping it ends them. " +
-        "To delete that folder as well, change $purge = $false to $purge = $true on the second line first.";
+        "Run in PowerShell. It stops the host if it still runs (only the process recorded in the install folder), removes " + WindowsDirectory + " and what its manifest.txt lists, " +
+        "and prints what it removed. It refuses a folder without the manifest marker and is safe to run twice. Then it asks whether to delete .tereditor\\host in your user folder too. The answer is No unless you type y. " +
+        "Pairing codes and browser grants live only in the host's memory, so they end when it stops.";
 
     private const string WindowsUninstall = $$"""
         & {
-        $ErrorActionPreference = 'Stop'; $purge = $false
+        $ErrorActionPreference = 'Stop'
         $dir = Join-Path $env:LOCALAPPDATA 'tereditor-host'
         $manifest = Join-Path $dir 'manifest.txt'
         if (-not (Test-Path -LiteralPath $dir)) { "Nothing to uninstall: $dir does not exist."; return }
@@ -195,11 +204,20 @@ public static class HostLaunch
         }
         $state = ($lines | Where-Object { $_.StartsWith('state=') } | Select-Object -First 1)
         $state = if ($state) { $state.Substring(6) }
-        $home2 = Join-Path $env:USERPROFILE '.tereditor\'
-        if ($purge -and $state -and [IO.Path]::GetFullPath($state).StartsWith($home2, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $state)) { Remove-Item -LiteralPath $state -Recurse -Force; "Removed $state (host settings and projects)." }
-        else { "Kept $state (your settings and projects)." }
         Remove-Item -LiteralPath $manifest -Force
-        if (@(Get-ChildItem -LiteralPath $dir -Force).Count -eq 0) { Remove-Item -LiteralPath $dir; "Removed $dir" } else { "Left $dir: it holds files this install did not record." }
+        if (@(Get-ChildItem -LiteralPath $dir -Force).Count -eq 0) { Remove-Item -LiteralPath $dir; "Removed $dir" } else { "Left ${dir}: it holds files this install did not record." }
+        $home2 = Join-Path $env:USERPROFILE '.tereditor\'
+        if (-not $state -or -not [IO.Path]::GetFullPath($state).StartsWith($home2, [StringComparison]::OrdinalIgnoreCase)) { "Kept '$state' (not under .tereditor)." }
+        elseif (Test-Path -LiteralPath $state) {
+            $answer = $null
+            if ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+                Write-Host "$state holds the host's settings and projects list, and the workspaces it created, with any uncommitted work in them."
+                try { $answer = Read-Host 'Delete it too? [y/N]' } catch { $answer = $null }
+            }
+            if ($null -eq $answer) { "Kept $state (no terminal to ask in)." }
+            elseif ($answer -match '^(y|yes)$') { Remove-Item -LiteralPath $state -Recurse -Force; "Deleted $state" }
+            else { "Kept $state" }
+        }
         }
         """;
 
@@ -219,5 +237,5 @@ public static class HostLaunch
 
     /// <summary>Why the code is safe to type, and what it does.</summary>
     public const string PairingNotice =
-        "The host prints its address and a pairing code. Enter both below and leave the token blank. The code works once and expires in five minutes. No long-lived secret is copied.";
+        "The host prints its address and a pairing code. Enter both in the connect form and leave the token blank. The code works once, for five minutes. No long-lived secret is copied.";
 }

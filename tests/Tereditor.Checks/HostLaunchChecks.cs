@@ -9,7 +9,7 @@ using Tereditor.UI.Panels;
 namespace Tereditor.Checks;
 
 /// <summary>The browser's host commands: system detection, the order of the options, the Copy buttons and the local-access notice.</summary>
-internal static class HostLaunchChecks
+internal static partial class HostLaunchChecks
 {
     internal static void RunUi()
     {
@@ -111,6 +111,12 @@ internal static class HostLaunchChecks
             Require(!bare.Contains('$'), "An rm command expands a variable without quotes: " + line.Trim());
         }
 
+        Require(HostLaunch.All.Concat(HostLaunch.Uninstall).All(option => !option.Command.Contains("purge") && !option.Steps.Contains("purge") && !option.Steps.Contains("change ", StringComparison.OrdinalIgnoreCase) && !option.Steps.Contains(" line first")), "No command asks the reader to edit it first.");
+        Require(windowsUninstall.Contains("Read-Host") && windowsUninstall.Contains("IsInputRedirected") && windowsUninstall.Contains("$answer -match '^(y|yes)$'") && windowsUninstall.StartsWith("& {", StringComparison.Ordinal) && windowsUninstall.TrimEnd().EndsWith('}'), "The Windows uninstall asks on a console, deletes only on yes and runs as one block.");
+        Require(unixUninstall.Contains("read -r answer < /dev/tty") && unixUninstall.TrimEnd().EndsWith("\n)\nuninstall_tereditor_host", StringComparison.Ordinal), "The shell uninstall is one function, called last, that reads its answer from the terminal.");
+
+        Require(HostLaunch.All.Concat(HostLaunch.Uninstall).Where(option => option.Os != HostOs.Windows).All(option => !System.Text.RegularExpressions.Regex.IsMatch(option.Command, "![^ =]")), "A pasted command must not set off history expansion in an interactive shell.");
+        Require(!System.Text.RegularExpressions.Regex.IsMatch(windowsUninstall + windowsInstall, @"\$(?!env:|script:|global:)\w+:(?!:)"), "PowerShell reads $name: as a scope or drive, so such a script does not parse.");
         var shell = File.Exists("/bin/sh") && !OperatingSystem.IsWindows();
         var scratch = Path.Combine(Path.GetTempPath(), "tereditor-uninstall-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(scratch);
@@ -155,16 +161,12 @@ internal static class HostLaunchChecks
                 var second = Sh(scratch, unixUninstall, home);
                 Require(second.Code == 0 && host.WaitForExit(5000) && second.Output.Contains("Stopped the host"), "The uninstall must stop the host recorded in the install folder: " + second.Output);
                 Require(Sh(scratch, unixUninstall, home).Output.Contains("Nothing to uninstall"), "A second uninstall is a no-op.");
-                Require(Sh(scratch, unixUninstall.Replace("purge=0", "purge=1"), home).Code == 0, "Purge on a missing install is a no-op.");
 
                 Directory.CreateDirectory(install);
                 File.WriteAllText(Path.Combine(install, "mine.txt"), "x");
                 var refused = Sh(scratch, unixUninstall, home);
                 Require(refused.Code != 0 && File.Exists(Path.Combine(install, "mine.txt")), "A folder without the marker must be refused and left alone: " + refused.Output);
                 File.Delete(Path.Combine(install, "mine.txt"));
-                File.WriteAllText(Path.Combine(install, "manifest.txt"), HostLaunch.Marker + "\nstate=" + state + "\n");
-                var purged = Sh(scratch, unixUninstall.Replace("purge=0", "purge=1"), home);
-                Require(purged.Code == 0 && !Directory.Exists(state) && !Directory.Exists(install), "Purge removes the recorded state folder: " + purged.Output);
                 Require(Sh(scratch, unixUninstall, "").Code != 0, "An empty HOME must stop the uninstall.");
             }
             finally
@@ -172,16 +174,19 @@ internal static class HostLaunchChecks
                 if (!stranger.HasExited) stranger.Kill();
                 if (!host.HasExited) host.Kill();
             }
+            // Off the UI thread: the checks' dispatcher is not pumped while this waits.
+            Task.Run(() => CheckUninstallQuestion(scratch, unixUninstall)).GetAwaiter().GetResult();
         }
         finally { Directory.Delete(scratch, true); }
     }
 
     private static (int Code, string Output) Sh(string work, string script, string? home = null, bool parseOnly = false)
     {
-        var info = new ProcessStartInfo("/bin/sh") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = work };
+        var info = new ProcessStartInfo("/usr/bin/perl") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = work };
         info.Environment.Clear();
         info.Environment["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin";
         if (home is not null) info.Environment["HOME"] = home;
+        foreach (var argument in new[] { "-MPOSIX", "-e", "setsid; exec @ARGV", "/bin/sh" }) info.ArgumentList.Add(argument);
         if (parseOnly) info.ArgumentList.Add("-n");
         info.ArgumentList.Add("-c");
         info.ArgumentList.Add(script);
