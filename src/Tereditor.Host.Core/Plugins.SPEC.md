@@ -109,7 +109,7 @@ Every language server plugin except CSS lists `PureWeb`, so a browser tab's cata
 A host of kind `Headless` also refuses every plugin whose manifest `Headless` is not `Yes` (`Undeclared` and `No`), with the reason
 `plugin <id> is not available in headless tereditor`, and its dependents follow the same way. An external plugin is
 held to the same rule; one whose manifest says nothing counts as `No`, and one that says `Yes` is still refused while the seam is null. On such a host `HeadlessEnabledByDefault`, when set,
-replaces `EnabledByDefault`; no builtin sets it, and the headless program sets it in memory for the spec graph and Blueprint only when the run opts in (`TEREDITOR_TOOLS_ENABLE`). `BuiltinPlugins.Headless` lists the builtins that declare `Yes`, and a check fails on a builtin that stays `Undeclared`.
+replaces `EnabledByDefault`; no builtin sets it, and the headless program sets it in memory for Blueprint only when the run opts in (`TEREDITOR_TOOLS_ENABLE`). `BuiltinPlugins.Headless` lists the builtins that declare `Yes`, and a check fails on a builtin that stays `Undeclared`.
 A plugin already active is left alone (the kind never changes during a run). A
 dependency cycle refuses every plugin the topological order could not place (those in the cycle and anything
 transitively depending on them). Activations walk the order forward; deactivations walk it in reverse. Desired
@@ -421,7 +421,7 @@ The instructions agent plugins give sessions (Plugin API H20) are composed of se
 host's own `core.<id>` (`core.terminal-title`, `core.pull-requests`, `core.workspaces`, `core.workspace-emigrate`, `core.parallel-tasks`,
 `core.workspace-cleanup`, `core.push-and-signing`, `core.warm-workspaces`, `core.checkout` (which checkout the session runs in: the project's Default checkout or a worktree workspace, with the Default named for a worktree; nothing without a workspace), and `core.code-intelligence` while language
 services are enabled; `CorePrompt.cs`), then every active plugin's `plugin.<plugin id>.<contribution id>` (for example
-`plugin.visualize.visualize`, `plugin.spec-dialect.spec-tools`, `plugin.blueprint.blueprint-check`,
+`plugin.visualize.visualize`, `plugin.blueprint.blueprint-check`,
 `plugin.air-context.tool-guidance`). Only enabled plugins' sections, and only those whose condition holds, are composed
 or listed. Each has a title and a one-line description (a contribution without a title gets one from its id).
 

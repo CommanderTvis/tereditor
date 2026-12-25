@@ -1,6 +1,6 @@
 # Headless tereditor for AI experiments
 
-tereditor can run without a window. It serves its language tools to an agent over MCP, on stdin and stdout, for one project. The spec and Blueprint tools are off by default and you opt in (see [Spec and Blueprint tools](#spec-and-blueprint-tools)). The main use is research: do the language tools help an agent do a task?
+tereditor can run without a window. It serves its language tools to an agent over MCP, on stdin and stdout, for one project. The Blueprint tool is off by default and you opt in (see [Blueprint tool](#blueprint-tool)). The main use is research: do the language tools help an agent do a task?
 
 To use it in a cloud session of Claude Code on the web, see [headless-cloud.md](headless-cloud.md).
 
@@ -17,7 +17,7 @@ To use it in a cloud session of Claude Code on the web, see [headless-cloud.md](
 }
 ```
 
-That is the exact snippet for Docker. With the spec and Blueprint tools, add `"-e", "TEREDITOR_TOOLS_ENABLE=spec,blueprint"` before the image name. With Apple `container` use a host directory for the cache, because it has no named volumes in this form, and make it writable by uid 1000:
+That is the exact snippet for Docker. With the Blueprint tool, add `"-e", "TEREDITOR_TOOLS_ENABLE=blueprint"` before the image name. With Apple `container` use a host directory for the cache, because it has no named volumes in this form, and make it writable by uid 1000:
 
 ```sh
 mkdir -p ~/.cache/tereditor && chmod 777 ~/.cache/tereditor
@@ -77,9 +77,9 @@ The server stops when your agent closes it. A configuration error stops it with 
 
 ## Tool names and startup in Claude Code
 
-The server lists its tools at once, on a cold start too. By default there are six `lsp_*` tools. All 14 appear when you opt in to the spec and Blueprint tools. A language that is still installing answers `initializing` when you call it.
+The server lists its tools at once, on a cold start too. By default there are six `lsp_*` tools. A seventh, `blueprint_check`, appears when you opt in to it. A language that is still installing answers `initializing` when you call it.
 
-Claude Code names a tool `mcp__<server>__<tool>`, where `<server>` is the key in `mcpServers`. With the key `tereditor` they are `mcp__tereditor__lsp_navigate`, `mcp__tereditor__lsp_diagnostics`, `mcp__tereditor__lsp_status`, `mcp__tereditor__lsp_code_actions`, `mcp__tereditor__lsp_rename`, `mcp__tereditor__lsp_format`, `mcp__tereditor__spec_grep`, `mcp__tereditor__spec_get`, `mcp__tereditor__spec_graph`, `mcp__tereditor__spec_create`, `mcp__tereditor__spec_update`, `mcp__tereditor__spec_delete`, `mcp__tereditor__spec_validate` and `mcp__tereditor__blueprint_check`.
+Claude Code names a tool `mcp__<server>__<tool>`, where `<server>` is the key in `mcpServers`. With the key `tereditor` they are `mcp__tereditor__lsp_navigate`, `mcp__tereditor__lsp_diagnostics`, `mcp__tereditor__lsp_status`, `mcp__tereditor__lsp_code_actions`, `mcp__tereditor__lsp_rename`, `mcp__tereditor__lsp_format` and `mcp__tereditor__blueprint_check`.
 
 Claude Code starts MCP servers in the background, and a server that has not connected within `MCP_TIMEOUT` (30 s by default) is marked failed. In a Claude Code cloud session do not use a `.mcp.json` or Docker at all: paste `scripts/headless-cloud-setup.sh` into the environment's setup script, see [headless-cloud.md](headless-cloud.md). The rest of this section applies to a `.mcp.json` on your own machine.
 
@@ -115,9 +115,9 @@ If the agent finds no tools, the server is still connecting or has failed: run `
 
 Tools by default: `lsp_navigate`, `lsp_diagnostics`, `lsp_status`, `lsp_code_actions`, `lsp_rename` and `lsp_format`. Paths are relative to the workspace. The optional `workspace` argument is ignored.
 
-### Spec and Blueprint tools
+### Blueprint tool
 
-The Spec plugin (the `spec_*` tools) and the Blueprint plugin (`blueprint_check`) are off by default, in headless and in the desktop app. To opt in, set `TEREDITOR_TOOLS_ENABLE=spec,blueprint`, pass `--enable-tools spec,blueprint`, or put `enable = ["spec", "blueprint"]` under `[tools]` in `.tereditor/mcp.toml`. Use `spec` alone for the spec tools, or `blueprint` (which brings `spec` along, because Blueprint needs it). With the tools off, the server does not mention them. The setting applies to one run.
+The Blueprint plugin (`blueprint_check`) is off by default, in headless and in the desktop app. To opt in, set `TEREDITOR_TOOLS_ENABLE=blueprint`, pass `--enable-tools blueprint`, or put `enable = ["blueprint"]` under `[tools]` in `.tereditor/mcp.toml`. With the tool off, the server only says how to turn it on. The setting applies to one run.
 
 ```json
 {
@@ -125,7 +125,7 @@ The Spec plugin (the `spec_*` tools) and the Blueprint plugin (`blueprint_check`
     "tereditor": {
       "command": "/path/to/tereditor-headless",
       "args": ["mcp", "--workspace", "."],
-      "env": { "TEREDITOR_TOOLS_ENABLE": "spec,blueprint" }
+      "env": { "TEREDITOR_TOOLS_ENABLE": "blueprint" }
     }
   }
 }
@@ -236,7 +236,7 @@ version = 1
 
 [tools]
 disable = ["blueprint_check"]        # these tools do not exist for the run
-# enable = ["spec", "blueprint"]     # opt in to the spec_* tools and blueprint_check (off by default)
+# enable = ["blueprint"]     # opt in to blueprint_check (off by default)
 # allow = ["lsp_navigate"]           # if set, only these exist (disable still wins)
 
 [tools.lsp_navigate]
@@ -266,7 +266,7 @@ An arm replaces the top-level value of every key it sets. Precedence, lowest to 
 | Arm | `TEREDITOR_ARM` | `--arm <name>` |
 | `tools.disable` | `TEREDITOR_TOOLS_DISABLE` (comma list) | `--disable-tools <a,b>` |
 | `tools.allow` | `TEREDITOR_TOOLS_ALLOW` (comma list) | |
-| `tools.enable` | `TEREDITOR_TOOLS_ENABLE` (`spec`, `blueprint`) | `--enable-tools <a,b>` |
+| `tools.enable` | `TEREDITOR_TOOLS_ENABLE` (`blueprint`) | `--enable-tools <a,b>` |
 | `log.enabled` | `TEREDITOR_LOG` (`0` or `1`) | |
 | `log.level` | `TEREDITOR_LOG_LEVEL` | |
 | `log.dir` | `TEREDITOR_RUNS_DIR` | |

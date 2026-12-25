@@ -81,7 +81,7 @@ timing requires attention to concurrent workloads. Blank or non-scrolling surfac
 run is the complete gate: host transport parity, host terminals, project/Git parity,
 host state, file saving, layout transitions, the open-world runtime probe, and then
 the headless UI checks with every upstream translation. Named modes
-(`--editor`, `--files`, `--host-state`, `--specs`, `--terminals`, `--ghostty-skia`, `--sync`, `--workspaces`, `--registry`, `--change-actions`, `--review`, `--design`, `--ui`, `--runner`, `--conformance`) are focused iteration subsets
+(`--editor`, `--files`, `--host-state`, `--terminals`, `--ghostty-skia`, `--sync`, `--workspaces`, `--registry`, `--change-actions`, `--review`, `--design`, `--ui`, `--runner`, `--conformance`) are focused iteration subsets
 of that same code, never separate coverage; anything they run is also in the full
 run. `--agent-marks` covers Codex and Claude terminal icons in inactive Projects
 previews, identity arrival/removal, retained rows and switching into and out of the workspace.
@@ -600,23 +600,6 @@ pool through the embedded host and a real WebSocket RPC host: eight kept, the le
 re-warming, a subscription taking over a pre-warmed set and never being evicted, a vanished folder reaped
 and a relative path refused. `ProjectPathChecks.cs` checks that untracked line counts follow the shared
 classification.
-
-## Spec catalog checks
-
-`SpecChecks.cs` (`-- --specs`, also in the default run) builds a fixture with a byte order mark, CRLF,
-quoted and commented scalars, flow and block lists, a `SPEC.md` without frontmatter, a triple duplicate id
-across a directory, a file and another directory, a parent ring, a dangling link and an ignored directory.
-It requires the winner chosen by the one-list sort, every link kind forwards and backwards, the three
-validation lists, parse and build counters that stay still for an unchanged workspace and move by one for
-one edited file, equal graphs through the embedded host and a real WebSocket RPC host, the durable-spec query
-ignoring a lone task spec and answering false for a missing folder, and the index dropped with its
-worktree. `--specs` then runs the spec dialect plugin's host and UI cases (`SpecDialectChecks`), where the
-`spec_*` tools cover creating, updating and deleting specs.
-`E2E/SpecsPanelE2E.cs` (in `--workspaces`; `-- --specs-panel` runs it with the Welcome translations)
-covers the panels on top: Welcome leading with Set up project for a project whose only spec is a task
-spec, that card opening the Create workspace dialog, the cards following a durable spec appearing and
-disappearing on disk, and a failed Specs read keeping the previous tree behind the inline hint until
-Retry succeeds.
 
 ## Change actions
 

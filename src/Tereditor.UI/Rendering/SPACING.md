@@ -14,7 +14,7 @@ consumer, and adding a step (a `6`, say) is a design decision rather than a mech
 Rhythm is the gap between things: `StackPanel.Spacing`, `Grid` gutter columns and rows (`ColumnDefinitions("14,4,*")`
 reads as icon, 4px gap, label), and `Margin`/`Padding` on panels, rows and toolbars. The common values in the
 workbench are 4 (row and icon gaps, label-over-field stacks), 8 (control groups, settings stacks, dialog
-fields), 12 (panel insets such as the Projects, Files and Specs trees, the Changes toolbar and code frames)
+fields), 12 (panel insets such as the Projects and Files trees, the Changes toolbar and code frames)
 and 16/24 (settings pages, dialogs and document placeholders). A text button pads 12 by 4.
 
 ## Layout roles

@@ -15,7 +15,7 @@ Clients and plugins sit beside the host, not under it.
 - [Core](../../src/Tereditor.Host.Core/SPEC.md): host behavior, with its parts [Files](../../src/Tereditor.Host.Core/Files.SPEC.md),
   [Git](../../src/Tereditor.Host.Core/Git.SPEC.md), [Host state](../../src/Tereditor.Host.Core/HostState.SPEC.md),
   [Language](../../src/Tereditor.Host.Core/Language/SPEC.md) (with [Refactoring](../../src/Tereditor.Host.Core/Language/Refactoring.SPEC.md)),
-  [Plugins](../../src/Tereditor.Host.Core/Plugins.SPEC.md), [Specs](../../src/Tereditor.Host.Core/Specs.SPEC.md),
+  [Plugins](../../src/Tereditor.Host.Core/Plugins.SPEC.md), [MCP server](../../src/Tereditor.Host.Core/McpServer.SPEC.md),
   [Terminals](../../src/Tereditor.Host.Core/Terminals.SPEC.md), [Workspaces](../../src/Tereditor.Host.Core/Workspaces.SPEC.md)
   and the [headless host](../../src/Tereditor.Host.Headless/SPEC.md) (stdio MCP for one workspace).
 - [Protocol](../../src/Tereditor.Host.Protocol/SPEC.md): the wire contracts and records.

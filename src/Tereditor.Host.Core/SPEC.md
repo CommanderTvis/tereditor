@@ -60,12 +60,12 @@ acceptance remains gated by the Windows runner, not a macOS build.
 | Workspaces | Task folders have stable identities and safe lifecycle operations | [Workspaces](Workspaces.SPEC.md) |
 | Git | Change lists and diffs use consistent comparisons | [Git](Git.SPEC.md) |
 | Files | Reads and saves stay within the workspace boundary | [Files](Files.SPEC.md) |
-| Specs | A read-only spec index for Welcome and the MCP protocol server; spec tools are the dialect plugin's | [Specs](Specs.SPEC.md) |
+| MCP server | Agents reach exactly the tools their caller passes | [MCP server](McpServer.SPEC.md) |
 | Terminals | Shells survive detached views and retain recent output | [Terminals](Terminals.SPEC.md) |
 | Plugins | Features register through explicit host integration points | [Plugins](Plugins.SPEC.md) |
 
 Workspace creation and removal publish membership into shared state. Git reads use one runner.
-Terminals, specs and state remain independent of the other Core areas. The plugin runtime receives
+Terminals, the MCP server and state remain independent of the other Core areas. The plugin runtime receives
 explicit integration points for settings validation, dependencies, terminal environment and lifecycle,
 and external-file reads; it does not reach into a window.
 

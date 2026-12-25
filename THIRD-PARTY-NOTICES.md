@@ -62,7 +62,7 @@ author in the fork's `apps/native` prototype (commit 8229ed8c6) and is licensed 
 `apps/web/public/custom-icons/file-diff-line.svg` (Apache-2.0; licenses/Thinkrail-Apache-2.0.txt).
 
 The workflow skills in src/Tereditor.Plugins.Agent.Skills are adapted from Thinkrail's
-packages/pi-thinkrail-workflow/skills, and spec-graph from packages/spec-graph/skills/spec-graph (Apache 2.0;
+packages/pi-thinkrail-workflow/skills (Apache 2.0;
 licenses/Thinkrail-Apache-2.0.txt): the text was changed to name tereditor and the tools Claude Code and Codex
 sessions have, and large parts remain near-verbatim.
 
@@ -116,7 +116,7 @@ Markdig (Markdig-BSD-2-Clause.txt), Avalonia.Angle on Windows
 (Avalonia.Angle-BSD-3-Clause.txt) and the rest in Other-MIT-Packages.txt.
 The Browser client bundles Pi's agent loop and provider library (@earendil-works/pi-agent-core, pi-ai, pi-schema and
 pi-telemetry 1.7.0, https://github.com/earendil-works/pi, MIT, Copyright (c) 2026 Earendil Inc.). See licenses/Pi-MIT.txt.
-The spec dialect plugin parses YAML with YamlDotNet 18.1.2 (MIT);
+The Claude Code plugin reads rules' YAML frontmatter with YamlDotNet 18.1.2 (MIT);
 see licenses/YamlDotNet.txt.
 The EPUB Reader plugin reads EPUB packages with VersOne.Epub 3.3.6 (Unlicense, https://github.com/vers-one/EpubReader),
 which has no further dependencies on .NET Standard 2.0; see licenses/VersOne.Epub-Unlicense.txt.

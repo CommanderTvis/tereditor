@@ -35,7 +35,7 @@ communicate; it does not implement the runtimes themselves.
 Read [when to use a plugin](#when-something-should-be-a-plugin) and [stability](#stability) first.
 The remaining sections are the detailed authoring contract: names, capabilities, lifecycle and
 failure rules. Exact signatures belong in the XML documentation and the public-API listings.
-The builtin Specs plugin and a check-only fixture plugin exercise these same boundaries.
+The builtin plugins and a check-only fixture plugin exercise these same boundaries.
 
 ## Responsibility
 
@@ -228,7 +228,7 @@ names and enum values, unknown members refused).
 | `label` | shown in the roster and Settings › Plugins |
 | `description` | optional one sentence, shown under the label in Settings |
 | `icon` | a Remix Icon name, or `asset:<path>` naming an SVG or PNG under `assets` (builtin language server plugins name the mark Code Intelligence shows); an unknown name falls back to a generic glyph, which keeps the icons-only invariant without admitting arbitrary drawing |
-| `category` | optional group Settings › Plugins lists the plugin under. The builtin names are `PluginCategories`: one per language (`C & C++`, `C#`, `CSS`, `Dart`, `Go`, `JavaScript & TypeScript`, `JVM`, `PHP`, `PowerShell`, `Python`, `R`, `Ruby`, `Rust`, `Shell`, `Swift`), then `Environment`, `Code Intelligence` (Code Intelligence and Air Context; the language servers stay with their language), `Agents`, `Model providers`, `Version Control`, `Specs & Documents` and `Integrations`, listed in that order (`PluginCategories.Order`); any other name is its own group, sorted after them, and none means `Other`. All the plugins of one language share its category. `PluginCategories.IconOf` names the icon shown before a category's chip: a core kit icon, or `file-type:<name>` (a language's logo) for most languages. The letter languages (`C & C++`, `C#`, `CSS`, `Go`, `JavaScript & TypeScript`, `PHP`, `R`) have none, as their chips already spell the letters. Other names get the puzzle glyph |
+| `category` | optional group Settings › Plugins lists the plugin under. The builtin names are `PluginCategories`: one per language (`C & C++`, `C#`, `CSS`, `Dart`, `Go`, `JavaScript & TypeScript`, `JVM`, `PHP`, `PowerShell`, `Python`, `R`, `Ruby`, `Rust`, `Shell`, `Swift`), then `Environment`, `Code Intelligence` (Code Intelligence and Air Context; the language servers stay with their language), `Agents`, `Model providers`, `Version Control`, `Documents` and `Integrations`, listed in that order (`PluginCategories.Order`); any other name is its own group, sorted after them, and none means `Other`. All the plugins of one language share its category. `PluginCategories.IconOf` names the icon shown before a category's chip: a core kit icon, or `file-type:<name>` (a language's logo) for most languages. The letter languages (`C & C++`, `C#`, `CSS`, `Go`, `JavaScript & TypeScript`, `PHP`, `R`) have none, as their chips already spell the letters. Other names get the puzzle glyph |
 | `support` | optional support level; `early` (`PluginSupportLevels.Early`) marks basic support, shown as an "Early support" badge on the plugin's Settings › Plugins card. Absent means fully supported. It travels in the roster (`PluginRosterEntry.Support`) |
 | `managedDownload` | for an agent plugin whose program tereditor can download as a pinned copy (Pi and omp, on the Runtimes plugin's Bun). It only states what is possible; nothing downloads until the user asks. It travels in the roster (`PluginRosterEntry.ManagedDownload`) |
 | `version` | the plugin's own version, informational |
@@ -395,7 +395,7 @@ in the [UI runtime spec](../Tereditor.UI/Plugins/SPEC.md). This section states w
 
 Builtin plugins are composed statically in both runtimes: a literal array of host halves in
 `Tereditor.Host.Core/Plugins/BuiltinPlugins.cs`, and a literal array of manifest plus UI half in
-`Tereditor.UI/Plugins/BuiltinPlugins.cs`. Both begin with the spec dialect plugin.
+`Tereditor.UI/Plugins/BuiltinPlugins.cs`.
 
 External plugins are discovered, and run only in Developer Mode. When the host starts, and whenever the plugin
 folders change or the user reloads, it lists `<stateDir>/plugins` and every root in `HostState.PluginPaths`
@@ -858,7 +858,7 @@ delivery, and routing the click back to the terminal's workspace and tab
 ([the app runtime](../Tereditor.UI/Plugins/SPEC.md)).
 
 W17. No builtin plugin registers a file-icon resolver; core's generic glyph is the fallback when none answers.
-The spec dialect plugin registers a document-link resolver.
+No builtin registers a document-link resolver either.
 
 Chat is not part of this API: the chat modes are plugins over a shared chat contract
 ([Chat](../Tereditor.Plugins.Chat/SPEC.md)), not a core surface.

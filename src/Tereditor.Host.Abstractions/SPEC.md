@@ -18,7 +18,7 @@ interchangeable adapter choices. Wire DTOs live in `Tereditor.Host.Protocol`, im
 ## Boundary
 
 - Owns the service contracts and domain records for workspace identity, project operations (`ProjectServices.cs`,
-  `ProjectInspection.cs`, `SpecGraph.cs`, `LanguageServices.cs`), shared state and settings (`HostState.cs`,
+  `ProjectInspection.cs`, `LanguageServices.cs`), shared state and settings (`HostState.cs`,
   `Keymaps.cs`, `JavaKotlinProviderOptions.cs`), workspace lifecycle (`WorkspaceRegistry.cs`), terminal sessions and
   catalogs (`TerminalServices.cs`, `TerminalCatalog.cs`), plugins (`PluginServices.cs`), the protocol version
   (`Handshake.cs`), named failures (`HostErrors.cs`), agreed file limits, and two pure rules both sides apply:
@@ -34,7 +34,7 @@ interchangeable adapter choices. Wire DTOs live in `Tereditor.Host.Protocol`, im
 ## Surfaces
 
 - `IProjectServices` is one client's project session: open a project root, create an empty project folder or clone
-  one, list and read files, save with a conflict check, list specs, search the workspace by content and file name,
+  one, list and read files, save with a conflict check, search the workspace by content and file name,
   Git snapshot, commits and single commit lookup, diffs, diff sides and diff stats, Git actions (`stage`, `unstage`,
   `create-worktree`, `remove-worktree`, `force-remove-worktree`, `delete-branch`, `create-branch`, `fetch`), branch
   catalog, branch status and branch actions (the neutral `PullRequest`, routed to the repo hosting provider), pull
@@ -69,10 +69,6 @@ interchangeable adapter choices. Wire DTOs live in `Tereditor.Host.Protocol`, im
 - `InspectProjectPathAsync` classifies a host path as `ProjectPathKind` (`Repository`, `Initable` (a folder outside
   any repository), `Missing`, `NotDirectory`) without opening it. It and `OpenProjectAsync` take `~` as the host
   user's home and refuse a relative path.
-- `GetSpecGraphAsync` returns `SpecGraph`: the specs, one `SpecEdge` per link (kinds in `SpecLinks`) and
-  the validation lists (dangling links, duplicate ids, parent cycles). `HasDurableSpecsAsync` answers
-  whether the workspace holds any spec that is not a task spec, and never fails. `SpecDocument.Status`
-  carries the frontmatter status.
 - A read of a byte-only file returns a `FileDocument` with empty text and `Info.IsText` false; a picture
   the client draws arrives in `ImageData`.
 - `RevertChangeAsync` and `UndoChangeAsync` write the worktree on the client's behalf: the client sends
@@ -178,7 +174,7 @@ second list of declarations.
 
 ## Not built
 
-- The operations path inspection, pre-warm, spec graph and durable-spec query have no `HostProtocol` constant, so a
+- The operations path inspection and pre-warm have no `HostProtocol` constant, so a
   client cannot gate them against an older host.
 
 ## Language queries

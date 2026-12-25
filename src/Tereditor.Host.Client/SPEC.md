@@ -18,8 +18,8 @@ what makes remoteness an adapter choice rather than a mandatory daemon.
 
 ## Boundary
 
-- Owns `HostAdapters.cs` (`IWorkspaceHost`), `ProjectAdapters.cs`, `ProjectInspectionAdapters.cs`,
-  `SpecAdapters.cs` and `LanguageAdapters.cs` (together `IProjectServices`), `StateAdapters.cs`
+- Owns `HostAdapters.cs` (`IWorkspaceHost`), `ProjectAdapters.cs`, `ProjectInspectionAdapters.cs`
+  and `LanguageAdapters.cs` (together `IProjectServices`), `StateAdapters.cs`
   (`IHostStateService`, `HostCapabilities`), `TerminalAdapters.cs` (`ITerminalService` and the remote terminal
   session), `TerminalCatalogAdapters.cs` (`ITerminalCatalogService`; refusals surface as the exceptions the local
   catalog throws, and a host without the service as `NotSupportedException`), `PluginAdapters.cs` (`IPluginService`),
@@ -140,8 +140,7 @@ what makes remoteness an adapter choice rather than a mandatory daemon.
 
 ## Not built
 
-- Version gates for the operations that have no `HostProtocol` constant (path inspection, pre-warm, spec graph,
-  durable-spec query); a client cannot tell an older host that lacks them.
+- Version gates for the operations that have no `HostProtocol` constant (path inspection, pre-warm); a client cannot tell an older host that lacks them.
 - An HTTP base derived from the endpoint for host-served worktree files.
 
 ## Shared WebSocket calls

@@ -18,7 +18,7 @@ project: local adapters call Core directly, with no serialization.
 ## Boundary
 
 - Owns the wire: the six services `IWorkspaceRpc` (`WorkspaceContract.cs`),
-  `IProjectRpc` (a partial interface over `ProjectContract.cs`, `ProjectInspectionContract.cs`, `SpecContract.cs`
+  `IProjectRpc` (a partial interface over `ProjectContract.cs`, `ProjectInspectionContract.cs`
   and `LanguageContract.cs`), `IStateRpc` (`StateContract.cs`, with `WorkspaceRegistryContract.cs` for the workspace
   records and lifecycle messages), `IPluginRpc` (`PluginsContract.cs`), `ITerminalRpc` (`TerminalContract.cs`) and
   `ITerminalCatalogRpc` (`TerminalCatalogContract.cs`), their `[ProtoContract]` request/reply
@@ -46,8 +46,7 @@ project: local adapters call Core directly, with no serialization.
   client files (`ImportFilesAsync`: relative entry names, directory flags and bytes in one bounded upload; an optional
   folder tells workspace imports from private attachments; the reply holds host paths), save a prompt image
   (`SavePromptImageAsync`), apply a file action (create file or folder, rename, copy, trash, reveal; optionally
-  pinned to the workspace root it came from), list specs, the spec graph (`SpecGraphReply`: specs, edges, dangling
-  links, duplicate ids, parent cycles) and whether the workspace has durable specs, Git snapshot, commit list and single commit lookup, per-file diff, diff sides and diff
+  pinned to the workspace root it came from), Git snapshot, commit list and single commit lookup, per-file diff, diff sides and diff
   stats, Git actions, branch status and branch actions (the neutral `PullRequest`, no GitHub RPC), pull request draft
   and opening, branch catalog (optional default-base fetch; local, per-remote rows, the default base and suggested new
   worktree path/branch), the workspace catalog (`ListWorkspacesAsync`, `ApplyWorkspaceActionAsync`,

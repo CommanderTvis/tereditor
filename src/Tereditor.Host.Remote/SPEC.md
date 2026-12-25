@@ -26,7 +26,7 @@ The platform choice belongs to Core's process backend, not to the wire protocol.
   (environment-driven standalone startup, shared by `tereditor-host` and the desktop app's `--host-only`),
   `WebSocketRpc.cs` (per-call authentication and dispatch into the generated `RpcDispatch.Generated.cs`),
   `RpcConnection.cs` (the calling connection's transport), the RPC adapters `WorkspaceRpc.cs`, `ProjectRpc.cs`,
-  `ProjectInspectionRpc.cs`, `SpecRpc.cs`, `LanguageRpc.cs`, `StateRpc.cs`, `TerminalRpc.cs`, `TerminalCatalogRpc.cs`
+  `ProjectInspectionRpc.cs`, `LanguageRpc.cs`, `StateRpc.cs`, `TerminalRpc.cs`, `TerminalCatalogRpc.cs`
   and `PluginRpc.cs`, `PluginSurfaceSessions.cs`, `ProjectSessions.cs` (per-call workspace resolution),
   `RequestReplayCache.cs`, `HostErrors.cs`, `McpRoute.cs` (the loopback server), `HeadlessLanguageMcp.cs`,
   `BrowserAssets.cs`, `LocalBrowserConnections.cs` and `PairingCodes.cs`.
@@ -191,7 +191,7 @@ the Tailscale plugin or what it depends on from such a call (`TailscaleDependenc
   `THINKRAIL_MCP_URL`; it resolves to that terminal's workspace root and nothing else. An unknown or closed
   terminal's token is 404 before any protocol handling. The host bearer token is never involved and never
   reaches a shell.
-- The protocol is Core's `McpServer` (see [Specs.SPEC.md](../Tereditor.Host.Core/Specs.SPEC.md)). A terminal's table
+- The protocol is Core's `McpServer` (see [McpServer.SPEC.md](../Tereditor.Host.Core/McpServer.SPEC.md)). A terminal's table
   is the host's workspace tools (`set_title`, `workspace_create`, `workspace_delete`, `workspace_emigrate`; source
   "Workspaces"), the active plugins' tools for that terminal, and the language tools (`lsp_diagnostics`,
   `lsp_navigate`, `lsp_status` and the refactoring tools; source "Code intelligence"), with the resources they

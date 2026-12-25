@@ -59,8 +59,7 @@ Disabled by default. Host and UI communicate only through plugin contracts. Code
   The embedded MCP server is registered as `tereditor`, matching Claude Code and the protocol identity.
   Revival replaces launcher-owned overrides under both the current name and legacy `thinkrail`;
   the existing `THINKRAIL_MCP_URL` environment contract remains compatible with running shells.
-  Launcher MCP configuration always approves `set_title`, `spec_get`, `spec_graph`, `spec_grep`,
-  `spec_validate`, `blueprint_check`, `lsp_navigate`, `lsp_diagnostics`, `lsp_status`, `lsp_code_actions`, `lsp_rename` and `lsp_format` for that session. Revival refreshes these overrides without
+  Launcher MCP configuration always approves `set_title`, `blueprint_check`, `lsp_navigate`, `lsp_diagnostics`, `lsp_status`, `lsp_code_actions`, `lsp_rename` and `lsp_format` for that session. Revival refreshes these overrides without
   accumulating them; disabling launcher MCP drops them. Other tools retain their configured policy.
   The launcher's right-click menu (`CodexLauncher`, its own, not Agent UI's) offers Continue the last session (`resume --last`),
   Resume a session and Fork a session (Codex's own pickers, so no ellipsis), the models Codex's catalog lists, Workspace write
@@ -112,8 +111,7 @@ Disabled by default. Host and UI communicate only through plugin contracts. Code
   [Plugins](../Tereditor.Host.Core/Plugins.SPEC.md#agent-instruction-sections)). Nothing offers free-text
   editing: the file is rewritten on activation and before every terminal, overwriting hand edits, and opens read-only
   under tereditor's notice. A file edited under an earlier version is copied once to `thinkrail-prompt-codex.custom.md`
-  before it is regenerated; the copy is never used or deleted, and the view notes it while it exists. Spec tools are suggested only when available and the project uses a spec graph;
-  projects without specs require no spec workflow or unsolicited spec creation.
+  before it is regenerated; the copy is never used or deleted, and the view notes it while it exists.
   The file describes tereditor's tools and the project's
   worktree folder (`TEREDITOR_WORKTREES_DIR`), like Claude Code's appended system prompt. Prompted launches also pass
   `-c 'sandbox_workspace_write.writable_roots=[...]'` (not `--add-dir`, which makes Codex exit with an error under a read-only sandbox; the override is ignored there, issue #59): the workspace's host-side scratch directory (`<state>/scratch/<project>/<workspace>`,
@@ -133,12 +131,11 @@ Disabled by default. Host and UI communicate only through plugin contracts. Code
   also recognizes the injected header before hooks report. The Context pane shows the file as that entry,
   never as a separate file row. Revival strips the generated override and reapplies the current setting once;
   changing the setting never affects a running session. Windows keeps the launcher prompt alone.
-- Workflow skills: activation copies `choosing-a-workflow`, `brainstorming`, `asking-user-questions`, `spec-graph`,
-  `writing-specs`, `setting-up-a-project`, `importing-a-codebase`, `starting-a-new-project`, `shipping-a-pr`
+- Workflow skills: activation copies `asking-user-questions`, `shipping-a-pr`
   and `add-highlighting` to `$CODEX_HOME/skills/<name>/`, where Codex discovers a
   user's skills; there is no session-scoped skill root to point a launch at, so every Codex session sees
   them while the plugin is active. The text is the former ThinkRail fork's workflow skills and JetBrains ThinkRail's
-  workflow and spec-graph skills as adapted in `src/Tereditor.Plugins.Agent.Skills`, the one source shared with Claude Code (see that
+  as adapted in `src/Tereditor.Plugins.Agent.Skills`, the one source shared with Claude Code (see that
   plugin's spec for the adaptation); the fork shipped skills to pi only. `<stateDir>/codex/skills.tereditor-default`
   holds a SHA-256 stamp per installed file. A file matching its stamp is tereditor's: refreshed when the
   shipped text changes, restored when missing, removed when no longer shipped. An edited file is the

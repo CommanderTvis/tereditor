@@ -320,7 +320,7 @@ Files and folders can be dragged from the file tree into agent terminals and cha
 or onto tree folders to move or copy. External drops copy into the workspace; remote clients
 upload their bytes to the host. Drops never submit a prompt or overwrite an existing path.
 
-Worktree changes on disk refresh Files, Specs, Changes, open diffs and open documents
+Worktree changes on disk refresh Files, Changes, open diffs and open documents
 live; a write storm coalesces into a few refreshes. A clean editor tab reloads in place;
 one with unsaved edits keeps them and reports the conflict when saved.
 Stage/unstage and create/remove worktrees are supported. Removal requires an
@@ -353,7 +353,7 @@ views own canonical document membership, order, preview slots and selection.
 Switching workspaces retains geometry. Removing/merging groups remaps every
 retained workspace; closing the final tab preserves empty groups.
 
-Default layout: left 18% with Projects, right 28% with one pane of Files, Specs, Review, Agent and Forge, Files shown; Changes lives in Files as its Changed mode.
+Default layout: left 18% with Projects, right 28% with one pane of Files, Review, Agent and Forge, Files shown; Changes lives in Files as its Changed mode.
 The main column holds one center group and never splits: tabs combine there only as tab groups (panes).
 A saved layout with a split center merges into its first group, keeping every tab and tab group.
 Auxiliary groups default to six per side, configurable 1–32.
@@ -393,8 +393,7 @@ accent underline, bounded widths, hidden horizontal scrollbars, active reveal
 and searchable overflow. Search appears only when the strip overflows, as a
 288px dropdown aligned to the magnifying-glass button, with title/icon rows,
 path-aware filtering, keyboard navigation, single-click selection and Escape
-dismissal. Singleton tools have no inline close glyph. Specs compact spaced
-em/en dashes to middle dots and reveal the spec type on hover or keyboard focus.
+dismissal. Singleton tools have no inline close glyph.
 
 Application state lives in `~/.tereditor`, independent of the opened project.
 `TEREDITOR_PROFILE` remains an explicit override for isolated checks.
@@ -461,8 +460,7 @@ lists/tasks, blockquotes/callouts, tables, rules and images. Text selectable acr
 relative document navigation, safe external link launch, local image loading,
 frontmatter shown as a properties block and bounded configurable line width.
 
-Markdown file tabs render, don't read. A `.md`/`.markdown` file tab (from the file tree
-or the Specs panel, the same open path) opens rendered by default. Its view toggle offers
+Markdown file tabs render, don't read. A `.md`/`.markdown` file tab (from the file tree) opens rendered by default. Its view toggle offers
 Preview, Source (the code editor, showing the complete file including frontmatter and fenced
 code) and Split where the pane is wide enough. The choice is per tab, survives tab switches, and is not
 persisted across reload. Mode switches retain the views; disk reloads preserve

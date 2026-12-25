@@ -93,7 +93,7 @@ from the UI thread. Activating UI halves must not run inline inside workbench co
 and roster registration still precede reconciliation, preserving dormant tools and eventual activation.
 
 - Builtin UI halves are a literal array in `BuiltinPlugins.cs`: a manifest and a factory for its
-  `PluginUIModule` per plugin, including Spec Dialect, Blueprint, Claude Code and Discord. The manifests are registered before any roster arrives,
+  `PluginUIModule` per plugin, including Blueprint, Claude Code and Discord. The manifests are registered before any roster arrives,
   so a persisted `plugin:<id>:<tool>` tab renders its placeholder with the right label and icon. Beside it,
   `BuiltinPlugins.Contracts` lists their contracts, whose JSON contexts the loader registers with `PluginJson`
   when it is built: a UI half may read its settings or call a method before anything has created its contract,
@@ -392,11 +392,10 @@ The bundled file-type icon set is [core UI functionality](../../Tereditor.Plugin
 ## Builtins disabled by default
 
 Builtin plugins whose manifest sets `EnabledByDefault = false` (Claude Code, Codex, Pi, omp, ACP, Review, Discord,
-Air Gateway, Air Context, Tailscale, [Specs](../../Tereditor.Plugins.SpecDialect/SPEC.md), [Blueprint](../../Tereditor.Plugins.Blueprint/SPEC.md)
+Air Gateway, Air Context, Tailscale, [Blueprint](../../Tereditor.Plugins.Blueprint/SPEC.md)
 and the [EPUB Reader](../../Tereditor.Plugins.Epub/SPEC.md)) are listed in Settings › Plugins but
 contribute nothing until enabled there. The EPUB Reader is the builtin file viewer for `.epub`: while it is
-disabled no viewer claims the extension and the open path is unchanged. Enabling Blueprint while Specs is off
-asks to turn Specs on with it (the dependency prompt above).
+disabled no viewer claims the extension and the open path is unchanged.
 
 ## Tailscale before connection
 

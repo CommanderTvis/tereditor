@@ -369,8 +369,6 @@ restarted, and it re-reads on `instructionsChanged`. Nothing offers free-text ed
 under an earlier version (its SHA-256 stamp no longer matches) is copied once to `thinkrail-prompt-claude.custom.md`
 before it is regenerated; that copy is never used or deleted, and the view notes it while it exists.
 Plugins can add sections that name generated files under the state directory (Blueprint's `blueprint-format.md`, the format specification any session can read).
-Spec tools are suggested only when available and the project uses a spec graph; projects without
-specs require no spec workflow or unsolicited spec creation.
 
 ### Context usage
 
@@ -945,27 +943,21 @@ Interface zoom at 150% is exercised in `--claude-chat-e2e` through the real Mod+
 
 ## Workflow skills
 
-The bundled plugin carries ten skills in its `skills/` directory, which Claude Code discovers
-from the process-local plugin: `choosing-a-workflow`, `brainstorming` with its bug-branch and
-spec-amendment documents, `asking-user-questions`, `spec-graph`, `writing-specs`,
-`setting-up-a-project`, `importing-a-codebase`, `starting-a-new-project`, `shipping-a-pr` with its
-phase documents, and `add-highlighting`.
+The bundled plugin carries three skills in its `skills/` directory, which Claude Code discovers
+from the process-local plugin: `asking-user-questions`, `shipping-a-pr` with its phase documents, and
+`add-highlighting`.
 The highlighting skill prepares importable TextMate JSON grammars and filename patterns
-for Settings › Highlighting without modifying tereditor's state files. The routing, brainstorming and question skills
-come from JetBrains ThinkRail at `be06fb019` (its design interview with the bug branch, explicit rejected alternatives
-and promotion into durable specs), `spec-graph` from its `packages/spec-graph` skill, and the other workflow skills
-from the former ThinkRail fork; ThinkRail shipped them to pi only. Their single source is
+for Settings › Highlighting without modifying tereditor's state files. The question skill
+comes from JetBrains ThinkRail at `be06fb019` and `shipping-a-pr` from the former ThinkRail fork;
+ThinkRail shipped them to pi only. Their single source is
 `src/Tereditor.Plugins.Agent.Skills`, staged into the plugin at build and shared with the Codex plugin; neither plugin
 references the other.
 
 The text differs from the fork's only where pi's was untrue here: the app is tereditor, pi's
 `ask_user_question`, `read`, `edit`, `web_search` and `fetch_content` become the session's own means
-(a question tool when the CLI has one, else a numbered plain message), the router names no
-skill-authoring skill, the task-spec lives at `TASK-<slug>.md` in the repository root (untracked, deleted when the task lands; `spec_create` stays inside the project), and working files go to `$TEREDITOR_SCRATCH_DIR`
+(a question tool when the CLI has one, else a numbered plain message), and working files go to `$TEREDITOR_SCRATCH_DIR`
 (`TEREDITOR_SCRATCH_DIR`, the workspace's directory under `<state>/scratch/<project>/`, created by the host, set in every terminal and passed to the session as `--add-dir`), else a
-temporary directory outside the repository. The spec, routing and brainstorming skills follow the prompt's rule: their
-descriptions offer them only when the user asks for specs or the project keeps a spec graph, and the
-dispatcher stops when the `spec_*` tools are absent.
+temporary directory outside the repository.
 
 The skills are available to Claude processes launched by tereditor through the bundled directory;
 manual Claude invocations receive them only when independently configured. Loading the directory

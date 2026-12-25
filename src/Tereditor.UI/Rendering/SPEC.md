@@ -29,8 +29,7 @@ Most shared controls this spec describes live in [the plugin UI kit](../../Tered
   applies in `App.Initialize`, since the kit has no theme of its own;
 - `ControlStates`, the one table that points Fluent's disabled, pressed and focused states at roles;
 - `DiffView` (with `DiffView.Guard`, `DiffView.Hunks` and `DiffTriage`, the content keys behind Keep);
-- `MarkdownContexts`, which binds the kit's Markdown views to a workspace's host (image reads, the spec catalog
-  behind `[[id]]` links) and the window's preferences (font size and reading measure);
+- `MarkdownContexts`, which binds the kit's Markdown views to a workspace's host (image reads) and the window's preferences (font size and reading measure);
 - `ToastStack` and `ToastCard`;
 - `TextZoomClaim`, the per-view diff text zoom (see Diffs);
 - `TextBoxCaret`, which draws every text box's caret itself, `LayoutRoles.CaretGap` clear of the text's end;
@@ -111,12 +110,10 @@ Most shared controls this spec describes live in [the plugin UI kit](../../Tered
   Rendered diffs and documents without an editable source remain read-only. Top-level scalars, inline and multi-line flow
   sequences, block lists of scalars and one-level mappings are readable; any other shape shows the raw block
   rather than a guess. The source view shows the YAML as written.
-- A document is a spec when its frontmatter carries an `id` and one of the spec graph's `type`s
+- A document is titled by its frontmatter when that carries an `id` and one of these `type`s
   (`goal-and-requirements`, `architecture-design`, `module-design`, `submodule-design`, `task-spec`), never
-  because of its file name. A spec's `title:` is drawn as an element above the properties, not spliced into
-  the source, and its `[[id]]` / `[[id|label]]` links resolve against the workspace spec catalog; a link
-  naming a spec the workspace does not have is disabled with the id in its tooltip. In ordinary Markdown
-  `[[text]]` stays text.
+  because of its file name. The `title:` is drawn as an element above the properties, not spliced into
+  the source. `[[text]]` stays text in every document.
 - Selection spans the document: each paragraph, cell and code body is its own text block, and a drag
   that leaves its block selects through every block up to the pointer. Mod+C copies the combined
   selection with blank lines between blocks and Mod+A selects the whole document.

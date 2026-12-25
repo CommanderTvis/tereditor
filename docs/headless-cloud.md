@@ -1,6 +1,6 @@
 # Headless tereditor in Claude Code on the web
 
-A cloud session of Claude Code (claude.ai/code) can use the `lsp_*` tools of [headless tereditor](headless.md), and the `spec_*` and `blueprint_check` tools when you opt in with `TEREDITOR_TOOLS_ENABLE=spec,blueprint` (add it as `env` in the `.mcp.json` below). The idea is one setup script in the cloud environment that installs `tereditor-headless` and registers it as an MCP server. The main use is research, for example whether the language tools help a cloud agent.
+A cloud session of Claude Code (claude.ai/code) can use the `lsp_*` tools of [headless tereditor](headless.md), and the `blueprint_check` tool when you opt in with `TEREDITOR_TOOLS_ENABLE=blueprint` (add it as `env` in the `.mcp.json` below). The idea is one setup script in the cloud environment that installs `tereditor-headless` and registers it as an MCP server. The main use is research, for example whether the language tools help a cloud agent.
 
 ## Steps
 

@@ -153,7 +153,6 @@ What is missing is a small executable that composes Core without Kestrel.
 | Tool | Registered in | Needs UI or terminal? | Headless |
 | --- | --- | --- | --- |
 | `lsp_navigate`, `lsp_diagnostics`, `lsp_status` | `LanguageMcpTools.Create` (`LanguageServices.cs`), host core, not a plugin. Empty when the catalog is empty | no | yes |
-| `spec_grep`, `spec_get`, `spec_graph`, `spec_create`, `spec_update`, `spec_delete`, `spec_validate` | SpecDialect plugin, `SpecTools.cs`, `context.Tool(...)` | no | yes |
 | `blueprint_check` | Blueprint plugin, `BlueprintHost.cs` | no | yes |
 | `context_search`, `context_status`, `context_index` | AirContext plugin, `AirContextHost.cs` | no UI at call time, but it needs a JetBrains sign-in and accepted terms that only a terminal and the UI can grant | no, off (see below) |
 | `visualize`, `visualize_read`, `visualize_clear` | Visualize plugin, `VisualizeHost.cs` | the result is drawn by the UI | off |
@@ -173,14 +172,13 @@ Every plugin states the decision in its manifest: `Headless = HeadlessSupport.Ye
 which a check refuses for a builtin, so a new plugin forces a conscious choice. A headless host (`HostKind.Headless`) runs
 only plugins that say `Yes`. Any other plugin is refused with "not available in headless tereditor", and so is a plugin
 that depends on it. A headless plugin still has to be enabled. `HeadlessEnabledByDefault` replaces `EnabledByDefault` on a
-headless host. Nothing uses it by default now: the spec graph and Blueprint are off in headless too, and the run opts in
-with `TEREDITOR_TOOLS_ENABLE=spec,blueprint`, which sets it for those two in memory. The roster
+headless host. Nothing uses it by default now: Blueprint is off in headless too, and the run opts in
+with `TEREDITOR_TOOLS_ENABLE=blueprint`, which sets it in memory. The roster
 `BuiltinPlugins.Headless` is the builtins that declare `Yes`. No tool is added.
 
 | Plugin | Headless | Reason |
 | --- | --- | --- |
-| `spec-dialect` | yes, off by default | The `spec_*` tools read and edit the spec graph on disk. |
-| `blueprint` | yes, off by default | `blueprint_check` renders a view without a window. It depends on `spec-dialect`, which is also headless. |
+| `blueprint` | yes, off by default | `blueprint_check` renders a view without a window. |
 | `lsp-typescript`, `lsp-python`, `lsp-php`, `lsp-css`, `lsp-shell`, `lsp-csharp`, `lsp-clangd`, `lsp-kotlin`, `lsp-java` (9) | yes, on by default | Language servers are child processes that serve the `lsp_*` tools. Each installs into the cache from a pinned, checksummed download on a pinned runtime (.NET SDK, Bun, Temurin JDK 21) or as a self-contained archive. On linux/arm64 `lsp-clangd` uses LLVM's own build, which the image build extracts from the 1.1 GB toolchain archive (pinned URL and SHA-256) down to `bin/clangd` and its builtin headers. |
 | `lsp-go`, `lsp-rust`, `lsp-scala`, `lsp-ruby`, `lsp-r`, `lsp-powershell`, `lsp-swift`, `lsp-dart` (8) | no | Their servers need a toolchain with no pinned download (Go, Rust, Coursier, Ruby, R, PowerShell, Swift, Dart); each flips to yes when that runtime is pinned with a checksum. |
 | `lsp-intellij` | yes, opt-in | Not in the default roster: it exists only when `TEREDITOR_PREFETCH` or `TEREDITOR_ACCEPT_TERMS` names it. Self-contained archive with its own JRE (checked on both Linux architectures). It needs a JetBrains license and the user's agreement to the JetBrains User Agreement, given with `accept_terms`, an MCP prompt or `TEREDITOR_ACCEPT_TERMS`. See [headless.md](../headless.md#the-intellij-server-opt-in). |
@@ -637,7 +635,7 @@ records I read:
 | Plugin id | Keys |
 | --- | --- |
 | `lsp-<server>` (18 files) | `enabled` |
-| `spec-dialect`, `blueprint` | `enabled` |
+| `blueprint` | `enabled` |
 | `air-context` | `enabled` (default false). Consent and sign-in are not settable here, by design |
 | `visualize`, `processes` | `enabled`; `processes`: `stop_agent_children`, `show_all_projects` |
 | `claude-code` | `enabled`, `command`, `model`, `effort`, `disable_agent_view`, `append_system_prompt`, `permission_mode`, `chrome`, `mode` |
@@ -800,7 +798,7 @@ Sizes are rough focused engineer-days. The NativeAOT work is out of scope by the
 
 | # | Slice | Scope | Touches | Tested headlessly by | Size |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Headless stdio MCP | New `Tereditor.Host.Headless` project, `mcp` and `check-config` stubs, composition as in C, stdout discipline, `instructions` override, `TEREDITOR_CACHE_DIR`, hard `allow_path=false` default, roster limited to LSP + SpecDialect + Blueprint, Air Context off | new project, `McpServer.HandleAsync` (additive parameter), `LanguageServers.Resolution.cs` (global switch), language dir override | `--headless`: spawn the built exe, send `initialize`, `tools/list`, `lsp_status` and `spec_grep` over pipes against a fixture workspace; EOF exits 0; a plugin writing to stdout does not break frames | 3 to 4 |
+| 1 | Headless stdio MCP | New `Tereditor.Host.Headless` project, `mcp` and `check-config` stubs, composition as in C, stdout discipline, `instructions` override, `TEREDITOR_CACHE_DIR`, hard `allow_path=false` default, roster limited to LSP + Blueprint, Air Context off | new project, `McpServer.HandleAsync` (additive parameter), `LanguageServers.Resolution.cs` (global switch), language dir override | `--headless`: spawn the built exe, send `initialize`, `tools/list` and `lsp_status` over pipes against a fixture workspace; EOF exits 0; a plugin writing to stdout does not break frames | 3 to 4 |
 | 2 | Runtime provisioner, .NET SDK first | `ManagedRuntimes` with the pinned .NET SDK for linux x64 and arm64, `[toolchains] source`, `ProbeTool` order, clean per-run PATH and cache env, `FindDotnet` returns the managed SDK, `warm` for C#, `NUGET_PACKAGES` under the cache, offline flag | `Host.Core/Language` (new file, `LanguageServers.Dependencies.cs`), `Plugins.Api.Host` (small, `PublicAPI.Unshipped.txt`), pin script | `--runtimes` with a local fake HTTP server serving a tiny fake archive: hash match installs, mismatch installs nothing, redirect to an unlisted host is refused, offline refuses, PATH does not leak (a fake `dotnet` on PATH is ignored). Real download only in the container smoke job | 4 to 5 |
 | 3 | Tool switches and run log | `mcp.toml` (`[tools]`, `[arms]`, `[log]`), decorator, JSONL events and detail levels, env and flag layer for `arm`, `log`, the documented `.tereditor/runs/` exception in the two specs | Headless project, a small TOML reader reusing `ProjectToml`, `Language/SPEC.md`, `Workspaces.SPEC.md` | `--headless-switches`: disabled tool absent from `tools/list` and the call is unknown; narrowed `operations`; log off writes no file; `meta` never leaks args | 3 |
 | 4 | Slim image, local | Dockerfile, `.dockerignore`, `manifest`, example `.mcp.json`, first `docs/headless.md`, a `container:build` task | new files, `scripts/` | Build locally, `docker run -i` with piped JSON, assert tools list and clean stop on EOF and SIGTERM, then `warm` and an `lsp_navigate` on a tiny C# fixture | 3 |

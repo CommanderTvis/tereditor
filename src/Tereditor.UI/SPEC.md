@@ -133,7 +133,7 @@ open documents' revalidation start only after the first frame. `TEREDITOR_PERFOR
 `TEREDITOR_SWITCH` line per switch with each step's milliseconds since the request.
 
 `--workspace-switch` measures this against a project of about 3,000 tracked files over five commits, with
-specs and three extra workspaces that each have two documents and a terminal tab open. It fails if the
+three extra workspaces that each have two documents and a terminal tab open. It fails if the
 switch issues more than one host call before mounting, counting calls rather than wall time.
 
 A document read again after a change (a watcher refresh of an open file, a Git refresh of a diff tab, the
@@ -689,8 +689,8 @@ menu. Abrupt death relies on operating-system process cleanup; remote shells bel
 Project Home shows its own collapsible Projects pane beside Welcome in place of the frame's left side
 ([Docking/SPEC.md](Docking/SPEC.md#project-home)): the workbench's 40px left rail with one Projects
 entry and the plain pane header with Hide. No bottom region appears without a workspace, and Project
-Home reserves no terminal. Unlike upstream, the frame's right side stays, because the spec dialect's
-Specs tool reads the project at its home. Mod+1, the rail entry and Hide toggle the same pane;
+Home reserves no terminal. Unlike upstream, the frame's right side stays, because plugin
+tools can read the project at its home. Mod+1, the rail entry and Hide toggle the same pane;
 hiding moves focus to the rail entry and showing focuses the pane's header. Its visibility and width
 (`DockState.HomeProjectsVisible`, `HomeProjectsWidth`) are window-local and independent of the
 workspace frame's left side.

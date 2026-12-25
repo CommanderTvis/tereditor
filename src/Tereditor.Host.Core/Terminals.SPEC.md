@@ -45,7 +45,7 @@ their MCP identities. The host waits for shell shutdown before completing the pr
   carries and can name another user.
 - Once the host's MCP endpoint is listening (`McpEndpoint`), each session gets a random token, stable for
   its session id, and its shell gets `THINKRAIL_MCP_URL=<endpoint>/mcp/<token>` — the name the ThinkRail
-  Claude Code plugin's `.mcp.json` expands, so an agent in the terminal reaches the spec tools of that
+  Claude Code plugin's `.mcp.json` expands, so an agent in the terminal reaches the tools of that
   terminal's workspace. `McpOwner(token)` resolves it to the workspace and tab; closing the session forgets
   the token. A shell
   started with no endpoint has the variable removed rather than inheriting one. This applies to POSIX and Windows shells.

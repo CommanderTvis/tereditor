@@ -228,23 +228,22 @@ publish toggle automation changes without requesting another update.
   source-built `.so` per ABI under the same name); the kit binds it by name.
 - Forbidden: any `Tereditor.Host.*` project, `Tereditor.UI`, and the plugin API assemblies. A parameter or
   callback replaces every reach the moved code had: `MarkdownPreview` takes an image reader
-  (`Func<string, CancellationToken, ValueTask<byte[]?>>`) instead of `IProjectServices`, a spec-link resolver
-  instead of the workspace spec catalog, and its line width and bound instead of `Preferences`; `LineWidths`
+  (`Func<string, CancellationToken, ValueTask<byte[]?>>`) instead of `IProjectServices`, and its line width and bound instead of `Preferences`; `LineWidths`
   takes the width and bound it converts; `DialogWindow` takes its owner window.
 
 ## Drawn tree
 
-The Files and Specs trees share an internal virtualized row list. Hierarchy, expansion and
+The Files tree is an internal virtualized row list. Hierarchy, expansion and
 row actions stay in data; only rows near the viewport acquire controls. Row text, chevrons,
-selection and role labels use Avalonia's drawing surface, with plugin icons retained as
+and selection use Avalonia's drawing surface, with plugin icons retained as
 small child controls. Containers recycle without carrying the previous entry's menu or actions.
 Each container retains its label across the presenter's template clearing during recycling.
 Callers can supply an icon identity to reuse the child icon across equivalent entries; a different
 identity or explicit plugin invalidation replaces it. Retention stays bounded by recycled containers,
 not the number of entries visited.
 The list preserves keyboard navigation and exposes tree/tree-item automation identities,
-selection and expand/collapse providers. File operations and spec navigation remain callbacks
-owned by their respective modules.
+selection and expand/collapse providers. File operations remain callbacks
+owned by the app.
 A list that keeps a selection and is edited in place (this tree, the chat debug log) turns
 auto-scroll to the selection off during the edit and back on after it: Avalonia since 12.2.0 otherwise
 scrolls from inside the collection change and shows rows twice or out of place. `FilesE2E` and
@@ -299,8 +298,7 @@ Themes that replace the selected foreground keep Avalonia's existing styled-sele
 
 ## Reaches replaced by parameters, and Markdown details
 
-- `MarkdownContext` carries what a rendered document reaches outside the kit for: the image reader, the spec-link
-  resolver (spec id to workspace path; an id it omits renders disabled), navigation, and the font size, reading
+- `MarkdownContext` carries what a rendered document reaches outside the kit for: the image reader, navigation, and the font size, reading
   measure and bound. The app builds it with `Rendering/MarkdownContexts.For(host, preferences, navigate)`.
 - `CommandKeys` shares platform and keyboard-layout matching between app commands and dialogs.
 - `RowActivation.OnActivate` activates a list or tree row on a mouse's press and on a finger's tap, since a
@@ -321,11 +319,11 @@ Themes that replace the selected foreground keep Avalonia's existing styled-sele
 - A right click (or the platform's context gesture) on a link opens the preview's menu with "Copy link" above Copy and
   any `ContextActions`; elsewhere the menu is as above. A web or other absolute address copies as written. A relative link
   copies the worktree-relative file the preview opens, with its anchor (for example, a link `../SPEC.md#intro` in a
-  document at `docs/guide.md` copies `SPEC.md#intro`). A spec link copies the spec's path. An anchor alone copies the document's path and the anchor when
+  document at `docs/guide.md` copies `SPEC.md#intro`). An anchor alone copies the document's path and the anchor when
   `MarkdownContext.DocumentIsWorkspaceFile` is set (file previews, diffs, Blueprint), else the anchor as written (GitHub
   bodies, Visualize cards, chat requests, EPUB). The paragraph captures the press, so the link is found under the
   pointer. `--markdown-copy-link` (also in `--ui`) checks it.
-- Inline links, including spec links, inherit rendered diff insertion/deletion colors and backgrounds;
+- Inline links inherit rendered diff insertion/deletion colors and backgrounds;
   deleted links and links inside Markdown strikethrough carry the strike decoration.
   Paragraphs reserve the full height of wrapped link labels, including inline HTML links, so long
   URLs cannot overlap following unchanged, inserted or deleted prose. Labels stay readable, clickable
@@ -363,8 +361,8 @@ Themes that replace the selected foreground keep Avalonia's existing styled-sele
   and the added picture; a changed alt text alone is not marked, as it is not drawn. A bare address in a changed region is
   written as an autolink, which the preview draws as a link (angle-bracket autolinks now render). Link reference
   definitions (a label, one destination and an optional title) draw nothing and are never marked, so a changed
-  definition is not visible in the diff; footnotes and prose shaped like one are marked as usual. A changed spec link
-  `[[id]]` shows the old and the new link. This applies to the
+  definition is not visible in the diff; footnotes and prose shaped like one are marked as usual. A changed `[[name]]`
+  is marked as one word. This applies to the
   full and the focused rendered diff. `--markdown-link-diffs` checks each case under every theme.
 - `LineWidths.File(width, bounded)` and `Markdown(width, bounded, fontSize)` take the values a preference holds.
 - The kit's XAML uses `FindControl` rather than the Avalonia name generator, whose generated members would join

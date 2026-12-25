@@ -6,7 +6,7 @@ title: Workbench panels
 parent: module-ui
 ---
 
-# Workbench panels: Projects, Files (All | Changed), Specs, Review and Welcome
+# Workbench panels: Projects, Files (All | Changed), Review and Welcome
 
 ## Responsibility
 
@@ -14,8 +14,8 @@ The feature views a `WorkbenchWindow` builds for its docking surface, in the par
 `ProjectPanels.cs` (Projects, Files), `ProjectHome.cs` (Welcome, Project Home, project and
 workspace actions, Create workspace flow), `GitPanels.cs` / `ChangesTree.cs` (Changes) and
 `WorkbenchWindow.cs` (the empty-center receipt), plus the side tools `Panels/AgentPane.cs` (Agent) and
-`Panels/ForgePane.cs` (Forge). The Specs and Review tools are builtin plugins' tool windows (`plugin:spec-dialect:specs`,
-`plugin:review:review`); this spec covers how the workbench hosts them. A panel fills the container `DockSurface` gives it and
+`Panels/ForgePane.cs` (Forge). The Review tool is a builtin plugin's tool window
+(`plugin:review:review`); this spec covers how the workbench hosts them. A panel fills the container `DockSurface` gives it and
 never knows its arrangement: tab strips, group headers, side stacks and center topology belong to
 `Docking`, and a singleton tool renders the same wherever its group moves. Settings and dialogs are
 specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rendering in
@@ -203,12 +203,6 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
 - Project Home shows a `PROJECT HOME` eyebrow, the project's name as the heading, one explanatory line naming
   the Create workspace chord, and the mode fork as two actions: Create workspace (isolated worktree, primary)
   and Work in project folder (enters the Default workspace directly, no dialog).
-- A project without durable specs leads with a spec-first Set up project card (primary), followed by Create
-  workspace and Work in project folder. Whether it has specs is asked lazily through
-  `HasDurableSpecsAsync` for the one project at its home, off the UI thread; the cards wait for the first
-  answer, later answers arrive after Markdown changes and refill the cards in place (also while they are not
-  attached, so cards that come back are never left empty), and a host that cannot answer leaves the ordinary two cards. The card opens the Create workspace dialog, so specs
-  are drafted on an isolated branch.
 - Active plugins' project-scoped actions (W10) follow the two actions on Project Home. In a folder known not to be a
   repository, Work in project folder says only that files and terminals run in the folder (no "changes"), and
   Create workspace stays hidden.
@@ -236,7 +230,7 @@ tab. Git-only pane availability follows the current workspace's repository capab
 plugin tools declaring `RequiresGit` (including Git Graph) are withheld from reveal menus, rail entries and
 rendered pane tabs in plain folders. Direct reveal and restore requests cannot activate them, and saved
 layouts obey the same policy. Saved placements and selections remain intact for returning
-to a Git workspace. An initialized repository with no commits still has this capability; Files, Specs,
+to a Git workspace. An initialized repository with no commits still has this capability; Files,
 terminals and agent panes do not require it. Files rows, Changes
 rows and the diff path chip take a file icon from an active plugin's file-icon slot (W17), and the Changes scope
 can be set by a plugin (W18): uncommitted, one commit, the comparison target, or a pinned base.
@@ -380,12 +374,6 @@ Git-ignored Files rows remain openable and show a muted icon and chevron, a subt
   under the batch's other changed folders; paths another open tab shows are skipped, a matching file name is
   tried first, and an empty file only matches the same name. No match keeps the deleted behavior above.
   Moving a file into another workspace is not followed.
-
-## Specs
-
-The Specs tool belongs to the builtin spec dialect plugin, which builds the panel from its `graph` method; its rows,
-loading, empty and error states are specified in [Spec dialect](../Tereditor.Plugins.SpecDialect/SPEC.md). A row opens
-its spec through the same preview and keep flow as Files.
 
 ## Changes
 
@@ -559,8 +547,7 @@ AI turn receipts, review guides and agent send actions are not offered.
 
 ## File and diff views
 
-- Markdown file tabs render, don't read. A `.md`/`.markdown` file tab (from the file tree or the Specs
-  panel — same open path) opens rendered by default and shows a slim `Preview | Source` header.
+- Markdown file tabs render, don't read. A `.md`/`.markdown` file tab (from the file tree) opens rendered by default and shows a slim `Preview | Source` header.
   Source is the shared Scintilla editor on every platform. Source shows the
   complete file, including frontmatter and fenced code. The choice is per tab, survives tab switches,
   and is not persisted across reload. Renderer behavior and lifecycle live in [Rendering/SPEC.md](Rendering/SPEC.md).
@@ -732,8 +719,7 @@ to the current focus.
 For local and remote hosts the window subscribes to host-owned filesystem watching of the workspace
 plus the repository's refs, every worktree's `HEAD` and the index (Files.SPEC.md, Change notification). The
 host coalesces bursts (flushing at least once a second during a storm, within half a second for a repository
-change), and the window refreshes the Files tree, the Specs tree when a
-spec changed, open documents and the Git snapshot. A repository change made anywhere (another worktree, an
+change), and the window refreshes the Files tree, open documents and the Git snapshot. A repository change made anywhere (another worktree, an
 agent's terminal, an outside terminal) therefore updates Changes, the branch name, ahead/behind, Review and
 Git Graph together, and a window taking focus asks the host to verify the refs for changes a watcher missed. Every refresh is stamped with the project request, so an answer that arrives
 after a switch is dropped. Refreshes preserve view state (expansion, selected rows). A diff tab whose file
@@ -744,7 +730,7 @@ disappearance shows.
 
 ## Get right
 
-- Startup restores routing and visible documents first; Git snapshots, spec indexing and folder reads load
+- Startup restores routing and visible documents first; Git snapshots and folder reads load
   progressively and must never block opening accessible files (AGENTS.md startup rules).
 - A panel never optimistically applies a host-state change: rename, close, recents and labels converge on the
   broadcast.
@@ -776,7 +762,7 @@ The Forge pane (`forge`, `ForgePane`) is one pane for every forge: it asks each 
   selected target. Empty groups and remote HEAD aliases are omitted using the host branch catalog.
 - The full review surface: per-file accordion, comment lifecycle, selection-triggered commenting in
   editors and rendered previews, tab review flags and send actions.
-- Chat deep links into Changes and Specs.
+- Chat deep links into Changes.
 - PDF page-pair diffs; PDF file preview is available in core.
 - A sanitised HTML preview: HTML opens as source only.
 - Moved array elements in a JSON diff (they show as removed and added), free picture zoom and panning by

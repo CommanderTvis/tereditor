@@ -52,7 +52,7 @@ visibility, singleton-tool placement, tool restore targets and the window's side
 `DockState.Workspaces` holds one `WorkspaceView` per visited workspace (keyed by workspace root, with
 Project Home keyed per project). A view carries document and terminal membership and order per frame
 group, preview identity, selection per group, last-focused center/auxiliary/any group, and resource
-positions relative to tools. Tools are frame state: a group that shows Specs shows it in every workspace.
+positions relative to tools. Tools are frame state: a group that shows Files shows it in every workspace.
 When center tabs live in Projects, only the active workspace's selected tab in its last-focused center
 group carries the accent marker. Per-group selected boxes and pane bubbles remain visible; focus changes
 move the marker without rebuilding tabs, and inactive workspace previews have no active marker.
@@ -113,10 +113,10 @@ rail, and Mod+1 does nothing. Android desktop windows are unified too. `DockSurf
   session load, into its first leaf. Every view keeps each tab once in
   tree order with its tab groups; the focused split's selection and focus move to the survivor, and a second
   preview stays open as an ordinary tab.
-- Auxiliary eligibility: Projects, Specs, Files and Review are singleton tools, auxiliary-only. Changes is
-  Files' Changed mode (ThinkRail #779). A persisted layout naming a retired tool (`DockState.RetiredToolIds`: `changes` and
-  the old per-agent config and side panes) loses that tab on load and keeps the rest of its arrangement; the old core ids
-  `specs` and `review` are read as the plugin tools (`DockState.LegacyToolIds`).
+- Auxiliary eligibility: Projects, Files and Review are singleton tools, auxiliary-only. Changes is
+  Files' Changed mode (ThinkRail #779). A persisted layout naming a retired tool (`DockState.RetiredToolIds`: `changes`, the Specs panel's two ids and
+  the old per-agent config and side panes) loses that tab on load and keeps the rest of its arrangement; the old core id
+  `review` is read as the plugin tool (`DockState.LegacyToolIds`).
   Documents are center-only. Terminals may sit in the center or any auxiliary region. Hiding a tool keeps its
   restore group and position; Show restores it there and selects it.
 - Tools and terminals never share a pane ([Panes](#tool-and-terminal-panes)).
@@ -260,24 +260,24 @@ A window at a project's home (`home:` view) replaces the frame's left side and d
 rail holds one Projects entry, the pane beside Welcome shows the Projects tool under a plain header with Hide,
 and the left separator resizes it. Its visibility and width are `DockState.HomeProjectsVisible` and
 `HomeProjectsWidth`, independent of the frame's left side; Mod+1, the entry and Hide toggle it, and the side
-geometry reads them through `GeometryState`. The frame's right side and its rail stay, since the Specs tool
-works at Project Home (upstream shows no right rail there). Project Home places no initial terminal. Moving
+geometry reads them through `GeometryState`. The frame's right side and its rail stay, since plugin tools
+work at Project Home (upstream shows no right rail there). Project Home places no initial terminal. Moving
 between Project Home and a workspace reparents the one Projects panel between the two hosts without
 rebuilding it.
 
 ## Default layout
 
 A new window, and a window whose saved layout is not valid, starts with the one default layout (`DockState.Default`):
-left 18% with Projects, one center group, and right 28% with one pane holding Files, Specs, Review, Agent and Forge, Files
+left 18% with Projects, one center group, and right 28% with one pane holding Files, Review, Agent and Forge, Files
 selected (Agent and Forge come after it, so they take no focus).
 Other tools are placed nowhere and wait in the right rail's trailing cluster; a plugin tool shows only while its plugin
 is on. A phone's first window starts with both sides hidden. There is no other layout to pick and no command that
 restores this one: the user moves, folds, closes and reopens panels.
 
-Agent is a core tool, so its tab is always placed. With no agent plugin on, the pane has no agent chips and shows its four
+Agent is a core tool, so its tab is always placed. With no agent plugin on, the pane has no agent chips and shows its other
 tabs; the chips appear when an agent plugin is turned on. Forge is a core tool too ([Forge](../../Tereditor.Plugins.Forge/SPEC.md)). Saved layouts keep what they have; nothing migrates them.
 
-A pane still on a seeded plugin tool that has nothing to show for a workspace (Specs with an empty spec graph) moves to
+A pane still on a seeded plugin tool that has nothing to show for a workspace (its `RailDefault` says no; no builtin sets one) moves to
 its next tool, once per workspace, without taking focus. The tool stays docked, and anything the user selects afterwards
 is theirs. A plugin that is turned on but not running yet (the host lists it as disabled with no reason until its turn in
 the start-up pass) has not answered: the pane waits on its tool. Only a plugin that is off, failed or refused moves it.
