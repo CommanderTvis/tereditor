@@ -1,7 +1,7 @@
 # Windows
 
 The [nightly release](https://github.com/CommanderTvis/tereditor/releases/tag/nightly) has
-`tereditor-nightly-win-x64.zip` and `tereditor-nightly-win-arm64.zip`. The packages are unsigned.
+`tereditor-nightly-win-x64.zip` and `tereditor-nightly-win-arm64.zip`.
 
 ## What you need
 
@@ -10,7 +10,9 @@ The [nightly release](https://github.com/CommanderTvis/tereditor/releases/tag/ni
 
 ## Run it
 
-Extract the ZIP for your machine and run `client/tereditor.exe`. It works on local projects with a built-in host.
+Right-click the ZIP for your machine and choose Extract All. Then open `client\tereditor.exe`.
+Windows may show “Windows protected your PC”, because the app has no publisher signature. Click More info, then Run anyway.
+ It works on local projects with a built-in host.
 
 Shells use PowerShell 7 when it is installed, otherwise Windows PowerShell. Set `SHELL` to a program to use that instead. Shells start in the workspace and load your usual profile. Closing a terminal tab ends its shell and its
 programs, and quitting the app ends all of its shells.

@@ -7,8 +7,7 @@ from source instead, see [Building](develop/building.md).
 
 ## macOS
 
-Download the disk image. It is not notarized. Homebrew works through the
-[tap](https://github.com/CommanderTvis/homebrew).
+With [Homebrew](https://brew.sh), install from the [tap](https://github.com/CommanderTvis/homebrew):
 
 ```sh
 brew trust --tap commandertvis/homebrew
@@ -19,14 +18,21 @@ brew install --cask commandertvis/homebrew/tereditor
 The cask always downloads the current nightly, so update it with
 `brew upgrade --cask --greedy commandertvis/homebrew/tereditor`.
 
+If you downloaded the disk image, macOS blocks the first launch. Move tereditor to Applications, then run this command in Terminal. It tells macOS to allow this download. Homebrew does this for you.
+
+```sh
+xattr -dr com.apple.quarantine /Applications/tereditor.app
+```
+
 ## Windows
 
-Download the unsigned x64 or ARM64 ZIP, extract it and launch `client/tereditor.exe`. The standalone host is
-`host/tereditor-host.exe`. Windows 10 1809 or later and Git for Windows are required. See
+Download the x64 or ARM64 ZIP, right-click it and choose Extract All. Then open `client\tereditor.exe`.
+Windows may show “Windows protected your PC”, because the app has no publisher signature. Click More info, then Run anyway.
+The standalone host is `host\tereditor-host.exe`. Windows 10 1809 or later and Git for Windows are required. See
 [Windows](windows.md) for running a host and platform limits.
 
-WinGet also works through the [WinGet source](https://github.com/CommanderTvis/winget). Add the
-source once from an administrator terminal, then install. If you added it earlier under the old name, run
+WinGet also works through the [WinGet source](https://github.com/CommanderTvis/winget). To add the
+source, right-click the Start button and choose Terminal (Admin) or Windows PowerShell (Admin). Add it once, then install. If you added it earlier under the old name, run
 `winget source remove --name thinkrail` first.
 
 ```powershell

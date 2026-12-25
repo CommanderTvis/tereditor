@@ -43,7 +43,7 @@ The Processes pane shows language servers, agents and everything they started as
 <tr>
 <td width="38%" valign="top">
 <b>Your PC from your phone</b><br><br>
-The Android app is a thin client for the controlling Tereditor on your PC. You can browse and edit files, read Markdown and diffs, and use the host's terminals and agents while the work keeps running there. The phone needs only a free Tailscale account (Tailscale app not needed).<br><br>
+The Android app is a client for tereditor on your PC. You can browse and edit files, read Markdown and diffs, and use the host's terminals and agents while the work keeps running there. The phone needs only a free Tailscale account (Tailscale app not needed).<br><br>
 <a href="docs/android.md">Docs →</a>
 </td>
 <td width="62%">
@@ -88,8 +88,8 @@ Nightly builds are on the [releases page](https://github.com/CommanderTvis/tered
 Intel and AMD computers need an x86-64-v2 processor (SSE4.2 and POPCNT).
 Every night also gets a dated release, such as [nightly-2026-11-15](https://github.com/CommanderTvis/tereditor/releases/tag/nightly-2026-11-15), whose links never change. Old days stay.
 
-- On macOS, download the disk image (not notarized) or use Homebrew through the
-  [tap](https://github.com/CommanderTvis/homebrew):
+- On macOS, use [Homebrew](https://brew.sh) through the
+  [tap](https://github.com/CommanderTvis/homebrew), or download the disk image:
 
   ```sh
   brew trust --tap commandertvis/homebrew
@@ -97,8 +97,17 @@ Every night also gets a dated release, such as [nightly-2026-11-15](https://gith
   brew install --cask commandertvis/homebrew/tereditor
   ```
 
-- On Windows, download the unsigned x64 or ARM64 ZIP. WinGet also works through the
-  [WinGet source](https://github.com/CommanderTvis/winget):
+  If you downloaded the disk image, macOS blocks the first launch. Move tereditor to Applications, then run this command in Terminal. It tells macOS to allow this download. Homebrew does this for you.
+
+  ```sh
+  xattr -dr com.apple.quarantine /Applications/tereditor.app
+  ```
+
+- On Windows, download the x64 or ARM64 ZIP, right-click it and choose Extract All. Then open `client\tereditor.exe`.
+  Windows may show “Windows protected your PC”, because the app has no publisher signature. Click More info, then Run anyway.
+  WinGet also works through the
+  [WinGet source](https://github.com/CommanderTvis/winget). First
+  right-click the Start button and choose Terminal (Admin) or Windows PowerShell (Admin):
 
   ```powershell
   winget source add --name commandertvis --arg https://commandertvis-winget.vercel.app --type Microsoft.Rest
