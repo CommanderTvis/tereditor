@@ -29,7 +29,7 @@ active workspace and editor, opening, revealing, notifying) act on the app's act
   the builtin array unless its composer hands it another list (the checks add their fixture this way).
 - The window-side views the workbench mounts: `PluginProjection.cs` (the read-only app state a UI half sees),
   `PluginSlot.cs` and `PluginHeaderItems.cs` (slot sections and header items), the companion host
-  (`CompanionPane`, `CompanionStrip.cs`, `CompanionChipRow.cs`, `CompanionDocument.cs`, `EmbeddedTerminal.cs`),
+  (`CompanionPane`, `CompanionSplit.cs`, `CompanionStrip.cs`, `CompanionChipRow.cs`, `CompanionDocument.cs`, `EmbeddedTerminal.cs`),
   `PluginWorkspaceWatches.cs`, and the isolated plugin views (`RemoteSurface.cs`, `RemoteSurfaceAutomation.cs`).
 
 ## Boundary
@@ -209,8 +209,8 @@ and roster registration still precede reconciliation, preserving dormant tools a
 - Companions (W6) open beside a terminal tab in an embedded split inside the terminal's body, never as a tab of
   their own; the open companion per terminal is window view state. The pane has a small close
   × in a slim row of its own above the content, never over it, so a right-aligned header control cannot sit under it (a content that sets `CompanionChrome.OwnsClose` draws the one × in its own
-  header and the frame draws none; the content may change that while it shows). It clears that selection, leaving its terminal and its strip available to reopen it.
-  A companion shows as a slim strip at the very top of the tab body, full width (a pane header strip tall, so its divider meets the neighboring pane header's), above the transcript or terminal: its icon, the
+  header and the frame draws none; the content may change that while it shows). Stacked below a narrow tab's body, the × is at the right end of the selector's row instead and the pane has no row for it. It clears that selection, leaving its terminal and its strip available to reopen it.
+  A companion shows as a slim strip, the selector, at the very top of the tab body while the pane is closed or beside the body, full width (a pane header strip tall, so its divider meets the neighboring pane header's), above the transcript or terminal: its icon, the
   drawing's title and "· N visualizations", in muted text on the tab's own background with a divider below. Pressing the strip
   opens or closes the pane. While a tab's companions hold one item between them the strip looks exactly so. With two or more,
   across every companion (a visualization and Claude Code's teammates, say), one row of chips replaces the strips: one chip per
@@ -229,13 +229,22 @@ and roster registration still precede reconciliation, preserving dormant tools a
   companion a view of a terminal tab's host session: its own client id, always yielding, so a tab of the same session keeps it
   and the view watches; it attaches when shown and only detaches when removed. The strip exists only
   while the tab has something to show (no strip, no gap), and is the same on terminals and chat tabs; there is no chip.
-  The pane's width is saved per tab with the open state, and below 560 px the pane stacks below the body (bounded share, the body keeps a usable minimum) instead of squeezing it. A pane belongs to its tab: it can be closed but not moved elsewhere (a drawing the agent detaches opens as its own tab instead).
+  The pane's width is saved per tab with the open state, and below 600 px the pane stacks below the body instead of squeezing it.
+  `CompanionSplit` is this arrangement for terminal and document tabs. Stacked, from top to bottom: the body's notices, the
+  body's box (a terminal with its exit or detached line and its chips; a chat with its composer), the splitter, the selector,
+  the pane. The splitter resizes the body's box against the selector and pane; the rows keep their height, and the minimum
+  heights (surface 200 px and 40% of the tab, pane 80 px) are the surface's and the pane content's own. In a tab too short for
+  all of them the pane gives way first. The selector changes rows but not its parent, and a change of the companions updates
+  its row in place (`CompanionStrip.Update`, `UpdateSelector`; a new row only when an item comes or goes), so its menus, the
+  keyboard and a press survive opening, closing and resizing. The second press of a double click that moved the selector is
+  swallowed. The place is decided while measuring, so crossing the limit gives the surface one new size. `--companion-layout`
+  covers it for a terminal and a chat. A pane belongs to its tab: it can be closed but not moved elsewhere (a drawing the agent detaches opens as its own tab instead).
   The companion frame clips its content to keep oversized plugin drawings inside its split.
   A plugin's focus request selects that companion in every window holding the named terminal, including when another window is active.
   Selecting a companion changes the embedded pane, preserving keyboard focus in the terminal or
   active window, as the fork's embedded-pane state action does.
   A plugin document registered with `HostsCompanions` (the chat tabs) is a companion host too: its body is wrapped in
-  the same split (frame, splitter, close button, saved width, overlay and strip) and the selection is keyed by workspace plus the
+  the same split (`CompanionSplit`) and the selection is keyed by workspace plus the
   document id, so it survives restarts when the id does. The companions registered for terminals are offered there
   through the same `IsAvailable`/`Create` calls with the document id as the tab key; each registration's optional
   `HostChanged` hears when such a body mounts and when its tab goes away (terminals are never reported).

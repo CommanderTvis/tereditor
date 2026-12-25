@@ -24,8 +24,12 @@ to the window's workspace view (see [Docking/SPEC.md](../Docking/SPEC.md)).
 
 `TerminalView` hosts what plugins contribute to a terminal (W6, W11 in the plugin API). Accessory rows sit below
 the surface; a companion pane opens in an embedded split beside it, never as a tab of its own, and which companion
-is open per terminal is the window's view state (`WindowProfile.Companions`). Available companions are offered as a
-row of buttons above the accessories. `ITerminalBackend.Write` queues text on the backend's input path to the
+is open per terminal is the window's view state (`WindowProfile.Companions`). Available companions are offered in the
+selector, one row at the top of the tab. The surface, its exit or detached line and the accessory chips are one box on the
+terminal's background. In a tab narrower than 600 px an open companion stacks below that box, with the selector directly on
+it, so the chips stay with the terminal and the selector with the companion (`CompanionSplit`, described in
+[Plugins/SPEC.md](../Plugins/SPEC.md)). The chip strip's height, a wrapped gear included, is final in the layout that gives
+it a width, so a resize gives the terminal one new size. `ITerminalBackend.Write` queues text on the backend's input path to the
 host session, as typed keys go, and `ReadScreen` returns the renderer's screen and scrollback as text; the
 checks' headless backend writes to its PTY session and reads its plain-text view.
 
