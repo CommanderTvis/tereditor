@@ -41,6 +41,9 @@ public sealed partial class HostLaunchView : UserControl
         // The button is part of the box and has its own column there, so the text wraps before it and never runs under it.
         var box = new TextBox { Name = "LaunchCommand_" + option.Id, Classes = { "command" }, Text = option.Command };
         AutomationProperties.SetName(box, option.Title);
+        // A role styles a TextBox's face, size and weight only; its line height is set here.
+        Typography.Apply(box, Typography.CodeText);
+        box.LineHeight = Typography.CodeText.LineHeight;
         var failed = new TextBlock { Name = "LaunchCopyFailed_" + option.Id, Text = "Copy failed. The command is selected: copy it by hand.", IsVisible = false, Classes = { "prose" } };
         var copies = 0;
         Button button = null!;
