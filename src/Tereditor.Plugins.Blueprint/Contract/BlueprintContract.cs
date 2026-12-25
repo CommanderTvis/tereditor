@@ -69,7 +69,7 @@ public static class BlueprintContract
     public static readonly PluginManifest Manifest = new(Id, "Blueprint", "pencil-ruler-2", "0.1.0", PluginApi.Generation, 1)
     {
         Category = PluginCategories.Documents,
-        Description = "A plan you can read as Markdown and change with live controls.",
+        Description = "A plan you can read as Markdown, with live controls.",
         EnabledByDefault = false,
         Headless = HeadlessSupport.Yes,
         Host = "Tereditor.Plugins.Blueprint.Host.dll",
