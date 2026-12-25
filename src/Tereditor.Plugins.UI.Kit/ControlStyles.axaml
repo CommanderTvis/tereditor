@@ -299,29 +299,4 @@
   <Style Selector="ToggleButton.expander-header:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.expander-header:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{x:Static kit:Ui.Hover}" />
   </Style>
-  <!-- A flat option list in a flyout: no per-option frame, a hover fill only, and the popup flush with its anchor. -->
-  <Style Selector="FlyoutPresenter.flat-list">
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="Margin" Value="0" />
-    <Setter Property="MinWidth" Value="0" />
-    <Setter Property="CornerRadius" Value="4" />
-  </Style>
-  <Style Selector="Button.option-row">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="0" />
-    <Setter Property="Padding" Value="8,4" />
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-  </Style>
-  <Style Selector="Button.option-row /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
-  <Style Selector="Button.option-row:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.option-row:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{x:Static kit:Ui.Hover}" />
-  </Style>
-  <Style Selector="Button.option-row.selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{x:Static kit:Ui.Selected}" />
-  </Style>
 </Styles>

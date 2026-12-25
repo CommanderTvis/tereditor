@@ -77,8 +77,7 @@ box is one field with one rounded outline around its value and its stepper butto
 or fill of its own, a stepper paints a fill only under the pointer, and the outline itself takes the active border color
 with focus and the disabled colors when disabled. `--number-box-centering` compares its corners, and those of an editable
 combo box and a text box with a button, with a plain border at 1x and 2x. An `Expander` header is plain text with a chevron and a hover fill only; the expanded (checked)
-toggle never takes the primary fill. `FlyoutPresenter.flat-list` with `Button.option-row` is the flat
-option list (no per-option frame, hover/selected fill, flush with its anchor), used by Blueprint choices. Selected toggles
+toggle never takes the primary fill. Selected toggles
 retain an accent outline when hovered or pressed. Checkbox glyphs use the same contrast-safe foreground
 as primary buttons: retain the manifest foreground when readable, otherwise use the more readable
 black or white against both normal and hovered fills. Button factory labels and icons follow the
