@@ -2220,6 +2220,9 @@ internal static class ClaudeCodeChecks
         Console.WriteLine("PASS home-folder session: the user CLAUDE.md and rules are listed once, never as PROJECT");
     }
 
+    // A key that contains itself overflows the stack in YamlDotNet before 18.1.2, which ends the whole app (GHSA-r5w3-c3gf-w53h).
+    private const string SelfReferencingKey = "paths: far/*.cs\n? &a [*a]\n: x";
+
     /// <summary>
     /// <c>.claude/rules</c> is read as Claude Code reads it (its memory documentation, checked against Claude Code 2.1.332):
     /// subfolders and links, parent folders, every form of <c>paths</c>, and links that lead outside the session's folder.
@@ -2251,6 +2254,7 @@ internal static class ClaudeCodeChecks
             Rule("windows.md", "paths:\r\n  - \"win/*.cs\"\r");
             Rule("long.md", "description: " + new string('x', 5000) + "\npaths: far/*.cs");
             Rule("everything.md", "paths: \"**\"");
+            Rule("hostile.md", SelfReferencingKey);
             Rule("comment.md", "# paths: later/*.cs");
             Rule("broken.md", "paths:\n  - **/*.ts");
             Rule("nested.md", "paths:\n  - " + new string('[', 5000) + new string(']', 5000));
@@ -2286,6 +2290,11 @@ internal static class ClaudeCodeChecks
             Scoped("star.md", "**/*.ts");
             Scoped("windows.md", "win/*.cs");
             Scoped("long.md", "far/*.cs");
+            Scoped("hostile.md", "far/*.cs");
+            // The rules reader takes YAML events; the tree the library builds from the same text must not end the app either.
+            var tree = new YamlDotNet.RepresentationModel.YamlStream();
+            tree.Load(new StringReader(SelfReferencingKey));
+            Require(tree.Documents.Single().RootNode is YamlDotNet.RepresentationModel.YamlMappingNode { Children.Count: 2 }, "A self-referencing key is read past.");
             foreach (var label in new[] { "always.md", "everything.md", "comment.md", "me.md", "frontend/react/always.md" }) Always(label);
             foreach (var label in new[] { "broken.md", "nested.md" })
             {

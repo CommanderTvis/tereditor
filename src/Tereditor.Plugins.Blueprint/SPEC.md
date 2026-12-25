@@ -4,7 +4,7 @@ type: module-design
 status: active
 title: Blueprint — the interactive spec, its author and change reactor
 parent: group-plugins-workbench
-depends-on: [module-plugin-api, module-plugin-ui-kit, module-plugin-spec-dialect]
+depends-on: [module-plugin-api, module-plugin-ui-kit]
 tags: [v1, plugins, blueprint]
 ---
 
@@ -23,10 +23,10 @@ The contract assembly owns the manifest, eight methods, keyed channel and docume
 records. The host owns parsing, serialization, reconciliation, prompts, records,
 file changes and `blueprint_check`. The UI owns the store, author opening, start
 dialog, file redirect and companion. Each half references only its plugin API entry,
-the UI kit where needed and Spec Dialect's contract. Neither half imports app or host
+the contract assembly and, in the UI, the UI kit. Neither half imports app or host
 implementation projects. The app and host register their respective builtin halves.
-The plugin is builtin and disabled by default, like its Specs dependency; enabling it in Settings ›
-Plugins asks to enable Specs with it, and a stored explicit choice is kept.
+The plugin depends on no other plugin and works in a project that holds no other documents.
+It is builtin and disabled by default; a stored explicit choice is kept.
 
 ## Document format
 
@@ -40,8 +40,8 @@ is kept pending rather than exposed as malformed prose. Serialization and block 
 spans derive from the same rendered block representation.
 
 The author instructions are a system appendix, source-specific opening prompts
-and reconciliation prompts. They ask for registered spec metadata, the project's
-spec structure, explicit decisions, rejected alternatives, rendered Markdown/Mermaid
+and reconciliation prompts. They ask for frontmatter (id, type, status, title, tags), a fixed
+heading structure, explicit decisions, rejected alternatives, rendered Markdown/Mermaid
 and `blueprint_check` after every rewrite.
 
 ## Host contract
@@ -89,9 +89,8 @@ the messages in the order of the choices.
 Agent-session events update only the matching author terminal. Its revival hook
 contributes `submit: true`, composed with the first text offered by another plugin.
 
-`blueprint_check` reads and reports the rendered controls and parser notes. It also
-calls Spec Dialect's graph through its declared dependency and warns if `BLUEPRINT.md`
-has not been indexed with id/type/title metadata. It changes nothing.
+`blueprint_check` reads and reports the rendered controls and parser notes. It needs no
+workspace registration and changes nothing.
 
 The host half contributes the `blueprint_check` item to the agent instructions (H20, order 30) on activation, so a disabled plugin leaves it out.
 
@@ -158,11 +157,9 @@ the Markdown preview; the field keeps its own text keys. Option text is a `Selec
 so Find can mark it while a click still toggles the row. The idea in the header is not searched.
 Loading, absent and awaiting-author states remain distinct.
 
-Only registered workspaces are followed and queried for spec links. Terminals can
-belong to other directories, such as the home directory; those do not trigger
-Blueprint subscriptions, filesystem watches or graph requests. Registering a
-workspace later starts following its existing terminals. A graph request completing
-after its workspace is removed is ignored, including its error.
+Only registered workspaces are followed. Terminals can belong to other directories, such as
+the home directory; those do not trigger Blueprint subscriptions or filesystem watches.
+Registering a workspace later starts following its existing terminals.
 
 The core keeps the mounted companion while its selected registration remains the
 same. Publishing state must not recreate the pane or interrupt a draft.

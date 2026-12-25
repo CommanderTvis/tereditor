@@ -83,7 +83,7 @@ internal sealed partial class BlueprintPane : UserControl
     {
         var settings = context.Host().AppSettings;
         var preview = new MarkdownPreview(text, BlueprintContract.File, new(
-            async (path, ct) => await context.ReadFileAsync(workspace, path, ct), id => store.SpecPath(workspace, id),
+            async (path, ct) => await context.ReadFileAsync(workspace, path, ct), _ => null,
             (path, anchor) => _ = context.Editors.OpenAsync(workspace, path), 14,
             settings.MarkdownLineWidth, settings.MarkdownLineWidthBounded)
         { DocumentIsWorkspaceFile = true })

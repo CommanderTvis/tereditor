@@ -21,10 +21,6 @@ public sealed class BlueprintUI : PluginUIModule
         Follow(context.Host());
         context.WatchHost(host => host.Terminals, (_, _) => Follow(context.Host()));
         context.WatchHost(host => host.Workspaces, (_, _) => Follow(context.Host()));
-        context.WatchHost(host => host.WorkspaceRevisions, (_, _) =>
-        {
-            foreach (var workspace in context.Host().Terminals.Keys) store.RefreshGraph(workspace);
-        });
 #pragma warning disable TDT001 // A command opens the author; nothing awaits it, and it handles its own failures.
         async void Open(string workspace)
 #pragma warning restore TDT001

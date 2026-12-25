@@ -2,7 +2,6 @@ using System.Text.Json.Serialization.Metadata;
 
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
-using Tereditor.Plugins.SpecDialect;
 
 namespace Tereditor.Plugins.Blueprint.Host;
 
@@ -128,19 +127,7 @@ public sealed class BlueprintHost : PluginHostModule
                 ? new RevivePrefill(Submit: true) : null;
         });
         context.Tool(new PluginTool<BlueprintCheckParams>("blueprint_check", "Check Blueprint", BlueprintCheck.Description,
-            async (parameters, toolContext, ct) =>
-            {
-                var outcome = await Task.Run(() => BlueprintCheck.Run(toolContext.Cwd, parameters.Reference), ct);
-                if (parameters.Reference || outcome.IsError || toolContext.WorkspaceId is not { } workspaceId) return outcome;
-                try
-                {
-                    var graph = await context.Dependency(SpecDialectContract.Contract).RequestAsync(SpecDialectContract.Graph, new(workspaceId), ct);
-                    if (!graph.Nodes.Any(node => node.Path == BlueprintContract.File))
-                        return outcome with { Text = outcome.Text + $"\n\n{BlueprintContract.File} is not indexed as a spec yet — open it with id/type/title frontmatter so the Specs tool lists it." };
-                }
-                catch (Exception) when (!ct.IsCancellationRequested) { }
-                return outcome;
-            }));
+            async (parameters, toolContext, ct) => await Task.Run(() => BlueprintCheck.Run(toolContext.Cwd, parameters.Reference), ct)));
         return ValueTask.FromResult<PluginDisposer?>(null);
     }
 

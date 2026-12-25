@@ -55,7 +55,6 @@ public static class BlueprintContract
         Description = "Turns a plan's decisions into editable controls.",
         EnabledByDefault = false,
         Headless = HeadlessSupport.Yes,
-        DependsOn = [new("spec-dialect", 1)],
         Host = "Tereditor.Plugins.Blueprint.Host.dll",
         Ui = "Tereditor.Plugins.Blueprint.UI.dll",
         Contributes = new() { FileViewers = [new() { Names = [File], Read = PluginFileRead.None }] }

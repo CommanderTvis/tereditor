@@ -12,7 +12,7 @@ internal static class BlueprintPrompts
     /// so the two cannot drift.
     /// </summary>
     public const string Format = """
-        Begin the file with frontmatter, so it registers as a node of the project's spec graph and shows up in the Specs tool. `status` starts at `draft`; a spec becomes `active` once its design firms up:
+        Begin the file with frontmatter; the panel shows it as the document's properties. `status` starts at `draft`; a spec becomes `active` once its design firms up:
         
         ---
         id: a-kebab-case-id-for-this-spec
@@ -22,7 +22,7 @@ internal static class BlueprintPrompts
         tags: [product, scope]
         ---
         
-        Then structure it the way this project's own specs are structured — `## Goal` (what it is, who it is for, in a few sentences), then the substance, then `## Decisions`, then `## Invariants` for the things that must stay true, then `## Out of scope` for what is deliberately not being built. Prose is the argument, not decoration: a decision says what it buys, and headings do not stand in for it. Write in plain declarative sentences; skip adjectives that carry no information.
+        Then structure it: `## Goal` (what it is, who it is for, in a few sentences), then the substance, then `## Decisions`, then `## Invariants` for the things that must stay true, then `## Out of scope` for what is deliberately not being built. Prose is the argument, not decoration: a decision says what it buys, and headings do not stand in for it. Write in plain declarative sentences; skip adjectives that carry no information.
         
         Then it is Markdown, plus one construct. Wherever the design makes a real choice — a language, a datastore, a protocol, a hosting model, an auth model — do not hedge in prose. Pick one, and record it as a control block written exactly like this, on its own lines, with a blank line before and after:
         
