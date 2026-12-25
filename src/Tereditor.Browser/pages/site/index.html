@@ -19,6 +19,7 @@
 <link rel="preload" href="fonts/ibm-plex-sans/IBMPlexSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ibm-plex-sans/IBMPlexSans-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
@@ -28,103 +29,28 @@
 </header>
 
 <div class="launch">
-<a href="app/">Launch tereditor in this tab</a>
+<a class="primary" href="app/">Launch tereditor in this tab</a>
+<a class="secondary" href="#install">Download</a>
 <p>Runs in your browser. Nothing to install.</p>
 </div>
+
+<!-- outline -->
 
 <hr>
 
 <main id="main-content" tabindex="-1">
 <section aria-labelledby="about">
 <h2 id="about">What it does</h2>
-<p>tereditor is a workbench for terminal coding agents. It is an alpha version. The desktop app targets macOS first, and Windows, Linux, Android and web builds ship too.</p>
+<p>tereditor is a workbench for terminal coding agents. It is an alpha version. The desktop app targets macOS first.</p>
 
-<div class="highlights">
-<div class="highlight">
-<div class="text">
-<h3>Claude Code without the configuration chaos</h3>
-<p>Instructions, skills, tools and settings are scattered across files and layers. The Claude Code pane’s Context tab lists everything a new session starts with and what each item costs in tokens, and Settings edits go through a diff you review first.</p>
-<p><a href="docs/agents.md#panes">Docs →</a></p>
-</div>
-<div class="shot">
-<img src="docs/screenshots/claude-code-context.png" alt="The Claude Code pane's Context tab with instruction files, system prompt, tools and skills, each with its token count" loading="lazy">
-</div>
-</div>
-<div class="highlight">
-<div class="text">
-<h3>Worktrees that are ready to work</h3>
-<p>Create a <a href="https://git-scm.com/docs/git-worktree">Git worktree</a> for a task yourself, or hand an agent several tasks at once and it creates a separate worktree for each through <a href="https://modelcontextprotocol.io">MCP</a> tools. Agents work in the workspace you prepared when a task needs no isolation, and they remove the worktrees they made once the work is preserved. New worktrees start with your <a href="https://mise.jdx.dev">mise</a>, <a href="https://direnv.net">direnv</a> and Python environments applied, and chips under each terminal show what was applied.</p>
-<p><a href="docs/agents.md#worktrees">Docs →</a></p>
-</div>
-<div class="shot">
-<img src="docs/screenshots/start-work.png" alt="The Start work dialog with New worktree selected, a project picker, a base branch of origin/main, a workspace name, the Claude Code command and a box for what to work on" loading="lazy">
-</div>
-</div>
-<div class="highlight">
-<div class="text">
-<h3>See what your agents are running</h3>
-<p>The Processes pane shows language servers, agents and everything they started as a tree, with CPU and memory for each row. You can stop one process or a whole group. tereditor also guards against runaway programs, because macOS has no out-of-memory killer of its own. It warns when a terminal nears its memory limit, then stops the biggest program and tells you what it stopped and why. Your shell stays alive, and your agent is the last thing it stops.</p>
-<p><a href="docs/agents.md#processes">Docs →</a></p>
-</div>
-<div class="shot">
-<img src="docs/screenshots/processes.png" alt="The Processes pane with a tree of language servers, AI agents and the processes they started, CPU and memory for each row, and buttons to stop the selected process or its group" loading="lazy">
-</div>
-</div>
-<div class="highlight">
-<div class="text">
-<h3>Your PC from your phone</h3>
-<p>The Android app is a thin client for the controlling Tereditor on your PC. You can browse and edit files, read Markdown and diffs, and use the host's terminals and agents while the work keeps running there. The phone needs only a free Tailscale account (Tailscale app not needed).</p>
-<p><a href="docs/android.md">Docs →</a></p>
-</div>
-<div class="shot">
-<img src="docs/screenshots/android-pair.png" alt="Two Android screens, the Tailscale connect screen and a Claude Code terminal on the host" loading="lazy">
-</div>
-</div>
-<div class="highlight">
-<div class="text">
-<h3>Agents draw beside the terminal</h3>
-<p>Diagrams and option comparisons.</p>
-<p><a href="docs/agents.md#visualize">Docs →</a></p>
-</div>
-<div class="shot">
-<img src="docs/screenshots/visualize-diagram.png" alt="A diagram of tereditor's layers drawn by Claude Code in the companion pane" loading="lazy">
-</div>
-</div>
-<div class="highlight">
-<div class="text">
-<h3>Language servers for cloud Claude Code</h3>
-<p>Headless tereditor runs inside a cloud session of Claude Code on <a href="https://claude.ai/code">claude.ai/code</a>. The cloud agent gets the same code tools as an agent on your desktop: go to definition, find references and diagnostics from real language servers, so it does not have to guess with grep. Paste one setup script into a cloud environment.</p>
-<p><a href="docs/headless-cloud.md">Docs →</a></p>
-</div>
-<div class="shot">
-<img src="docs/screenshots/cloud-environment.png" alt="The cloud environment editor on claude.ai/code, named Tereditor, with a limited network list of 9 domains and a setup script of 136 lines" loading="lazy">
-</div>
-</div>
-</div>
-
-<div class="item">
-<h3>Agents</h3>
-<ul>
-<li><a href="https://code.claude.com/docs/en/overview">Claude Code</a> runs in a workspace terminal, or as a chat over its stream-json protocol.</li>
-<li><a href="https://github.com/openai/codex">Codex</a> runs in a workspace terminal, with launchers, resume and status.</li>
-<li><a href="https://github.com/earendil-works/pi">Pi</a> has early support, as a chat or in a terminal.</li>
-<li><a href="https://omp.sh">omp</a> has basic early support in a workspace terminal.</li>
-<li>Agents over the <a href="https://agentclientprotocol.com">Agent Client Protocol</a> (ACP) have early support in the chat view.</li>
-</ul>
-</div>
-</section>
-
-<section aria-labelledby="screenshots">
-<h2 id="screenshots">Screenshots</h2>
 <figure>
-<img src="docs/screenshots/desktop-workbench.png" alt="The tereditor workbench: projects and agent worktrees with their diff counts on the left, an orchestrating Claude Code terminal and its task board in the center, the file tree and the Claude Code context pane on the right" loading="lazy">
+<img src="docs/screenshots/desktop-workbench.png" alt="The tereditor workbench: projects and agent worktrees with their diff counts on the left, an orchestrating Claude Code terminal and its task board in the center, the file tree and the Claude Code context pane on the right">
 <figcaption>The workbench: agent worktrees, a Claude Code terminal and its task board.</figcaption>
 </figure>
 </section>
 
 <section aria-labelledby="install">
-<h2 id="install">Install</h2>
-<p>Nightly builds are on the <a href="https://github.com/CommanderTvis/tereditor/releases/tag/nightly">releases page</a>. The <code>nightly</code> release moves every night. Every night also gets a dated release, such as <a href="https://github.com/CommanderTvis/tereditor/releases/tag/nightly-2026-11-15">nightly-2026-11-15</a>, whose links never change. Intel and AMD computers need an x86-64-v2 processor (SSE4.2 and POPCNT).</p>
+<h2 id="install" data-outline="Download">Install</h2>
 <table>
 <thead><tr><th scope="col">Platform</th><th scope="col">Download</th></tr></thead>
 <tbody>
@@ -137,35 +63,116 @@
 <tr><td>Checksums</td><td><a href="https://github.com/CommanderTvis/tereditor/releases/download/nightly/SHA256SUMS">SHA256SUMS</a></td></tr>
 </tbody>
 </table>
+<p>These are nightly builds, so the files change every night. Dated builds on the <a href="https://github.com/CommanderTvis/tereditor/releases">releases page</a> never change. Intel and AMD computers need a processor with SSE4.2 and POPCNT (x86-64-v2). Computers from the last ten years have them.</p>
 
-<h3>macOS</h3>
-<p>The disk image is not notarized. Homebrew works through the <a href="https://github.com/CommanderTvis/homebrew">tap</a>:</p>
+<h3 id="macos">macOS</h3>
+<p>With <a href="https://brew.sh">Homebrew</a>, run:</p>
 <pre><code>brew trust --tap commandertvis/homebrew
 brew tap commandertvis/homebrew https://github.com/CommanderTvis/homebrew
 brew install --cask commandertvis/homebrew/tereditor</code></pre>
+<p>If you downloaded the disk image, macOS blocks the first launch. Move tereditor to Applications, then run this command in Terminal. It tells macOS to allow this download. Homebrew does this for you.</p>
+<pre><code>xattr -dr com.apple.quarantine /Applications/tereditor.app</code></pre>
 
-<h3>Windows</h3>
-<p>Extract the unsigned ZIP and launch <code>client/tereditor.exe</code>. Windows 10 1809 or later and Git for Windows are required. WinGet works through the <a href="https://github.com/CommanderTvis/winget">WinGet source</a>. Add the source once from an administrator terminal, then install:</p>
+<h3 id="windows">Windows</h3>
+<p>You need Windows 10 (version 1809 or later) or Windows 11, and <a href="https://git-scm.com/download/win">Git for Windows</a>.</p>
+<p>With WinGet, right-click the Start button and choose Terminal (Admin) or Windows PowerShell (Admin). Then run:</p>
 <pre><code>winget source add --name commandertvis --arg https://commandertvis-winget.vercel.app --type Microsoft.Rest
 winget install --id CommanderTvis.Tereditor --exact --source commandertvis --scope user</code></pre>
+<p>If you downloaded the ZIP, right-click it and choose Extract All. Then open <code>client\tereditor.exe</code> in the new folder. Windows may show “Windows protected your PC”, because the app has no publisher signature. Click More info, then Run anyway.</p>
 
-<h3>Linux</h3>
-<p>The AppImage needs glibc 2.35 or newer (Ubuntu 22.04 or newer), an X11 or XWayland session and Git 2.36 or newer.</p>
+<h3 id="linux">Linux</h3>
+<p>You need Ubuntu 22.04 or newer (or another system with glibc 2.35 or newer), an X11 or XWayland session and Git 2.36 or newer. In the folder with the AppImage, run these commands. On ARM64, use <code>arm64</code> in place of <code>x64</code>.</p>
 <pre><code>chmod +x tereditor-nightly-linux-x64.AppImage
 ./tereditor-nightly-linux-x64.AppImage</code></pre>
 
-<h3>Android</h3>
-<p>The APK is a client for a tereditor host on another machine, so set up a host first. See <a href="docs/android.md">Android client</a>.</p>
+<h3 id="android">Android</h3>
+<p>Set up tereditor on your computer first, then <a href="docs/android.md">connect your phone to it</a>.</p>
 
 <p>The full guide is in <a href="docs/install.md">Install</a>. To build from source, see <a href="docs/develop/building.md">Building</a>.</p>
+</section>
+
+<section aria-labelledby="features">
+<h2 id="features">Features</h2>
+<div class="highlights">
+<div class="highlight">
+<div class="text">
+<h3 id="claude-code">Claude Code without the configuration chaos</h3>
+<p>Instructions, skills, tools and settings are scattered across files and layers. The Claude Code pane’s Context tab lists everything a new session starts with and what each item costs in tokens, and Settings edits go through a diff you review first.</p>
+<p><a href="docs/agents.md#panes">Docs →</a></p>
+</div>
+<div class="shot">
+<img src="docs/screenshots/claude-code-context.png" alt="The Claude Code pane's Context tab with instruction files, system prompt, tools and skills, each with its token count" loading="lazy">
+</div>
+</div>
+<div class="highlight">
+<div class="text">
+<h3 id="worktrees">Worktrees that are ready to work</h3>
+<p>Create a <a href="https://git-scm.com/docs/git-worktree">Git worktree</a> for a task yourself, or hand an agent several tasks at once and it creates a separate worktree for each through <a href="https://modelcontextprotocol.io">MCP</a> tools. Agents work in the workspace you prepared when a task needs no isolation, and they remove the worktrees they made once the work is preserved. New worktrees start with your <a href="https://mise.jdx.dev">mise</a>, <a href="https://direnv.net">direnv</a> and Python environments applied, and chips under each terminal show what was applied.</p>
+<p><a href="docs/agents.md#worktrees">Docs →</a></p>
+</div>
+<div class="shot">
+<img src="docs/screenshots/start-work.png" alt="The Start work dialog with New worktree selected, a project picker, a base branch of origin/main, a workspace name, the Claude Code command and a box for what to work on" loading="lazy">
+</div>
+</div>
+<div class="highlight">
+<div class="text">
+<h3 id="processes">See what your agents are running</h3>
+<p>The Processes pane shows language servers, agents and everything they started as a tree, with CPU and memory for each row. You can stop one process or a whole group. tereditor also guards against runaway programs, because macOS has no out-of-memory killer of its own. It warns when a terminal nears its memory limit, then stops the biggest program and tells you what it stopped and why. Your shell stays alive, and your agent is the last thing it stops.</p>
+<p><a href="docs/agents.md#processes">Docs →</a></p>
+</div>
+<div class="shot">
+<img src="docs/screenshots/processes.png" alt="The Processes pane with a tree of language servers, AI agents and the processes they started, CPU and memory for each row, and buttons to stop the selected process or its group" loading="lazy">
+</div>
+</div>
+<div class="highlight">
+<div class="text">
+<h3 id="phone">Your PC from your phone</h3>
+<p>The Android app is a client for tereditor on your PC. You can browse and edit files, read Markdown and diffs, and use the host's terminals and agents while the work keeps running there. The phone needs only a free Tailscale account (Tailscale app not needed).</p>
+<p><a href="docs/android.md">Docs →</a></p>
+</div>
+<div class="shot">
+<img src="docs/screenshots/android-pair.png" alt="Two Android screens, the Tailscale connect screen and a Claude Code terminal on the host" loading="lazy">
+</div>
+</div>
+<div class="highlight">
+<div class="text">
+<h3 id="diagrams">Agents draw beside the terminal</h3>
+<p>Diagrams and option comparisons.</p>
+<p><a href="docs/agents.md#visualize">Docs →</a></p>
+</div>
+<div class="shot">
+<img src="docs/screenshots/visualize-diagram.png" alt="A diagram of tereditor's layers drawn by Claude Code in the companion pane" loading="lazy">
+</div>
+</div>
+<div class="highlight">
+<div class="text">
+<h3 id="cloud">Language servers for cloud Claude Code</h3>
+<p>Headless tereditor runs inside a cloud session of Claude Code on <a href="https://claude.ai/code">claude.ai/code</a>. The cloud agent gets the same code tools as an agent on your desktop: go to definition, find references and diagnostics from real language servers, so it does not have to guess with grep. Paste one setup script into a cloud environment.</p>
+<p><a href="docs/headless-cloud.md">Docs →</a></p>
+</div>
+<div class="shot">
+<img src="docs/screenshots/cloud-environment.png" alt="The cloud environment editor on claude.ai/code, named Tereditor, with a limited network list of 9 domains and a setup script of 136 lines" loading="lazy">
+</div>
+</div>
+</div>
+
+<div class="item">
+<h3 id="agents">Agents</h3>
+<ul>
+<li><a href="https://code.claude.com/docs/en/overview">Claude Code</a> runs in a workspace terminal, or as a chat over its stream-json protocol.</li>
+<li><a href="https://github.com/openai/codex">Codex</a> runs in a workspace terminal, with launchers, resume and status.</li>
+<li><a href="https://github.com/earendil-works/pi">Pi</a> has early support, as a chat or in a terminal.</li>
+<li><a href="https://omp.sh">omp</a> has basic early support in a workspace terminal.</li>
+<li>Agents over the <a href="https://agentclientprotocol.com">Agent Client Protocol</a> (ACP) have early support in the chat view.</li>
+</ul>
+</div>
 </section>
 
 <section aria-labelledby="links">
 <h2 id="links">Links</h2>
 <ul>
 <li>Source: <a href="https://github.com/CommanderTvis/tereditor">github.com/CommanderTvis/tereditor</a></li>
-<li>Documentation: <a href="docs/README.md">documentation index</a>, <a href="docs/using.md">Using tereditor</a>, <a href="docs/agents.md">Agents</a></li>
-<li>Releases: <a href="https://github.com/CommanderTvis/tereditor/releases">all releases</a></li>
+<li>Documentation: <a href="docs/README.md">documentation index</a>, <a href="docs/using.md">Using tereditor</a></li>
 </ul>
 </section>
 </main>
@@ -173,7 +180,7 @@ winget install --id CommanderTvis.Tereditor --exact --source commandertvis --sco
 <hr>
 
 <footer>
-<p>tereditor is an alpha version, licensed under the <a href="LICENSE.md">PolyForm Shield License 1.0.0</a>. Inspired by ThinkRail. The name joins TERminal and EDITOR.</p>
+<p>tereditor is licensed under the <a href="LICENSE.md">PolyForm Shield License 1.0.0</a>. Inspired by ThinkRail. The name joins TERminal and EDITOR.</p>
 </footer>
 </body>
 </html>

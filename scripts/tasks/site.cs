@@ -5,6 +5,7 @@
 // it: the Pages workflow publishes it under app/, which the Launch button opens.
 #:include ../lib/Tasks.cs
 using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 using static Tasks;
 
@@ -53,6 +54,30 @@ return Guard(() =>
         }
         return $"{Repository}/{(Directory.Exists(full) ? "tree" : "blob")}/main/{relative}{suffix}";
     }
+    // The outline is built from the headings, so it cannot drift from them.
+    var headings = Regex.Matches(Regex.Match(html, "<main\\b.*</main>", RegexOptions.Singleline).Value, "<h([23])\\b([^>]*)>(.*?)</h\\1>", RegexOptions.Singleline);
+    var outline = new StringBuilder("<nav class=\"outline\" aria-labelledby=\"outline-title\">\n<p id=\"outline-title\">On this page</p>\n<ul>");
+    var level = 0;
+    foreach (Match heading in headings)
+    {
+        var attributes = heading.Groups[2].Value;
+        var id = Regex.Match(attributes, "\\bid=\"([^\"]*)\"").Groups[1].Value;
+        var label = Regex.Match(attributes, "\\bdata-outline=\"([^\"]*)\"").Groups[1].Value;
+        if (label.Length == 0) label = Regex.Replace(heading.Groups[3].Value, "<[^>]*>", "").Trim();
+        if (id.Length == 0) errors.Add($"{page}: the heading \"{label}\" needs an id for the outline.");
+        var next = heading.Groups[1].Value == "2" ? 2 : 3;
+        if (next == 3 && level == 0) errors.Add($"{page}: the heading \"{label}\" comes before any h2.");
+        if (next == 3 && level == 2) outline.Append("\n<ul>");
+        else if (next == 2 && level == 3) outline.Append("</li>\n</ul></li>");
+        else if (level != 0) outline.Append("</li>");
+        outline.Append($"\n<li><a href=\"#{id}\">{label}</a>");
+        level = next;
+    }
+    outline.Append(level == 3 ? "</li>\n</ul></li>\n</ul>\n</nav>" : "</li>\n</ul>\n</nav>");
+    const string marker = "<!-- outline -->";
+    if (!html.Contains(marker, StringComparison.Ordinal)) errors.Add($"{page}: {marker} is missing.");
+    html = html.Replace(marker, outline.ToString());
+
     html = Regex.Replace(html, "\\b(href|src|srcset)=\"([^\"]*)\"", match =>
     {
         var attribute = match.Groups[1].Value;
@@ -81,6 +106,8 @@ return Guard(() =>
     }
     foreach (var id in Regex.Matches(html, "aria-labelledby=\"([^\"]*)\"").Select(match => match.Groups[1].Value))
         if (!html.Contains($"id=\"{id}\"", StringComparison.Ordinal)) errors.Add($"{page}: aria-labelledby=\"{id}\" names no element.");
+    foreach (var id in Regex.Matches(html, "href=\"#([^\"]*)\"").Select(match => match.Groups[1].Value))
+        if (!html.Contains($"id=\"{id}\"", StringComparison.Ordinal)) errors.Add($"{page}: #{id} names no element.");
     if (errors.Count > 0) throw new InvalidOperationException("The site has broken links:\n" + string.Join('\n', errors.Distinct()));
     Console.WriteLine($"Wrote {Path.GetRelativePath(Root, site)}: serve it with any static server, for example `python3 -m http.server -d artifacts/site`.");
     return 0;
