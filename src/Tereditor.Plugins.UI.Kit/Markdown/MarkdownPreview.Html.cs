@@ -197,6 +197,13 @@ public sealed partial class MarkdownPreview
         for (var index = 0; index < blocks.Count; index++)
         {
             if (blocks[index] is YamlFrontMatterBlock) continue;
+            if (chunk && index == 0 && IsComponentTree(blocks[index]))
+            {
+                var tree = new StackPanel { Margin = new Thickness(0, 4, 0, 0), IsVisible = false, Children = { Render(blocks[index]) } };
+                CollapseMargins(tree);
+                yield return Sourced(Disclosure("Components and values (YAML)", tree), blocks[index], selection: false);
+                continue;
+            }
             if (blocks[index] is HtmlBlock tableHtml && HtmlTokens(tableHtml.Lines.ToString()) is var started && started.Count > 0 && started[0] is not { Tag: "details" } && UnmatchedTable(started) is >= 0 and var tableStart)
             {
                 // A table whose cells hold Markdown after a blank line spans several blocks: gather them up to its close.
@@ -260,6 +267,24 @@ public sealed partial class MarkdownPreview
         body.Children.AddRange(HtmlControls(rest));
         body.Children.AddRange(RenderBlocks(inner));
         CollapseMargins(body);
+        return Disclosure(title, body);
+    }
+
+    /// <summary>
+    /// Whether a block is the A2UI tree a BLUEPRINT.md begins with. It is data for the components the text refers to, often longer than
+    /// the text, so a preview shows it closed.
+    /// </summary>
+    private static bool IsComponentTree(Block block)
+    {
+        if (block is not FencedCodeBlock fence || fence.Info?.Trim().ToLowerInvariant() is not ("yaml" or "yml")) return false;
+        for (var line = 0; line < fence.Lines.Count; line++)
+            if (fence.Lines.Lines[line].Slice.AsSpan().StartsWith("surfaceId:", StringComparison.Ordinal)) return true;
+        return false;
+    }
+
+    /// <summary>A title that shows and hides a body.</summary>
+    private Control Disclosure(string title, StackPanel body)
+    {
         var label = Ui.Text((body.IsVisible ? "▾ " : "▸ ") + title, Ui.TextBrush, context.FontSize);
         var toggle = new Button
         {

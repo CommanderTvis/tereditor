@@ -625,8 +625,16 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
         (Content as MarkdownBlockList)?.ContentChanged();
     }
 
-    private async Task LoadImageAsync(Border holder, string url)
+    private async Task LoadImageAsync(Border holder, string url, bool clicked = false)
     {
+        if (!clicked && context.WebImagesOnClick && Uri.TryCreate(url, UriKind.Absolute, out var web) && web.Scheme is "https" or "http")
+        {
+            var load = Ui.Button("Load image from " + web.Host, () => _ = LoadImageAsync(holder, url, clicked: true));
+            load.Name = "MarkdownWebImage";
+            ToolTip.SetTip(load, url);
+            holder.Child = load;
+            return;
+        }
         try
         {
             byte[] data;

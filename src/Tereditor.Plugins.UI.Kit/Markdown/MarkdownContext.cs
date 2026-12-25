@@ -28,6 +28,12 @@ public sealed record MarkdownContext(
     /// </summary>
     public bool DocumentIsWorkspaceFile { get; init; }
 
+    /// <summary>
+    /// Whether an image from the web shows a button with its address first and loads only after a click, for documents an agent
+    /// writes. Images in the workspace always load.
+    /// </summary>
+    public bool WebImagesOnClick { get; init; }
+
     /// <summary>The source editor's wrapping width in logical pixels.</summary>
     public double SourceWrapWidth { get; init; } = LineWidths.File(LineWidths.FileDefault, true);
 }
