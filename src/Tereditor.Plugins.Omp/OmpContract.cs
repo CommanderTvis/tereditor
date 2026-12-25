@@ -236,8 +236,8 @@ public static class OmpContract
 
     public static readonly PluginContract Contract = PluginContract.Create<OmpSettings>(OmpManifest.Id, WireVersion,
         [Status, Context, CreateContextFile, ImportSignIn, Install, CancelInstall, Remove, Extensions, ChangeExtension, CancelExtensionChange,
-            OmpIdeContract.IdeReply, OmpIdeContract.IdeContext, ChatContract.Sessions, AgentToolsContract.Tools],
-        [OmpIdeContract.IdeRequest, OmpIdeContract.IdeChanged, AgentToolsContract.Changed], OmpJson.Default, ChatContract.Json, AgentToolsContract.Json);
+            AgentIdeContract.Reply, AgentIdeContract.Context, ChatContract.Sessions, AgentToolsContract.Tools],
+        [AgentIdeContract.Request, AgentIdeContract.Changed, AgentToolsContract.Changed], OmpJson.Default, ChatContract.Json, AgentToolsContract.Json, AgentIdeContract.Json);
 }
 
 [JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<OmpContextScope>), typeof(PluginJson.EnumConverter<OmpContextTarget>)])]

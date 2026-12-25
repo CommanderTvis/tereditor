@@ -568,3 +568,41 @@ Tereditor.Plugins.Agent.UI.RefreshButton.Tip.set -> void
 Tereditor.Plugins.Agent.UI.RefreshButton.Turning.get -> bool
 Tereditor.Plugins.Agent.UI.RefreshButton.Work.get -> string?
 Tereditor.Plugins.Agent.UI.RefreshButton.Work.set -> void
+Tereditor.Plugins.Agent.UI.AgentChatStart
+Tereditor.Plugins.Agent.UI.AgentChatStart.<Clone>$() -> Tereditor.Plugins.Agent.UI.AgentChatStart!
+Tereditor.Plugins.Agent.UI.AgentChatStart.AgentChatStart() -> void
+Tereditor.Plugins.Agent.UI.AgentChatStart.Equals(Tereditor.Plugins.Agent.UI.AgentChatStart? other) -> bool
+Tereditor.Plugins.Agent.UI.AgentChatStart.Images.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Plugins.Agent.UI.AgentChatStart.Images.init -> void
+Tereditor.Plugins.Agent.UI.AgentChatStart.Kind.get -> Tereditor.Plugins.Agent.UI.AgentChatStartKind
+Tereditor.Plugins.Agent.UI.AgentChatStart.Kind.init -> void
+Tereditor.Plugins.Agent.UI.AgentChatStart.Model.get -> string?
+Tereditor.Plugins.Agent.UI.AgentChatStart.Model.init -> void
+Tereditor.Plugins.Agent.UI.AgentChatStart.Prompt.get -> string?
+Tereditor.Plugins.Agent.UI.AgentChatStart.Prompt.init -> void
+Tereditor.Plugins.Agent.UI.AgentChatStart.ResumeSessionId.get -> string?
+Tereditor.Plugins.Agent.UI.AgentChatStart.ResumeSessionId.init -> void
+Tereditor.Plugins.Agent.UI.AgentChatStartKind
+Tereditor.Plugins.Agent.UI.AgentChatStartKind.Continue = 1 -> Tereditor.Plugins.Agent.UI.AgentChatStartKind
+Tereditor.Plugins.Agent.UI.AgentChatStartKind.New = 0 -> Tereditor.Plugins.Agent.UI.AgentChatStartKind
+Tereditor.Plugins.Agent.UI.AgentChatStartKind.Resume = 2 -> Tereditor.Plugins.Agent.UI.AgentChatStartKind
+Tereditor.Plugins.Agent.UI.AgentChats
+Tereditor.Plugins.Agent.UI.AgentIdeUI
+Tereditor.Plugins.Agent.UI.AgentIdeUI.AgentIdeUI(Tereditor.Plugins.Api.UI.IPluginUIContext! context) -> void
+Tereditor.Plugins.Agent.UI.AgentIdeUI.Changed -> System.Action?
+Tereditor.Plugins.Agent.UI.AgentIdeUI.SendAsync(string! workspaceId, string! tabKey, bool? enabled) -> System.Threading.Tasks.Task!
+Tereditor.Plugins.Agent.UI.AgentIdeUI.State(string! workspaceId, string! tabKey) -> Tereditor.Plugins.Api.AgentIdeState?
+Tereditor.Plugins.Agent.UI.IAgentChatSource
+Tereditor.Plugins.Agent.UI.IAgentChatSource.IconOf(string! pluginId) -> string?
+Tereditor.Plugins.Agent.UI.IAgentChatSource.Serves(string! pluginId) -> bool
+Tereditor.Plugins.Agent.UI.IAgentChatSource.StartAsync(string! workspaceId, string! pluginId, Tereditor.Plugins.Agent.UI.AgentChatStart! start, Avalonia.Controls.Control? anchor) -> System.Threading.Tasks.Task!
+override Tereditor.Plugins.Agent.UI.AgentChatStart.Equals(object? obj) -> bool
+override Tereditor.Plugins.Agent.UI.AgentChatStart.GetHashCode() -> int
+override Tereditor.Plugins.Agent.UI.AgentChatStart.ToString() -> string!
+static Tereditor.Plugins.Agent.UI.AgentChatStart.operator !=(Tereditor.Plugins.Agent.UI.AgentChatStart? left, Tereditor.Plugins.Agent.UI.AgentChatStart? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentChatStart.operator ==(Tereditor.Plugins.Agent.UI.AgentChatStart? left, Tereditor.Plugins.Agent.UI.AgentChatStart? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentChats.Changed -> System.Action?
+static Tereditor.Plugins.Agent.UI.AgentChats.Find(string! pluginId) -> Tereditor.Plugins.Agent.UI.IAgentChatSource?
+static Tereditor.Plugins.Agent.UI.AgentChats.Invalidate() -> void
+static Tereditor.Plugins.Agent.UI.AgentChats.Register(Tereditor.Plugins.Agent.UI.IAgentChatSource! source) -> System.IDisposable!
+static Tereditor.Plugins.Agent.UI.AgentIdeUI.Selection(Tereditor.Plugins.Agent.UI.EditorContextSnapshot! shown) -> Tereditor.Plugins.Api.AgentIdeSelection?

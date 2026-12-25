@@ -718,3 +718,101 @@ static Tereditor.Plugins.Api.ListedToolGroup.operator ==(Tereditor.Plugins.Api.L
 static Tereditor.Plugins.Api.ListedTools.operator !=(Tereditor.Plugins.Api.ListedTools? left, Tereditor.Plugins.Api.ListedTools? right) -> bool
 static Tereditor.Plugins.Api.ListedTools.operator ==(Tereditor.Plugins.Api.ListedTools? left, Tereditor.Plugins.Api.ListedTools? right) -> bool
 static readonly Tereditor.Plugins.Api.AgentToolsContract.Tools -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentToolsParams!, Tereditor.Plugins.Api.ListedTools!>!
+Tereditor.Plugins.Api.AgentIdeContract
+Tereditor.Plugins.Api.AgentIdeReply
+Tereditor.Plugins.Api.AgentIdeReply.<Clone>$() -> Tereditor.Plugins.Api.AgentIdeReply!
+Tereditor.Plugins.Api.AgentIdeReply.AgentIdeReply(string! RequestId, string! WorkspaceId, bool Focused, Tereditor.Plugins.Api.AgentIdeSelection? Context) -> void
+Tereditor.Plugins.Api.AgentIdeReply.Context.get -> Tereditor.Plugins.Api.AgentIdeSelection?
+Tereditor.Plugins.Api.AgentIdeReply.Context.init -> void
+Tereditor.Plugins.Api.AgentIdeReply.Deconstruct(out string! RequestId, out string! WorkspaceId, out bool Focused, out Tereditor.Plugins.Api.AgentIdeSelection? Context) -> void
+Tereditor.Plugins.Api.AgentIdeReply.Equals(Tereditor.Plugins.Api.AgentIdeReply? other) -> bool
+Tereditor.Plugins.Api.AgentIdeReply.Focused.get -> bool
+Tereditor.Plugins.Api.AgentIdeReply.Focused.init -> void
+Tereditor.Plugins.Api.AgentIdeReply.RequestId.get -> string!
+Tereditor.Plugins.Api.AgentIdeReply.RequestId.init -> void
+Tereditor.Plugins.Api.AgentIdeReply.WorkspaceId.get -> string!
+Tereditor.Plugins.Api.AgentIdeReply.WorkspaceId.init -> void
+Tereditor.Plugins.Api.AgentIdeRequest
+Tereditor.Plugins.Api.AgentIdeRequest.<Clone>$() -> Tereditor.Plugins.Api.AgentIdeRequest!
+Tereditor.Plugins.Api.AgentIdeRequest.AgentIdeRequest(string! RequestId, string! WorkspaceId, string! TabKey) -> void
+Tereditor.Plugins.Api.AgentIdeRequest.Deconstruct(out string! RequestId, out string! WorkspaceId, out string! TabKey) -> void
+Tereditor.Plugins.Api.AgentIdeRequest.Equals(Tereditor.Plugins.Api.AgentIdeRequest? other) -> bool
+Tereditor.Plugins.Api.AgentIdeRequest.RequestId.get -> string!
+Tereditor.Plugins.Api.AgentIdeRequest.RequestId.init -> void
+Tereditor.Plugins.Api.AgentIdeRequest.TabKey.get -> string!
+Tereditor.Plugins.Api.AgentIdeRequest.TabKey.init -> void
+Tereditor.Plugins.Api.AgentIdeRequest.WorkspaceId.get -> string!
+Tereditor.Plugins.Api.AgentIdeRequest.WorkspaceId.init -> void
+Tereditor.Plugins.Api.AgentIdeSelection
+Tereditor.Plugins.Api.AgentIdeSelection.<Clone>$() -> Tereditor.Plugins.Api.AgentIdeSelection!
+Tereditor.Plugins.Api.AgentIdeSelection.AgentIdeSelection(string! Path, int StartLine, int StartColumn, int EndLine, int EndColumn, string! Text, bool Mapped) -> void
+Tereditor.Plugins.Api.AgentIdeSelection.Deconstruct(out string! Path, out int StartLine, out int StartColumn, out int EndLine, out int EndColumn, out string! Text, out bool Mapped) -> void
+Tereditor.Plugins.Api.AgentIdeSelection.EndColumn.get -> int
+Tereditor.Plugins.Api.AgentIdeSelection.EndColumn.init -> void
+Tereditor.Plugins.Api.AgentIdeSelection.EndLine.get -> int
+Tereditor.Plugins.Api.AgentIdeSelection.EndLine.init -> void
+Tereditor.Plugins.Api.AgentIdeSelection.Equals(Tereditor.Plugins.Api.AgentIdeSelection? other) -> bool
+Tereditor.Plugins.Api.AgentIdeSelection.Mapped.get -> bool
+Tereditor.Plugins.Api.AgentIdeSelection.Mapped.init -> void
+Tereditor.Plugins.Api.AgentIdeSelection.Path.get -> string!
+Tereditor.Plugins.Api.AgentIdeSelection.Path.init -> void
+Tereditor.Plugins.Api.AgentIdeSelection.StartColumn.get -> int
+Tereditor.Plugins.Api.AgentIdeSelection.StartColumn.init -> void
+Tereditor.Plugins.Api.AgentIdeSelection.StartLine.get -> int
+Tereditor.Plugins.Api.AgentIdeSelection.StartLine.init -> void
+Tereditor.Plugins.Api.AgentIdeSelection.Text.get -> string!
+Tereditor.Plugins.Api.AgentIdeSelection.Text.init -> void
+Tereditor.Plugins.Api.AgentIdeState
+Tereditor.Plugins.Api.AgentIdeState.<Clone>$() -> Tereditor.Plugins.Api.AgentIdeState!
+Tereditor.Plugins.Api.AgentIdeState.AgentIdeState(string! WorkspaceId, string! TabKey, bool Enabled, bool Connected) -> void
+Tereditor.Plugins.Api.AgentIdeState.Connected.get -> bool
+Tereditor.Plugins.Api.AgentIdeState.Connected.init -> void
+Tereditor.Plugins.Api.AgentIdeState.Deconstruct(out string! WorkspaceId, out string! TabKey, out bool Enabled, out bool Connected) -> void
+Tereditor.Plugins.Api.AgentIdeState.Enabled.get -> bool
+Tereditor.Plugins.Api.AgentIdeState.Enabled.init -> void
+Tereditor.Plugins.Api.AgentIdeState.Equals(Tereditor.Plugins.Api.AgentIdeState? other) -> bool
+Tereditor.Plugins.Api.AgentIdeState.TabKey.get -> string!
+Tereditor.Plugins.Api.AgentIdeState.TabKey.init -> void
+Tereditor.Plugins.Api.AgentIdeState.WorkspaceId.get -> string!
+Tereditor.Plugins.Api.AgentIdeState.WorkspaceId.init -> void
+Tereditor.Plugins.Api.AgentIdeToggle
+Tereditor.Plugins.Api.AgentIdeToggle.<Clone>$() -> Tereditor.Plugins.Api.AgentIdeToggle!
+Tereditor.Plugins.Api.AgentIdeToggle.AgentIdeToggle(string! WorkspaceId, string! TabKey, bool? Enabled) -> void
+Tereditor.Plugins.Api.AgentIdeToggle.Deconstruct(out string! WorkspaceId, out string! TabKey, out bool? Enabled) -> void
+Tereditor.Plugins.Api.AgentIdeToggle.Enabled.get -> bool?
+Tereditor.Plugins.Api.AgentIdeToggle.Enabled.init -> void
+Tereditor.Plugins.Api.AgentIdeToggle.Equals(Tereditor.Plugins.Api.AgentIdeToggle? other) -> bool
+Tereditor.Plugins.Api.AgentIdeToggle.TabKey.get -> string!
+Tereditor.Plugins.Api.AgentIdeToggle.TabKey.init -> void
+Tereditor.Plugins.Api.AgentIdeToggle.WorkspaceId.get -> string!
+Tereditor.Plugins.Api.AgentIdeToggle.WorkspaceId.init -> void
+override Tereditor.Plugins.Api.AgentIdeReply.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentIdeReply.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentIdeReply.ToString() -> string!
+override Tereditor.Plugins.Api.AgentIdeRequest.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentIdeRequest.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentIdeRequest.ToString() -> string!
+override Tereditor.Plugins.Api.AgentIdeSelection.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentIdeSelection.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentIdeSelection.ToString() -> string!
+override Tereditor.Plugins.Api.AgentIdeState.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentIdeState.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentIdeState.ToString() -> string!
+override Tereditor.Plugins.Api.AgentIdeToggle.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentIdeToggle.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentIdeToggle.ToString() -> string!
+static Tereditor.Plugins.Api.AgentIdeContract.Json.get -> System.Text.Json.Serialization.Metadata.IJsonTypeInfoResolver!
+static Tereditor.Plugins.Api.AgentIdeReply.operator !=(Tereditor.Plugins.Api.AgentIdeReply? left, Tereditor.Plugins.Api.AgentIdeReply? right) -> bool
+static Tereditor.Plugins.Api.AgentIdeReply.operator ==(Tereditor.Plugins.Api.AgentIdeReply? left, Tereditor.Plugins.Api.AgentIdeReply? right) -> bool
+static Tereditor.Plugins.Api.AgentIdeRequest.operator !=(Tereditor.Plugins.Api.AgentIdeRequest? left, Tereditor.Plugins.Api.AgentIdeRequest? right) -> bool
+static Tereditor.Plugins.Api.AgentIdeRequest.operator ==(Tereditor.Plugins.Api.AgentIdeRequest? left, Tereditor.Plugins.Api.AgentIdeRequest? right) -> bool
+static Tereditor.Plugins.Api.AgentIdeSelection.operator !=(Tereditor.Plugins.Api.AgentIdeSelection? left, Tereditor.Plugins.Api.AgentIdeSelection? right) -> bool
+static Tereditor.Plugins.Api.AgentIdeSelection.operator ==(Tereditor.Plugins.Api.AgentIdeSelection? left, Tereditor.Plugins.Api.AgentIdeSelection? right) -> bool
+static Tereditor.Plugins.Api.AgentIdeState.operator !=(Tereditor.Plugins.Api.AgentIdeState? left, Tereditor.Plugins.Api.AgentIdeState? right) -> bool
+static Tereditor.Plugins.Api.AgentIdeState.operator ==(Tereditor.Plugins.Api.AgentIdeState? left, Tereditor.Plugins.Api.AgentIdeState? right) -> bool
+static Tereditor.Plugins.Api.AgentIdeToggle.operator !=(Tereditor.Plugins.Api.AgentIdeToggle? left, Tereditor.Plugins.Api.AgentIdeToggle? right) -> bool
+static Tereditor.Plugins.Api.AgentIdeToggle.operator ==(Tereditor.Plugins.Api.AgentIdeToggle? left, Tereditor.Plugins.Api.AgentIdeToggle? right) -> bool
+static readonly Tereditor.Plugins.Api.AgentIdeContract.Changed -> Tereditor.Plugins.Api.PluginChannel<Tereditor.Plugins.Api.AgentIdeState!>!
+static readonly Tereditor.Plugins.Api.AgentIdeContract.Context -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentIdeToggle!, Tereditor.Plugins.Api.AgentIdeState!>!
+static readonly Tereditor.Plugins.Api.AgentIdeContract.Reply -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentIdeReply!, bool>!
+static readonly Tereditor.Plugins.Api.AgentIdeContract.Request -> Tereditor.Plugins.Api.PluginChannel<Tereditor.Plugins.Api.AgentIdeRequest!>!

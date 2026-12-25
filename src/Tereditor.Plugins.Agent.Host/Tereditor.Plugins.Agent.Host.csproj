@@ -6,6 +6,7 @@
     <InternalsVisibleTo Include="Tereditor.Plugins.ClaudeCode.Host" />
     <InternalsVisibleTo Include="Tereditor.Plugins.Pi.Host" />
     <InternalsVisibleTo Include="Tereditor.Plugins.Omp.Host" />
+    <InternalsVisibleTo Include="Tereditor.Plugins.Antigravity.Host" />
     <InternalsVisibleTo Include="Tereditor.Checks" />
     <ProjectReference Include="../Tereditor.Plugins.Api.Host/Tereditor.Plugins.Api.Host.csproj" />
   </ItemGroup>

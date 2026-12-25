@@ -133,16 +133,5 @@ internal sealed record AcpSessionLink(Func<CancellationToken, Task<AcpSessionSet
 /// <summary>The text appended to an agent's own instructions: that it runs in tereditor, then the sections the host and enabled plugins contribute.</summary>
 internal static class AcpSystemPrompt
 {
-    private const string Header = """
-        # You are running inside tereditor
-
-        This is a tereditor workspace chat, not a bare shell; the user sees your files, editor, diff and terminals.
-
-        """;
-
-    private const string ToolsIntro = "Prefer available tereditor MCP tools; disabled plugins may hide tools:\n\n";
-
-    public static string Compose(IReadOnlyList<string> tools, IReadOnlyList<string> sections) =>
-        Header + (tools.Count == 0 ? "" : "\n" + ToolsIntro + string.Concat(tools.Select(item => "- " + item + "\n")))
-        + string.Concat(sections.Select(section => "\n" + section.TrimEnd('\n') + "\n"));
+    public static string Compose(IReadOnlyList<string> tools, IReadOnlyList<string> sections) => AgentInstructions.Compose("chat", tools, sections);
 }

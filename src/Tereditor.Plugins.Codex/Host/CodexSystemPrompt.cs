@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
+using Tereditor.Plugins.Agent.Host;
 using Tereditor.Plugins.Api.Host;
 
 namespace Tereditor.Plugins.Codex.Host;
@@ -14,23 +15,12 @@ namespace Tereditor.Plugins.Codex.Host;
 /// </summary>
 public static class CodexSystemPrompt
 {
-    private const string Header = """
-        # You are running inside tereditor
-
-        This is a tereditor workspace terminal, not a bare shell; the user sees your files, editor, diff and terminals.
-
-        """;
-
-    private const string ToolsIntro = "Prefer available tereditor MCP tools; disabled plugins may hide tools:\n\n";
-
     /// <summary>
     /// The header, each enabled plugin's tool guidance as list items, and the sections the host and the plugins contribute
     /// after it. They come from <c>IPluginHostContext.PromptTexts</c>, so a disabled plugin, a feature that is switched off
     /// or a section the project turns off leaves nothing in it.
     /// </summary>
-    public static string Compose(IReadOnlyList<string> tools, IReadOnlyList<string> sections) =>
-        Header + (tools.Count == 0 ? "" : "\n" + ToolsIntro + string.Concat(tools.Select(item => "- " + item + "\n")))
-        + string.Concat(sections.Select(section => "\n" + section.TrimEnd('\n') + "\n"));
+    public static string Compose(IReadOnlyList<string> tools, IReadOnlyList<string> sections) => AgentInstructions.Compose("terminal", tools, sections);
 
     /// <summary>The text without any plugin's guidance or contributed sections.</summary>
     public static string Text => Compose([], []);
