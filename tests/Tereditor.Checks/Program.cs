@@ -2389,7 +2389,7 @@ internal static class Program
         Gate.Case("lsp-switch", () => Task.Run(() => LspSwitchChecks.Run(root)).GetAwaiter().GetResult());
         Gate.Case("companion-header", CompanionHeaderChecks.Run);
         Gate.Case("menu-placement", MenuPlacementChecks.Run);
-        Gate.Case("air-context-off", () => AirContextChecks.OffSwitches(root).GetAwaiter().GetResult());
+        Gate.Case("air-context-off", () => Task.Run(() => AirContextChecks.OffSwitches(root)).GetAwaiter().GetResult());
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
