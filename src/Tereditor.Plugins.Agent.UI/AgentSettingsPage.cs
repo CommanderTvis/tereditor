@@ -10,8 +10,10 @@ using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.Agent.UI;
 
-internal sealed partial class AgentSettingsStyles : Styles
+/// <summary>The text and layout styles of an agent's settings page.</summary>
+public sealed partial class AgentSettingsStyles : Styles
 {
+    /// <summary>Loads the styles.</summary>
     public AgentSettingsStyles() => AvaloniaXamlLoader.Load(this);
 }
 

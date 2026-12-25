@@ -157,7 +157,13 @@ public sealed class CodexUI : PluginUIModule
                     return new TabDecoration
                     {
                         Icon = CodexManifest.Icon,
-                        Adornment = () => new CodexStatusBadge(store, terminal.WorkspaceId, terminal.TabKey),
+                        Adornment = () => new AgentStatusBadge("TerminalCodexStatus", "Codex", () => store.Session(terminal.WorkspaceId, terminal.TabKey)?.Status switch
+                        {
+                            CodexStatus.Running => AgentTabStatus.Running,
+                            CodexStatus.Blocked => AgentTabStatus.Blocked,
+                            CodexStatus.Done => AgentTabStatus.Done,
+                            _ => AgentTabStatus.None
+                        }, listener => store.Changed += listener, listener => store.Changed -= listener),
                         IsWorking = () => store.Session(terminal.WorkspaceId, terminal.TabKey)?.Status == CodexStatus.Running
                     };
                 default:
@@ -230,61 +236,5 @@ public sealed class CodexUI : PluginUIModule
             var tabKey = await context.OpenTerminalAsync(workspace, new() { Command = LaunchLine(context, new(true, false) { Preset = preset }, daemon, roots), GroupId = group });
             if (context.Settings<CodexSettings>().IdeContext) launcherIdeContext.Add((workspace, tabKey));
         }
-    }
-}
-
-/// <summary>The status a Codex terminal's tab wears: a spinner while running, the warning glyph when blocked, a dot when done.</summary>
-internal sealed class CodexStatusBadge : ContentControl
-{
-    private readonly CodexStore store;
-    private readonly string workspaceId;
-    private readonly string tabKey;
-    private CodexStatus? shown;
-
-    public CodexStatusBadge(CodexStore store, string workspaceId, string tabKey)
-    {
-        this.store = store; this.workspaceId = workspaceId; this.tabKey = tabKey;
-        Name = "TerminalCodexStatus";
-        VerticalAlignment = VerticalAlignment.Center;
-        Margin = new Thickness(4, 0, 0, 0);
-    }
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        store.Changed += Update;
-        shown = null;
-        Update();
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        store.Changed -= Update;
-    }
-
-    private void Update()
-    {
-        var status = store.Session(workspaceId, tabKey)?.Status;
-        if (status == shown && Content is not null) return;
-        shown = status;
-        Tag = status?.ToString().ToLowerInvariant();
-        var label = status switch
-        {
-            CodexStatus.Running => "Codex is working",
-            CodexStatus.Blocked => "Codex: Action required",
-            CodexStatus.Done => "Codex finished",
-            _ => null
-        };
-        ToolTip.SetTip(this, label);
-        AutomationProperties.SetName(this, label);
-        IsVisible = label is not null;
-        Content = status switch
-        {
-            CodexStatus.Running => new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), BorderBrush = Ui.Muted, BorderThickness = new Thickness(2) },
-            CodexStatus.Blocked => Ui.Icon("alertWarning", Ui.Warning, 14),
-            CodexStatus.Done => new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = Ui.Success },
-            _ => null
-        };
     }
 }

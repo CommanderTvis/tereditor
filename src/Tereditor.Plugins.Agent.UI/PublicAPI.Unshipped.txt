@@ -606,3 +606,13 @@ static Tereditor.Plugins.Agent.UI.AgentChats.Find(string! pluginId) -> Tereditor
 static Tereditor.Plugins.Agent.UI.AgentChats.Invalidate() -> void
 static Tereditor.Plugins.Agent.UI.AgentChats.Register(Tereditor.Plugins.Agent.UI.IAgentChatSource! source) -> System.IDisposable!
 static Tereditor.Plugins.Agent.UI.AgentIdeUI.Selection(Tereditor.Plugins.Agent.UI.EditorContextSnapshot! shown) -> Tereditor.Plugins.Api.AgentIdeSelection?
+Tereditor.Plugins.Agent.UI.AgentStatusBadge
+Tereditor.Plugins.Agent.UI.AgentStatusBadge.AgentStatusBadge(string! name, string! agent, System.Func<Tereditor.Plugins.Agent.UI.AgentTabStatus>! status, System.Action<System.Action!>! watch, System.Action<System.Action!>! unwatch) -> void
+Tereditor.Plugins.Agent.UI.AgentTabStatus
+Tereditor.Plugins.Agent.UI.AgentTabStatus.Blocked = 2 -> Tereditor.Plugins.Agent.UI.AgentTabStatus
+Tereditor.Plugins.Agent.UI.AgentTabStatus.Done = 3 -> Tereditor.Plugins.Agent.UI.AgentTabStatus
+Tereditor.Plugins.Agent.UI.AgentTabStatus.Failed = 4 -> Tereditor.Plugins.Agent.UI.AgentTabStatus
+Tereditor.Plugins.Agent.UI.AgentTabStatus.None = 0 -> Tereditor.Plugins.Agent.UI.AgentTabStatus
+Tereditor.Plugins.Agent.UI.AgentTabStatus.Running = 1 -> Tereditor.Plugins.Agent.UI.AgentTabStatus
+Tereditor.Plugins.Agent.UI.AgentSettingsStyles
+Tereditor.Plugins.Agent.UI.AgentSettingsStyles.AgentSettingsStyles() -> void
