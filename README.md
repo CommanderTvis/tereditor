@@ -52,12 +52,12 @@ The Android app is a client for tereditor on your PC. You can browse and edit fi
 </tr>
 <tr>
 <td width="38%" valign="top">
-<b>Agents draw beside the terminal</b><br><br>
-Diagrams and option comparisons.<br><br>
+<b>Agents show, not just tell</b><br><br>
+Diagrams, option comparisons, tables, forms and choices, in one pane beside the terminal or chat. You can answer there, and the answer goes back to the agent. Forms and layouts use <a href="https://a2ui.org">A2UI</a> 1.0.<br><br>
 <a href="docs/agents.md#visualize">Docs →</a>
 </td>
 <td width="62%">
-<img src="docs/screenshots/visualize-diagram.png" alt="A diagram of tereditor's layers drawn by Claude Code in the companion pane" width="100%">
+<img src="docs/screenshots/agent-visualization.png" alt="A view an agent drew beside its terminal: tabs, formatted text, a table, code and a diagram" width="100%">
 </td>
 </tr>
 <tr>

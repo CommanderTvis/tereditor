@@ -132,6 +132,8 @@ You can close the pane yourself with its close button; it stays closed, and the 
 
 <img src="screenshots/visualize.png" alt="Claude Code answering in a terminal while the companion pane beside it shows the diagram it drew of tereditor's layers" width="720">
 
+In the same pane an agent can show forms, cards, tables and choices, and get your answers back. See [Agent UI](agent-ui.md).
+
 ## omp
 
 [omp](https://omp.sh) has very early support.
