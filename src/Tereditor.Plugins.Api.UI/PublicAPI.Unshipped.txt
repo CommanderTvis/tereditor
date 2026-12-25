@@ -802,6 +802,7 @@ override Tereditor.Plugins.Api.UI.HeaderItemRegistration.GetHashCode() -> int
 override Tereditor.Plugins.Api.UI.HeaderItemRegistration.ToString() -> string!
 static Tereditor.Plugins.Api.UI.HeaderItemRegistration.operator !=(Tereditor.Plugins.Api.UI.HeaderItemRegistration? left, Tereditor.Plugins.Api.UI.HeaderItemRegistration? right) -> bool
 static Tereditor.Plugins.Api.UI.HeaderItemRegistration.operator ==(Tereditor.Plugins.Api.UI.HeaderItemRegistration? left, Tereditor.Plugins.Api.UI.HeaderItemRegistration? right) -> bool
+static Tereditor.Plugins.Api.UI.UiPages.PluginCard(string! pluginId) -> string!
 static Tereditor.Plugins.Api.UI.UiPages.PluginSection(string! pluginId, string? sectionId = null) -> string!
 Tereditor.Plugins.Api.UI.IPluginUIContext.Prompt(Tereditor.Plugins.Api.UI.PluginPrompt! prompt) -> System.IDisposable!
 Tereditor.Plugins.Api.UI.PluginNotificationActionStyle

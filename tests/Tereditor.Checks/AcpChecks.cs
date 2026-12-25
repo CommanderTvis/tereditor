@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 
 using Tereditor.Plugins.Acp;
 using Tereditor.Plugins.Acp.Host;
+using Tereditor.Plugins.Antigravity;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.Chat;
@@ -1431,6 +1432,10 @@ internal static class AcpChecks
         internal static TaskCompletionSource Gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal static bool Fail;
         private static AcpAgentList current = new([]);
+        // The page's subscription to children coming and going, and the child serving each agent in the list it reads.
+        internal static Action<AcpNoParams>? ChildrenChanged;
+        internal static Dictionary<string, (string Plugin, string Label)> Served = [];
+
         // What the next registry read does: it waits for the gate when there is one, then returns or throws.
         internal static TaskCompletionSource? RegistryGate;
         internal static Exception? RegistryFailure;
@@ -1438,7 +1443,7 @@ internal static class AcpChecks
         internal static Avalonia.Controls.Control Create(out AcpSettingsViewHandle handle)
         {
             Requests = [];
-            (RegistryGate, RegistryFailure) = (null, null);
+            (RegistryGate, RegistryFailure, Served) = (null, null, []);
             Gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
             current = new([
                 new AcpAgentEntry("junie", "Junie", "npx") { Origin = "registry", Version = "4020.10.0" },
@@ -1454,6 +1459,7 @@ internal static class AcpChecks
             Requests = [];
             Gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
             current = new([.. entries]);
+            Served = [];
             registryView = registry;
             return new Tereditor.Plugins.Acp.UI.AcpSettingsView(Create<IPluginUIContext, UpdateHost>());
         }
@@ -1469,6 +1475,8 @@ internal static class AcpChecks
                 case "get_Id": return AcpManifest.Id;
                 case "Settings": return new AcpSettings();
                 case "OnSettings": return new Stop();
+                case "Subscribe": ChildrenChanged = (Action<AcpNoParams>)args![1]!; return new Stop();
+                case "OpenSettings": lock (Requests) Requests.Add("open " + (string)args![0]!); return null;
                 case "Notify": throw new InvalidOperationException("acp: the page reported an error instead of showing it on the row: " + string.Join(" / ", args!.OfType<string>()));
                 case "RequestAsync":
                     {
@@ -1476,7 +1484,9 @@ internal static class AcpChecks
                         object result;
                         switch (name)
                         {
-                            case "agents": result = current; break;
+                            case "agents":
+                                result = current with { Children = Served.ToDictionary(pair => pair.Key, pair => pair.Value.Label), ChildPlugins = Served.ToDictionary(pair => pair.Key, pair => pair.Value.Plugin) };
+                                break;
                             case "registry":
                                 lock (Requests) if (((AcpRegistryParams)args[1]!).Refresh) Requests.Add("registry");
                                 if (RegistryGate is { } gate && !gate.Task.Wait(TimeSpan.FromSeconds(20))) throw new InvalidOperationException("acp: the check never released the registry read");
@@ -1725,6 +1735,118 @@ internal static class AcpChecks
             }
         }
         finally { window.Close(); }
+    }
+
+    // Settings > ACP: an agent a child plugin serves cannot be removed, neither under the pane nor in the row's menu, and both say why. The page
+    // links to the plugin and follows as soon as the plugin is off.
+    internal static void ServedAgents()
+    {
+        UiChecks.EnsureHeadlessApp();
+        var previousContext = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new Avalonia.Threading.AvaloniaSynchronizationContext(Avalonia.Threading.Dispatcher.UIThread, Avalonia.Threading.DispatcherPriority.Normal));
+        var opened = new List<Avalonia.Controls.ContextMenu>();
+        using var watch = Avalonia.Controls.ContextMenu.IsOpenProperty.Changed.Subscribe(new Watch(opened));
+        try { ServedAgentRounds(opened); }
+        finally { SynchronizationContext.SetSynchronizationContext(previousContext); }
+    }
+
+    private static void ServedAgentRounds(List<Avalonia.Controls.ContextMenu> opened)
+    {
+        const string Why = "The Freehand plugin uses this agent. Turn the plugin off to remove it.";
+        var view = (Tereditor.Plugins.Acp.UI.AcpSettingsView)UpdateHost.CreateWith(
+            [new AcpAgentEntry("freehand", "Freehand", "/x/freehand") { Args = ["acp"] }, new AcpAgentEntry("plain", "Plain", "/x/plain")], new AcpRegistryView([], "built-in"));
+        UpdateHost.Served = new() { ["freehand"] = ("freehand-plugin", "Freehand") };
+        var window = new Avalonia.Controls.Window { Width = 900, Height = 900, Content = view };
+        window.Show();
+        T? Named<T>(string name) where T : Avalonia.Controls.Control => view.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name);
+        void Until(Func<bool> done, string what)
+        {
+            phase = "ServedAgents waiting for: " + what;
+            E2E.E2eWorkspace.Until(() => { window.UpdateLayout(); return done(); }, what);
+        }
+        void Click(Avalonia.Controls.Control control, Avalonia.Input.MouseButton mouse = Avalonia.Input.MouseButton.Left)
+        {
+            control.BringIntoView();
+            window.UpdateLayout();
+            var at = Avalonia.VisualExtensions.TranslatePoint(control, new Avalonia.Point(Math.Min(40, control.Bounds.Width / 2), control.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(at, mouse);
+            window.MouseUp(at, mouse);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+        Avalonia.Controls.MenuItem RemoveItem(string id)
+        {
+            foreach (var menu in opened) menu.Close();
+            opened.Clear();
+            Click(Named<Avalonia.Controls.Control>("MasterRow_" + id)!, Avalonia.Input.MouseButton.Right);
+            return opened.Single().Items.OfType<Avalonia.Controls.MenuItem>().Single(item => item.Name == "AcpMenuRemove");
+        }
+        void Pane(string id) => Until(() => Named<Avalonia.Controls.Control>("AcpAgentDetail_" + id) is not null, "the pane of " + id);
+        try
+        {
+            Until(() => Named<Avalonia.Controls.Control>("MasterRow_freehand") is not null, "the installed agents are listed");
+            Click(Named<Avalonia.Controls.Control>("MasterRow_freehand")!);
+            Pane("freehand");
+            var remove = Named<Avalonia.Controls.Button>("AcpRemove")!;
+            Require(!remove.IsEnabled && (remove.Content as Avalonia.Controls.TextBlock)?.Text == "Remove…" && Named<Avalonia.Controls.TextBlock>("AcpRemoveRefusal")?.Text == Why, "Remove… shows disabled with the reason under it");
+            Require(Named<Avalonia.Controls.CheckBox>("AcpEnabled")!.IsEnabled && Named<Avalonia.Controls.TextBox>("AcpCommand")!.IsEnabled, "the offer switch and the settings stay usable");
+            Click(Named<Avalonia.Controls.Button>("AcpOpenPlugin")!);
+            lock (UpdateHost.Requests) Require(UpdateHost.Requests.Contains("open Plugins/freehand-plugin"), "the link opens that plugin in Settings > Plugins: " + string.Join(", ", UpdateHost.Requests));
+            var item = RemoveItem("freehand");
+            Require(!item.IsEnabled && item.Header as string == "Remove…" && Avalonia.Controls.ToolTip.GetTip(item) as string == Why && Avalonia.Controls.ToolTip.GetShowOnDisabled(item), "the row's Remove… is disabled and says why");
+
+            foreach (var menu in opened) menu.Close();
+            Click(Named<Avalonia.Controls.Control>("MasterRow_plain")!);
+            Pane("plain");
+            Require(Named<Avalonia.Controls.Button>("AcpRemove")!.IsEnabled && Named<Avalonia.Controls.Control>("AcpRemoveRefusal") is null && RemoveItem("plain").IsEnabled, "an agent no plugin serves can be removed");
+            foreach (var menu in opened) menu.Close();
+            Click(Named<Avalonia.Controls.Control>("MasterRow_freehand")!);
+            Pane("freehand");
+
+            UpdateHost.Served = [];
+            // A child's change arrives on the host's thread.
+            _ = Task.Run(() => UpdateHost.ChildrenChanged!(new AcpNoParams()));
+            Until(() => Named<Avalonia.Controls.Button>("AcpRemove")?.IsEnabled == true && Named<Avalonia.Controls.Control>("AcpRemoveRefusal") is null && Named<Avalonia.Controls.Control>("AcpOpenPlugin") is null, "the page follows at once when the plugin is off");
+            var free = RemoveItem("freehand");
+            Require(free.IsEnabled && Avalonia.Controls.ToolTip.GetTip(free) is null, "the row's menu follows too");
+        }
+        finally
+        {
+            foreach (var menu in opened) menu.Close();
+            window.Close();
+        }
+    }
+
+    // The host refuses the removal of an agent a child plugin serves, for a registry install and a custom agent alike, and allows it once the
+    // plugin is off. Run it off any dispatcher.
+    internal static async Task ServedRemoval(string directory)
+    {
+        await using var fixture = await AcpChildrenChecks.StartAsync(directory);
+        await fixture.Enable(AntigravityManifest.Id, true);
+        Require(await fixture.Settles(AntigravityManifest.Id, status => status == PluginStatus.Active), "the child plugin starts");
+        AcpAgentEntry[] served =
+        [
+            new(Tereditor.Plugins.Antigravity.Host.AntigravityProfile.AgentId, "Google Antigravity", "/x/agy") { Origin = "registry" },
+            // A custom agent is served by the name it gave at its last start.
+            new("mine", "My agy", "/x/mine") { AgentName = Tereditor.Plugins.Antigravity.Host.AntigravityProfile.Profile.AgentNames[0] },
+        ];
+        foreach (var entry in served.Append(new AcpAgentEntry("plain", "Plain", "/x/plain"))) await fixture.Call(AcpContract.AddAgent, entry);
+        async Task<string[]> Ids() => [.. (await fixture.Call(AcpContract.Agents, new AcpNoParams())).Agents.Select(agent => agent.Id).Order(StringComparer.Ordinal)];
+        Task<AcpAgentList> Remove(string id) => fixture.Call(AcpContract.RemoveAgent, new AcpChooseParams("", "", id));
+        var list = await fixture.Call(AcpContract.Agents, new AcpNoParams());
+        foreach (var entry in served)
+        {
+            var reason = AcpEntryText.RemoveRefusal(list.Children[entry.Id]);
+            var refused = "";
+            try { await Remove(entry.Id); }
+            catch (Exception error) { refused = error.Message; }
+            Require(refused.Contains(reason, StringComparison.Ordinal), $"the host refuses to remove {entry.Id} with the reason: '{refused}'");
+        }
+        Require((await Ids()).Length == served.Length + 1, "nothing was removed");
+        await Remove("plain");
+        Require(!(await Ids()).Contains("plain"), "an agent no plugin serves is removed");
+        await fixture.Enable(AntigravityManifest.Id, false);
+        foreach (var entry in served) await Remove(entry.Id);
+        Require((await Ids()).Length == 0, "with the plugin off the agents are removed and stay removed");
     }
 
     // A right click on a row of Settings > ACP selects it and opens what the pane can do with that agent; so do the menu key, Shift+F10 and a long press.

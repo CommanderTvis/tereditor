@@ -2040,6 +2040,8 @@ internal static class Program
             AcpChecks.DetailPages();
             AcpChecks.RowMenus();
             AcpChecks.RegistryRefresh();
+            AcpChecks.ServedAgents();
+            Task.Run(() => AcpChecks.ServedRemoval(Path.Combine(root, "acp-served"))).GetAwaiter().GetResult();
             AcpCapabilitiesChecks.RunUi(root);
             AcpChildrenChecks.RunUi(root);
             AcpChildrenChecks.Attention();
@@ -2238,6 +2240,8 @@ internal static class Program
             AcpChecks.DetailPages();
             AcpChecks.RowMenus();
             AcpChecks.RegistryRefresh();
+            AcpChecks.ServedAgents();
+            Task.Run(() => AcpChecks.ServedRemoval(Path.Combine(root, "acp-served"))).GetAwaiter().GetResult();
         });
         Gate.Case("pi", () =>
         {

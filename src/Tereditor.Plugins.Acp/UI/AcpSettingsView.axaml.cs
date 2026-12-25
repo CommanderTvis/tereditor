@@ -33,6 +33,10 @@ internal sealed partial class AcpSettingsView : Grid
     private IReadOnlyList<AcpAgentEntry> configured = [];
     private IReadOnlyDictionary<string, string> problems = new Dictionary<string, string>();
     private IReadOnlyDictionary<string, string> icons = new Dictionary<string, string>();
+    // The child plugin serving each agent, as the host's last list said: its name, and its id for the link to it.
+    private IReadOnlyDictionary<string, string> children = new Dictionary<string, string>();
+    private IReadOnlyDictionary<string, string> childPlugins = new Dictionary<string, string>();
+    private IDisposable? childWatch;
     private IDisposable? settingsWatch;
     // The selected row ("registry:" and the id for a registry agent that is not installed) and the id its pane was built for; the pane is kept
     // across list refreshes so typing is not interrupted.
@@ -55,7 +59,8 @@ internal sealed partial class AcpSettingsView : Grid
     /// <summary>Asks whether to install a plan; null shows the dialog over this window. A check sets it so no window is needed.</summary>
     internal Func<AcpInstallPlan, Task<bool>>? Confirm { get; set; }
 
-    private sealed record PaneAction(string Key, string Label, Action Run, bool Enabled = true)
+    /// <param name="Why">Why the action is off, for the menu item's tooltip.</param>
+    private sealed record PaneAction(string Key, string Label, Action Run, bool Enabled = true, string? Why = null)
     {
         public Button Button(string name)
         {
@@ -80,15 +85,20 @@ internal sealed partial class AcpSettingsView : Grid
         page = BuildPage();
         SettingsBody.FillHeight(this);
         this.FindControl<Border>("AcpListHost")!.Child = page;
-        DetachedFromVisualTree += (_, _) => { settingsWatch?.Dispose(); settingsWatch = null; };
+        DetachedFromVisualTree += (_, _) => { settingsWatch?.Dispose(); settingsWatch = null; childWatch?.Dispose(); childWatch = null; };
         AttachedToVisualTree += (_, _) =>
         {
             settingsWatch ??= context.OnSettings<AcpSettings>(_ => RenderAll(false));
-            _ = RunAsync(() => context.RequestAsync(AcpContract.Agents, new AcpNoParams()).AsTask(), agents => Apply(agents, true), "Couldn't list the agents");
+            // A child plugin turned on or off changes what can be removed, so the list is read again.
+            childWatch ??= context.Subscribe(AcpContract.ChildrenChanged, _ => ReadAgents(false));
+            ReadAgents(true);
             if (registry is null) _ = LoadRegistryAsync(false);
         };
         RenderAll(true);
     }
+
+    private void ReadAgents(bool rebuildDetail) =>
+        _ = RunAsync(() => context.RequestAsync(AcpContract.Agents, new AcpNoParams()).AsTask(), agents => Apply(agents, rebuildDetail), "Couldn't list the agents");
 
     private async Task RunAsync<T>(Func<Task<T>> request, Action<T> apply, string failure, Action<string>? failed = null)
     {
@@ -131,10 +141,20 @@ internal sealed partial class AcpSettingsView : Grid
     /// <summary>A new list from the host. <paramref name="rebuildDetail"/> is false after a field was saved, so the pane being typed in is left alone.</summary>
     private void Apply(AcpAgentList agents, bool rebuildDetail)
     {
+        var changed = Take(agents);
+        RenderAll(rebuildDetail || changed);
+    }
+
+    /// <summary>Keeps a list from the host; true when the plugin serving the shown agent changed, so its pane is out of date.</summary>
+    private bool Take(AcpAgentList agents)
+    {
+        var before = paneId is null ? null : children.GetValueOrDefault(paneId);
         configured = agents.Agents;
         problems = agents.Problems;
+        children = agents.Children;
+        childPlugins = agents.ChildPlugins;
         Listed?.Invoke(agents);
-        RenderAll(rebuildDetail);
+        return paneId is not null && children.GetValueOrDefault(paneId) != before;
     }
 
     private void RenderAll(bool rebuildDetail)
@@ -177,6 +197,11 @@ internal sealed partial class AcpSettingsView : Grid
             if (action is null) { menu.Items.Add(new Separator()); continue; }
             var item = Ui.Menu(action.Label, action.Run, action.Enabled);
             item.Name = "AcpMenu" + action.Key;
+            if (action.Why is { } why)
+            {
+                ToolTip.SetTip(item, why);
+                ToolTip.SetShowOnDisabled(item, true);
+            }
             menu.Items.Add(item);
         }
         return menu;
@@ -307,7 +332,9 @@ internal sealed partial class AcpSettingsView : Grid
             changes.Add(new("Update", isUpdating ? "Updating…" : "Update to " + detail.UpdateTo + "…", () => Update(entry.Id), !isUpdating));
         }
         if (detail.CanReinstall) changes.Add(new("Reinstall", "Reinstall…", () => Install(entry.Id)));
-        var remove = new PaneAction("Remove", "Remove…", () => _ = RemoveAsync(entry));
+        var child = children.GetValueOrDefault(entry.Id);
+        var refusal = child is null ? null : AcpEntryText.RemoveRefusal(child);
+        var remove = new PaneAction("Remove", "Remove…", () => _ = RemoveAsync(entry), refusal is null, refusal);
         foreach (var action in changes.Append(remove)) actions.Children.Add(action.Button("Acp" + action.Key + (action.Key == "Update" ? "Pane" : "")));
         paneActions = () =>
         [
@@ -320,6 +347,15 @@ internal sealed partial class AcpSettingsView : Grid
             remove,
         ];
         panel.Children.Add(actions);
+        if (refusal is not null && childPlugins.GetValueOrDefault(entry.Id) is { } plugin)
+        {
+            var why = Text(refusal, detail: true);
+            why.Name = "AcpRemoveRefusal";
+            panel.Children.Add(why);
+            var open = Quiet("AcpOpenPlugin", $"Show the {child} plugin", () => context.OpenSettings(UiPages.PluginCard(plugin)));
+            open.HorizontalAlignment = HorizontalAlignment.Left;
+            panel.Children.Add(open);
+        }
         if (updateErrors.GetValueOrDefault(entry.Id) is { } updateFailed)
         {
             var line = Text("Update failed: " + updateFailed, detail: true);
@@ -397,7 +433,7 @@ internal sealed partial class AcpSettingsView : Grid
         }
         catch (Exception error) when (error is not OperationCanceledException) { updateErrors[agentId] = error.Message; }
         updating.Remove(agentId);
-        if (agents is { } list) { configured = list.Agents; problems = list.Problems; Listed?.Invoke(list); }
+        if (agents is { } list) Take(list);
         RenderAll(true);
     }
 

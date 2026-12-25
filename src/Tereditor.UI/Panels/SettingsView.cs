@@ -368,7 +368,9 @@ public sealed partial class SettingsView : UserControl
         PageBuilds++;
         // The page moved under Plugins; its old name still opens it.
         if (name == "Code Intelligence") name = Tereditor.Plugins.CodeIntelligence.UI.CodeIntelligenceUI.SectionKey;
-        if (name.StartsWith("plugin:", StringComparison.Ordinal) && !navigation.ContainsKey(name)) name = "Plugins";
+        // A link to one plugin's card: the Plugins page, scrolled to it once it is on screen.
+        var card = name.StartsWith(Tereditor.Plugins.Api.UI.UiPages.PluginCard(""), StringComparison.Ordinal) ? name[Tereditor.Plugins.Api.UI.UiPages.PluginCard("").Length..] : null;
+        if (card is not null || name.StartsWith("plugin:", StringComparison.Ordinal) && !navigation.ContainsKey(name)) name = "Plugins";
         section = name; refreshers.Clear();
         if (name.StartsWith("plugin:", StringComparison.Ordinal)) expandPlugins?.Invoke();
         PaintNavigation();
@@ -392,6 +394,7 @@ public sealed partial class SettingsView : UserControl
         body.Content = page;
         foreach (var heading in page.GetLogicalDescendants().OfType<TextBlock>()) UppercaseHeading(heading);
         showSectionList?.Invoke(false);
+        if (card is not null && page is PluginsSettings plugins) Avalonia.Threading.Dispatcher.UIThread.Post(() => plugins.Card(card)?.BringIntoView());
     }
 
     /// <summary>

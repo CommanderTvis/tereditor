@@ -394,6 +394,11 @@ public static class UiPages
     /// <summary>Settings › Plugins.</summary>
     public const string Plugins = "Plugins";
 
+    /// <summary>Settings › Plugins, scrolled to one plugin's card, for <see cref="IPluginUIContext.OpenSettings"/>.</summary>
+    /// <param name="pluginId">The plugin whose card to show.</param>
+    /// <returns>The page id.</returns>
+    public static string PluginCard(string pluginId) => Plugins + "/" + pluginId;
+
     /// <summary>A plugin's own Settings section (W4), for <see cref="IPluginUIContext.OpenSettings"/>.</summary>
     /// <param name="pluginId">The plugin that registered the section.</param>
     /// <param name="sectionId">The section's <see cref="SettingsSectionRegistration.Id"/>; defaults to the plugin's id.</param>

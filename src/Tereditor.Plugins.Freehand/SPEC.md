@@ -98,7 +98,8 @@ in-memory launch contributions every 5 seconds, since no event says so). All of 
   when they differ. An OpenAI Chat source with no model stops the chat's start with a reason (Freehand's ACP server would not ask). The profile
   matches only this agent (`AgentIds`, no `AgentNames`): a custom ACP agent the user made for `freehand acp` runs in Freehand's own home, which has
   no `tereditor` server, so it stays a plain ACP agent. Turning the plugin off withdraws the profile; the ACP agent stays (deleting it at
-  every stop would also delete it at shutdown).
+  every stop would also delete it at shutdown). While the plugin is on the user cannot remove the agent; with it off they can.
+  The app asks for the status when the plugin starts, which writes the agent again.
 
 ## Where Freehand comes from
 

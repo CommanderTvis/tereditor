@@ -3,6 +3,9 @@ namespace Tereditor.Plugins.Acp;
 /// <summary>How the settings page writes and reads an agent's arguments and environment as plain text.</summary>
 public static class AcpEntryText
 {
+    /// <summary>Why an agent a child plugin serves cannot be removed; the host's refusal and Settings › ACP say the same words.</summary>
+    public static string RemoveRefusal(string childLabel) => $"The {childLabel} plugin uses this agent. Turn the plugin off to remove it.";
+
     private static readonly IReadOnlyDictionary<string, string> SupportLines = new Dictionary<string, string>
     {
         ["both"] = "Gets tereditor's tools and instructions.",

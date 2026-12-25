@@ -3,8 +3,10 @@ using System.Runtime.Loader;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 
 using Tereditor.Checks.E2E;
 using Tereditor.Host.Abstractions;
@@ -259,6 +261,13 @@ internal static class DeveloperModeChecks
         E2eWorkspace.Until(() => Page().Card(Id) is { } card && card.GetLogicalDescendants().OfType<Button>().Any(button => button is { Name: "PluginRestart", IsVisible: true }));
         app.Click(Page().Card(Id)!.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "PluginLogToggle"), freshGesture: false);
         E2eWorkspace.Until(() => Page().Card(Id) is { } card && card.GetLogicalDescendants().OfType<SelectableTextBlock>().Single(text => text.Name == "PluginLog").Text?.Contains("Hello is on", StringComparison.Ordinal) == true);
+        // A link to one plugin's card (UiPages.PluginCard) opens Settings › Plugins with that card in view.
+        settings.ShowSection("Appearance");
+        window.ShowSettings(Tereditor.Plugins.Api.UI.UiPages.PluginCard(Id));
+        E2eWorkspace.Until(() => settings.Section == "Plugins" && settings.GetLogicalDescendants().OfType<PluginsSettings>().SingleOrDefault() is { } page
+            && page.GetVisualDescendants().OfType<PluginCard>().FirstOrDefault(card => card.Model?.Entry.Id == Id) is { } shownCard
+            && shownCard.FindAncestorOfType<ScrollViewer>() is { } scroller && shownCard.TranslatePoint(default, scroller) is { } top
+            && top.Y < scroller.Viewport.Height && top.Y + shownCard.Bounds.Height > 0);
         settings.Close();
         Console.WriteLine("PASS developer mode settings: Settings › Plugins turns Developer Mode on and adds the folder, the plugin runs, and its card offers Restart and shows its log");
 

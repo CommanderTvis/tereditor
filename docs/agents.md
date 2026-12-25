@@ -153,6 +153,7 @@ Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.co
 
 - Settings › ACP is one list. Installed agents (registry installs and custom ones) are pinned at the top, with Update, Configure (links, license,
   status, executable, arguments, environment, working directory, reinstall) and Remove, and the registry agents not yet installed follow with Install.
+  You cannot remove an agent that a plugin uses, such as Freehand's. Turn the plugin off first.
   Search filters both groups. A red mark means the program is missing or its last start failed. Add custom agent opens a popup. Each agent shows its
   icon from the registry (the generic ACP mark until it arrives, and for agents you add yourself).
 - Agents from the registry are third-party programs that run on this machine with your user's access, and even registry binaries need to be trusted.

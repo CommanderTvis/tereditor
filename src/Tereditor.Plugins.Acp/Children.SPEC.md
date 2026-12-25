@@ -108,6 +108,10 @@ What ACP provides for every child:
   Account the sign-in list with the child's sources. Each row opens its file in an editor. With no child, or the child off, the pane is as before.
 - Writes the agent makes through `fs/write_text_file` to the child's folders ask first, like `.claude` today.
 
+While a child is on, the agents it serves cannot be removed: ACP's `removeAgent` refuses and Settings › ACP says why, whether the agent is a
+registry install, a custom one or one the child set up. With the child off they are removed as any other; an agent the child set up (Freehand's)
+stays in the list until then, and the child writes it again when it is turned on again.
+
 Switching the child off withdraws its profile at once: the instructions go back to the standard path only, and the pane drops the child's
 sections. Switching ACP off switches every child off.
 

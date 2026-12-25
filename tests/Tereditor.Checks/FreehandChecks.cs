@@ -359,8 +359,36 @@ internal static class FreehandChecks
         Require(!serialized.Contains(Email, StringComparison.Ordinal) && !serialized.Contains("bad name", StringComparison.Ordinal) && !string.Join('\n', log).Contains(Email, StringComparison.Ordinal), "No e-mail address or odd line from freehand status reaches the pane or the log.");
         Require(!Directory.Exists(Path.Combine(workspace, ".freehand")) && Directory.EnumerateFileSystemEntries(workspace).Count() == 2, "Nothing is written into the project.");
 
+        async Task<bool> Listed() => (await Call(AcpManifest.Id, AcpContract.Agents, new AcpNoParams())).Agents.Any(agent => agent.Id == FreehandLaunch.AgentId);
+        Task<AcpAgentList> Remove() => Call(AcpManifest.Id, AcpContract.RemoveAgent, new AcpChooseParams("", "", FreehandLaunch.AgentId));
+        var refused = "";
+        try { await Remove(); }
+        catch (Exception error) { refused = error.Message; }
+        Require(refused.Contains(AcpEntryText.RemoveRefusal("Freehand"), StringComparison.Ordinal) && await Listed(), "The agent the plugin set up cannot be removed while the plugin is on: " + refused);
         await state.ChangeAsync([HostStateChange.PluginEnabled(FreehandManifest.Id, false)]);
         await runtime.Schedule();
         Require((await Call(AcpManifest.Id, AcpContract.Child, new AcpChildParams(workspace, FreehandLaunch.AgentId))).Label.Length == 0, "Turning Freehand off withdraws its profile.");
+        Require(await Listed(), "The agent stays in the list when Freehand is turned off.");
+        await Remove();
+        // Settings that would make a running Freehand plugin write its agent again.
+        await state.ChangeAsync([HostStateChange.PluginSettings(FreehandManifest.Id, Settings(fake, "m3"))]);
+        await runtime.Schedule();
+        Require(!await Listed(), "A removed agent does not come back while Freehand is off.");
+        await state.ChangeAsync([HostStateChange.PluginEnabled(FreehandManifest.Id, true)]);
+        await runtime.Schedule();
+        clock.Restart();
+        while ((await runtime.ListAsync()).Single(entry => entry.Id == FreehandManifest.Id).Status != PluginStatus.Active)
+        {
+            Require(clock.Elapsed < TimeSpan.FromSeconds(10), "The Freehand plugin starts again:\n" + string.Join('\n', log));
+            await Task.Delay(20);
+        }
+        // The app asks for the status when the plugin starts, which writes the agent.
+        await Call(FreehandManifest.Id, FreehandContract.Status, new FreehandNoParams());
+        clock.Restart();
+        while (!await Listed())
+        {
+            Require(clock.Elapsed < TimeSpan.FromSeconds(10), "Turning Freehand on again sets its agent up again:\n" + string.Join('\n', log));
+            await Task.Delay(20);
+        }
     }
 }
