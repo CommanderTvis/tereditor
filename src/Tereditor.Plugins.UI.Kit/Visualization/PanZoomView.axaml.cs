@@ -149,6 +149,26 @@ internal sealed partial class PanZoomView : Grid
     /// <summary>The selected diagram text, as it would be copied.</summary>
     internal string SelectedText => text.Text(selection.Start, selection.End);
 
+    /// <summary>The zoom and where the viewport stands in the zoomed drawing.</summary>
+    internal (double Scale, Vector Offset) Position => (scale, viewer.Offset);
+
+    /// <summary>Takes over the position of the drawing this one replaces, while the middle of the viewport still lies on it; a drawing too small for that is fitted.</summary>
+    internal void Restore((double Scale, Vector Offset) held)
+    {
+        if (held.Scale == 1 && held.Offset == default) return;
+        scale = held.Scale;
+        Apply();
+        UpdateLayout();
+        var (extent, port) = (viewer.Extent, viewer.Viewport);
+        if (Allows(held.Offset.X, port.Width, extent.Width) && Allows(held.Offset.Y, port.Height, extent.Height)) viewer.Offset = held.Offset;
+        else { scale = 1; Apply(); }
+
+        static bool Allows(double offset, double port, double extent) => offset < 1 || offset + port / 2 <= extent;
+    }
+
+    /// <summary>Gives the drawing the keyboard, as a press on it does.</summary>
+    internal void FocusDrawing() => viewer.Focus();
+
     internal void SelectAll() => selection.Select(0, text.Length);
 
     internal void Update(SvgSource drawing, DiagramText? shown)

@@ -306,6 +306,7 @@ internal static partial class CiCoverageChecks
         ["--update"] = new Exempt("Flag, not a mode: with --rpc-codec or --persisted-json it rewrites the golden files"),
         ["--vertical-tabs"] = Cases("VerticalTabsE2E"),
         ["--visualize"] = Cases("VisualizeChecks-Host", "visualize-ui", "MarkdownMermaidE2E"),
+        ["--visualize-choice"] = Cases("visualize-choice"),
         ["--visualize-host"] = Cases("VisualizeChecks-Host"),
         ["--visualize-pane"] = Cases("visualize-pane"),
         ["--visualize-selection"] = Cases("visualize-selection"),

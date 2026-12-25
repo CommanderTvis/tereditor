@@ -27,6 +27,7 @@ internal sealed partial class ComparisonOptionControl : Border
     internal ComparisonOptionControl(ComparisonOptionView option)
     {
         AvaloniaXamlLoader.Load(this);
+        OptionName = option.Name;
         BorderBrush = option.Recommended ? Ui.Accent : Ui.BorderBrush;
         Background = option.Recommended ? Ui.Elevated : Brushes.Transparent;
         this.FindControl<TextBlock>("Label")!.Text = option.Name;
@@ -42,6 +43,9 @@ internal sealed partial class ComparisonOptionControl : Border
         if (option.Mermaid is { Length: > 0 } source) this.FindControl<ContentControl>("Diagram")!.Content = new MermaidView(source);
         else if (option.Svg is { Length: > 0 } svg) this.FindControl<ContentControl>("Diagram")!.Content = MermaidView.FromSvg(svg);
     }
+
+    /// <summary>The option's name, by which a later version of the comparison finds it again.</summary>
+    internal string OptionName { get; }
 }
 
 internal sealed partial class ComparisonPoint : DockPanel

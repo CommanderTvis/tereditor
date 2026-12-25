@@ -137,6 +137,16 @@ public sealed partial class A2uiSurfaceView : Grid
     public void Refresh()
     {
         var surface = session.Surface(SurfaceId);
+        var tree = surface is null ? null : A2uiTree.Build(session, surface, RootId);
+        HoldsLast = KeepsLast && tree is null && entries.Count > 0;
+        // What it holds stands for nothing the agent has now, so it takes no input.
+        IsHitTestVisible = !HoldsLast;
+        if (HoldsLast)
+        {
+            Flush(userAction: false);
+            Refreshed?.Invoke();
+            return;
+        }
         visited.Clear();
         Control content;
         if (surface is null)
@@ -144,7 +154,7 @@ public sealed partial class A2uiSurfaceView : Grid
             status.Text = "This surface was closed.";
             content = status;
         }
-        else if (A2uiTree.Build(session, surface, RootId) is { } root)
+        else if (tree is { } root)
             content = Render(root);
         else
         {
@@ -165,6 +175,15 @@ public sealed partial class A2uiSurfaceView : Grid
         Flush(userAction: false);
         Refreshed?.Invoke();
     }
+
+    /// <summary>
+    /// Whether the view keeps its last picture while its surface is gone or has no root yet. An agent that draws a surface anew
+    /// deletes it and creates it again; the new one then patches the same controls, with nothing empty in between.
+    /// </summary>
+    public bool KeepsLast { get; init; }
+
+    /// <summary>Whether the picture is one <see cref="KeepsLast"/> kept, not what the session holds now.</summary>
+    public bool HoldsLast { get; private set; }
 
     /// <summary>Raised after every refresh, so an owner can check that what the user selected is still there.</summary>
     public event Action? Refreshed;

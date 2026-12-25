@@ -15,6 +15,8 @@ public sealed class VisualizeUI : PluginUIModule
     public override PluginDisposer? Activate(IPluginUIContext context)
     {
         var items = new VisualizeItems();
+        // Also when a deleted item is no longer waited for: the pane may go with it.
+        items.Changed += context.Invalidate;
         var drawings = items.Drawings;
         var delivery = new A2uiDelivery();
         var subscriptions = new Dictionary<string, IDisposable>();
@@ -41,6 +43,10 @@ public sealed class VisualizeUI : PluginUIModule
             return items.Keys(host).Count > 0;
         }
 
+        // Opens the pane for a tab's first drawing or surface. One the agent only deleted and made again is not the first, and an
+        // item the user chose in the pane is not covered: whatever they opened beside the tab since then stays.
+        void Open(CompanionHost host, bool drawing) { if (items.MayOpen(host, drawing)) context.FocusCompanion(host, Kind); }
+
         // The first drawing of a tab opens its pane; a later revision updates the drawing and leaves the pane as the user
         // left it (closed stays closed, the strip counts the drawings). A workspace's first snapshot is what the
         // host already held, so it only opens companions (never one for an adopted drawing: the layout remembers whether the user closed it); a detached drawing's tab is opened by a call made while this UI
@@ -50,11 +56,10 @@ public sealed class VisualizeUI : PluginUIModule
             var snapshot = !drawings.Knows(payload.WorkspaceId);
             var had = payload.Visualizations.Keys.Where(tabKey => drawings.Get(new CompanionHost(payload.WorkspaceId, tabKey)) is not null).ToHashSet();
             var drawn = items.Apply(payload);
-            context.Invalidate();
             foreach (var tabKey in drawn)
             {
                 var drawing = payload.Visualizations[tabKey];
-                if (!drawing.Detached) { if (!had.Contains(tabKey) && !drawing.Adopted) context.FocusCompanion(new CompanionHost(payload.WorkspaceId, tabKey), Kind); }
+                if (!drawing.Detached) { if (!had.Contains(tabKey) && !drawing.Adopted) Open(new CompanionHost(payload.WorkspaceId, tabKey), drawing: true); }
                 else if (!snapshot) Show(payload.WorkspaceId, tabKey, drawing.Title);
             }
         }
@@ -65,9 +70,8 @@ public sealed class VisualizeUI : PluginUIModule
             var snapshot = !items.Surfaces.Knows(payload.WorkspaceId);
             var opened = items.Apply(payload);
             delivery.Keep(payload.WorkspaceId, payload.Tabs.Keys);
-            context.Invalidate();
             if (!snapshot)
-                foreach (var tabKey in opened) context.FocusCompanion(new CompanionHost(payload.WorkspaceId, tabKey), Kind);
+                foreach (var tabKey in opened) Open(new CompanionHost(payload.WorkspaceId, tabKey), drawing: false);
         }
 
         async Task ReportHosting(CompanionHost host, bool present)
@@ -140,6 +144,7 @@ public sealed class VisualizeUI : PluginUIModule
             renderer.Dispose();
             foreach (var workspace in subscriptions.Keys) delivery.Keep(workspace, []);
             watching.Dispose();
+            items.Dispose();
             tabs.Clear(); waiting.Clear();
             foreach (var subscription in subscriptions.Values) subscription.Dispose();
             subscriptions.Clear();

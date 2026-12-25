@@ -60,10 +60,17 @@ internal sealed class A2uiClients
         }
         foreach (var key in clients.Keys.Where(key => key.Workspace == payload.WorkspaceId && !payload.Tabs.ContainsKey(key.Tab)).ToArray())
         {
-            clients[key].Session.Restore(null);
-            clients.Remove(key);
+            // The session stays: surfaces created again patch the views that still hold their picture.
+            if (clients[key].Surfaces.Count > 0) clients[key].Session.Restore(null);
+            clients[key].Seq = -1;
         }
         return changes;
+    }
+
+    /// <summary>Forgets a tab that has nothing to show.</summary>
+    public void Drop(CompanionHost host)
+    {
+        if (Get(host) is null) clients.Remove((host.WorkspaceId, host.TabKey));
     }
 
     // The surface a message creates or updates; a deletion or a function call shows nothing new.

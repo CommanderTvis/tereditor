@@ -12,6 +12,11 @@
       <ScrollViewer x:Name="VisualizationScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
         <v:ItemColumn x:Name="VisualizationItems" />
       </ScrollViewer>
+      <Button x:Name="VisualizationUpdated" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12,8" Padding="8,4" MaxWidth="320"
+              CornerRadius="4" BorderThickness="1" Background="{x:Static kit:Ui.Elevated}" BorderBrush="{x:Static kit:Ui.BorderBrush}"
+              ToolTip.Tip="Go to what changed" AutomationProperties.LiveSetting="Polite">
+        <TextBlock x:Name="VisualizationUpdatedText" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{x:Static kit:Ui.TextBrush}" />
+      </Button>
     </Grid>
   </DockPanel>
 </Border>

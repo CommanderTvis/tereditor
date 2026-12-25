@@ -10,6 +10,9 @@ internal abstract class PaneItem : Border
 {
     protected PaneItem() => BorderBrush = Ui.BorderBrush;
 
+    /// <summary>The item's key in <see cref="VisualizeItems"/>.</summary>
+    internal required string Key { get; init; }
+
     /// <summary>Brings the item up to date with what the host last published.</summary>
     internal abstract void Refresh();
 
@@ -27,6 +30,51 @@ internal abstract class PaneItem : Border
 
     /// <summary>The item is gone from the tab: what it reported as selected goes with it.</summary>
     internal abstract void Close();
+}
+
+/// <summary>
+/// Holds the drawing that shows and, unseen above it, the one that takes its place once it is drawn. Only the shown one decides
+/// the size, so the column does not move while the next one draws.
+/// </summary>
+internal sealed class DrawingStack : Panel
+{
+    private Control? shown;
+
+    internal Control? Shown
+    {
+        get => shown;
+        set
+        {
+            shown = value;
+            foreach (var child in Children)
+            {
+                child.Opacity = child == value ? 1 : 0;
+                child.IsHitTestVisible = child == value;
+            }
+            InvalidateMeasure();
+        }
+    }
+
+    /// <summary>Adds a drawing out of sight: it is laid out, so it draws.</summary>
+    internal void Prepare(Control drawing)
+    {
+        drawing.Opacity = 0;
+        drawing.IsHitTestVisible = false;
+        Children.Add(drawing);
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        foreach (var child in Children) child.Measure(availableSize);
+        return shown?.DesiredSize ?? default;
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        foreach (var child in Children)
+            child.Arrange(new Rect(child == shown ? finalSize : finalSize.WithHeight(Math.Max(finalSize.Height, child.DesiredSize.Height))));
+        return finalSize;
+    }
 }
 
 /// <summary>The pane's column: a single item fills it, several stack at the height each needs. Items are never moved to another parent, so focus and state stay when others come and go.</summary>

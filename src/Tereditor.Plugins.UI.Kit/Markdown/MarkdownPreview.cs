@@ -569,9 +569,24 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
     {
         var holder = new Border { Margin = new Thickness(0, 12), Child = Ui.Text("Rendering diagram…", Ui.Muted, 12) };
         diagrams.Add((holder, text));
-        _ = LoadMermaidAsync(holder, text);
+        _ = FirstAsync();
         return holder;
+
+        async Task FirstAsync()
+        {
+            drawing++;
+            try { await LoadMermaidAsync(holder, text); }
+            finally { if (--drawing == 0) DiagramsDrawn?.Invoke(); }
+        }
     }
+
+    private int drawing;
+
+    /// <summary>Whether a Mermaid block still shows its placeholder.</summary>
+    internal bool DrawsDiagrams => drawing > 0;
+
+    /// <summary>Raised on the UI thread when the last Mermaid block has its diagram or its failure.</summary>
+    internal event Action? DiagramsDrawn;
 
     private async Task LoadMermaidAsync(Border holder, string text)
     {

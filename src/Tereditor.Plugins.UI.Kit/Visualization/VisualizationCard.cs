@@ -1,6 +1,8 @@
 using System.Text.Json;
 
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 
@@ -32,6 +34,75 @@ public static class VisualizationCard
             return markdown;
         }
         return new VisualizationCardFrame(new DiagramView(args, interactive, onRender), false);
+    }
+
+    /// <summary>Runs <paramref name="drawn"/> once every diagram in the card shows, or its failure does: at once when there is none to wait for. A diagram draws only while it is in the tree.</summary>
+    public static void WhenDrawn(Control card, Action drawn)
+    {
+        var done = false;
+        var views = card.GetLogicalDescendants().OfType<MermaidView>().ToArray();
+        var documents = card.GetLogicalDescendants().OfType<MarkdownPreview>().ToArray();
+        foreach (var view in views) view.Rendered += Look;
+        foreach (var document in documents) document.DiagramsDrawn += Look;
+        Look();
+
+        void Look()
+        {
+            if (done || views.Any(view => !view.Settled) || documents.Any(document => document.DrawsDiagrams)) return;
+            done = true;
+            foreach (var view in views) view.Rendered -= Look;
+            foreach (var document in documents) document.DiagramsDrawn -= Look;
+            drawn();
+        }
+    }
+
+    /// <summary>
+    /// Reads what the user set in a drawing about to be replaced: a diagram's zoom and pan, the scroll position, and the text
+    /// marked in a comparison. The result puts it into the new drawing where that still has it: a comparison's options are
+    /// matched by name, and marked text must read the same. Call it with the new drawing laid out in the tree; it may still be transparent.
+    /// </summary>
+    public static Action<Control> Keep(Control card)
+    {
+        var offset = Scroller(card)?.Offset ?? default;
+        var diagram = Diagram(card);
+        var position = diagram?.Position;
+        var focused = diagram?.IsKeyboardFocusWithin == true;
+        var options = Options(card).Select(option => (option.OptionName, Position: Zoomed(option)?.Position)).ToArray();
+        var marked = card.GetVisualDescendants().OfType<ComparisonView>().SelectMany(view => view.GetVisualDescendants().OfType<SelectableTextBlock>())
+            .FirstOrDefault(block => block.SelectedText.Length > 0);
+        var mark = marked is null ? default : (marked.Text, marked.SelectionStart, marked.SelectionEnd, marked.IsFocused, Option: OptionOf(marked));
+        return fresh =>
+        {
+            fresh.UpdateLayout();
+            // The keyboard moves over without scrolling anything around the drawing.
+            fresh.AddHandler(Control.RequestBringIntoViewEvent, Stay);
+            if (position is { } held && Diagram(fresh) is { } drawing)
+            {
+                drawing.Restore(held);
+                if (focused) drawing.FocusDrawing();
+            }
+            foreach (var (name, zoom) in options)
+                if (zoom is { } kept && Options(fresh).FirstOrDefault(option => option.OptionName == name) is { } same) Zoomed(same)?.Restore(kept);
+            if (marked is not null && fresh.GetVisualDescendants().OfType<ComparisonView>().SelectMany(view => view.GetVisualDescendants().OfType<SelectableTextBlock>())
+                .FirstOrDefault(block => block.Text == mark.Text && OptionOf(block) == mark.Option) is { } again)
+            {
+                // Focus first: a text block that loses the keyboard drops its selection.
+                if (mark.IsFocused) again.Focus();
+                (again.SelectionStart, again.SelectionEnd) = (mark.SelectionStart, mark.SelectionEnd);
+            }
+            if (offset != default && Scroller(fresh) is { } scroller) scroller.Offset = offset;
+            fresh.RemoveHandler(Control.RequestBringIntoViewEvent, Stay);
+            fresh.UpdateLayout();
+        };
+
+        static void Stay(object? sender, RequestBringIntoViewEventArgs args) => args.Handled = true;
+
+        static PanZoomView? Zoomed(Control within) => within.GetVisualDescendants().OfType<PanZoomView>().FirstOrDefault();
+        static PanZoomView? Diagram(Control card) => card.GetVisualDescendants().OfType<DiagramView>().FirstOrDefault() is { } view ? Zoomed(view) : null;
+        static IEnumerable<ComparisonOptionControl> Options(Control card) => card.GetVisualDescendants().OfType<ComparisonOptionControl>();
+        static string? OptionOf(Visual block) => block.FindAncestorOfType<ComparisonOptionControl>()?.OptionName;
+        static ScrollViewer? Scroller(Control card) => card.GetVisualDescendants().OfType<ScrollViewer>()
+            .FirstOrDefault(viewer => viewer is MarkdownPreview || viewer.Name == "CardScroll" && viewer.IsVisible);
     }
 
     /// <summary>The one-based source lines of the Markdown blocks a drawing's selection touches, as the Markdown preview of a file reports them; null for other kinds or no mapping.</summary>

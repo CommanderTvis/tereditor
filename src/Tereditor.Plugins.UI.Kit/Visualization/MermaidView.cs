@@ -16,6 +16,12 @@ public sealed partial class MermaidView : ContentControl
     private SvgSource? shown;
     private PanZoomView? view;
 
+    /// <summary>Whether the diagram, or its failure, shows; false again once the view leaves the tree.</summary>
+    internal bool Settled { get; private set; }
+
+    /// <summary>Raised on the UI thread after each render, drawn or failed.</summary>
+    internal event Action? Rendered;
+
     // Compiled XAML never uses the runtime loader; this public constructor only makes Avalonia register the view (AVLN3001).
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     [System.Obsolete("Construct MermaidView with its arguments.", true)]
@@ -51,6 +57,7 @@ public sealed partial class MermaidView : ContentControl
         CancelRendering();
         this.FindControl<ContentControl>("Drawing")!.Content = null;
         view = null;
+        Settled = false;
         shown?.Dispose();
         shown = null;
     }
@@ -99,6 +106,8 @@ public sealed partial class MermaidView : ContentControl
             this.FindControl<TextBlock>("FailureText")!.Text = "Diagram failed to render: " + error;
             this.FindControl<ContentControl>("Drawing")!.IsVisible = false;
             onRender?.Invoke(error);
+            Settled = true;
+            Rendered?.Invoke();
             return;
         }
         var previous = shown;
@@ -110,6 +119,8 @@ public sealed partial class MermaidView : ContentControl
         drawing.IsVisible = true;
         previous?.Dispose();
         onRender?.Invoke(null);
+        Settled = true;
+        Rendered?.Invoke();
     }
 
     private void CancelRendering()

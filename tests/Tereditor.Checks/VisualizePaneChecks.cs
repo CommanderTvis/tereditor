@@ -43,13 +43,17 @@ internal static class VisualizePaneChecks
     }
 
     /// <summary>Both host stores feeding one client's items, as the plugin's two channels do.</summary>
-    private sealed class Agent
+    internal sealed class Agent
     {
-        private readonly VisualizationStore drawings = new(TimeSpan.Zero);
+        private readonly VisualizationStore drawings;
         private readonly A2uiStore surfaces = new();
 
-        public Agent(VisualizationFiles? files = null, bool watching = true)
+        /// <param name="items">The client's items, for a check that sets their clock or the agent's status.</param>
+        /// <param name="verdict">How long the visualize tool waits for a pane's verdict.</param>
+        public Agent(VisualizationFiles? files = null, bool watching = true, VisualizeItems? items = null, TimeSpan verdict = default)
         {
+            Items = items ?? new();
+            drawings = new(verdict);
             drawings.Connect(payload => { if (Watching) Items.Apply(payload); }, null, files: files);
             surfaces.Connect(payload => { if (Watching) Items.Apply(payload); });
             Watching = watching;
@@ -57,7 +61,7 @@ internal static class VisualizePaneChecks
         }
 
         public bool Watching { get; set; }
-        public VisualizeItems Items { get; } = new();
+        public VisualizeItems Items { get; }
         public VisualizationStore Drawings => drawings;
         public A2uiStore Surfaces => surfaces;
 
@@ -98,6 +102,7 @@ internal static class VisualizePaneChecks
     {
         internal VisualizationFiles? Files;
         internal readonly List<SelectionReport> Selections = [];
+        internal Action<object>? Requested;
         internal readonly System.Collections.Concurrent.ConcurrentQueue<A2uiSendParams> Sends = [];
         internal readonly PluginDocumentSelection Current = new();
         private IPluginEditors? editors;
@@ -115,6 +120,7 @@ internal static class VisualizePaneChecks
             }
             if (method?.Name == "RequestAsync")
             {
+                Requested?.Invoke(args![1]!);
                 object answer = args![1] switch
                 {
                     A2uiTranscriptParams transcript => new A2uiTranscriptResult(Files!.Write(transcript.WorkspaceId, transcript.TabKey, transcript.Text, transcript.SurfaceId)),
@@ -142,7 +148,7 @@ internal static class VisualizePaneChecks
         }
     }
 
-    private static (VisualizationPane Pane, Window Window, PaneContext Context) Show(Agent agent, VisualizationFiles? files = null)
+    internal static (VisualizationPane Pane, Window Window, PaneContext Context) Show(Agent agent, VisualizationFiles? files = null)
     {
         var context = DispatchProxy.Create<IPluginUIContext, PaneContext>();
         ((PaneContext)(object)context).Files = files;
@@ -153,15 +159,15 @@ internal static class VisualizePaneChecks
         return (pane, window, (PaneContext)(object)context);
     }
 
-    private static PaneItem Item(VisualizationPane pane, string surfaceId) => pane.Items.OfType<SurfaceItem>().Single(item => item.View!.SurfaceId == surfaceId);
+    internal static PaneItem Item(VisualizationPane pane, string surfaceId) => pane.Items.OfType<SurfaceItem>().Single(item => item.View!.SurfaceId == surfaceId);
 
-    private static double TopOf(VisualizationPane pane, PaneItem item) => item.Bounds.Top - pane.Scroll.Offset.Y;
+    internal static double TopOf(VisualizationPane pane, PaneItem item) => item.Bounds.Top - pane.Scroll.Offset.Y;
 
     private static void Column()
     {
         var agent = new Agent();
         agent.Diagram("Flow");
-        var (pane, window, _) = Show(agent);
+        var (pane, window, context) = Show(agent);
         try
         {
             Until(() => pane.GetVisualDescendants().OfType<PanZoomView>().Any());
@@ -247,9 +253,12 @@ internal static class VisualizePaneChecks
             Require(agent.Drawings.Clear(Workspace, Terminal), "The drawing is cleared.");
             Settle();
             Require(pane.Items.Count == 2 && pane.Items.All(item => item is SurfaceItem), "visualize_clear removes only the drawing.");
-            agent.Surfaces.Close(Workspace, Terminal, "long");
+            context.Requested = request => { if (request is A2uiCloseParams close) Dispatcher.UIThread.Post(() => agent.Surfaces.Close(close.WorkspaceId, close.TabKey, close.SurfaceId)); };
+            var cross = tall.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "A2uiClose");
+            cross.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Until(() => pane.Items.Count == 1);
             Settle();
-            Require(ReferenceEquals(pane.Items.Single(), form) && Math.Abs(form.Bounds.Height - pane.Scroll.Viewport.Height) < 1 && box.Text == "Ada" && !FrameClose(), "The last surface fills the pane, keeps its field and holds the one ×.");
+            Require(ReferenceEquals(pane.Items.Single(), form) && Math.Abs(form.Bounds.Height - pane.Scroll.Viewport.Height) < 1 && box.Text == "Ada" && !FrameClose(), $"The last surface fills the pane, keeps its field and holds the one ×: {ReferenceEquals(pane.Items.Single(), form)}, {form.Bounds.Height} of {pane.Scroll.Viewport.Height}, '{box.Text}', frame × {FrameClose()}.");
         }
         finally { window.Close(); }
     }

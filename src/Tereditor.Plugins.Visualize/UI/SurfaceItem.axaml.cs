@@ -27,6 +27,7 @@ internal sealed partial class SurfaceItem : PaneItem
     private readonly CompanionHost host;
     private readonly string surfaceId;
     private readonly SurfaceViewHost viewHost;
+    private readonly Action closed;
     private readonly TextBlock title;
     private readonly ContentControl body;
     private readonly Button previewMode;
@@ -42,9 +43,9 @@ internal sealed partial class SurfaceItem : PaneItem
     private string? reportedPath;
     private int selectionVersion;
 
-    public SurfaceItem(IPluginUIContext context, A2uiClients clients, CompanionHost host, string surfaceId, SurfaceViewHost viewHost)
+    public SurfaceItem(IPluginUIContext context, A2uiClients clients, CompanionHost host, string surfaceId, SurfaceViewHost viewHost, Action closed)
     {
-        this.context = context; this.clients = clients; this.host = host; this.surfaceId = surfaceId; this.viewHost = viewHost;
+        this.context = context; this.clients = clients; this.host = host; this.surfaceId = surfaceId; this.viewHost = viewHost; this.closed = closed;
         AvaloniaXamlLoader.Load(this);
         title = this.FindControl<TextBlock>("A2uiTitle")!;
         body = this.FindControl<ContentControl>("A2uiBody")!;
@@ -84,7 +85,8 @@ internal sealed partial class SurfaceItem : PaneItem
         body.Height = showingSource ? sourceHeight : double.NaN;
     }
 
-    private A2uiSelection? Selection => !showingSource && session?.Surface(surfaceId) is not null ? view?.ReadSelection() : null;
+    // Text the view only holds for a surface that is gone is no longer there to select.
+    private A2uiSelection? Selection => !showingSource && view is { HoldsLast: false } && session?.Surface(surfaceId) is not null ? view?.ReadSelection() : null;
 
     internal override bool HasSelection => Selection is { Text.Length: > 0 };
 
@@ -131,6 +133,11 @@ internal sealed partial class SurfaceItem : PaneItem
     internal override void Close()
     {
         Watch(null);
+        EndSelection();
+    }
+
+    private void EndSelection()
+    {
         selectedText = "";
         selectionVersion++;
         ClearReported();
@@ -149,7 +156,12 @@ internal sealed partial class SurfaceItem : PaneItem
         body.Height = showingSource ? sourceHeight : double.NaN;
         if (session is null || view is null) return;
         if (!showingSource) { body.Content = view; return; }
-        var text = session.SourceText(surfaceId) ?? "";
+        // A surface that is gone keeps the source it had, as the view keeps its picture.
+        if (session.SourceText(surfaceId) is not { } text)
+        {
+            if (sourceBody is not null) return;
+            text = "";
+        }
         if (sourceBody is EditorFrame { } frame && frame.Editor.Text != text)
         {
             frame.Editor.IsReadOnly = false;
@@ -207,12 +219,12 @@ internal sealed partial class SurfaceItem : PaneItem
 
     internal override void Refresh()
     {
-        if (clients.Get(host) is not { } client || client.Session.Surface(surfaceId) is not { } surface) return;
+        if (clients.Get(host) is not { } client || client.Session.Surface(surfaceId) is not { } surface) { EndSelection(); return; }
         title.Text = A2uiClients.Title(surface);
         // The same surface keeps its view, which patches itself on the session's change.
         if (ReferenceEquals(session, client.Session)) return;
         session = client.Session;
-        view = new A2uiSurfaceView(session, surfaceId, viewHost);
+        view = new A2uiSurfaceView(session, surfaceId, viewHost) { KeepsLast = true };
         view.Refreshed += ReportSelection;
         // The link question sits at the surface's top and a modal in its middle; in the column either may be out of sight.
         foreach (var layer in view.Children.OfType<Border>())
@@ -231,6 +243,7 @@ internal sealed partial class SurfaceItem : PaneItem
 
     private void CloseSurface()
     {
+        closed();
         _ = Task.Run(async () =>
         {
             try { await context.RequestAsync(VisualizeContract.Close, new A2uiCloseParams(host.WorkspaceId, host.TabKey, surfaceId)); }

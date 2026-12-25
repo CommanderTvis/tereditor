@@ -409,8 +409,10 @@ static Tereditor.Plugins.UI.Kit.Visualization.ComparisonOptionView.operator ==(T
 static Tereditor.Plugins.UI.Kit.Visualization.VisualizationArgs.ComparisonOptions(System.Text.Json.JsonElement value) -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.UI.Kit.Visualization.ComparisonOptionView!>!
 static Tereditor.Plugins.UI.Kit.Visualization.VisualizationArgs.String(System.Text.Json.JsonElement args, string! key) -> string!
 static Tereditor.Plugins.UI.Kit.Visualization.VisualizationCard.Create(System.Text.Json.JsonElement args, bool interactive = false, System.Action<string?>? onRender = null) -> Avalonia.Controls.Control!
+static Tereditor.Plugins.UI.Kit.Visualization.VisualizationCard.Keep(Avalonia.Controls.Control! card) -> System.Action<Avalonia.Controls.Control!>!
 static Tereditor.Plugins.UI.Kit.Visualization.VisualizationCard.SelectedLines(Avalonia.Controls.Control! card) -> (int Start, int End)?
 static Tereditor.Plugins.UI.Kit.Visualization.VisualizationCard.SelectedText(Avalonia.Controls.Control! card) -> string!
+static Tereditor.Plugins.UI.Kit.Visualization.VisualizationCard.WhenDrawn(Avalonia.Controls.Control! card, System.Action! drawn) -> void
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.SourceWrapWidth.get -> double
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.SourceWrapWidth.init -> void
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.WebImagesOnClick.get -> bool

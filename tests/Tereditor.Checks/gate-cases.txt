@@ -355,3 +355,4 @@ agent-refresh
 antigravity
 antigravity-ui
 companion-layout
+visualize-choice
