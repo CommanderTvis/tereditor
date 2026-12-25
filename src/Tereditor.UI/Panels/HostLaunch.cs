@@ -47,7 +47,7 @@ public static class HostLaunch
     /// <summary>What to do with a start command.</summary>
     public const string PairingNotice = "Run this in your project folder, then enter the address and pairing code it prints.";
 
-    public const string UninstallNotice = "Stops the host and removes its install folder. Asks before it deletes settings and workspaces.";
+    public const string UninstallNotice = "Removes the host. Asks before it deletes settings and workspaces.";
 
     /// <summary>What the visitor must allow, and what to do after a refusal.</summary>
     public const string LocalNetworkNotice =

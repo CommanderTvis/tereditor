@@ -41,7 +41,7 @@ public sealed partial class HostLaunchView : UserControl
         // The button is part of the box and has its own column there, so the text wraps before it and never runs under it.
         var box = new TextBox { Name = "LaunchCommand_" + option.Id, Classes = { "command" }, Text = option.Command };
         AutomationProperties.SetName(box, option.Title);
-        var failed = new TextBlock { Name = "LaunchCopyFailed_" + option.Id, Text = "Copy failed. Select the text and copy it by hand.", IsVisible = false, Classes = { "prose" } };
+        var failed = new TextBlock { Name = "LaunchCopyFailed_" + option.Id, Text = "Copy failed. The command is selected: copy it by hand.", IsVisible = false, Classes = { "prose" } };
         var copies = 0;
         Button button = null!;
         button = Ui.IconButton("copy", CopyTip, () => _ = CopyAsync());
@@ -51,7 +51,7 @@ public sealed partial class HostLaunchView : UserControl
         box.InnerRightContent = button;
         card.Children.Add(box);
         card.Children.Add(failed);
-        if (option.Note is { } note) card.Children.Add(new TextBlock { Text = note, Classes = { "prose" } });
+        if (option.Note is { } note) card.Children.Add(new TextBlock { Text = note, Classes = { "note" } });
         return card;
 
         async Task CopyAsync()

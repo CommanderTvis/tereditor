@@ -8,6 +8,11 @@
       <Setter Property="HorizontalAlignment" Value="Left" />
       <Setter Property="Foreground" Value="{x:Static kit:Ui.Muted}" />
     </Style>
+    <!-- The line under a command may be as wide as its box, so it stays one line. -->
+    <Style Selector="TextBlock.note">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{x:Static kit:Ui.Muted}" />
+    </Style>
     <!-- The first line of the command and the 32-pixel Copy button share one center: 2 + 16 = 10 + 8. -->
     <Style Selector="TextBox.command">
       <Setter Property="IsReadOnly" Value="True" />
