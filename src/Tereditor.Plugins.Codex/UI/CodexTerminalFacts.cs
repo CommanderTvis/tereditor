@@ -64,7 +64,7 @@ public sealed class CodexTerminalFacts : ContentControl
             Update();
         });
         store.Changed += Update;
-        // An Agent UI button press reaches Codex through this tab: submitted only at an idle, empty prompt.
+        // A button press in an A2UI surface reaches Codex through this tab: submitted only at an idle, empty prompt.
         promptTarget ??= AgentPrompts.Register(new TerminalPromptTarget(terminal, "Codex", () => isCodex,
             () => InputStatus(store.Session(terminal.WorkspaceId, terminal.TabKey)?.Status), CodexTerminalCommands.Prompt));
         Update();

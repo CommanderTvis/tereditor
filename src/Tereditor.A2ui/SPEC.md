@@ -2,7 +2,7 @@
 
 `Tereditor.A2ui` implements the renderer side of [A2UI](https://a2ui.org) protocol 1.0 with the v1.0 basic catalog
 (`https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json`, MIME type `application/a2ui+json`). It has no UI, host or
-plugin dependency, so the Agent UI and Blueprint plugins, the Avalonia renderer (`Tereditor.A2ui.Avalonia`) and the checks share it.
+plugin dependency, so the Visualize and Blueprint plugins, the Avalonia renderer (`Tereditor.A2ui.Avalonia`) and the checks share it.
 All JSON goes through `System.Text.Json.Nodes`; nothing uses reflection serialization (NativeAOT, browser and Android builds).
 
 ## Versions

@@ -27,7 +27,7 @@ public interface IChatInlineHost
 
 /// <summary>
 /// Draws the A2UI payload (<see cref="ChatA2ui"/>) a reply or tool result carried, as a live control under the row. The
-/// Agent UI plugin registers one while it is on (<see cref="ChatInlineRenderers"/>); without one the chat shows the
+/// Visualize plugin registers one while it is on (<see cref="ChatInlineRenderers"/>); without one the chat shows the
 /// payload as plain text. UI thread only.
 /// </summary>
 public abstract class ChatInlineRenderer

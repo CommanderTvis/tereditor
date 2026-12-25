@@ -209,7 +209,7 @@ and roster registration still precede reconciliation, preserving dormant tools a
 - Companions (W6) open beside a terminal tab in an embedded split inside the terminal's body, never as a tab of
   their own; the open companion per terminal is window view state. The pane has a small close
   × in a slim row of its own above the content, never over it, so a right-aligned header control cannot sit under it (a content that sets `CompanionChrome.OwnsClose` draws the one × in its own
-  header and the frame draws none). It clears that selection, leaving its terminal and its strip available to reopen it.
+  header and the frame draws none; the content may change that while it shows). It clears that selection, leaving its terminal and its strip available to reopen it.
   A companion shows as a slim strip at the very top of the tab body, full width (a pane header strip tall, so its divider meets the neighboring pane header's), above the transcript or terminal: its icon, the
   drawing's title and "· N visualizations", in muted text on the tab's own background with a divider below. Pressing the strip
   opens or closes the pane. While a tab's companions hold one item between them the strip looks exactly so. With two or more,
@@ -218,7 +218,8 @@ and roster registration still precede reconciliation, preserving dormant tools a
   Waiting for input or Done (the words are in its tooltip and accessible name). The item the pane shows is selected
   (`CompanionItem.Current`; a companion that lists several titles without `ItemDetails` selects none). A click opens that
   companion and item at once; a click on the selected chip does nothing. A name is cut with an ellipsis at 200 px, whole in the
-  tooltip. Chips that do not fit one line are left out of the row (not reachable by pointer, Tab or screen reader) behind a "+N"
+  tooltip. A companion whose pane shows all its items at once (`CompanionRegistration.ShowsAllItems`, Visualize) is one
+  entry in either form, named by its latest item. Chips that do not fit one line are left out of the row (not reachable by pointer, Tab or screen reader) behind a "+N"
   chip: the current chip always stays (cut shorter if it must), the others show in order while they fit. The row decides this
   during layout (`CompanionChipRow.cs`), so a resize draws no half state. The "+N" menu lists the left-out items with icon and
   status and opens below that chip at the page zoom's size, left edges together; near the window's edge it slides in and never flips to the chip's right edge. Left, Up, Right and Down on a chip switch to
@@ -375,8 +376,8 @@ plugin deleted from disk.
   commit lookup rather than requiring the id to occur in its current comparison menu.
 
 Visualize registers a terminal companion through the same contribution slot as Blueprint. It subscribes
-to keyed workspace snapshots, derives availability and title from the terminal's drawing, focuses new
-revisions and reports the exact rendered revision through the plugin adapter. Its frames and shared
+to keyed workspace snapshots, derives availability and title from the tab's drawing and surfaces, opens for the first
+of each and reports the exact rendered revision through the plugin adapter. Its frames and shared
 drawing controls are compiled XAML; no app dependency is introduced into the plugin.
 
 ## Not built

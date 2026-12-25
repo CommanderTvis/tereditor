@@ -100,7 +100,7 @@ internal sealed partial class ChatList : ScrollViewer
     private double Embed(ChatRow row, double contentWidth) =>
         inline?.For(row.Id, row.Item, surface) is { } embed ? ChatInline.Measure(embed, contentWidth) : 0;
 
-    // The Agent UI plugin turned on or off: every embed is made again by the new renderer (or as plain text).
+    // The Visualize plugin turned on or off: every embed is made again by the new renderer (or as plain text).
     private void RenderersChanged()
     {
         if (inline is null) return;

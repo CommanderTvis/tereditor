@@ -40,7 +40,7 @@ internal sealed class ClaudeTerminalAccessory : StackPanel
         {
             store.Changed += StoreChanged;
             watch ??= context.WatchHost(host => (Agent(host)?.Kind, Agent(host)?.LaunchedByUi), (_, _) => Refresh());
-            // An Agent UI button press reaches Claude through this tab: submitted only at an idle, empty prompt.
+            // A button press in an A2UI surface reaches Claude through this tab: submitted only at an idle, empty prompt.
             promptTarget ??= AgentPrompts.Register(new TerminalPromptTarget(terminal, "Claude Code", () => RunsClaude, () => InputStatus(State?.Status), Prompt));
             Refresh();
         };

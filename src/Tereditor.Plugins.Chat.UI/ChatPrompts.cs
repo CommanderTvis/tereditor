@@ -5,7 +5,7 @@ namespace Tereditor.Plugins.Chat.UI;
 /// <summary>
 /// The chats mounted in this client, by workspace and chat id, so another plugin can put text in a chat's composer for
 /// the user to send: the text joins the draft, which syncs to the host as typed text does. A mounted chat is also an
-/// <see cref="AgentPrompts"/> target, through which an Agent UI button press is sent. UI thread only.
+/// <see cref="AgentPrompts"/> target, through which a button press in an A2UI surface is sent. UI thread only.
 /// </summary>
 public static class ChatPrompts
 {

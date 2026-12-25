@@ -310,7 +310,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
     private IDisposable? promptTarget;
 
     /// <summary>
-    /// This chat as a target for an Agent UI button press. A permission request or question waiting is a dialog. While a turn runs the press
+    /// This chat as a target for a button press in an A2UI surface. A permission request or question waiting is a dialog. While a turn runs the press
     /// goes at once with <see cref="ChatSendParams.Now"/>: Claude Code and Pi take it into the running turn, ACP stops the turn and runs it first.
     /// The draft never joins: the action is sent as its own message and the composer keeps what the user typed.
     /// </summary>

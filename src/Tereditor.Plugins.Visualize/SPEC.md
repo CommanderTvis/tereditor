@@ -2,25 +2,54 @@
 id: module-plugin-visualize
 type: module-design
 status: active
-title: Visualize — a terminal agent's live drawing surface, as a builtin plugin
+title: Visualize — what an agent shows beside its tab: drawings and A2UI surfaces, as a builtin plugin
 parent: group-plugins-viewers
 references: [module-plugin-api, module-plugin-ui-kit]
 tags: [plugins]
 ---
 
-# Visualize — a terminal agent's live drawing surface, as a builtin plugin
+# Visualize — what an agent shows beside its tab, as a builtin plugin
 
 ## Responsibility
 
-Give an agent in a tereditor terminal a place to draw. The `visualize` MCP tool takes a diagram with raw
-Mermaid, comparison cards, hand-written SVG (`svg`) or Markdown (`markdown`), records the call per terminal,
-and publishes it, where it renders as a live companion pane beside that terminal. Calling again replaces that
-terminal's view in place: many agents can each hold their own view at once, which is the point.
+Give an agent in a tereditor terminal or chat a place to show things, in one pane beside its tab. It has two kinds:
 
-Three projects under `Contract`, `Host` and `UI`: `Tereditor.Plugins.Visualize` (the manifest and the wire contract, shared by both halves),
-`Tereditor.Plugins.Visualize.Host` and `Tereditor.Plugins.Visualize.UI`. The plugin is builtin and on by default.
+- The live drawing: the `visualize` MCP tool takes a diagram with raw Mermaid, comparison cards, hand-written SVG (`svg`) or
+  Markdown (`markdown`). Calling again replaces that tab's drawing in place.
+- Surfaces: the `a2ui` tool takes interactive [A2UI](https://a2ui.org) 1.0 messages (basic catalog v1.0, MIME type
+  `application/a2ui+json`), and the user's answers go back to the agent. Later messages patch a surface. A2UI 0.9.x is refused.
 
-## Boundary
+The two never replace or hide each other. Many agents can each hold their own pane at once, which is the point.
+
+Three projects under `Contract`, `Host` and `UI`: `Tereditor.Plugins.Visualize` (the manifest, the settings and the wire contract,
+shared by both halves), `Tereditor.Plugins.Visualize.Host` and `Tereditor.Plugins.Visualize.UI`. The A2UI protocol lives in
+`Tereditor.A2ui` (`src/Tereditor.A2ui/SPEC.md`), its drawing in `Tereditor.A2ui.Avalonia`; the drawings' cards live in the UI kit.
+The plugin is builtin and on by default.
+
+## The pane
+
+- One companion of kind `visualization` per tab, offered while the tab has a drawing or a surface. Its strip is one entry, titled
+  by the item that changed last, with "· N visualizations" when there are several (`CompanionRegistration.ShowsAllItems`).
+- `VisualizeItems` merges both state channels into one ordered list per tab: `drawing` and `surface:<id>`. An item keeps the place
+  of its first appearance; a drawing the host already held when the client looked leads. An update never moves an item.
+- `VisualizationPane` holds one `PaneItem` per entry in one scrollable column (`ItemColumn`): `DrawingItem` or `SurfaceItem`. Items
+  are never moved to another parent, so a value being typed, focus, caret, a diagram's zoom and scroll positions survive every
+  other item's update.
+- One item fills the pane and the column does not scroll: a diagram pans and zooms at full height, a surface scrolls by itself.
+  With several, each takes the height it needs. A diagram or SVG, and a surface's Source view, take at most 70% of the pane's height
+  (at least 200 px), so a neighbor stays in sight. Comparisons and Markdown show whole.
+- The item that changed last comes into sight: the column scrolls to its top when less than half a pane of it (or all of a
+  smaller one) shows. It is followed while it still grows (a diagram draws late) until the user presses, scrolls or types. While a
+  text field in the pane has focus nothing scrolls away from it. When an item above changes its height, what the user looks at stays
+  where it is.
+- One × at a time closes "the pane": a lone surface's header holds it (it deletes the surface, `CompanionChrome.OwnsClose`);
+  for a drawing or a column the frame draws it and it only hides the pane. In a column each surface's own × deletes that surface.
+- A tab's first drawing and a tab's first surface each open the pane. Later updates leave it as the user left it.
+- A selection in any item is the agent's current selection, one at a time: the last one made, also when the user goes back to one
+  that is still marked. Each item reports as an editor of its own (`visualize:<workspace>:<tab>`, plus `:<surface>`), and one that
+  ended is reported before the new one.
+
+## Drawings
 
 - Owns: the in-memory per-terminal store (`VisualizationStore`: record, read and per-workspace maps, keyed
   workspace and tab, `Revision` counting rewrites so a client can tell an update from an echo), persistence over
@@ -43,7 +72,7 @@ Three projects under `Contract`, `Host` and `UI`: `Tereditor.Plugins.Visualize` 
 - `visualize_clear` (no arguments, bound to the calling terminal the same way, refused outside one) removes that
   terminal's own view for good: the drawing, its verdict, selection and last refusal leave memory, its Markdown file is
   deleted, its record under the agent session id is deleted (so a restart or a resume does not bring it back), and the
-  empty workspace map is published, so the companion pane disappears and `visualize_read` answers `shown: false`. A
+  workspace map without it is published, so the drawing leaves the pane and `visualize_read` answers `shown: false`; surfaces stay, and so does the pane while there are any. A
   detached drawing's Visualization tab stays open and shows its "No visualization" placeholder. With nothing shown it
   succeeds and publishes nothing. A later `visualize` call draws again from revision 1. It is a separate tool, like
   `visualize_read`, because `visualize`'s schema requires `type`. The plugin turned off removes the tool with the others.
@@ -94,15 +123,14 @@ Three projects under `Contract`, `Host` and `UI`: `Tereditor.Plugins.Visualize` 
 - The store lives as long as the host half's module and an activation only connects its publisher, session
   lookup and persistence, so turning the plugin off and on keeps the live views.
   `BuiltinPlugins.All` builds a fresh module per read, so each host runtime in a process has its own store.
-- The wire (`VisualizeContract`): method `report` (the render verdict), method `get` (the snapshot for the
+- The wire (`VisualizeContract`) for drawings: method `report` (the render verdict), method `get` (the snapshot for the
   `changed` state channel, keyed `workspaceId`; its result is the whole per-workspace map, not one terminal's
   entry, since the channel's key is workspace-only), method `select` (the pane's selected text for a shown revision;
   one for another revision is dropped), method `hosting` (a chat tab that hosts companions opened or closed, below). Every mutation publishes the whole workspace map on
   `changed`; the UI half keeps its own per-workspace map built from that.
-- UI half: a companion of kind `visualization` whose availability predicate subscribes to `changed` for the
-  workspace it is asked about and answers whether that terminal has an entry, listing the drawing's title for the tab's strip (a tab holds one drawing, so the strip's list of several does not occur yet). A tab's first drawing calls
+- UI half: the companion's availability predicate subscribes to both state channels for the workspace it is asked about. A tab's first drawing calls
   `FocusCompanion`, so it opens the pane; a later revision only calls `Invalidate`, so the companion's
-  title follows the drawing and a pane the user closed stays closed. The pane renders the card interactively (the diagram fills the pane and pans and
+  title follows the drawing and a pane the user closed stays closed. The pane renders the card interactively (a diagram pans and
   zooms in place) and reports the verdict back through `report` once per shown revision, and the selected text (the kit's
   `VisualizationCard.SelectedText`: diagram labels or card text) through `select` after each pointer release or key
   when it changed. A publish for another
@@ -129,18 +157,117 @@ Three projects under `Contract`, `Host` and `UI`: `Tereditor.Plugins.Visualize` 
   opens tabs only in the active window's workspace, so a drawing made in another workspace waits until it is active.
   The tool's answer then says "in a Visualization tab" where a pane is told "in tereditor". Agents that run
   without a terminal and without a token still get "only available from a terminal".
-- The plugin contract carries terminal visualizations, workspace updates and render reports
-  between its host and UI halves.
-- Allowed deps: the plugin API's root (contract), host (host half) and UI (UI half) entries, the UI kit
-  (`Visualization`) and Avalonia in the UI half.
+
+## Surfaces: host half
+
+- `A2uiStore` keeps one engine session per workspace and tab key (a terminal's tab, or a chat's id). The host engine
+  validates and stores every message, answers `callRendererFunction`, and holds the data model the user edits (`edit`).
+- `a2ui` (bound to the calling tab by its MCP token) takes `messages` (an array of message objects, at most 2 MB
+  in all) and an optional `waitSeconds` (0 to 600). The result holds `surfaces` (id, component count, root present),
+  `messages` (errors and renderer function responses this call produced, in the protocol's shapes and codes),
+  `warnings` (integrity: dangling or unreachable components), `sinceLastCall` (client errors, agent function calls and
+  `surfaceClosed` notes the agent has not seen) and, when it waited, `action` or `waited`.
+- An action goes to the tab's waiting `a2ui` call. Without one, it becomes one line of text (`[A2UI action "name" on
+  surface id] {json}`, controls replaced, cut at 4000 characters, always starting with `[`, so it is never a slash or
+  shell command). When the client says it delivers it (`A2uiSendParams.ClientDelivers`: the user pressed the button in
+  that client, which has the tab's `AgentPrompts` target), the text is handed back. Otherwise it is typed into a live
+  agent terminal with no Enter (`A2uiSendResult.Typed`, which the pane states), or handed back for the chat's composer.
+- Each change publishes `surfaces-changed` per workspace: per tab, the engine snapshot, a sequence number and the batch that made
+  the last step. Snapshots persist in plugin state (`surfaces`) with the agent's folder; a closed terminal's tab goes.
+- `media` loads an image for a client: a relative path, absolute path or `file:` URL only inside the agent's folder or
+  the workspace (symbolic links resolved), or a web address the client asked for after the user's click or setting.
+  Images only, at most 10 MB. `data:` URLs are decoded by the client.
+
+## Surfaces: UI half
+
+- `A2uiClients` keeps a client engine session per tab. A publish one step ahead applies its batch (a patch), any other
+  restores the snapshot; the renderer's view patches controls by key either way, so focus, caret and scroll stay.
+- A surface's header is one row: the title (metadata `title`, else the id), Preview and Source, and a small × that deletes the surface
+  on the host; the agent learns it on its next call.
+- `SurfaceViewHost` sends renderer output to the host off the UI thread. It asks the host to hand an action back
+  only for the user's own Button press (`IA2uiViewHost.Send`'s `userAction`, set by the renderer's click handler alone)
+  and only when `AgentPrompts.Find` has a target for the tab here. That text goes to `A2uiDelivery`. Any other returned
+  prompt goes into the chat's composer through `ChatPrompts.Insert` (the chat must be mounted in this client);
+  otherwise it is copied to the clipboard with a note.
+- `A2uiDelivery` (one per activation) queues presses per tab and offers each in order through `AgentPrompts.StepAsync`
+  (the rule is in the Agent UI kit's spec): idle at an empty prompt sends it (a terminal: bracketed paste, 250 ms, then
+  Enter); a draft or an unknown state puts it in unsent; busy without a safe queue, a dialog or no prompt on screen
+  writes nothing and keeps it. Kept presses are offered again every second; after a send the next waits 3 seconds, so
+  the hooks can report the turn it started. A tab the host listed with surfaces and lists no more drops what waits; a
+  tab it never listed (a chat with only inline A2UI) is left alone. The pane shows the note for its tab under the
+  column, with Discard while presses wait and Dismiss otherwise.
+- A link question sits at its surface's top and a modal in its middle; the pane scrolls to it when it opens.
+- Settings (Settings › Visualize): `Always load web images` (`LoadWebMedia`, off). Off, a web image shows its address and a Load button.
+- `A2uiChatRenderer` is registered with `ChatInlineRenderers` for the activation: chats draw A2UI in replies and tool
+  results with a client session per row. A press goes through `A2uiDelivery` to the chat (a notification when it
+  waits or goes in unsent), else into the composer; edits stay local, web images follow `LoadWebMedia`, and local
+  files do not load inline.
+- A Text component shows simple Markdown, and GFM tables as our extension (the basic catalog has no table component). A
+  table needs a header row and a delimiter row (`|---|:-:|`); alignment follows the colons. It draws with the Markdown
+  preview's table (`MarkdownTables`: borders, header and zebra fills, theme colors, light and dark) and scrolls sideways in a
+  narrow pane. Cell text is A2UI text: links ask before they open, text is selectable. Tables of more than 200 rows or 24
+  columns stay plain text. The Text control is a host panel, so a patch between prose and tables keeps the same control.
+- Fenced code blocks in Text (``` or ~~~ with an optional language, GFM rules: a closing fence of the same kind and at least the
+  same length, an unclosed fence runs to the end, a fence inside a line is inline code) are also our extension. They draw as the
+  Markdown preview's code text (`MarkdownPreview.Code`: code font, lines and indents kept, no wrapping) in a framed box that
+  scrolls sideways in a narrow pane. The code is selectable and part of the selection transcript. `--a2ui-render` checks it.
+- A ```mermaid block in Text draws as a diagram, also our extension, in the pane and in chats: `MermaidBlock` (UI kit) renders it
+  with the app's Merman renderer off the UI thread (no download, no network; the browser build uses its own platform renderer) in
+  the theme's colors, renders again when the theme changes while it shows, and shows it as the Markdown preview does: natural
+  width up to the pane's, at most 480 px tall, Ctrl or Cmd with the wheel to zoom, drag to pan, and full screen. A diagram that
+  does not render says why and shows its source as a code block. `--a2ui-render` checks both, light and dark.
+- A surface's header has Preview and Source buttons, the Markdown view's (`Ui.ModeButton`). Source shows the surface's component
+  list and data model as indented JSON (`A2uiSession.SourceText`) in the read-only, highlighted editor frame: selectable and
+  copyable. It follows later updates while it shows; Preview brings back the same drawn view. Chats do not have the toggle.
+- Selection reaches the agent like a file selection. `SurfaceItem`
+  reads the selection on pointer release and key up (`A2uiSurfaceView.ReadSelection`) and after each refresh. The `transcript`
+  method has the host write the surface's shown text (each prose block and table cell on its own lines) to a private file under
+  `<state dir>/visualize/`, beside the Markdown drawings' files (`VisualizationFiles` owns both and sweeps leftovers); it then reports an editor selection of that file through `IPluginEditors.ReportSelection`, mapped
+  to the lines of the selected block. So Claude Code's IDE bridge, Codex, omp and the chat chip take it as they take Visualize's
+  Markdown drawing. An empty selection, a patch that rewrote the selected text, the Source view and a closed surface report
+  none. Selection lives in one text component or table cell at a time: the view has no selection across blocks. Chats that
+  show A2UI have no selection forwarding. The files go with their surface or tab.
+- Tabs headers use the size and density of the app's other tab strips: 12 px text in a 28 px row, one row that scrolls
+  sideways when the tabs do not fit (`A2uiStyles.axaml`). Every tab stays reachable by scroll or keyboard.
+
+## What agents are told
+
+One prompt contribution, `visualize` (H20, order 10, `VisualizeHost.Guidance`): when to draw, when to send a surface, that both show
+together, and `A2uiStore.TextFeatures` (what a Text renders, our extensions included, and that it shows no HTML or images) and
+`A2uiStore.MediaRules`, which are also in the `a2ui` tool description. A disabled plugin adds nothing. Claude Code, Codex and ACP
+agents that take a system prompt get the item; Pi, omp and other ACP agents see only the tool descriptions. `PromptChecks` requires
+every rule and bounds the length. Add a new Text extension to the shared text.
+
+## Dependencies
+
+- Allowed: the plugin API's root (contract), host (host half) and UI (UI half) entries, `Tereditor.A2ui` (both halves), and in the UI
+  half `Tereditor.A2ui.Avalonia`, the UI kit, the Agent.UI kit (`AgentPrompts`), `Tereditor.Plugins.Chat.UI` (`ChatInlineRenderers`, `ChatPrompts`) and Avalonia.
 - Forbidden: any other plugin, any `Tereditor.Host.*` or `Tereditor.UI` project.
 
-The host half contributes the `visualize` item to the agent instructions (H20, order 10) on activation, so a disabled plugin leaves it out.
+## Turning it off
+
+The plugin depends on no other plugin. Off in Settings › Plugins: the runtime lists none of the five tools and refuses a call through a
+tool handle listed earlier; the pane, its strip and the settings section go; chats show A2UI payloads as plain text (no parsing, no
+controls, no network). The host's stored drawings and surfaces stay and come back when it is turned on again, without a restart.
+Outside this plugin, only the builtin lists (`BuiltinPlugins` in Host.Core and the UI) name it; the chat folders' `ChatA2ui`
+only recognizes the MIME type and is chat data.
+
+## Trust
+
+Agent surfaces are untrusted. They run no code: functions are the basic catalog's 14 plus `@index`, regexes run
+under the engine's limits, and there is no HTML. `openUrl` opens only http and https, and only after the user confirms
+the address in the pane. A right click on a button whose action is `openUrl` (a link, in the pane and inline in chats) offers
+"Copy link" and "Open link", the labels Markdown links use; Open link asks the same way a click does. A Markdown link
+`[label](https://…)` inside a Text component is a real link too (http and https only; other addresses stay plain labels): a
+click without a drag asks first, a right click offers the same two items, and Text stays selectable. Text inside a button
+leaves the click to the button. Video and audio have no player: a card shows the address and an Open button (web addresses
+open in the browser, local files are revealed). Sizes are bounded by the engine's limits (`A2uiProtocol`).
 
 ## Chats
 
 Chats show a `visualize` call as an ordinary tool card (its title and type) and draw it in the chat tab's companion
-pane (above), not inline, so the kit's card has no chat states (running, error result).
+pane (above), not inline, so the kit's card has no chat states (running, error result). A2UI content in a reply or tool result shows
+inline through `A2uiChatRenderer`; an `a2ui` call's surfaces show in the pane.
 
 ## Framework adaptations
 
@@ -152,7 +279,14 @@ pane (above), not inline, so the kit's card has no chat states (running, error r
   Comparison, diagram, error, navigation and companion frames are compiled Avalonia XAML.
 - Diagram text and comparison cards are selectable and copyable in the pane (see the UI Kit spec).
 - Theme rerenders update the existing diagram navigation control, retaining its zoom and scroll.
-  No chat or Pi runtime dependency is introduced.
+
+## Checks
+
+`--visualize-pane` (both kinds in one column: filling, bounds, order, coming into sight, typing, clearing, closing, selections),
+`--visualize-host`, `--visualize`, `--visualize-selection` (drawings), `--a2ui-conformance` (engine), `--a2ui-render` (renderer),
+`--a2ui-submit` (sending a press: idle, busy, dialog, draft, unknown, discard, chats, user presses only), `--a2ui-plugin` (surfaces in
+this plugin, and `A2uiToggleE2E`: all five tools off and on again in a workbench through the Settings › Plugins switch) and the chat
+checks `PromptInsert` and `InlineA2ui` (plain text without the renderer) in `claude-chat-ui-transcript`.
 
 ## Remaining verification
 

@@ -147,7 +147,7 @@ re-checks the tab and notifies the refusal ("Clear the prompt first: it holds a 
 types speculatively. `TerminalFacts.ActionFactChip` builds a read-only fact chip whose click
 runs a caller action, with no menu and no chevron. `TerminalFacts.OpenerChip` is the one owner of the model and effort chips of every agent terminal (Claude Code, Codex): the label is what the agent last reported, the tooltip says so ("Click to open <agent>'s <command> picker", or that the agent is working), the chip is disabled while it works, its accessible name is "Open <model|effort> picker", and the click only runs the plugin's guarded opener.
 
-`AgentPrompts` is the one rule for sending text to an agent on the user's behalf (today an Agent UI button press). An
+`AgentPrompts` is the one rule for sending text to an agent on the user's behalf (today a button press in an A2UI surface). An
 agent tab registers an `IAgentPromptTarget` while it is mounted in this client: the Claude Code and Codex terminal
 accessories through `TerminalPromptTarget` (serving only while `ITerminalAccessoryApi.AcceptsInput`, so a view that only
 watches another client's terminal is no target; their `PromptGuard` classifier, bracketed `ITerminalAccessoryApi.Paste`, then

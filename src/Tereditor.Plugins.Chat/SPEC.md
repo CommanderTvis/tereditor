@@ -332,15 +332,15 @@ block appends. Unverified: whether Claude Code's stream-json and Pi's RPC pass a
 a resource flattened to text is still found when the text is only A2UI messages.
 
 The chat view does not render A2UI itself: `ChatInline` gives each row with a payload a slot, and the renderer the
-Agent UI plugin registers while it is on (`ChatInlineRenderers.RegisterA2ui`, a `ChatInlineRenderer`) fills it. With no
+Visualize plugin registers while it is on (`ChatInlineRenderers.RegisterA2ui`, a `ChatInlineRenderer`) fills it. With no
 renderer registered, the slot shows the payload as plain text (`ChatPlainPayload`, at most 4000 characters): nothing is
 parsed, loaded or run. A registration or its end makes every embed again with the new renderer, without a restart.
 The row layout reserves the embed's measured height (`ChatRowLayout.EmbedTop`), the list places the control in that
 slot and hides it out of range, and a height change lays out that row again. Embeds are kept across layouts (at most 50
 per list), so a grown payload patches in place and keeps focus and caret. The list's selection and keys leave the
 embed alone. A renderer reaches the composer and the link opener through `IChatInlineHost` (`ChatView.InsertPrompt`,
-unsent, and the chat's workspace and id); `ChatPrompts.Insert` does the same for the Agent UI pane. A mounted chat is
-also an `AgentPrompts` target (Agent UI kit spec), through which an Agent UI button press is sent: `ChatPrompts.InputStatus`
+unsent, and the chat's workspace and id); `ChatPrompts.Insert` does the same for the Visualize pane. A mounted chat is
+also an `AgentPrompts` target (Agent UI kit spec), through which a surface's button press is sent: `ChatPrompts.InputStatus`
 makes a pending permission or question (or `AwaitingPermission`) a dialog, Running and Starting busy, Idle idle, and
 Failed or Exited unknown. While Running a press goes at once (`SendsAtOnce`) as a `chatSend` with `Now`: Claude Code
 and Pi take it into the running turn and do not stop it; ACP cannot, so it stops the turn (one "Interrupted", the agent's

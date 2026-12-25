@@ -786,7 +786,7 @@ After the read the click checks the tab is still the same. The `/ide` chip types
 The chips are disabled with a tooltip while the session is Running, and their automation names are `Open model picker`
 and `Open effort picker`. The accessory also registers the tab as an `AgentPrompts` target while Claude runs there,
 with the same classifier and `ClaudeTerminalAccessory.InputStatus` over the hook status (Blocked is a dialog; no report
-yet, as at the trust prompt, is unknown), so an Agent UI button press is sent with Enter only at an idle, empty prompt.
+yet, as at the trust prompt, is unknown), so a button press in an A2UI surface is sent with Enter only at an idle, empty prompt.
 Launch-time model and effort (launcher, Settings defaults, `--model`/`--effort`) are separate.
 Launch flags use shell syntax appropriate to the
 host, with agent view disabled by default and the host's prompt file first. Caller prompts stack

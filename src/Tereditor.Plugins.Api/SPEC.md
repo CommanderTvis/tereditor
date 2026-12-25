@@ -792,7 +792,7 @@ by strict deserialization.
 | W4 | contribute a Settings section (`SettingsSection`) |
 | W5 | contribute a side tool under `plugin:<id>:<tool>`, declared in the manifest, rendered by the UI half (`SideTool`) |
 | W5a | contribute an agent to the core Agent pane (`AgentPane`): chip label and icon, `Usable`, `Owns`/`AgentOf` (which focused tab holds it), `Create`, `ShowTab`, `Focus` (the focused tab of the agent, so the content describes that session), `Retarget`; a plugin that runs agents the user configures lists them with `Agents` (each its own chip, re-read on `Invalidate`), `SelectAgent` (which agent a new content describes) and `AddLabel` (a button that opens the plugin's settings section) |
-| W6 | contribute an embedded companion pane beside a terminal, and focus it (`Companion`, `FocusCompanion`; optional `Items` and `SelectItem` for the strip) |
+| W6 | contribute an embedded companion pane beside a terminal, and focus it (`Companion`, `FocusCompanion`; optional `Items` and `SelectItem` for the strip, or `ShowsAllItems` when the pane shows them all at once) |
 | W7 | register a file viewer: extensions, names and read strategy from the manifest, control and finer predicate from the UI half, optionally handling the open outright (`FileViewer`) |
 | W8 | decorate a tab with an icon or adornment (`TabDecoration`) |
 | W9 | register an agent launcher, and enumerate registered launchers (`Launcher`, `Launchers`, `OnLaunchersChanged`) |

@@ -126,13 +126,15 @@ tmux keeps working.
 
 ## Visualize
 
-An agent can show a Mermaid diagram or compare options in a companion pane beside the terminal, and update it as the
-discussion develops. The agent can also remove its view, and it stays gone after a restart until the agent draws again.
+An agent can show things in one pane beside its terminal or chat: a Mermaid diagram, a comparison of options, forms, cards,
+tables and choices. It updates them as the discussion develops, and your answers go back to it. With several things, the pane is one
+column you scroll, and what changed last comes into view. The agent can also remove its diagram, and it stays gone after a
+restart until the agent draws again.
 You can close the pane yourself with its close button; it stays closed, and the button in the strip opens it again.
 
 <img src="screenshots/visualize.png" alt="Claude Code answering in a terminal while the companion pane beside it shows the diagram it drew of tereditor's layers" width="720">
 
-In the same pane an agent can show forms, cards, tables and choices, and get your answers back. See [Agent UI](agent-ui.md).
+See [Forms and cards from agents](agent-ui.md) for how your answers reach the agent.
 
 ## omp
 
