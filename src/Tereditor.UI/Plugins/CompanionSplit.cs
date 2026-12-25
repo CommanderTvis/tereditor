@@ -31,7 +31,7 @@ internal sealed class CompanionSplit : Grid
     private Control? notices;
     private Grid? body;
     private GridLength companionWidth = new(45.0 / 55, GridUnitType.Star);
-    private bool beside, movedByClick;
+    private bool beside, moved;
 
     public CompanionSplit()
     {
@@ -71,8 +71,8 @@ internal sealed class CompanionSplit : Grid
         // The second press of a double click lands where the selector was before it moved: it was meant for the selector, not for what is there now.
         AddHandler(PointerPressedEvent, (_, e) =>
         {
-            if (e.ClickCount <= 1) movedByClick = false;
-            else if (movedByClick) e.Handled = true;
+            if (e.ClickCount <= 1) moved = false;
+            else if (moved) e.Handled = true;
         }, RoutingStrategies.Tunnel);
     }
 
@@ -151,7 +151,7 @@ internal sealed class CompanionSplit : Grid
         set
         {
             // The first opening takes 45%; afterwards the width the user left is restored in pixels.
-            if (value is null && beside && ColumnDefinitions[2].ActualWidth is > 0 and var width)
+            if (value is null && companion.IsVisible && beside && ColumnDefinitions[2].ActualWidth is > 0 and var width)
             {
                 companionWidth = new GridLength(width);
                 WidthChanged?.Invoke(width);
@@ -181,7 +181,7 @@ internal sealed class CompanionSplit : Grid
         if (stacked != Stacked)
         {
             Stacked = stacked;
-            movedByClick = true;
+            moved = true;
             SetRow(selector, stacked ? StackedRow : TopRow);
             SetRow(companion, stacked ? StackedRow : BodyRow);
             SetColumn(companion, stacked ? 0 : 2);
@@ -208,7 +208,8 @@ internal sealed class CompanionSplit : Grid
         var above = selector.DesiredSize.Height;
         companion.Margin = new Thickness(0, above, 0, 0);
         // The minimums are the surface's and the pane's own; the rows around them come on top. In a tab too short for all, the pane gives way first.
-        var room = available.Height - rowSplitter.Height;
+        rowSplitter.Measure(row);
+        var room = available.Height - rowSplitter.DesiredSize.Height;
         if (notices is not null) { notices.Measure(row); room -= notices.DesiredSize.Height; }
         var bodyLeast = Math.Max(TerminalView.StackedSurfaceMinHeight, double.IsInfinity(room) ? 0 : available.Height * (1 - TerminalView.CompanionStackMaxShare)) + RowsUnderSurface(row);
         var paneLeast = Math.Max(above, Math.Min(above + TerminalView.StackedCompanionMinHeight, room - bodyLeast));

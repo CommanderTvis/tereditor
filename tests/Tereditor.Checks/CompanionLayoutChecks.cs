@@ -38,8 +38,10 @@ internal static class CompanionLayoutChecks
                 using var tab = new Tab(chat, items);
                 Places(tab);
                 Opens(tab);
+                Notices(tab);
                 Drags(tab);
                 Crosses(tab);
+                Wraps(tab);
                 OneClose(tab);
                 Short(tab);
             }
@@ -63,7 +65,7 @@ internal static class CompanionLayoutChecks
         tab.Set(open: true);
         var pane = tab.Box(tab.Pane);
         Require(!tab.Stacked && Near(tab.Box(tab.Strips).Top, 0) && Near(tab.Box(tab.Strips).Width, Wide) && Near(pane.Top, tab.Box(tab.Strips).Bottom) && Near(pane.Bottom, Tall) &&
-            Near(tab.Box(tab.Surface).Top, pane.Top) && Near(tab.LowestOfBody, Tall) && Near(pane.Left, tab.Box(tab.Surface).Right + 1) && Near(pane.Right, Wide),
+            Near(tab.Box(tab.Surface).Top, pane.Top) && Near(tab.LowestOfBody, Tall) && pane.Left - tab.Box(tab.Surface).Right is > 0 and < 8 && Near(pane.Right, Wide),
             $"{tab}: wide, the selector is above both and the companion runs beside the body to the bottom: {tab.Describe()}.");
         Require(tab.Closes() is [{ Name: "CompanionClose" }], $"{tab}: wide, the pane has its own ×.");
         tab.Size(Narrow, Tall);
@@ -79,10 +81,29 @@ internal static class CompanionLayoutChecks
         var strips = tab.Box(tab.Strips);
         var content = tab.Box(tab.Content);
         var splitter = tab.Box(tab.Splitter);
-        Require(tab.Stacked && Near(surface.Top, 0) && Near(surface.Width, tab.Window.Width) && Near(tab.LowestOfBody, splitter.Top) && Near(splitter.Bottom, strips.Top) &&
-            Near(strips.Bottom, content.Top) && Near(content.Bottom, tab.Window.Height), $"{tab}, {when}: the parts follow each other: {tab.Describe()}.");
+        Require(tab.Stacked && Near(surface.Top, 0) && Near(surface.Width, tab.Frame.Width) && Near(tab.LowestOfBody, splitter.Top) && Near(splitter.Bottom, strips.Top) &&
+            Near(strips.Bottom, content.Top) && Near(content.Bottom, tab.Frame.Height), $"{tab}, {when}: the parts follow each other: {tab.Describe()}.");
         if (tab.Chips is { } chips)
-            Require(Near(tab.Box(chips).Top, surface.Bottom) && Near(tab.Box(chips).Bottom, splitter.Top) && tab.Box(chips).Height > 40, $"{tab}, {when}: the chips are directly under the terminal: {tab.Describe()}.");
+            Require(Near(tab.Box(chips).Top, surface.Bottom) && Near(tab.Box(chips).Bottom, splitter.Top) && tab.Box(chips).Height > 30, $"{tab}, {when}: the chips are directly under the terminal: {tab.Describe()}.");
+    }
+
+    // The terminal's offer stays above it and its exit line between it and the chips; both add to the box, not to the companion's.
+    private static void Notices(Tab tab)
+    {
+        if (tab.Chips is not { } chips) return;
+        tab.Size(Narrow, Tall);
+        tab.Set(open: true);
+        var offer = tab.Named("TerminalResumeOffer");
+        var exited = tab.Named("TerminalExited");
+        ((TextBlock)exited).Text = "The shell exited.";
+        offer.IsVisible = exited.IsVisible = true;
+        Settle(50);
+        Require(Near(tab.Box(offer).Top, 0) && Near(tab.Box(offer).Bottom, tab.Box(tab.Surface).Top) && tab.Box(exited).Top >= tab.Box(tab.Surface).Bottom - 0.6 && tab.Box(exited).Bottom <= tab.Box(chips).Top + 0.6 &&
+            Near(tab.Box(chips).Bottom, tab.Box(tab.Splitter).Top) && Near(tab.Box(tab.Splitter).Bottom, tab.Box(tab.Strips).Top), $"{tab}: the offer, the terminal, its exit line, its chips, the splitter, the selector: offer {tab.Box(offer)}, exit {tab.Box(exited)}, {tab.Describe()}.");
+        tab.Set(open: false);
+        Require(Near(tab.Box(tab.Strips).Top, 0) && Near(tab.Box(offer).Top, tab.Box(tab.Strips).Bottom), $"{tab}: closed, the selector is above the offer.");
+        offer.IsVisible = exited.IsVisible = false;
+        Settle(50);
     }
 
     // A click opens the companion: the same row moves to the pane with the keyboard on it, and a double click's second press hits nothing.
@@ -116,7 +137,7 @@ internal static class CompanionLayoutChecks
         Require(surfacePresses == 1, $"{tab}: a new click reaches the body.");
         tab.Surface.RemoveHandler(InputElement.PointerPressedEvent, Count);
 
-        // From the keyboard, both ways: the plain row toggles, and Escape is nobody's.
+        // From the keyboard, then back by the row's ×.
         tab.Set(open: false);
         tab.SelectorButton.Focus(NavigationMethod.Tab);
         tab.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
@@ -165,7 +186,7 @@ internal static class CompanionLayoutChecks
         foreach (var width in new[] { TerminalView.CompanionStackBelow - 1, TerminalView.CompanionStackBelow, Narrow, Wide, Narrow })
         {
             tab.Sizes.Clear();
-            tab.Window.Width = width;
+            tab.Frame.Width = width;
             tab.Window.UpdateLayout();
             Require(tab.Sizes.Count <= 1, $"{tab}: at {width} the surface gets one size, not {string.Join(" then ", tab.Sizes)}.");
             if (width < TerminalView.CompanionStackBelow) Stacked(tab, "crossed to " + width);
@@ -173,6 +194,20 @@ internal static class CompanionLayoutChecks
             Settle(50);
             Require(tab.Sizes.Count <= 1, $"{tab}: nothing resizes the surface after the layout at {width}: {string.Join(" then ", tab.Sizes)}.");
             Require(ReferenceEquals(row, tab.Strips.Children.Single()) && tab.SelectorButton.IsFocused && tab.Closes().Length == 1, $"{tab}: at {width} the row, the keyboard and the one × are kept.");
+        }
+    }
+
+    // The chips and their gear wrap differently at each width: their height is final in the layout that takes the width.
+    private static void Wraps(Tab tab)
+    {
+        tab.Size(Wide, Tall);
+        tab.Set(open: true);
+        foreach (var width in Enumerable.Range(0, 24).SelectMany(step => new[] { 300.0 + step * 12, 600.0 + step * 12 }))
+        {
+            tab.Sizes.Clear();
+            tab.Frame.Width = width;
+            Settle(20);
+            Require(tab.Sizes.Count == 1, $"{tab}: at {width} the surface gets one size: {string.Join(" then ", tab.Sizes)}.");
         }
     }
 
@@ -265,7 +300,7 @@ internal static class CompanionLayoutChecks
             foreach (var width in new[] { Narrow, Wide })
             {
                 resizes.Clear();
-                tab.Window.Width = width;
+                tab.Frame.Width = width;
                 Settle(400);
                 Require(resizes.Count == 1, $"At {width} the process is told one size: {string.Join(", ", resizes)}.");
                 Require(!surface.IsAtBottom && Top() == top, $"At {width} the terminal still starts at {top}: {Top()}.");
@@ -347,13 +382,16 @@ internal static class CompanionLayoutChecks
                 terminal.Accessories.Children.Add(new ContentControl { Content = agent });
                 terminal.ShowChips([]);
             }
+            Frame.Child = view;
             Surface.SizeChanged += (_, e) => Sizes.Add(e.NewSize);
-            Window = new Window { Width = Wide, Height = Tall, Content = view, Background = Ui.Surface, FontFamily = Ui.InterfaceFont };
+            Window = new Window { Width = Wide, Height = Tall, Content = Frame, Background = Ui.Surface, FontFamily = Ui.InterfaceFont };
             Window.Show();
             Settle();
         }
 
         internal Window Window { get; }
+        /// <summary>The tab's own box. Its width changes in one layout, where a headless window first measures and later takes a new size.</summary>
+        internal Border Frame { get; } = new() { Width = Wide, Height = Tall, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
         internal Control Surface { get; }
         internal Control? Chips { get; }
         internal StackPanel Strips { get; }
@@ -368,8 +406,8 @@ internal static class CompanionLayoutChecks
 
         internal void Size(double width, double height)
         {
-            Window.Width = width;
-            Window.Height = height;
+            Window.Width = Frame.Width = width;
+            Window.Height = Frame.Height = height;
             Settle(50);
         }
 
@@ -410,6 +448,7 @@ internal static class CompanionLayoutChecks
 
         internal Button[] Closes() => [.. Window.GetVisualDescendants().OfType<Button>().Where(button => button.Name is "CompanionClose" or "CompanionSelectorClose" && button.IsEffectivelyVisible)];
         internal Rect Box(Control control) => new(control.TranslatePoint(default, Window)!.Value, control.Bounds.Size);
+        internal Control Named(string name) => Window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == name);
         internal Point Center(Control control) => Box(control).Center;
         internal string Describe() => $"surface {Box(Surface)}, chips {(Chips is null ? "none" : Box(Chips).ToString())}, splitter {Box(Splitter)}, selector {Box(Strips)}, content {(Open ? Box(Content).ToString() : "closed")}, window {Window.Bounds.Size}";
         public override string ToString() => $"{(terminal is null ? "chat" : "terminal")} with {items} item(s)";

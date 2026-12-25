@@ -124,7 +124,7 @@ internal static class VisualizeE2E
         Control Named(Control scope, string name) => scope.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == name);
         bool Has(Control scope, string name) => scope.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == name);
 
-        Require(Strip() is null && Math.Abs(terminal.GetLogicalDescendants().OfType<ContentControl>().Single(control => control.Name == "TerminalBody").Bounds.Top) < 0.5,
+        Require(Strip() is null && Math.Abs(terminal.GetLogicalDescendants().OfType<ContentControl>().Single(control => control.Name == "TerminalBody").TranslatePoint(default, terminal)!.Value.Y) < 0.5,
             "A tab without a visualization has no strip and no gap above its surface.");
         // The tool draws a live view keyed to this very terminal: an embedded pane in the terminal's own body, not a tab.
         var drawn = Call("""{"type":"diagram","title":"Wired graph","mermaid":"graph TD;A-->B;"}""");
@@ -139,8 +139,8 @@ internal static class VisualizeE2E
         var surface = terminal.GetLogicalDescendants().OfType<ContentControl>().Single(control => control.Name == "TerminalBody");
         Require(stripTop is { } origin && Math.Abs(origin.X) < 0.5 && Math.Abs(origin.Y) < 0.5 && Math.Abs(strip.Bounds.Width - terminal.Bounds.Width) < 0.5 &&
             Math.Abs(strip.Bounds.Height - Tereditor.Plugins.UI.Kit.LayoutRoles.PaneHeaderStrip) < 0.5 && strip.BorderThickness.Bottom == 1 && Equals(strip.BorderBrush, Tereditor.Plugins.UI.Kit.Ui.BorderBrush) &&
-            Math.Abs(surface.Bounds.Top - strip.Bounds.Height) < 0.5,
-            $"The strip is the tab's top row, full width, one slim row high with a divider below: {stripTop}, {strip.Bounds}, surface at {surface.Bounds.Top}.");
+            Math.Abs(surface.TranslatePoint(default, terminal)!.Value.Y - strip.Bounds.Height) < 0.5,
+            $"The strip is the tab's top row, full width, one slim row high with a divider below: {stripTop}, {strip.Bounds}, surface at {surface.TranslatePoint(default, terminal)}.");
         var filesGroup = app.Window.Layout.State.Groups.First(group => group.Tools.Any(tab => tab.Id == "files")).Id;
         var paneHeader = app.Find<Border>("TabStrip_" + filesGroup);
         double BottomOf(Control control) => control.TranslatePoint(new Point(0, control.Bounds.Height), app.Window)!.Value.Y;
@@ -263,6 +263,25 @@ internal static class VisualizeE2E
         Settle();
         Require(Math.Abs(companion.Bounds.Width - resizedWidth) < 1, "Reopening the companion restores its resized width.");
         companionColumn.Width = width;
+
+        // Narrow, the row sits on the stacked pane; closing takes it to the tab's top edge and opening back, always the same row with the keyboard on it.
+        terminal.Width = 480;
+        Settle();
+        var row = Strip()!;
+        double TopIn(Control control) => control.TranslatePoint(default, terminal)!.Value.Y;
+        double PaneTop() => TopIn(Named(Pane()!, "VisualizationPane"));
+        Require(terminal.CompanionStacked && TopIn(row) > TopIn(terminalBody) + terminalBody.Bounds.Height && Math.Abs(PaneTop() - TopIn(row) - row.Bounds.Height) < 1,
+            $"In a narrow tab the row sits directly on the pane below the terminal: row {TopIn(row)}, pane {PaneTop()}, terminal to {TopIn(terminalBody) + terminalBody.Bounds.Height}.");
+        app.Click(Chip());
+        Until(() => Pane() is null);
+        Settle();
+        Require(ReferenceEquals(Strip(), row) && Math.Abs(TopIn(row)) < 0.5 && Chip().IsFocused, "Closing takes the same row to the top edge and leaves the keyboard on it.");
+        app.Click(Chip());
+        Until(() => Pane() is { IsEffectivelyVisible: true });
+        Settle();
+        Require(ReferenceEquals(Strip(), row) && Chip().IsFocused && terminal.CompanionStacked && Math.Abs(PaneTop() - TopIn(row) - row.Bounds.Height) < 1, "Opening takes the same row back to the pane with the keyboard on it.");
+        terminal.Width = double.NaN;
+        Settle();
 
         // A diagram the renderer refuses comes back to the agent as a tool error, and the pane keeps the last drawing that worked.
         var refused = Call("""{"type":"diagram","title":"Broken","mermaid":"flowchart TD; Start --> --> broken"}""", error: true);

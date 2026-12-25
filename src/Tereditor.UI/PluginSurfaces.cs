@@ -527,7 +527,8 @@ public sealed partial class WorkbenchWindow
         Action Select(int index) => () => { open(); if (companion.Value.SelectItem is { } select) Safely(() => select(hostRef, index)); };
         if (companion.Value.ItemDetails is { } details && Safely(() => details(hostRef)) is { Count: > 0 } items)
             return items.Select((item, index) => new CompanionStrip.Entry(key + index, () => PluginIcons.Resolve(item.Icon ?? companion.Value.Icon, entry, Ui.Muted, 14),
-                item.Title, item.Status, shown && item.Current, Select(index)) { IconName = item.Icon ?? companion.Value.Icon });
+                item.Title, item.Status, shown && item.Current, Select(index))
+            { IconName = item.Icon ?? companion.Value.Icon });
         IReadOnlyList<string> titles = !companion.Value.ShowsAllItems && companion.Value.Items is { } list ? Safely(() => list(hostRef)) : [];
         if (titles.Count > 0)
             return titles.Select((title, index) => new CompanionStrip.Entry(key + index, () => PluginIcons.Resolve(companion.Value.Icon, entry, Ui.Muted, 14),
