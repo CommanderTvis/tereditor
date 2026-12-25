@@ -399,7 +399,7 @@ For repeatable macOS startup and physical-footprint measurements, use the [.NET 
 
 ### Native FSEvents hygiene (macOS)
 
-`scripts/mise run check:fsevents` builds Release, then runs real Specs/Blueprint repeated reads, RPC
+`scripts/mise run check:fsevents` builds Release, then runs real Blueprint repeated reads, RPC
 reconnects and real Git-host teardown (including metadata/refs watchers) under a test-only FSEventStream interposer. `--no-build` reuses built checks.
 It proves interception first and fails if stream allocations grow or do not return to baseline.
 Generated native code and fixtures are scoped to the subprocess scratch tree and cleaned on exit;

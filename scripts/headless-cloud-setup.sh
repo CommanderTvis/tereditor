@@ -66,7 +66,7 @@ write_notes() {
 $begin
 # Headless tereditor
 
-The MCP server \`tereditor\` gives you code intelligence; its tools are \`mcp__tereditor__<tool>\` (lsp_navigate, lsp_diagnostics, lsp_status, lsp_code_actions, lsp_rename, lsp_format; spec_* and blueprint_check only when TEREDITOR_TOOLS_ENABLE=spec,blueprint is set). If a first tool search finds none, the server is still connecting: search again (or run \`/mcp\`) and do not start the work without them.
+The MCP server \`tereditor\` gives you code intelligence; its tools are \`mcp__tereditor__<tool>\` (lsp_navigate, lsp_diagnostics, lsp_status, lsp_code_actions, lsp_rename, lsp_format; blueprint_check only when TEREDITOR_TOOLS_ENABLE=blueprint is set). If a first tool search finds none, the server is still connecting: search again (or run \`/mcp\`) and do not start the work without them.
 
 - Use \`lsp_navigate\` instead of grep for symbols, callers and implementations in the languages below; grep only for literals, comments, configuration and other file types, and say why. Name the symbol, no position needed: \`{"operation": "references", "query": "TypeName"}\` (also \`definition\`, \`implementation\`, \`hover\`, \`symbols\` with a \`path\`).
 - Run \`lsp_diagnostics\` with \`paths\` for every file you edited in these languages before you declare the work done; there may be no compiler on this machine. Partial, pending or skipped coverage is not clean.

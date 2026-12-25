@@ -33,8 +33,8 @@ static int Smoke(string image, string tmp)
         UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
         StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
     };
-    // The spec_* tools and blueprint_check are opt-in; turn them on so the smoke test covers every tool the image can serve.
-    foreach (var argument in new[] { "run", "-i", "--rm", "--init", "-e", "TEREDITOR_TOOLS_ENABLE=spec,blueprint", "-v", $"{workspace}:/workspace", image }) info.ArgumentList.Add(argument);
+    // blueprint_check is opt-in; turn it on so the smoke test covers every tool the image can serve.
+    foreach (var argument in new[] { "run", "-i", "--rm", "--init", "-e", "TEREDITOR_TOOLS_ENABLE=blueprint", "-v", $"{workspace}:/workspace", image }) info.ArgumentList.Add(argument);
     string output, error;
     int exit;
     using (var child = Process.Start(info)!)
@@ -86,7 +86,6 @@ static int Smoke(string image, string tmp)
     if (names.Any(n => n is null)) return Fail("tools/list has no tools");
     foreach (var want in new[] { "lsp_navigate", "lsp_diagnostics", "lsp_status", "blueprint_check" })
         if (!names.Contains(want)) return Fail($"tools/list lacks {want}");
-    if (!names.Any(n => n!.StartsWith("spec_", StringComparison.Ordinal))) return Fail("tools/list has no spec_ tools");
     Console.WriteLine($"smoke test passed: {names.Count} tools");
     return 0;
 }

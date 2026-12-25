@@ -61,7 +61,7 @@ return Guard(() =>
         [Desktop Entry]
         Type=Application
         Name=tereditor
-        Comment=Workbench for projects, Git worktrees, specs and agent terminals
+        Comment=Workbench for projects, Git worktrees and agent terminals
         Exec={AppExecutable}
         Icon=tereditor
         Terminal=false
