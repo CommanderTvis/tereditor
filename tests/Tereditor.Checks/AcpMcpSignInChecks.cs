@@ -516,7 +516,7 @@ internal static class AcpMcpSignInChecks
             {
                 case nameof(IPluginUIContext.RevealLabel): return reveal;
                 case nameof(IPluginUIContext.Subscribe):
-                    changed = (Action<AcpNoParams>)args![1]!;
+                    if (args![1] is Action<AcpNoParams> watch) changed = watch;
                     return Stream.Null;
                 case nameof(IPluginUIContext.RequestAsync):
                     var name = ((PluginMethodSpec)args![0]!).Name;
