@@ -226,16 +226,18 @@ internal static class VisualizePaneChecks
 
             // A link question opens at its surface's top: it is brought into sight.
             window.FocusManager!.Focus(null);
-            agent.Send("""[{"version":"1.0","updateComponents":{"surfaceId":"long","components":[{"id":"t39","component":"Button","child":"t38","action":{"functionCall":{"@call":"openUrl","args":{"url":"https://example.com/"}}}}]}}]""");
+            agent.Send("""[{"version":"1.0","updateComponents":{"surfaceId":"long","components":[{"id":"go","component":"Text","text":"Docs"},{"id":"t39","component":"Button","child":"go","action":{"functionCall":{"@call":"openUrl","args":{"url":"https://example.com/"}}}}]}}]""");
             Settle();
             var button = ((SurfaceItem)tall).View!.GetVisualDescendants().OfType<Button>().First(control => control.Classes.Contains("a2ui-button") && control.IsEffectivelyVisible && control.Content is not string);
             button.BringIntoView();
             Settle();
-            var press = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+            // On its edge: the label is selectable text, which takes a press for itself.
+            var press = button.TranslatePoint(new Point(5, button.Bounds.Height / 2), window)!.Value;
             window.MouseMove(press); window.MouseDown(press, MouseButton.Left); window.MouseUp(press, MouseButton.Left);
             Settle();
+            Require(((SurfaceItem)tall).View!.PendingLink == "https://example.com/", $"The press asks about the link: {((SurfaceItem)tall).View!.PendingLink ?? "nothing"}, pressed at {press} in {button.Bounds}.");
             var bar = ((SurfaceItem)tall).View!.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("a2ui-link-bar"));
-            Require(((SurfaceItem)tall).View!.PendingLink == "https://example.com/" && bar.TranslatePoint(default, pane)!.Value.Y is >= -20 and < 460, $"The link question is in sight, at {bar.TranslatePoint(default, pane)}.");
+            Require(bar.TranslatePoint(default, pane)!.Value.Y is >= -20 and < 460, $"The link question is in sight, at {bar.TranslatePoint(default, pane)}.");
 
             // Clearing removes only the drawing; closing surfaces leaves the last one alone in the pane, with the one × in its header.
             Require(agent.Drawings.Clear(Workspace, Terminal), "The drawing is cleared.");

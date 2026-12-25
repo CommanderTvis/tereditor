@@ -38,6 +38,8 @@ internal sealed partial class VisualizationPane : Border
     private readonly Button discard;
     private readonly Dictionary<string, PaneItem> shown = new(StringComparer.Ordinal);
     private int? seen;
+    // The item whose selection the agent was told last. A card keeps its highlight when the user selects in another item.
+    private PaneItem? selected;
     // The item being brought into view: a diagram grows once it is drawn, so it is followed until the user takes over.
     private PaneItem? revealing;
     // What stays put when an item above it changes its height, and how far its top is from the viewport's.
@@ -113,6 +115,7 @@ internal sealed partial class VisualizationPane : Border
             item.Close();
             if (revealing == item) revealing = null;
             if (anchor?.Item == item) anchor = null;
+            if (selected == item) selected = null;
         }
         for (var index = 0; index < keys.Count; index++)
         {
@@ -149,16 +152,14 @@ internal sealed partial class VisualizationPane : Border
 
     private void Reveal(PaneItem item)
     {
-        revealing = item;
+        // Decided before the layout pass: that pass already follows the item being revealed.
+        var typing = Typing;
+        revealing = typing is null ? item : null;
         // After the layout pass that places what just changed.
         Dispatcher.UIThread.Post(() =>
         {
-            if (Typing is { } box)
-            {
-                revealing = null;
-                box.BringIntoView();
-            }
-            else FollowRevealing();
+            if (typing is null) FollowRevealing();
+            else if (typing == Typing) typing.BringIntoView();
         }, DispatcherPriority.Loaded);
     }
 
@@ -191,9 +192,14 @@ internal sealed partial class VisualizationPane : Border
             : Items.FirstOrDefault(item => item.Bounds.Bottom > top)) is { } kept ? (kept, kept.Bounds.Top - top) : null;
     }
 
-    /// <summary>Reports each item's selection. One that ended goes first, so the one the user just made stands.</summary>
+    /// <summary>Reports each item's selection. One that ended goes first, so the one the user just made stands, also when they went back to one they made before.</summary>
     internal void ReportSelection()
     {
+        if (Items.FirstOrDefault(item => item.IsKeyboardFocusWithin && item.HasSelection) is { } active && active != selected)
+        {
+            selected = active;
+            active.ForgetSelection();
+        }
         foreach (var item in Items.OrderBy(item => item.HasSelection).ToArray()) item.ReportSelection();
     }
 }

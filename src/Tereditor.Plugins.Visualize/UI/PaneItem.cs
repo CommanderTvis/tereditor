@@ -22,6 +22,9 @@ internal abstract class PaneItem : Border
     /// <summary>Tells the agent what the user selected in the item, when it changed.</summary>
     internal abstract void ReportSelection();
 
+    /// <summary>Makes the next <see cref="ReportSelection"/> tell a selection that did not change.</summary>
+    internal abstract void ForgetSelection();
+
     /// <summary>The item is gone from the tab: what it reported as selected goes with it.</summary>
     internal abstract void Close();
 }

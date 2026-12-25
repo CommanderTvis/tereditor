@@ -46,7 +46,7 @@ internal static class PluginJsonChecks
         var roster = await runtime.ListAsync();
         Require(roster.All(entry => entry.Status == PluginStatus.Active), "Every plugin with tools activates: " + string.Join(", ", roster.Where(entry => entry.Status != PluginStatus.Active).Select(entry => $"{entry.Id} {entry.Status} {entry.Reason}")));
         var tools = runtime.McpTools(null, root);
-        Require(tools.Count == 10 && tools.All(tool => tool.InputSchema["type"]?.GetValue<string>() == "object"), "Every builtin tool has an object input schema: " + tools.Count);
+        Require(tools.Count == 12 && tools.All(tool => tool.InputSchema["type"]?.GetValue<string>() == "object"), "Every builtin tool has an object input schema: " + tools.Count);
         var visualize = tools.Single(tool => tool.Name == "visualize").InputSchema;
         Require(visualize["properties"]?["type"]?["enum"]?.ToJsonString() == """["diagram","comparison","svg","markdown"]""" &&
             visualize["properties"]?["type"]?["description"] is not null,

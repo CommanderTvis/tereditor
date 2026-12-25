@@ -88,6 +88,8 @@ internal sealed partial class SurfaceItem : PaneItem
 
     internal override bool HasSelection => Selection is { Text.Length: > 0 };
 
+    internal override void ForgetSelection() => selectedText = "";
+
     /// <summary>
     /// Tells the agents what the user selected in the drawn surface, as they hear of a selection in a file. The host keeps the surface's
     /// text in a file and the selection is reported against it, on the lines of the text blocks it touches; an empty selection, a patch
@@ -216,7 +218,12 @@ internal sealed partial class SurfaceItem : PaneItem
         foreach (var layer in view.Children.OfType<Border>())
             layer.PropertyChanged += (_, change) =>
             {
-                if (change.Property == IsVisibleProperty && layer.IsVisible) Dispatcher.UIThread.Post(() => (layer.Child ?? layer).BringIntoView(), DispatcherPriority.Loaded);
+                if (change.Property == IsVisibleProperty && layer.IsVisible) Dispatcher.UIThread.Post(() =>
+                {
+                    // It was hidden a moment ago and has no place until a layout pass, which a busy renderer may put off.
+                    layer.UpdateLayout();
+                    (layer.Child ?? layer).BringIntoView();
+                }, DispatcherPriority.Loaded);
             };
         sourceBody = null;
         Show();

@@ -57,6 +57,8 @@ internal sealed partial class DrawingItem : PaneItem
 
     internal override bool HasSelection => SelectedText.Length > 0;
 
+    internal override void ForgetSelection() => selected = "";
+
     internal override void Close()
     {
         if (selected.Length > 0) ReportEditorSelection(null);
