@@ -78,6 +78,7 @@ Definitions, references and diagnostics on <a href="https://claude.ai/code">clau
 - <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/codex-dark.svg"><img src="docs/icons/codex-light.svg" alt="" height="20" align="top"></picture> [Codex](https://github.com/openai/codex): terminal.
 - [Pi](https://github.com/earendil-works/pi): terminal or chat. Early support.
 - <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/omp-dark.svg"><img src="docs/icons/omp-light.svg" alt="" height="20" align="top"></picture> [omp](https://omp.sh): terminal. Early support.
+- [Google Antigravity](https://antigravity.google): terminal or chat. Early support.
 - Any [Agent Client Protocol](https://agentclientprotocol.com) (ACP) agent: chat. Early support.
 
 Claude Code, Codex, Pi and omp can also use your own model provider.
