@@ -2134,7 +2134,6 @@ internal static class Program
         Gate.Case("air-context-lifecycle", () => AirContextChecks.Lifecycle(root).GetAwaiter().GetResult());
         Gate.Case("air-context-migration", () => AirContextChecks.Migration(root).GetAwaiter().GetResult());
         Gate.Case("air-context-project", () => AirContextChecks.ProjectScope(root).GetAwaiter().GetResult());
-        Gate.Case("air-context-off", () => AirContextChecks.OffSwitches(root).GetAwaiter().GetResult());
         Gate.Case("global-jvm-provider", () => GlobalJvmProviderChecks.Run(root).GetAwaiter().GetResult());
 
         Gate.Case("managed-language-servers", () => ManagedLanguageChecks.Run(root).GetAwaiter().GetResult());
@@ -2390,6 +2389,7 @@ internal static class Program
         Gate.Case("lsp-switch", () => Task.Run(() => LspSwitchChecks.Run(root)).GetAwaiter().GetResult());
         Gate.Case("companion-header", CompanionHeaderChecks.Run);
         Gate.Case("menu-placement", MenuPlacementChecks.Run);
+        Gate.Case("air-context-off", () => AirContextChecks.OffSwitches(root).GetAwaiter().GetResult());
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

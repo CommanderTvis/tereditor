@@ -349,3 +349,4 @@ acp-mcp-sign-in
 lsp-switch
 companion-header
 menu-placement
+air-context-off
