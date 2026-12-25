@@ -74,10 +74,10 @@ internal sealed class VisualizationStore(TimeSpan? verdictTimeout = null)
     private readonly HashSet<(string Workspace, string Tab)> hosting = [];
     private Func<string, string, bool> isTerminal = (_, _) => true;
     private IPersistence persisted = new Nowhere();
-    private VisualizationSourceFiles? sourceFiles;
+    private VisualizationFiles? sourceFiles;
 
     /// <param name="terminalLookup">Whether a workspace and tab key name a live terminal; a caller that is none (a chat) gets a detached drawing unless its tab is a reported companion host. Unset, every caller is a terminal.</param>
-    internal void Connect(Action<VisualizationsChanged>? publisher, Func<string, string, string?>? sessionLookup, IPersistence? persistence = null, Func<string, string, bool>? terminalLookup = null, VisualizationSourceFiles? files = null)
+    internal void Connect(Action<VisualizationsChanged>? publisher, Func<string, string, string?>? sessionLookup, IPersistence? persistence = null, Func<string, string, bool>? terminalLookup = null, VisualizationFiles? files = null)
     {
         lock (gate)
         {

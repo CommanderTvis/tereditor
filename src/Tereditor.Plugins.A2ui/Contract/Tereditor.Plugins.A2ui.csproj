@@ -1,5 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../../Tereditor.Plugins.Api/Tereditor.Plugins.Api.csproj" />
-  </ItemGroup>
-</Project>

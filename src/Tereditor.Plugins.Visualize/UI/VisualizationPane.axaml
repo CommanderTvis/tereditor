@@ -1,4 +1,17 @@
 <Border xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="Tereditor.Plugins.Visualize.UI.VisualizationPane" x:ClassModifier="internal" Name="VisualizationPane" Padding="8">
-  <ContentControl x:Name="Drawing" />
+        xmlns:kit="using:Tereditor.Plugins.UI.Kit" xmlns:v="using:Tereditor.Plugins.Visualize.UI"
+        x:Class="Tereditor.Plugins.Visualize.UI.VisualizationPane" x:ClassModifier="internal" Name="VisualizationPane">
+  <DockPanel>
+    <DockPanel x:Name="VisualizationNoteRow" DockPanel.Dock="Bottom" Margin="12,4,12,8" IsVisible="False">
+      <Button x:Name="VisualizationDiscard" DockPanel.Dock="Right" Content="Discard" Classes="a2ui-button" Margin="8,0,0,0" VerticalAlignment="Top"
+              AutomationProperties.Name="Discard the button presses that wait" />
+      <TextBlock x:Name="VisualizationNote" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{x:Static kit:Ui.Muted}" />
+    </DockPanel>
+    <Grid>
+      <TextBlock x:Name="VisualizationEmpty" IsVisible="False" Opacity="0.6" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      <ScrollViewer x:Name="VisualizationScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+        <v:ItemColumn x:Name="VisualizationItems" />
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
 </Border>

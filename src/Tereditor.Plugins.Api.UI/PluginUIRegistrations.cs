@@ -157,6 +157,12 @@ public sealed record CompanionRegistration(string Kind, string Title, string Ico
     public Func<CompanionHost, IReadOnlyList<CompanionItem>>? ItemDetails { get; init; }
 
     /// <summary>
+    /// Whether the pane shows all <see cref="Items"/> together, so there is none to choose: the header then stands for them with one entry,
+    /// titled by <see cref="InstanceTitle"/>, instead of one each.
+    /// </summary>
+    public bool ShowsAllItems { get; init; }
+
+    /// <summary>
     /// Called on the UI thread when a document that hosts companions (<see cref="PluginDocumentRegistration.HostsCompanions"/>) mounts
     /// (<see langword="true"/>) or its tab goes away (<see langword="false"/>). Terminals are not reported.
     /// </summary>

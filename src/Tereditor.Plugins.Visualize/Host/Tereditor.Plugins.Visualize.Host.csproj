@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../Contract/Tereditor.Plugins.Visualize.csproj" />
     <ProjectReference Include="../../Tereditor.Plugins.Api.Host/Tereditor.Plugins.Api.Host.csproj" />
+    <ProjectReference Include="../../Tereditor.A2ui/Tereditor.A2ui.csproj" />
     <InternalsVisibleTo Include="Tereditor.Checks" />
   </ItemGroup>
 </Project>

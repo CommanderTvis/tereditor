@@ -292,7 +292,6 @@
         "type": "Project",
         "dependencies": {
           "Tereditor.Host.Abstractions": "[1.0.0, )",
-          "Tereditor.Plugins.A2ui.Host": "[1.0.0, )",
           "Tereditor.Plugins.Acp.Host": "[1.0.0, )",
           "Tereditor.Plugins.AirContext.Host": "[1.0.0, )",
           "Tereditor.Plugins.AirGateway.Host": "[1.0.0, )",
@@ -360,32 +359,6 @@
         "dependencies": {
           "Tereditor.Host.Core": "[1.0.0, )",
           "Tereditor.Host.Protocol": "[1.0.0, )"
-        }
-      },
-      "tereditor.plugins.a2ui": {
-        "type": "Project",
-        "dependencies": {
-          "Tereditor.Plugins.Api": "[1.0.0, )"
-        }
-      },
-      "tereditor.plugins.a2ui.host": {
-        "type": "Project",
-        "dependencies": {
-          "Tereditor.A2ui": "[1.0.0, )",
-          "Tereditor.Plugins.A2ui": "[1.0.0, )",
-          "Tereditor.Plugins.Api.Host": "[1.0.0, )"
-        }
-      },
-      "tereditor.plugins.a2ui.ui": {
-        "type": "Project",
-        "dependencies": {
-          "Avalonia": "[12.2.1, )",
-          "Tereditor.A2ui": "[1.0.0, )",
-          "Tereditor.A2ui.Avalonia": "[1.0.0, )",
-          "Tereditor.Plugins.A2ui": "[1.0.0, )",
-          "Tereditor.Plugins.Api.UI": "[1.0.0, )",
-          "Tereditor.Plugins.Chat.UI": "[1.0.0, )",
-          "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
         }
       },
       "tereditor.plugins.acp": {
@@ -1240,6 +1213,7 @@
       "tereditor.plugins.visualize.host": {
         "type": "Project",
         "dependencies": {
+          "Tereditor.A2ui": "[1.0.0, )",
           "Tereditor.Plugins.Api.Host": "[1.0.0, )",
           "Tereditor.Plugins.Visualize": "[1.0.0, )"
         }
@@ -1248,7 +1222,10 @@
         "type": "Project",
         "dependencies": {
           "Avalonia": "[12.2.1, )",
+          "Tereditor.A2ui": "[1.0.0, )",
+          "Tereditor.A2ui.Avalonia": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
+          "Tereditor.Plugins.Chat.UI": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )",
           "Tereditor.Plugins.Visualize": "[1.0.0, )"
         }

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 using Tereditor.Plugins.Api;
@@ -84,4 +85,8 @@ public sealed record VisualizeClearParams;
 [JsonSerializable(typeof(VisualizeReadParams))]
 [JsonSerializable(typeof(VisualizeClearParams))]
 [JsonSerializable(typeof(Dictionary<string, Dictionary<string, TerminalVisualization>>))]
+[JsonSerializable(typeof(A2uiToolParams))]
+[JsonSerializable(typeof(JsonObject))]
+[JsonSerializable(typeof(A2uiReadParams))]
+[JsonSerializable(typeof(Dictionary<string, Dictionary<string, A2uiStoredTab>>))]
 internal sealed partial class VisualizeHostJson : JsonSerializerContext;

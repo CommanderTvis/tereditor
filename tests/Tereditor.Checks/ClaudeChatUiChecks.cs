@@ -374,7 +374,7 @@ internal static partial class ClaudeChatUiChecks
         T(nameof(InlineA2ui), InlineA2ui);
     }
 
-    // Without the Agent UI plugin a tool result's A2UI shows as plain text. With it, the surface draws inline under the card
+    // Without the Visualize plugin a tool result's A2UI shows as plain text. With it, the surface draws inline under the card
     // with live controls; a streamed update patches it (the field keeps its instance, focus and caret); a button press is
     // sent to the idle chat as its own message and the user's draft stays. Turning the plugin off again brings the plain text back.
     private static void InlineA2ui()
@@ -409,7 +409,7 @@ internal static partial class ClaudeChatUiChecks
                 $"Without the plugin the payload shows as plain text, got {(plain is null ? "none" : $"visible={plain.IsEffectivelyVisible} '{plain.Text}'")}.");
             Require(!view.GetVisualDescendants().OfType<Tereditor.A2ui.Avalonia.A2uiSurfaceView>().Any(), "Without the plugin no A2UI controls are made.");
             var notes = new List<string>();
-            using var registration = ChatInlineRenderers.RegisterA2ui(new Tereditor.Plugins.A2ui.UI.A2uiChatRenderer(() => false, new Tereditor.Plugins.A2ui.UI.A2uiDelivery(), notes.Add));
+            using var registration = ChatInlineRenderers.RegisterA2ui(new Tereditor.Plugins.Visualize.UI.A2uiChatRenderer(() => false, new Tereditor.Plugins.Visualize.UI.A2uiDelivery(), notes.Add));
             Frame(window); Frame(window);
             var surface = view.GetVisualDescendants().OfType<Tereditor.A2ui.Avalonia.A2uiSurfaceView>().SingleOrDefault();
             Require(surface is { IsEffectivelyVisible: true } && surface.Bounds.Height > 40, "The tool result's surface shows inline.");
@@ -443,7 +443,7 @@ internal static partial class ClaudeChatUiChecks
         finally { window.Close(); }
     }
 
-    // An Agent UI button press reaches a mounted chat through its AgentPrompts target: sent as its own message when the
+    // A surface button press reaches a mounted chat through its AgentPrompts target: sent as its own message when the
     // chat is idle, or while a turn runs where the host queues prompts; held while a permission request waits or a turn
     // runs on a host that does not queue, and sent once the chat is idle; put in the composer unsent when the chat failed.
     // The user's draft never goes with it.
@@ -454,13 +454,13 @@ internal static partial class ClaudeChatUiChecks
         var view = new ChatView(new ChatEnvironment(chat, TestAgent), Workspace, SubmitChat);
         var window = new Window { Width = 800, Height = 600, Content = view, Background = Ui.Surface };
         var clock = DateTime.UtcNow;
-        var delivery = new Tereditor.Plugins.A2ui.UI.A2uiDelivery(() => clock);
-        Require(!Tereditor.Plugins.A2ui.UI.A2uiDelivery.Delivers(Workspace, SubmitChat), "A chat that is not mounted is not a target.");
+        var delivery = new Tereditor.Plugins.Visualize.UI.A2uiDelivery(() => clock);
+        Require(!Tereditor.Plugins.Visualize.UI.A2uiDelivery.Delivers(Workspace, SubmitChat), "A chat that is not mounted is not a target.");
         window.Show();
         try
         {
             Frame(window);
-            Require(Tereditor.Plugins.A2ui.UI.A2uiDelivery.Delivers(Workspace, SubmitChat), "A mounted chat is a target.");
+            Require(Tereditor.Plugins.Visualize.UI.A2uiDelivery.Delivers(Workspace, SubmitChat), "A mounted chat is a target.");
             void Header(ChatHeader header) { chat.Push(new ChatHeaderPush(Workspace, SubmitChat, header)); Frame(window); }
             void Press(string text)
             {
@@ -511,10 +511,10 @@ internal static partial class ClaudeChatUiChecks
             Frame(window);
         }
         finally { window.Close(); }
-        Require(!Tereditor.Plugins.A2ui.UI.A2uiDelivery.Delivers(Workspace, SubmitChat), "A closed chat is no longer a target.");
+        Require(!Tereditor.Plugins.Visualize.UI.A2uiDelivery.Delivers(Workspace, SubmitChat), "A closed chat is no longer a target.");
     }
 
-    // An Agent UI action with no waiting tool call joins the chat's draft, unsent, and syncs like typed text; a chat not
+    // A surface action with no waiting tool call joins the chat's draft, unsent, and syncs like typed text; a chat not
     // mounted here takes nothing.
     private static void PromptInsert()
     {

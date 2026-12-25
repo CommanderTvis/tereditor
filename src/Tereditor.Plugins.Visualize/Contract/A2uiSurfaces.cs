@@ -1,9 +1,6 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
-using Tereditor.Plugins.Api;
-
-namespace Tereditor.Plugins.A2ui;
+namespace Tereditor.Plugins.Visualize;
 
 /// <summary>
 /// The A2UI surfaces one agent tab (a terminal or a chat) drew with the <c>a2ui</c> tool. <see cref="Snapshot"/> is the
@@ -11,12 +8,12 @@ namespace Tereditor.Plugins.A2ui;
 /// state from <see cref="Seq"/> - 1 to <see cref="Seq"/>, so a client that already shows <see cref="Seq"/> - 1 applies
 /// them as a patch and keeps focus and caret; any other client restores the snapshot.
 /// </summary>
-public sealed record A2uiTab(string Title, long Seq, JsonElement Snapshot)
+public sealed record A2uiTab(long Seq, JsonElement Snapshot)
 {
     public JsonElement? Batch { get; init; }
 }
 
-// The snapshot method (get) and the channel it feeds share this shape, scoped by workspaceId.
+// The snapshot method (surfaces) and the channel it feeds share this shape, scoped by workspaceId.
 public sealed record A2uiChanged(string WorkspaceId, IReadOnlyDictionary<string, A2uiTab> Tabs);
 
 public sealed record A2uiQuery(string WorkspaceId);
@@ -65,53 +62,3 @@ public sealed record A2uiTranscriptParams(string WorkspaceId, string TabKey, str
 
 /// <summary>The absolute path of the transcript file; null when the host could not write it.</summary>
 public sealed record A2uiTranscriptResult(string? Path);
-
-public sealed record A2uiAck(bool Ok);
-
-public sealed record A2uiSettings
-{
-    /// <summary>Whether web images in agent surfaces load without a click. Local files and data: images always show.</summary>
-    public bool LoadWebMedia { get; set; }
-}
-
-public static class A2uiContract
-{
-    public const string Id = "a2ui";
-
-    /// <summary>The MIME type of an A2UI payload in chat content blocks and tool results.</summary>
-    public const string MimeType = "application/a2ui+json";
-
-    public static readonly PluginMethod<A2uiQuery, A2uiChanged> Get = new("get");
-    public static readonly PluginMethod<A2uiSendParams, A2uiSendResult> Send = new("send");
-    public static readonly PluginMethod<A2uiEditParams, A2uiAck> Edit = new("edit");
-    public static readonly PluginMethod<A2uiMediaParams, A2uiMediaResult> Media = new("media");
-    public static readonly PluginMethod<A2uiCloseParams, A2uiAck> Close = new("close");
-    public static readonly PluginMethod<A2uiTranscriptParams, A2uiTranscriptResult> Transcript = new("transcript");
-    public static readonly PluginChannel<A2uiChanged> Changed = PluginChannel<A2uiChanged>.State("changed", Get, "workspaceId");
-
-    public static readonly PluginContract Contract = PluginContract.Create<A2uiSettings>(Id, 1, [Get, Send, Edit, Media, Close, Transcript], [Changed], A2uiJson.Default);
-
-    public static readonly PluginManifest Manifest = new(Id, "Agent UI", "layout-line", "0.1.0", PluginApi.Generation, 1)
-    {
-        Category = PluginCategories.Documents,
-        Description = "Forms and cards that agents show beside their tab or chat.",
-        EnabledByDefault = true,
-        Headless = HeadlessSupport.No,
-        Host = "Tereditor.Plugins.A2ui.Host.dll",
-        Ui = "Tereditor.Plugins.A2ui.UI.dll"
-    };
-}
-
-[JsonSerializable(typeof(A2uiQuery))]
-[JsonSerializable(typeof(A2uiChanged))]
-[JsonSerializable(typeof(A2uiSendParams))]
-[JsonSerializable(typeof(A2uiSendResult))]
-[JsonSerializable(typeof(A2uiEditParams))]
-[JsonSerializable(typeof(A2uiMediaParams))]
-[JsonSerializable(typeof(A2uiMediaResult))]
-[JsonSerializable(typeof(A2uiCloseParams))]
-[JsonSerializable(typeof(A2uiTranscriptParams))]
-[JsonSerializable(typeof(A2uiTranscriptResult))]
-[JsonSerializable(typeof(A2uiAck))]
-[JsonSerializable(typeof(A2uiSettings))]
-internal sealed partial class A2uiJson : JsonSerializerContext;

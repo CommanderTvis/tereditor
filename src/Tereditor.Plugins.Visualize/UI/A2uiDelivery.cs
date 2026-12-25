@@ -2,7 +2,7 @@ using Avalonia.Threading;
 
 using Tereditor.Plugins.Agent.UI;
 
-namespace Tereditor.Plugins.A2ui.UI;
+namespace Tereditor.Plugins.Visualize.UI;
 
 /// <summary>
 /// Button presses on their way to an agent tab of this client, per workspace and tab key. Each is offered to the tab's

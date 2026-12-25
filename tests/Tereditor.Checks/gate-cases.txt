@@ -349,4 +349,5 @@ acp-mcp-sign-in
 lsp-switch
 companion-header
 menu-placement
+visualize-pane
 air-context-off

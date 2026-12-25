@@ -1,5 +1,3 @@
-using Tereditor.Plugins.A2ui;
-using Tereditor.Plugins.A2ui.Host;
 using Tereditor.Plugins.Acp;
 using Tereditor.Plugins.Acp.Host;
 using Tereditor.Plugins.AirContext;
@@ -154,7 +152,6 @@ public static class BuiltinPlugins
         (ProcessesPlugin.Manifest, new ProcessesHost()),
         (RuntimesPlugin.Manifest, new RuntimesHost()),
         (VisualizeContract.Manifest, new VisualizeHost()),
-        (A2uiContract.Manifest, new A2uiHost()),
         (CodexManifest.Manifest, new CodexHost()),
         (OmpManifest.Manifest, new OmpHost()),
         (PiManifest.Manifest, new PiHost()),

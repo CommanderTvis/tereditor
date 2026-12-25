@@ -29,20 +29,6 @@
           "Tereditor.Plugins.Api": "[1.0.0, )"
         }
       },
-      "tereditor.plugins.a2ui": {
-        "type": "Project",
-        "dependencies": {
-          "Tereditor.Plugins.Api": "[1.0.0, )"
-        }
-      },
-      "tereditor.plugins.a2ui.host": {
-        "type": "Project",
-        "dependencies": {
-          "Tereditor.A2ui": "[1.0.0, )",
-          "Tereditor.Plugins.A2ui": "[1.0.0, )",
-          "Tereditor.Plugins.Api.Host": "[1.0.0, )"
-        }
-      },
       "tereditor.plugins.acp": {
         "type": "Project",
         "dependencies": {
@@ -609,6 +595,7 @@
       "tereditor.plugins.visualize.host": {
         "type": "Project",
         "dependencies": {
+          "Tereditor.A2ui": "[1.0.0, )",
           "Tereditor.Plugins.Api.Host": "[1.0.0, )",
           "Tereditor.Plugins.Visualize": "[1.0.0, )"
         }

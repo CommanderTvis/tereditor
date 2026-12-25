@@ -304,6 +304,7 @@ internal static partial class CiCoverageChecks
         ["--vertical-tabs"] = Cases("VerticalTabsE2E"),
         ["--visualize"] = Cases("VisualizeChecks-Host", "visualize-ui", "MarkdownMermaidE2E"),
         ["--visualize-host"] = Cases("VisualizeChecks-Host"),
+        ["--visualize-pane"] = Cases("visualize-pane"),
         ["--visualize-selection"] = Cases("visualize-selection"),
         ["--watcher-hygiene"] = Cases("watcher-hygiene"),
         ["--watchers"] = Cases("watchers"),

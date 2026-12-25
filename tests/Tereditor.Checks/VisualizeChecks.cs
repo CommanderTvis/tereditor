@@ -86,7 +86,7 @@ internal static class VisualizeChecks
         var neighbour = Path.Combine(directory, "neighbour.md");
         File.WriteAllText(neighbour, "another host's live drawing");
         var remembered = new List<string>();
-        store.Connect(null, null, files: new VisualizationSourceFiles(directory, [orphan], paths => { remembered.Clear(); remembered.AddRange(paths); }));
+        store.Connect(null, null, files: new VisualizationFiles(directory, [orphan], paths => { remembered.Clear(); remembered.AddRange(paths); }));
         store.SweepSourceFiles();
         Require(!File.Exists(orphan) && File.Exists(neighbour), "An orphan this host wrote is swept at start, and a file it did not write is left alone.");
         File.Delete(neighbour);
@@ -124,7 +124,7 @@ internal static class VisualizeChecks
         var failing = new VisualizationStore();
         var blocked = Path.Combine(directory, "blocked");
         File.WriteAllText(blocked, "a file where the directory should be");
-        failing.Connect(null, null, files: new VisualizationSourceFiles(blocked));
+        failing.Connect(null, null, files: new VisualizationFiles(blocked));
         var memoryOnly = failing.Record("w1", "t1", Notes("kept in memory"));
         Require(memoryOnly.SourcePath is null && failing.Read("w1", "t1")["markdown"]?.GetValue<string>() == "kept in memory", "A file that cannot be written leaves the drawing in memory.");
         File.Delete(blocked);
@@ -292,7 +292,7 @@ internal static class VisualizeChecks
         Require(!(await again).IsError && store.Read("w1", "t1")["title"]?.GetValue<string>() == "Three" && store.Get("w1", "t1")!.Revision == 1, "A later visualize call shows it again.");
 
         // A Markdown drawing's file goes with the view.
-        var files = new VisualizationSourceFiles(directory, [], _ => { });
+        var files = new VisualizationFiles(directory, [], _ => { });
         var filed = new VisualizationStore();
         filed.Connect(null, null, null, null, files);
         var drawn = filed.RunTool(new TerminalRef("w1", "t1"), new VisualizeParams(VisualizationType.Markdown) { Markdown = "# Hi" });

@@ -9,19 +9,19 @@ using Avalonia.VisualTree;
 
 using Tereditor.A2ui;
 using Tereditor.A2ui.Avalonia;
-using Tereditor.Plugins.A2ui;
-using Tereditor.Plugins.A2ui.Host;
-using Tereditor.Plugins.A2ui.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.UI.Kit;
+using Tereditor.Plugins.Visualize;
+using Tereditor.Plugins.Visualize.Host;
+using Tereditor.Plugins.Visualize.UI;
 
 using static Tereditor.Checks.E2E.E2eWorkspace;
 
 namespace Tereditor.Checks;
 
 /// <summary>
-/// The Agent UI plugin: the a2ui tool validates and stores a tab's surfaces and answers with errors and what the user
+/// The surfaces half of the Visualize plugin: the a2ui tool validates and stores a tab's surfaces and answers with errors and what the user
 /// did; an action reaches a waiting call, else goes back to a client that delivers it, else is typed into the terminal
 /// unsent or handed back for the chat's composer; a2ui_read returns the user's edits; media stays inside the workspace and the agent's folder; and the
 /// client applies each publish as a patch that keeps focus.
@@ -227,10 +227,10 @@ internal static class A2uiPluginChecks
         {
             StateDirectory = directory,
             State = new Tereditor.Host.Core.HostStateStore(directory),
-            Builtins = [(A2uiContract.Manifest, new A2uiHost())]
+            Builtins = [(VisualizeContract.Manifest, new VisualizeHost())]
         });
         await runtime.Start();
-        Require((await runtime.ListAsync()).Single(entry => entry.Id == A2uiContract.Id) is { Status: PluginStatus.Active, Label: "Agent UI" }, "Agent UI is a builtin, on by default.");
+        Require((await runtime.ListAsync()).Single(entry => entry.Id == VisualizeContract.Id) is { Status: PluginStatus.Active, Label: "Visualize" }, "Visualize is a builtin, on by default.");
         var w1 = Path.Combine(directory, "w1");
         var tool = runtime.McpTools(new TerminalRef(w1, "t1"), w1).Single(tool => tool.Name == "a2ui");
         var messages = tool.InputSchema["properties"]?["messages"];
@@ -238,11 +238,11 @@ internal static class A2uiPluginChecks
             && tool.InputSchema["properties"]?["waitSeconds"]?["type"] is not null, "The a2ui schema names its fields: " + tool.InputSchema.ToJsonString());
         var first = await tool.Call(JsonNode.Parse("{\"messages\":" + Form().Replace("\n", "", StringComparison.Ordinal) + "}")!.AsObject(), CancellationToken.None);
         Require(!first.Error && JsonNode.Parse(first.Text)!["surfaces"]![0]!["surfaceId"]!.GetValue<string>() == "form", "The tool runs through the runtime: " + first.Text);
-        var payload = Tereditor.Plugins.Api.PluginJson.Convert<A2uiChanged>(await runtime.CallAsync(new(A2uiContract.Id, "get", new A2uiQuery(w1), "client")));
-        Require(payload.Tabs["t1"].Seq == 1 && payload.Tabs["t1"].Snapshot.GetProperty("surfaces").GetArrayLength() == 1, "get returns the tab over the contract's JSON.");
-        Require(Tereditor.Plugins.Api.PluginJson.Convert<A2uiAck>(await runtime.CallAsync(new(A2uiContract.Id, "edit", new A2uiEditParams(w1, "t1", "form", "/name", Json("\"Lin\"")), "client"))).Ok, "edit applies over the contract.");
+        var payload = Tereditor.Plugins.Api.PluginJson.Convert<A2uiChanged>(await runtime.CallAsync(new(VisualizeContract.Id, "surfaces", new A2uiQuery(w1), "client")));
+        Require(payload.Tabs["t1"].Seq == 1 && payload.Tabs["t1"].Snapshot.GetProperty("surfaces").GetArrayLength() == 1, "surfaces returns the tab over the contract's JSON.");
+        Require(Tereditor.Plugins.Api.PluginJson.Convert<Ack>(await runtime.CallAsync(new(VisualizeContract.Id, "edit", new A2uiEditParams(w1, "t1", "form", "/name", Json("\"Lin\"")), "client"))).Ok, "edit applies over the contract.");
         var waiting = tool.Call(JsonNode.Parse("{\"messages\":[],\"waitSeconds\":30}")!.AsObject(), CancellationToken.None);
-        var sent = Tereditor.Plugins.Api.PluginJson.Convert<A2uiSendResult>(await runtime.CallAsync(new(A2uiContract.Id, "send", new A2uiSendParams(w1, "t1", Messages(Action("form"))), "client")));
+        var sent = Tereditor.Plugins.Api.PluginJson.Convert<A2uiSendResult>(await runtime.CallAsync(new(VisualizeContract.Id, "send", new A2uiSendParams(w1, "t1", Messages(Action("form"))), "client")));
         Require(sent.Delivered, "send hands the action to the waiting call.");
         var answered = JsonNode.Parse((await waiting.WaitAsync(TimeSpan.FromSeconds(10))).Text)!;
         Require(answered["action"]?["action"]?["name"]?.GetValue<string>() == "submit", "The waiting call returns the action: " + answered.ToJsonString());
@@ -258,10 +258,10 @@ internal static class A2uiPluginChecks
 
     // The pane's header is one row: the title, Preview and Source, and one small × (an icon button, not a bordered "Close"). Inside the companion
     // frame no second × is drawn, so the first thing in the pane is that row; a content without a header of its own gets a × in a slim row above it.
-    private static void HeaderOneRow(A2uiClients clients, CompanionHost host)
+    private static void HeaderOneRow(VisualizeItems items, CompanionHost host)
     {
-        var pane = new A2uiPane(null!, clients, new A2uiDelivery(), host);
-        var framed = new Tereditor.UI.Plugins.CompanionPane(pane, () => { });
+        var shown = new VisualizationPane(null!, items, new A2uiDelivery(), host);
+        var framed = new Tereditor.UI.Plugins.CompanionPane(shown, () => { });
         var plain = new Tereditor.UI.Plugins.CompanionPane(new Border { Name = "Plain", Height = 100 }, () => { });
         var window = new Window { Width = 520, Height = 480, Content = new StackPanel { Children = { framed, plain } } };
         window.Show();
@@ -269,8 +269,9 @@ internal static class A2uiPluginChecks
         {
             Dispatcher.UIThread.RunJobs();
             var buttons = framed.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && (button.Name == "A2uiClose" || button.Name == "CompanionClose")).ToArray();
-            Require(buttons.Length == 1 && buttons[0].Name == "A2uiClose", "The framed Agent UI pane shows exactly one close control, the header's.");
+            Require(buttons.Length == 1 && buttons[0].Name == "A2uiClose", "The framed pane with one surface shows exactly one close control, the header's.");
             Require(buttons[0].Content is not string && buttons[0].Width <= 32 && buttons[0].Height <= 32, "The close control is the small × icon, not a bordered Close button.");
+            var pane = (SurfaceItem)shown.Items.Single();
             var title = framed.GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "A2uiTitle");
             var top = buttons[0].TranslatePoint(default, framed)!.Value.Y;
             Require(title.TranslatePoint(default, framed)!.Value.Y < 40 && top < 40 && pane.Modes.Preview.TranslatePoint(default, framed)!.Value.Y < 40,
@@ -287,15 +288,16 @@ internal static class A2uiPluginChecks
 
     // The Source button shows the surface's component JSON and data model, highlighted, selectable and read-only; it follows the surface's
     // updates, and Preview brings the drawn surface back unchanged.
-    private static void SourceView(A2uiClients clients, CompanionHost host, Action<string> run, List<A2uiChanged> published)
+    private static void SourceView(VisualizeItems items, CompanionHost host, Action<string> run, List<A2uiChanged> published)
     {
-        HeaderOneRow(clients, host);
-        var pane = new A2uiPane(null!, clients, new A2uiDelivery(), host);
-        var window = new Window { Width = 520, Height = 480, Content = pane };
+        HeaderOneRow(items, host);
+        var shown = new VisualizationPane(null!, items, new A2uiDelivery(), host);
+        var window = new Window { Width = 520, Height = 480, Content = shown };
         window.Show();
         try
         {
             Dispatcher.UIThread.RunJobs();
+            var pane = (SurfaceItem)shown.Items.Single();
             var drawn = pane.View;
             Require(drawn is not null && pane.SourceBody is null && pane.Modes.Source.IsEnabled, "The pane draws the surface and offers Source.");
             pane.Modes.Source.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -307,7 +309,7 @@ internal static class A2uiPluginChecks
             frame.Editor.SelectAll();
             Require(frame.Editor.Selection.Text == frame.Editor.Text, "The source is selectable, so it can be copied.");
             run("""[{"version":"1.0","updateDataModel":{"surfaceId":"form","path":"/name","value":"Zed"}}]""");
-            clients.Apply(published[^1]);
+            items.Apply(published[^1]);
             Dispatcher.UIThread.RunJobs();
             Dispatcher.UIThread.RunJobs();
             Require(pane.SourceBody is Tereditor.Plugins.UI.Kit.Editor.EditorFrame later && later.Editor.Text.Contains("Zed", StringComparison.Ordinal) && !later.Editor.Text.Contains("Lin", StringComparison.Ordinal), "The source follows a later update of the surface.");
@@ -322,11 +324,12 @@ internal static class A2uiPluginChecks
     internal static void RunUi()
     {
         var (store, _, published) = Store();
-        var clients = new A2uiClients();
+        var items = new VisualizeItems();
+        var clients = items.Surfaces;
         var host = new CompanionHost(Workspace, Terminal);
         void Run(string messages) => store.RunTool(new TerminalRef(Workspace, Terminal), null, new A2uiToolParams(Objects(messages)), CancellationToken.None).AsTask().GetAwaiter().GetResult();
         Run(Form());
-        clients.Apply(published[^1]);
+        items.Apply(published[^1]);
         var client = clients.Get(host)!;
         var view = new A2uiSurfaceView(client.Session, "form", new A2uiRenderChecks.FakeHost());
         var window = new Window { Width = 480, Height = 500, Content = view, Background = Ui.Surface };
@@ -342,7 +345,7 @@ internal static class A2uiPluginChecks
             for (var step = 0; step < 4; step++)
             {
                 Run($$$"""[{"version":"1.0","updateComponents":{"surfaceId":"form","components":[{"id":"goText","component":"Text","text":"Send {{{step}}}"}]}}]""");
-                clients.Apply(published[^1]);
+                items.Apply(published[^1]);
                 Dispatcher.UIThread.RunJobs();
             }
             var same = view.ControlFor("name")!.GetVisualDescendants().OfType<TextBox>().Single();
@@ -351,24 +354,29 @@ internal static class A2uiPluginChecks
             // A publish that skips a step restores the snapshot; the view still patches by key.
             Run("""[{"version":"1.0","updateDataModel":{"surfaceId":"form","path":"/name","value":"Lin"}}]""");
             Run("""[{"version":"1.0","updateComponents":{"surfaceId":"form","components":[{"id":"goText","component":"Text","text":"Done"}]}}]""");
-            clients.Apply(published[^1]);
+            items.Apply(published[^1]);
             Dispatcher.UIThread.RunJobs();
             Require(box.Text == "Lin" && ReferenceEquals(view.ControlFor("name")!.GetVisualDescendants().OfType<TextBox>().Single(), box), $"A restored snapshot shows the latest state in the same controls, got '{box.Text}'.");
 
-            // A second surface comes to the front; selecting the first brings it back.
-            Run(Form("second"));
-            clients.Apply(published[^1]);
-            Require(client.Shown?.Id == "second" && client.Surfaces.Count == 2, "A new surface is shown first.");
-            clients.Select(host, 0);
-            Require(client.Shown?.Id == "form", "Selecting an item shows that surface.");
+            SourceView(items, host, Run, published);
 
-            SourceView(clients, host, Run, published);
+            // A second surface joins the first and is the one changed last; a wait or a close changes none.
+            Run(Form("second"));
+            items.Apply(published[^1]);
+            Require(items.Keys(host).SequenceEqual(["surface:form", "surface:second"]) && items.Latest(host).Key == "surface:second", "A new surface joins the first one below it and is the latest.");
+            Run("""[{"version":"1.0","updateDataModel":{"surfaceId":"form","path":"/name","value":"Kay"}}]""");
+            items.Apply(published[^1]);
+            var latest = items.Latest(host);
+            Require(latest.Key == "surface:form", "An update makes its surface the latest.");
+            Run("[]");
+            items.Apply(published[^1]);
+            Require(items.Latest(host) == latest, "A call that only waits changes nothing.");
 
             // The tab's surfaces all closing removes the client.
             store.Close(Workspace, Terminal, "form");
             store.Close(Workspace, Terminal, "second");
-            clients.Apply(published[^1]);
-            Require(clients.Get(host) is null, "A tab without surfaces has no pane.");
+            items.Apply(published[^1]);
+            Require(clients.Get(host) is null && items.Keys(host).Count == 0, "A tab without surfaces has no pane.");
         }
         finally { window.Close(); }
         SelectionReports();
@@ -378,7 +386,7 @@ internal static class A2uiPluginChecks
     /// <summary>The editor events and host requests of a pane, answered by the real transcript file writer.</summary>
     public class SelectionContext : DispatchProxy
     {
-        internal A2uiTranscriptFiles? Files;
+        internal VisualizationFiles? Files;
         internal readonly List<(EditorRef Editor, EditorSelection? Selection)> Reports = [];
         internal readonly List<string> Transcripts = [];
         private object? editors;
@@ -399,7 +407,7 @@ internal static class A2uiPluginChecks
             if (method.Name == "RequestAsync" && args is [_, A2uiTranscriptParams transcript, ..])
             {
                 Transcripts.Add(transcript.Text);
-                return Activator.CreateInstance(method.ReturnType, new A2uiTranscriptResult(Files!.Write(transcript.WorkspaceId, transcript.TabKey, transcript.SurfaceId, transcript.Text)));
+                return Activator.CreateInstance(method.ReturnType, new A2uiTranscriptResult(Files!.Write(transcript.WorkspaceId, transcript.TabKey, transcript.Text, transcript.SurfaceId)));
             }
             return method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null;
         }
@@ -425,9 +433,9 @@ internal static class A2uiPluginChecks
         try
         {
             var (store, _, published) = Store();
-            var clients = new A2uiClients();
+            var items = new VisualizeItems();
             var host = new CompanionHost(Workspace, Terminal);
-            void Run(string messages) { store.RunTool(new TerminalRef(Workspace, Terminal), null, new A2uiToolParams(Objects(messages)), CancellationToken.None).AsTask().GetAwaiter().GetResult(); clients.Apply(published[^1]); }
+            void Run(string messages) { store.RunTool(new TerminalRef(Workspace, Terminal), null, new A2uiToolParams(Objects(messages)), CancellationToken.None).AsTask().GetAwaiter().GetResult(); items.Apply(published[^1]); }
             Run("""
                 [{"version":"1.0","createSurface":{"surfaceId":"sel","catalogId":"CATALOG"}},
                  {"version":"1.0","updateComponents":{"surfaceId":"sel","components":[
@@ -437,13 +445,14 @@ internal static class A2uiPluginChecks
                 """.Replace("CATALOG", Catalog));
             var context = DispatchProxy.Create<IPluginUIContext, SelectionContext>();
             var fake = (SelectionContext)(object)context;
-            fake.Files = new A2uiTranscriptFiles(directory);
-            var pane = new A2uiPane(context, clients, new A2uiDelivery(), host);
-            var window = new Window { Width = 520, Height = 480, Content = pane };
+            fake.Files = new VisualizationFiles(directory);
+            var shownPane = new VisualizationPane(context, items, new A2uiDelivery(), host);
+            var window = new Window { Width = 520, Height = 480, Content = shownPane };
             window.Show();
             try
             {
                 Dispatcher.UIThread.RunJobs();
+                var pane = (SurfaceItem)shownPane.Items.Single();
                 var blocks = pane.View!.GetVisualDescendants().OfType<SelectableTextBlock>().Where(block => block.Classes.Contains("a2ui-text")).ToArray();
                 var cell = blocks.Single(block => block.Inlines?.Text == "alpha");
                 cell.Focus();

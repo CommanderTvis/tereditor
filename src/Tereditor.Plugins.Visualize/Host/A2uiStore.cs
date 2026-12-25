@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 using Tereditor.A2ui;
 using Tereditor.Plugins.Api;
 
-namespace Tereditor.Plugins.A2ui.Host;
+namespace Tereditor.Plugins.Visualize.Host;
 
 /// <summary>
 /// The A2UI surfaces of every agent tab, keyed by workspace and tab key. The host engine validates and stores what an
@@ -15,7 +15,7 @@ namespace Tereditor.Plugins.A2ui.Host;
 /// </summary>
 internal sealed class A2uiStore
 {
-    static A2uiStore() => PluginJson.Register(A2uiHostJson.Default);
+    static A2uiStore() => PluginJson.Register(VisualizeHostJson.Default);
 
     internal const string StateName = "surfaces";
 
@@ -28,7 +28,7 @@ internal sealed class A2uiStore
     internal const int MaxWaitSeconds = 600;
 
     /// <summary>
-    /// What a Text shows beyond plain words, our extensions included. The system prompt (<see cref="A2uiHost.Guidance"/>)
+    /// What a Text shows beyond plain words, our extensions included. The system prompt (<see cref="VisualizeHost.Guidance"/>)
     /// and the tool description both carry this one text, so every agent hears the same thing.
     /// </summary>
     internal const string TextFeatures =
@@ -72,10 +72,9 @@ internal sealed class A2uiStore
         public void Write(Dictionary<string, Dictionary<string, A2uiStoredTab>> value) { }
     }
 
-    private sealed class Tab(string title)
+    private sealed class Tab
     {
         public A2uiSession Session { get; } = new();
-        public string Title { get; set; } = title;
         public long Seq { get; set; }
         public JsonArray? Batch { get; set; }
         public string? Cwd { get; set; }
@@ -107,7 +106,7 @@ internal sealed class A2uiStore
             foreach (var (workspaceId, stored) in persistence.Read())
                 foreach (var (tabKey, saved) in stored)
                 {
-                    var tab = new Tab(saved.Title) { Cwd = saved.Cwd, Seq = 1 };
+                    var tab = new Tab { Cwd = saved.Cwd, Seq = 1 };
                     try { tab.Session.Restore(JsonNode.Parse(saved.Snapshot.GetRawText())); }
                     catch (JsonException) { continue; }
                     if (tab.Session.Surfaces.Count > 0) tabs[(workspaceId, tabKey)] = tab;
@@ -127,7 +126,7 @@ internal sealed class A2uiStore
         lock (gate)
         {
             var key = (terminal.WorkspaceId, terminal.TabKey);
-            if (!tabs.TryGetValue(key, out var tab)) tabs[key] = tab = new Tab("Agent UI");
+            if (!tabs.TryGetValue(key, out var tab)) tabs[key] = tab = new Tab();
             if (cwd is { Length: > 0 }) tab.Cwd = cwd;
             var produced = tab.Session.Process(messages);
             tab.Seq++;
@@ -257,23 +256,23 @@ internal sealed class A2uiStore
         return text.Length <= MaxPromptChars ? text : text[..MaxPromptChars] + "… (cut; call a2ui_read for the full data)";
     }
 
-    internal A2uiAck Edit(string workspaceId, string tabKey, string surfaceId, string path, JsonElement? value)
+    internal Ack Edit(string workspaceId, string tabKey, string surfaceId, string path, JsonElement? value)
     {
         lock (gate)
         {
-            if (!tabs.TryGetValue((workspaceId, tabKey), out var tab)) return new A2uiAck(false);
-            try { return new A2uiAck(tab.Session.Write(surfaceId, path, value is { } element ? JsonNode.Parse(element.GetRawText()) : null)); }
-            catch (A2uiException) { return new A2uiAck(false); }
+            if (!tabs.TryGetValue((workspaceId, tabKey), out var tab)) return new Ack(false);
+            try { return new Ack(tab.Session.Write(surfaceId, path, value is { } element ? JsonNode.Parse(element.GetRawText()) : null)); }
+            catch (A2uiException) { return new Ack(false); }
         }
     }
 
     /// <summary>The user closed a surface: it goes, and the agent hears of it on its next call.</summary>
-    internal A2uiAck Close(string workspaceId, string tabKey, string surfaceId)
+    internal Ack Close(string workspaceId, string tabKey, string surfaceId)
     {
         A2uiChanged changed;
         lock (gate)
         {
-            if (!tabs.TryGetValue((workspaceId, tabKey), out var tab) || tab.Session.Surface(surfaceId) is null) return new A2uiAck(false);
+            if (!tabs.TryGetValue((workspaceId, tabKey), out var tab) || tab.Session.Surface(surfaceId) is null) return new Ack(false);
             var delete = new JsonObject { ["version"] = A2uiProtocol.Version, ["deleteSurface"] = new JsonObject { ["surfaceId"] = surfaceId } };
             tab.Session.Process([delete]);
             tab.Seq++;
@@ -284,7 +283,7 @@ internal sealed class A2uiStore
             Save();
         }
         publish?.Invoke(changed);
-        return new A2uiAck(true);
+        return new Ack(true);
     }
 
     internal string? Cwd(string workspaceId, string tabKey)
@@ -298,7 +297,7 @@ internal sealed class A2uiStore
     }
 
     private A2uiChanged Payload(string workspaceId) => new(workspaceId, tabs.Where(entry => entry.Key.Workspace == workspaceId && entry.Value.Session.Surfaces.Count > 0)
-        .ToDictionary(entry => entry.Key.Tab, entry => new A2uiTab(entry.Value.Title, entry.Value.Seq, Element(entry.Value.Session.Snapshot()))
+        .ToDictionary(entry => entry.Key.Tab, entry => new A2uiTab(entry.Value.Seq, Element(entry.Value.Session.Snapshot()))
         {
             Batch = entry.Value.Batch is { } batch ? Element(batch) : null
         }));
@@ -343,7 +342,7 @@ internal sealed class A2uiStore
         {
             if (tab.Session.Surfaces.Count == 0) continue;
             if (!value.TryGetValue(workspaceId, out var stored)) value[workspaceId] = stored = [];
-            stored[tabKey] = new A2uiStoredTab(tab.Title, Element(tab.Session.Snapshot())) { Cwd = tab.Cwd };
+            stored[tabKey] = new A2uiStoredTab(Element(tab.Session.Snapshot())) { Cwd = tab.Cwd };
         }
         persisted.Write(value);
     }

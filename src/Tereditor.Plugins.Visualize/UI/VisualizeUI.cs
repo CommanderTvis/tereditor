@@ -1,8 +1,10 @@
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.Chat.UI;
 
 namespace Tereditor.Plugins.Visualize.UI;
 
+/// <summary>The UI half: one companion pane per agent tab with its drawing and surfaces, live A2UI in chats, and the settings section.</summary>
 public sealed class VisualizeUI : PluginUIModule
 {
     private const string Kind = "visualization";
@@ -12,7 +14,9 @@ public sealed class VisualizeUI : PluginUIModule
 
     public override PluginDisposer? Activate(IPluginUIContext context)
     {
-        var drawings = new Drawings();
+        var items = new VisualizeItems();
+        var drawings = items.Drawings;
+        var delivery = new A2uiDelivery();
         var subscriptions = new Dictionary<string, IDisposable>();
         // The detached drawings that have a document tab: a new revision updates that tab in place and never refocuses it.
         // Opening a tab only works in the active window's workspace, so a drawing made elsewhere waits for it to become active.
@@ -23,14 +27,18 @@ public sealed class VisualizeUI : PluginUIModule
         // Predicates have no unmount, so the activation owns each subscription and releases it on deactivation.
         void Watch(string workspaceId)
         {
-            if (!subscriptions.ContainsKey(workspaceId))
-                subscriptions[workspaceId] = context.Subscribe(VisualizeContract.Changed, Apply, new VisualizationsQuery(workspaceId));
+            if (subscriptions.ContainsKey(workspaceId)) return;
+            // Taken before subscribing: an embedded host may publish its snapshot at once, and applying it asks here again.
+            var both = new CompositeDisposable();
+            subscriptions[workspaceId] = both;
+            both.Add(context.Subscribe(VisualizeContract.Changed, Apply, new VisualizationsQuery(workspaceId)));
+            both.Add(context.Subscribe(VisualizeContract.SurfacesChanged, ApplySurfaces, new A2uiQuery(workspaceId)));
         }
 
         bool Available(CompanionHost host)
         {
             Watch(host.WorkspaceId);
-            return drawings.Get(host) is not null;
+            return items.Keys(host).Count > 0;
         }
 
         // The first drawing of a tab opens its pane; a later revision updates the drawing and leaves the pane as the user
@@ -41,7 +49,7 @@ public sealed class VisualizeUI : PluginUIModule
         {
             var snapshot = !drawings.Knows(payload.WorkspaceId);
             var had = payload.Visualizations.Keys.Where(tabKey => drawings.Get(new CompanionHost(payload.WorkspaceId, tabKey)) is not null).ToHashSet();
-            var drawn = drawings.Set(payload);
+            var drawn = items.Apply(payload);
             context.Invalidate();
             foreach (var tabKey in drawn)
             {
@@ -49,6 +57,17 @@ public sealed class VisualizeUI : PluginUIModule
                 if (!drawing.Detached) { if (!had.Contains(tabKey) && !drawing.Adopted) context.FocusCompanion(new CompanionHost(payload.WorkspaceId, tabKey), Kind); }
                 else if (!snapshot) Show(payload.WorkspaceId, tabKey, drawing.Title);
             }
+        }
+
+        // Surfaces open the pane by the same rule: a tab's first one does, what the host already held and later patches do not.
+        void ApplySurfaces(A2uiChanged payload)
+        {
+            var snapshot = !items.Surfaces.Knows(payload.WorkspaceId);
+            var opened = items.Apply(payload);
+            delivery.Keep(payload.WorkspaceId, payload.Tabs.Keys);
+            context.Invalidate();
+            if (!snapshot)
+                foreach (var tabKey in opened) context.FocusCompanion(new CompanionHost(payload.WorkspaceId, tabKey), Kind);
         }
 
         async Task ReportHosting(CompanionHost host, bool present)
@@ -96,7 +115,7 @@ public sealed class VisualizeUI : PluginUIModule
             // A restored tab brings its workspace's snapshot with it.
             tabs.Add((props.WorkspaceId, props.Id));
             Watch(props.WorkspaceId);
-            return new VisualizationPane(context, drawings, new CompanionHost(props.WorkspaceId, props.Id), "No visualization");
+            return new VisualizationPane(context, items, delivery, new CompanionHost(props.WorkspaceId, props.Id), "No visualization");
         })
         {
             Icon = "bar-chart-box-line",
@@ -104,15 +123,22 @@ public sealed class VisualizeUI : PluginUIModule
             Closed = props => tabs.Remove((props.WorkspaceId, props.Id))
         });
 
-        context.Companion(new CompanionRegistration(Kind, "Visualization", "bar-chart-box-line", Available, host => new VisualizationPane(context, drawings, host))
+        context.Companion(new CompanionRegistration(Kind, "Visualization", "bar-chart-box-line", Available, host => new VisualizationPane(context, items, delivery, host))
         {
-            InstanceTitle = host => drawings.Get(host)?.Title,
-            Items = host => drawings.Get(host) is { } drawing ? [drawing.Title] : [],
+            InstanceTitle = host => items.Latest(host).Key is { } key ? items.Title(host, key) : null,
+            Items = host => [.. items.Keys(host).Select(key => items.Title(host, key) ?? "")],
+            ShowsAllItems = true,
             // A chat tab that hosts companions tells the host half, so its calls draw a pane there instead of a tab.
             HostChanged = (host, present) => _ = ReportHosting(host, present)
         });
+        // While the plugin is on, chats draw A2UI in replies and tool results; off, they show it as plain text.
+        var renderer = ChatInlineRenderers.RegisterA2ui(new A2uiChatRenderer(() => context.Settings<VisualizeSettings>().LoadWebMedia, delivery,
+            note => context.Notify(PluginNotificationKind.Info, note)));
+        context.SettingsSection(new("Visualize", VisualizeContract.Manifest.Icon, () => new VisualizeSettingsView(context)));
         return () =>
         {
+            renderer.Dispose();
+            foreach (var workspace in subscriptions.Keys) delivery.Keep(workspace, []);
             watching.Dispose();
             tabs.Clear(); waiting.Clear();
             foreach (var subscription in subscriptions.Values) subscription.Dispose();
@@ -122,29 +148,8 @@ public sealed class VisualizeUI : PluginUIModule
 
     private sealed class CompositeDisposable(params IDisposable[] items) : IDisposable
     {
-        public void Dispose() { foreach (var item in items) item.Dispose(); }
+        private readonly List<IDisposable> all = [.. items];
+        public void Add(IDisposable item) => all.Add(item);
+        public void Dispose() { foreach (var item in all) item.Dispose(); }
     }
-
-    /// <summary>What the host last published, per workspace and terminal tab.</summary>
-    internal sealed class Drawings
-    {
-        private readonly Dictionary<string, IReadOnlyDictionary<string, TerminalVisualization>> byWorkspace = [];
-
-        public event Action? Changed;
-
-        public bool Knows(string workspaceId) => byWorkspace.ContainsKey(workspaceId);
-
-        public TerminalVisualization? Get(CompanionHost host) =>
-            byWorkspace.GetValueOrDefault(host.WorkspaceId)?.GetValueOrDefault(host.TabKey);
-
-        /// <summary>Replaces a workspace's drawings and returns the tabs whose revision is new.</summary>
-        public IReadOnlyList<string> Set(VisualizationsChanged payload)
-        {
-            var previous = byWorkspace.GetValueOrDefault(payload.WorkspaceId);
-            byWorkspace[payload.WorkspaceId] = payload.Visualizations;
-            Changed?.Invoke();
-            return [.. payload.Visualizations.Where(entry => previous?.GetValueOrDefault(entry.Key)?.Revision != entry.Value.Revision).Select(entry => entry.Key)];
-        }
-    }
-
 }

@@ -1,0 +1,13 @@
+<v:PaneItem xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:kit="using:Tereditor.Plugins.UI.Kit"
+            xmlns:v="using:Tereditor.Plugins.Visualize.UI"
+            x:Class="Tereditor.Plugins.Visualize.UI.DrawingItem"
+            x:ClassModifier="internal"
+            Name="VisualizationDrawing">
+  <DockPanel Margin="8">
+    <TextBlock x:Name="DrawingTitle" DockPanel.Dock="Top" Margin="4,0,4,8" IsVisible="False" TextTrimming="CharacterEllipsis"
+               FontWeight="SemiBold" Foreground="{x:Static kit:Ui.TextBrush}" />
+    <ContentControl x:Name="Drawing" />
+  </DockPanel>
+</v:PaneItem>

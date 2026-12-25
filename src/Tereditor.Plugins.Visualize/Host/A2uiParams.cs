@@ -1,9 +1,8 @@
 using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
 
-namespace Tereditor.Plugins.A2ui.Host;
+namespace Tereditor.Plugins.Visualize.Host;
 
 /// <summary>The a2ui tool's arguments.</summary>
 public sealed record A2uiToolParams(
@@ -16,14 +15,8 @@ public sealed record A2uiToolParams(
 /// <summary>a2ui_read takes nothing: the runtime binds it to the calling tab.</summary>
 public sealed record A2uiReadParams;
 
-[JsonSerializable(typeof(A2uiToolParams))]
-[JsonSerializable(typeof(JsonObject))]
-[JsonSerializable(typeof(A2uiReadParams))]
-[JsonSerializable(typeof(Dictionary<string, Dictionary<string, A2uiStoredTab>>))]
-internal sealed partial class A2uiHostJson : JsonSerializerContext;
-
 /// <summary>What a tab's surfaces persist as: the engine snapshot and the folder the agent called from.</summary>
-public sealed record A2uiStoredTab(string Title, JsonElement Snapshot)
+public sealed record A2uiStoredTab(JsonElement Snapshot)
 {
     public string? Cwd { get; init; }
 }

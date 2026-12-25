@@ -16,6 +16,11 @@ internal sealed partial class CompanionPane : UserControl
         var inner = content;
         while (inner is ContentControl { Content: Control next } && !CompanionChrome.GetOwnsClose(inner)) inner = next;
         button.IsVisible = !CompanionChrome.GetOwnsClose(inner);
+        // A content can gain or lose that header while it shows, as its items come and go.
+        inner.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == CompanionChrome.OwnsCloseProperty) button.IsVisible = !CompanionChrome.GetOwnsClose(inner);
+        };
         button.Content = Ui.Icon("close");
         button.Click += (_, _) => close();
     }

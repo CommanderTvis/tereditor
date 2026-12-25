@@ -5,10 +5,9 @@ using Avalonia.LogicalTree;
 
 using Tereditor.Host.Core;
 using Tereditor.Host.Core.Plugins;
-using Tereditor.Plugins.A2ui;
-using Tereditor.Plugins.A2ui.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Chat.UI;
+using Tereditor.Plugins.Visualize;
 using Tereditor.UI.Panels;
 
 using static Tereditor.Checks.E2E.E2eWorkspace;
@@ -16,7 +15,7 @@ using static Tereditor.Checks.E2E.E2eWorkspace;
 namespace Tereditor.Checks.E2E;
 
 /// <summary>
-/// The Agent UI plugin turned off in Settings › Plugins leaves no trace: no `a2ui` tools listed or accepted, no companion,
+/// The Visualize plugin turned off in Settings › Plugins leaves no trace: none of its five tools listed or accepted, no companion,
 /// no settings section, no chat renderer (chats show the payload as text). Turned on again, all of it returns without a
 /// restart.
 /// </summary>
@@ -36,9 +35,9 @@ internal static class A2uiToggleE2E
         var window = app.Window;
         var runtime = app.PluginRuntime!;
         var registry = app.Workbench.PluginLoader.Registry;
-        var id = A2uiContract.Manifest.Id;
+        var id = VisualizeContract.Manifest.Id;
         Until(() => registry.Active.Contains(id));
-        Require(A2uiContract.Manifest.DependsOn.Count == 0, "Agent UI depends on no other plugin.");
+        Require(VisualizeContract.Manifest.DependsOn.Count == 0, "Visualize depends on no other plugin.");
 
         var before = TerminalsE2E.TerminalTabs(app).Select(tab => tab.Id).ToHashSet();
         window.Layout.NewTerminal(window.Layout.View.FocusedCenter);
@@ -49,8 +48,8 @@ internal static class A2uiToggleE2E
         Until(() => shell.Started.IsCompletedSuccessfully);
 
         // The companion strip beside the terminal: present while the tab has a surface and the plugin is on.
-        bool Strip() => terminal.GetLogicalDescendants().OfType<Border>().Any(control => control.Name == "TerminalCompanion_a2ui_a2ui" && control.IsVisible);
-        string[] Tools() => [.. runtime.McpTools(owner, owner.WorkspaceId).Select(tool => tool.Name).Where(name => name.StartsWith("a2ui", StringComparison.Ordinal))];
+        bool Strip() => terminal.GetLogicalDescendants().OfType<Border>().Any(control => control.Name == "TerminalCompanion_visualize_visualization" && control.IsVisible);
+        string[] Tools() => [.. runtime.McpTools(owner, owner.WorkspaceId).Select(tool => tool.Name).Where(name => name.StartsWith("a2ui", StringComparison.Ordinal) || name.StartsWith("visualize", StringComparison.Ordinal))];
         (string Text, bool Error) Call(McpServer.McpTool tool)
         {
             var answer = Task.Run(async () => await tool.Call(new JsonObject { ["messages"] = JsonNode.Parse(Form) }, CancellationToken.None));
@@ -58,7 +57,7 @@ internal static class A2uiToggleE2E
             return answer.IsFaulted ? (answer.Exception!.GetBaseException().Message, true) : answer.Result;
         }
         bool On() =>
-            Tools().Order().SequenceEqual(["a2ui", "a2ui_read"]) && ChatInlineRenderers.A2ui is not null
+            Tools().Order().SequenceEqual(["a2ui", "a2ui_read", "visualize", "visualize_clear", "visualize_read"]) && ChatInlineRenderers.A2ui is not null
             && registry.SettingsSections.Any(row => row.PluginId == id) && registry.Companions.Any(row => row.PluginId == id);
         bool Off() =>
             Tools().Length == 0 && ChatInlineRenderers.A2ui is null
@@ -75,7 +74,7 @@ internal static class A2uiToggleE2E
             settings.Close();
         }
 
-        // On: both tools, the companion with the surface, the settings section and the chat renderer.
+        // On: the tools, the companion with the surface, the settings section and the chat renderer.
         Until(On);
         var tool = runtime.McpTools(owner, owner.WorkspaceId).Single(tool => tool.Name == "a2ui");
         var first = Call(tool);
@@ -84,10 +83,10 @@ internal static class A2uiToggleE2E
 
         // Off: nothing is listed, a tool handle taken earlier is refused, and the companion, section and renderer are gone.
         SetEnabled(false);
-        Until(() => Off() && !Strip() && terminal.Companion is not A2uiPane);
+        Until(() => Off() && !Strip() && terminal.Companion is null);
         var refused = Call(tool);
         Require(refused.Error, "A tool handle from before is refused while the plugin is off: " + refused.Text);
-        Require(!Strip() && terminal.Companion is not A2uiPane, "A refused call shows no companion.");
+        Require(!Strip() && terminal.Companion is null, "A refused call shows no companion.");
 
         // On again, without a restart: everything returns and a new call brings the companion back.
         SetEnabled(true);

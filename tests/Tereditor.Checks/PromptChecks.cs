@@ -2,8 +2,6 @@ using Tereditor.Host.Abstractions;
 using Tereditor.Host.Core;
 using Tereditor.Host.Core.Language;
 using Tereditor.Host.Core.Plugins;
-using Tereditor.Plugins.A2ui;
-using Tereditor.Plugins.A2ui.Host;
 using Tereditor.Plugins.AirContext;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
@@ -14,6 +12,7 @@ using Tereditor.Plugins.Codex;
 using Tereditor.Plugins.Codex.Host;
 using Tereditor.Plugins.Processes;
 using Tereditor.Plugins.Visualize;
+using Tereditor.Plugins.Visualize.Host;
 
 namespace Tereditor.Checks;
 
@@ -24,7 +23,7 @@ namespace Tereditor.Checks;
 internal static class PromptChecks
 {
     private static readonly string[] Optional =
-        [BlueprintContract.Manifest.Id, VisualizeContract.Manifest.Id, A2uiContract.Manifest.Id];
+        [BlueprintContract.Manifest.Id, VisualizeContract.Manifest.Id];
 
     private static readonly string[] Traces = ["spec_", "blueprint_check", "BLUEPRINT.md", "visualize", "a2ui", "context_", "Air Context", "jbcontext"];
 
@@ -47,11 +46,11 @@ internal static class PromptChecks
         string[] rules = ["10 MB", "workspace", "clicks"];
         foreach (var rule in rules)
             Require(A2uiStore.MediaRules.Contains(rule, StringComparison.Ordinal), $"The A2UI media rules do not mention \"{rule}\".");
-        foreach (var (name, text) in new[] { ("instructions", A2uiHost.Guidance), ("tool description", A2uiStore.ToolDescription), ("Claude Code prompt", all.Claude), ("Codex prompt", all.Codex) })
+        foreach (var (name, text) in new[] { ("instructions", VisualizeHost.Guidance), ("tool description", A2uiStore.ToolDescription), ("Claude Code prompt", all.Claude), ("Codex prompt", all.Codex) })
             Require(text.Contains(A2uiStore.TextFeatures, StringComparison.Ordinal) && text.Contains(A2uiStore.MediaRules, StringComparison.Ordinal), $"The {name} lacks the shared A2UI text.");
-        foreach (var name in new[] { "waitSeconds", "a2ui_read", "tabs", "selection", "600" })
-            Require(A2uiHost.Guidance.Contains(name, StringComparison.Ordinal), $"The A2UI instructions do not mention \"{name}\".");
-        Require(A2uiHost.Guidance.Length < 1_400, "The A2UI instructions outgrew their budget: " + A2uiHost.Guidance.Length);
+        foreach (var name in new[] { "waitSeconds", "a2ui_read", "tabs", "selection", "600", "Mermaid", "SVG", "Markdown", "option comparisons", "instead of ASCII art/tables", "var(--fg|--bg|--accent)", "Each call replaces the live view", "`visualize_read`", "`visualize_clear` removes the view", "neither replaces the other" })
+            Require(VisualizeHost.Guidance.Contains(name, StringComparison.Ordinal), $"The Visualize instructions do not mention \"{name}\".");
+        Require(VisualizeHost.Guidance.Length < 1_850, "The Visualize instructions outgrew their budget: " + VisualizeHost.Guidance.Length);
     }
 
     internal static async Task Run(string directory)
@@ -83,8 +82,7 @@ internal static class PromptChecks
         var texts = new Dictionary<string, string>
         {
             [BlueprintContract.Manifest.Id] = "`blueprint_check`: you MUST call it to verify tereditor's rendered view after writing or rewriting BLUEPRINT.md.",
-            [VisualizeContract.Manifest.Id] = "`visualize`: Mermaid diagrams, hand-written SVG (theme colors via currentColor/var(--fg|--bg|--accent)) or option comparisons instead of ASCII art/tables when clearer. Each call replaces the live view; `visualize_read` returns what it shows and what the user selected; `visualize_clear` removes the view.",
-            [A2uiContract.Manifest.Id] = A2uiHost.Guidance,
+            [VisualizeContract.Manifest.Id] = VisualizeHost.Guidance,
         };
         foreach (var (id, text) in texts)
         {
@@ -102,7 +100,7 @@ internal static class PromptChecks
         await Only(Optional);
         var all = Prompts(runtime);
         A2uiCapabilities(all);
-        string[] expected = [texts[VisualizeContract.Manifest.Id], texts[A2uiContract.Manifest.Id], texts[BlueprintContract.Manifest.Id]];
+        string[] expected = [texts[VisualizeContract.Manifest.Id], texts[BlueprintContract.Manifest.Id]];
         Require(runtime.PromptTexts(ClaudeCodeContract.Id, PromptPlacement.ToolList).SequenceEqual(expected), "The order hints did not keep the old order.");
         Require(all.Claude.Contains("Prefer available tereditor MCP tools; disabled plugins may hide tools:\n\n- " + string.Join("\n- ", expected) + "\n\nCall `set_title`", StringComparison.Ordinal),
             "The list is not the old wording.");
@@ -168,7 +166,7 @@ internal static class PromptChecks
         var formatSection = "plugin." + BlueprintContract.Manifest.Id + ".blueprint-format";
         string[] ids =
         [
-            visualize, "plugin." + A2uiContract.Manifest.Id + ".a2ui", "plugin." + BlueprintContract.Manifest.Id + ".blueprint-check",
+            visualize, "plugin." + BlueprintContract.Manifest.Id + ".blueprint-check",
             "core.terminal-title", "core.pull-requests", "core.workspaces", "core.workspace-emigrate", "core.parallel-tasks", "core.workspace-cleanup", "core.push-and-signing", "core.warm-workspaces", "core.checkout", "core.code-intelligence", formatSection,
         ];
         var listed = runtime.InstructionSections(ClaudeCodeContract.Id, project);
@@ -188,7 +186,7 @@ internal static class PromptChecks
             Require(File.ReadAllText(file).Contains("\"core.workspaces\"", StringComparison.Ordinal) && File.ReadAllText(file).Contains("version = 1", StringComparison.Ordinal),
                 "Turning sections off did not write the disable-list.");
             foreach (var prompt in new[] { Claude(), Codex() })
-                Require(!prompt.Contains("`workspace_create`", StringComparison.Ordinal) && !prompt.Contains("`visualize`:", StringComparison.Ordinal) && prompt.Contains("`set_title`", StringComparison.Ordinal),
+                Require(!prompt.Contains("`workspace_create`", StringComparison.Ordinal) && !prompt.Contains("`visualize`", StringComparison.Ordinal) && prompt.Contains("`set_title`", StringComparison.Ordinal),
                     "A disabled section is still composed, or another one went missing.");
             Require(runtime.PromptTexts(ClaudeCodeContract.Id, PromptPlacement.Section).Any(text => text.Contains("`workspace_create`", StringComparison.Ordinal)),
                 "The workspace-independent text follows one project's choices.");

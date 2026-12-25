@@ -6,7 +6,7 @@ using Tereditor.A2ui;
 using Tereditor.A2ui.Avalonia;
 using Tereditor.Plugins.Chat.UI;
 
-namespace Tereditor.Plugins.A2ui.UI;
+namespace Tereditor.Plugins.Visualize.UI;
 
 /// <summary>
 /// Draws A2UI in chat replies and tool results as live controls while the plugin is on. Each row owns a client engine
@@ -57,7 +57,7 @@ internal sealed class A2uiChatRenderer(Func<bool> loadWebMedia, A2uiDelivery del
             }
     }
 
-    /// <summary>One line, the same shape the Agent UI pane types into a terminal.</summary>
+    /// <summary>One line, the same shape the host half types into a terminal.</summary>
     internal static string PromptText(JsonObject action)
     {
         var name = action["name"]?.GetValue<string>() ?? "";

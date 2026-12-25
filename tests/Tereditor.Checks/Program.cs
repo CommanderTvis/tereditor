@@ -1219,6 +1219,13 @@ internal static class Program
             E2E.MarkdownMermaidE2E.Run(root);
             return;
         }
+        if (args.SequenceEqual(["--visualize-pane"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            VisualizePaneChecks.Run();
+            return;
+        }
         if (args.SequenceEqual(["--visualize-selection"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2397,6 +2404,7 @@ internal static class Program
         Gate.Case("lsp-switch", () => Task.Run(() => LspSwitchChecks.Run(root)).GetAwaiter().GetResult());
         Gate.Case("companion-header", CompanionHeaderChecks.Run);
         Gate.Case("menu-placement", MenuPlacementChecks.Run);
+        Gate.Case("visualize-pane", VisualizePaneChecks.Run);
         Gate.Case("air-context-off", () => Task.Run(() => AirContextChecks.OffSwitches(root)).GetAwaiter().GetResult());
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }

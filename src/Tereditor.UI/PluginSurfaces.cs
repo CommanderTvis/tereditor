@@ -516,7 +516,7 @@ public sealed partial class WorkbenchWindow
             again.Focus(Avalonia.Input.NavigationMethod.Directional);
     }
 
-    // A companion's entries for the selector: its detailed items, its titled items, or itself. Only the shown companion has a current item.
+    // A companion's entries for the selector: its detailed items, its titled items, or itself (also when its pane shows all its items at once). Only the shown companion has a current item.
     private IEnumerable<CompanionStrip.Entry> CompanionEntries(PluginRow<CompanionRegistration> companion, CompanionHost hostRef, string? openKey, Action open)
     {
         var shown = openKey == companion.PluginId + ":" + companion.Value.Kind;
@@ -526,7 +526,7 @@ public sealed partial class WorkbenchWindow
         if (companion.Value.ItemDetails is { } details && Safely(() => details(hostRef)) is { Count: > 0 } items)
             return items.Select((item, index) => new CompanionStrip.Entry(key + index, () => PluginIcons.Resolve(item.Icon ?? companion.Value.Icon, entry, Ui.Muted, 14),
                 item.Title, item.Status, shown && item.Current, Select(index)));
-        IReadOnlyList<string> titles = companion.Value.Items is { } list ? Safely(() => list(hostRef)) : [];
+        IReadOnlyList<string> titles = !companion.Value.ShowsAllItems && companion.Value.Items is { } list ? Safely(() => list(hostRef)) : [];
         if (titles.Count > 0)
             return titles.Select((title, index) => new CompanionStrip.Entry(key + index, () => PluginIcons.Resolve(companion.Value.Icon, entry, Ui.Muted, 14),
                 title, CompanionItemStatus.None, shown && titles.Count == 1, Select(index)));

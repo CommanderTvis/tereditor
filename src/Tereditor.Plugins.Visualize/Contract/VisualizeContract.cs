@@ -56,6 +56,13 @@ public sealed record HostingReport(string WorkspaceId, string TabKey, bool Prese
 
 public sealed record Ack(bool Ok);
 
+public sealed record VisualizeSettings
+{
+    /// <summary>Whether web images in A2UI surfaces load without a click. Local files and data: images always show.</summary>
+    public bool LoadWebMedia { get; set; }
+}
+
+/// <summary>One plugin, two kinds of things an agent shows: its live drawing (<c>visualize</c>) and its A2UI surfaces (<c>a2ui</c>), each with its own state channel.</summary>
 public static class VisualizeContract
 {
     public const string Id = "visualize";
@@ -66,12 +73,21 @@ public static class VisualizeContract
     public static readonly PluginMethod<HostingReport, Ack> Hosting = new("hosting");
     public static readonly PluginChannel<VisualizationsChanged> Changed = PluginChannel<VisualizationsChanged>.State("changed", Get, "workspaceId");
 
-    public static readonly PluginContract Contract = PluginContract.Create(Id, 1, [Report, Get, Select, Hosting], [Changed], VisualizeJson.Default);
+    public static readonly PluginMethod<A2uiQuery, A2uiChanged> Surfaces = new("surfaces");
+    public static readonly PluginMethod<A2uiSendParams, A2uiSendResult> Send = new("send");
+    public static readonly PluginMethod<A2uiEditParams, Ack> Edit = new("edit");
+    public static readonly PluginMethod<A2uiMediaParams, A2uiMediaResult> Media = new("media");
+    public static readonly PluginMethod<A2uiCloseParams, Ack> Close = new("close");
+    public static readonly PluginMethod<A2uiTranscriptParams, A2uiTranscriptResult> Transcript = new("transcript");
+    public static readonly PluginChannel<A2uiChanged> SurfacesChanged = PluginChannel<A2uiChanged>.State("surfaces-changed", Surfaces, "workspaceId");
+
+    public static readonly PluginContract Contract = PluginContract.Create<VisualizeSettings>(Id, 1,
+        [Report, Get, Select, Hosting, Surfaces, Send, Edit, Media, Close, Transcript], [Changed, SurfacesChanged], VisualizeJson.Default);
 
     public static readonly PluginManifest Manifest = new(Id, "Visualize", "bar-chart-box-line", "0.1.0", PluginApi.Generation, 1)
     {
         Category = PluginCategories.Documents,
-        Description = "Gives the terminal agent a live drawing surface.",
+        Description = "Diagrams, option comparisons, forms and cards that agents show beside their tab or chat.",
         EnabledByDefault = true,
         Headless = HeadlessSupport.No,
         Host = "Tereditor.Plugins.Visualize.Host.dll",
@@ -85,4 +101,15 @@ public static class VisualizeContract
 [JsonSerializable(typeof(VisualizationsChanged))]
 [JsonSerializable(typeof(SelectionReport))]
 [JsonSerializable(typeof(HostingReport))]
+[JsonSerializable(typeof(A2uiQuery))]
+[JsonSerializable(typeof(A2uiChanged))]
+[JsonSerializable(typeof(A2uiSendParams))]
+[JsonSerializable(typeof(A2uiSendResult))]
+[JsonSerializable(typeof(A2uiEditParams))]
+[JsonSerializable(typeof(A2uiMediaParams))]
+[JsonSerializable(typeof(A2uiMediaResult))]
+[JsonSerializable(typeof(A2uiCloseParams))]
+[JsonSerializable(typeof(A2uiTranscriptParams))]
+[JsonSerializable(typeof(A2uiTranscriptResult))]
+[JsonSerializable(typeof(VisualizeSettings))]
 internal sealed partial class VisualizeJson : JsonSerializerContext;

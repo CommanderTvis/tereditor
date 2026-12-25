@@ -5,7 +5,6 @@ using Avalonia.Threading;
 
 using Tereditor.A2ui;
 using Tereditor.A2ui.Avalonia;
-using Tereditor.Plugins.A2ui.UI;
 using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.Chat;
@@ -15,13 +14,14 @@ using Tereditor.Plugins.ClaudeCode.UI;
 using Tereditor.Plugins.Codex;
 using Tereditor.Plugins.Codex.UI;
 using Tereditor.Plugins.UI.Kit;
+using Tereditor.Plugins.Visualize.UI;
 
 using static Tereditor.Checks.E2E.E2eWorkspace;
 
 namespace Tereditor.Checks;
 
 /// <summary>
-/// An Agent UI button press no tool call waits for is sent to the agent with Enter only when its own status says it is
+/// A surface button press no tool call waits for is sent to the agent with Enter only when its own status says it is
 /// idle at an empty prompt. Busy, a dialog, a screen without a prompt: nothing is written and the press waits, then goes
 /// once the agent is idle. A draft, or a state nobody reported: the press goes in unsent after the draft. Only the
 /// user's own press is delivered this way. Covers the rule, a Claude Code terminal (fake screens, the real classifier),

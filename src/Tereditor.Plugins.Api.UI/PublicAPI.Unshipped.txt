@@ -1304,3 +1304,5 @@ Tereditor.Plugins.Api.UI.TerminalOpenOptions.Title.init -> void
 Tereditor.Plugins.Api.UI.PluginHostProjection.GitRevisions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, int>!
 Tereditor.Plugins.Api.UI.PluginHostProjection.GitRevisions.init -> void
 static Tereditor.Plugins.Api.UI.AttentionNotification.DocumentTabKey(string! scheme, string! id) -> string!
+Tereditor.Plugins.Api.UI.CompanionRegistration.ShowsAllItems.get -> bool
+Tereditor.Plugins.Api.UI.CompanionRegistration.ShowsAllItems.init -> void
