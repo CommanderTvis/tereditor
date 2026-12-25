@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using Tereditor.Plugins.Api;
@@ -8,8 +9,22 @@ public sealed record BlueprintScope(string WorkspaceId);
 public sealed record BlueprintOpen(string WorkspaceId, BlueprintSource Source, BlueprintAgentId AgentId);
 public sealed record BlueprintOpened(BlueprintState State, string Opening, string SystemPrompt);
 public sealed record BlueprintSetAuthor(string WorkspaceId, BlueprintAuthor Author);
-public sealed record BlueprintSelect(string WorkspaceId, string ControlId, string OptionId);
-public sealed record BlueprintTextEdit(string WorkspaceId, BlueprintEditTarget Target, string Text);
+
+/// <summary>A value of the tree's data model the user changed: its JSON Pointer and the new value.</summary>
+public sealed record BlueprintValue(string Path, JsonElement Value);
+public sealed record BlueprintSet(string WorkspaceId, IReadOnlyList<BlueprintValue> Values);
+
+/// <summary>A passage the user rewrote. <paramref name="Before"/> is the text they started from.</summary>
+public sealed record BlueprintTextEdit(string WorkspaceId, string BlockId, string Before, string Text);
+
+/// <summary>A button the user pressed: its component and the A2UI action body (name, context, userMessage).</summary>
+public sealed record BlueprintAct(string WorkspaceId, string ComponentId, JsonElement Action);
+
+/// <summary>An image a component shows: a path in the workspace, or a web address the user clicked to load.</summary>
+public sealed record BlueprintMediaQuery(string WorkspaceId, string Url);
+public sealed record BlueprintMedia(string? Base64 = null, string? MimeType = null, string? Error = null);
+
+/// <summary>Whether it was done. An action is not when no agent terminal is there to take it.</summary>
 public sealed record BlueprintAck(bool Ok = true);
 public sealed record BlueprintSettings;
 
@@ -42,17 +57,19 @@ public static class BlueprintContract
     public static readonly PluginMethod<BlueprintSetAuthor, BlueprintAck> SetAuthor = new("setAuthor");
     public static readonly PluginMethod<BlueprintScope, BlueprintAck> Close = new("close");
     public static readonly PluginMethod<BlueprintScope, BlueprintChangedPayload> Get = new("get");
-    public static readonly PluginMethod<BlueprintSelect, BlueprintAck> Select = new("select");
+    public static readonly PluginMethod<BlueprintSet, BlueprintAck> Set = new("set");
     public static readonly PluginMethod<BlueprintTextEdit, BlueprintAck> Edit = new("edit");
+    public static readonly PluginMethod<BlueprintAct, BlueprintAck> Act = new("act");
+    public static readonly PluginMethod<BlueprintMediaQuery, BlueprintMedia> Media = new("media");
     public static readonly PluginMethod<BlueprintScope, BlueprintAck> ConfirmEdits = new("confirmEdits");
     public static readonly PluginMethod<BlueprintScope, BlueprintAck> DiscardEdits = new("discardEdits");
     public static readonly PluginChannel<BlueprintChangedPayload> Changed = PluginChannel<BlueprintChangedPayload>.State("changed", Get, "workspaceId");
     public static readonly PluginContract Contract = PluginContract.Create<BlueprintSettings>(Id, 1,
-        [Open, SetAuthor, Close, Get, Select, Edit, ConfirmEdits, DiscardEdits], [Changed], BlueprintJson.Default);
+        [Open, SetAuthor, Close, Get, Set, Edit, Act, Media, ConfirmEdits, DiscardEdits], [Changed], BlueprintJson.Default);
     public static readonly PluginManifest Manifest = new(Id, "Blueprint", "pencil-ruler-2", "0.1.0", PluginApi.Generation, 1)
     {
         Category = PluginCategories.Documents,
-        Description = "Turns a plan's decisions into editable controls.",
+        Description = "A plan you can read as Markdown and change with live controls.",
         EnabledByDefault = false,
         Headless = HeadlessSupport.Yes,
         Host = "Tereditor.Plugins.Blueprint.Host.dll",
@@ -61,7 +78,7 @@ public static class BlueprintContract
     };
 }
 
-[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<BlueprintControlKind>), typeof(PluginJson.EnumConverter<BlueprintAgentId>), typeof(PluginJson.EnumConverter<BlueprintPhase>)])]
+[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<BlueprintAgentId>), typeof(PluginJson.EnumConverter<BlueprintPhase>)])]
 [JsonSerializable(typeof(BlueprintSettings))]
 [JsonSerializable(typeof(BlueprintOpen))]
 [JsonSerializable(typeof(BlueprintOpened))]
@@ -69,6 +86,9 @@ public static class BlueprintContract
 [JsonSerializable(typeof(BlueprintAck))]
 [JsonSerializable(typeof(BlueprintScope))]
 [JsonSerializable(typeof(BlueprintChangedPayload))]
-[JsonSerializable(typeof(BlueprintSelect))]
+[JsonSerializable(typeof(BlueprintSet))]
+[JsonSerializable(typeof(BlueprintAct))]
+[JsonSerializable(typeof(BlueprintMediaQuery))]
+[JsonSerializable(typeof(BlueprintMedia))]
 [JsonSerializable(typeof(BlueprintTextEdit))]
 internal sealed partial class BlueprintJson : JsonSerializerContext;

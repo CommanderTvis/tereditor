@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization.Metadata;
 
+using Tereditor.A2ui;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 
@@ -20,7 +21,7 @@ public sealed class BlueprintHost : PluginHostModule
 
     /// <summary>The prompt section that names <paramref name="path"/>, the generated format specification.</summary>
     internal static string FormatGuidance(string path) =>
-        $"The Blueprint format (BLUEPRINT.md: frontmatter, `!control` blocks, options with reasons, ids, rules) is specified at {path}. When asked to use a blueprint, read that file before writing or editing a BLUEPRINT.md, and call `blueprint_check` afterwards to verify it.";
+        $"The Blueprint format (BLUEPRINT.md: one yaml block with an A2UI tree, then Markdown with comments that name its components) is specified at {path}. When asked to use a blueprint, read that file before writing or editing a BLUEPRINT.md, and call `blueprint_check` afterwards to verify it.";
 
     public override ValueTask<PluginDisposer?> ActivateAsync(IPluginHostContext context)
     {
@@ -60,9 +61,9 @@ public sealed class BlueprintHost : PluginHostModule
                     text = choose();
                     if (text is not null && sessions.Author(workspaceId) is BlueprintTerminalAuthor author) terminal = new(workspaceId, author.TabKey);
                 }
-                if (terminal is not null) context.WriteTerminal(terminal, text + "\r");
+                if (terminal is not null) context.WriteTerminal(terminal, BlueprintPrompts.Plain(text!) + "\r");
+                return ValueTask.FromResult(new BlueprintAck(text is null || terminal is not null));
             }
-            return ValueTask.FromResult(new BlueprintAck());
         }
 
         context.Method(BlueprintContract.Open, async (parameters, _, ct) =>
@@ -80,7 +81,7 @@ public sealed class BlueprintHost : PluginHostModule
                 BlueprintState state;
                 lock (gate)
                 {
-                    existing = BlueprintSessions.ReadFile(workspace.Path) is not null;
+                    existing = File.Exists(Path.Combine(workspace.Path, BlueprintContract.File));
                     source = existing ? parameters.Source : ResolveSource(workspace.Path, parameters.Source);
                     // The long text goes to disk before the session opens; the agent reads the file, so it never rides a command line.
                     if (!existing && BlueprintPrompts.IdeaInFile(source) && parameters.Source is BlueprintIdea typed) ideaFile = WriteIdea(workspace.Path, typed.Brief);
@@ -106,9 +107,17 @@ public sealed class BlueprintHost : PluginHostModule
             sessions.SetAuthor(parameters.WorkspaceId, parameters.Author);
         }));
         context.Method(BlueprintContract.Close, (parameters, _, _) => Change(() => sessions.Close(parameters.WorkspaceId)));
-        context.Method(BlueprintContract.Select, (parameters, _, _) => Deliver(parameters.WorkspaceId,
-            () => sessions.Select(parameters.WorkspaceId, parameters.ControlId, parameters.OptionId)));
-        context.Method(BlueprintContract.Edit, (parameters, _, _) => Change(() => sessions.Edit(parameters.WorkspaceId, parameters.Target, parameters.Text)));
+        context.Method(BlueprintContract.Set, (parameters, _, _) => Deliver(parameters.WorkspaceId, () => sessions.Set(parameters.WorkspaceId, parameters.Values)));
+        context.Method(BlueprintContract.Act, (parameters, _, _) => Deliver(parameters.WorkspaceId, () => sessions.Act(parameters.WorkspaceId, parameters.ComponentId, parameters.Action)));
+        context.Method(BlueprintContract.Edit, (parameters, _, _) => Change(() => sessions.Edit(parameters.WorkspaceId, parameters.BlockId, parameters.Before, parameters.Text)));
+        context.Method(BlueprintContract.Media, async (parameters, _, ct) =>
+        {
+            string? folder;
+            lock (gate) folder = sessions.Folder(parameters.WorkspaceId);
+            if (folder is null) return new BlueprintMedia(Error: "This workspace has no blueprint open.");
+            var file = await A2uiMediaLoader.LoadAsync(parameters.Url, [folder], ct);
+            return new BlueprintMedia(file.Bytes is { } bytes ? Convert.ToBase64String(bytes) : null, file.MimeType, file.Error);
+        });
         context.Method(BlueprintContract.ConfirmEdits, (parameters, _, _) => Deliver(parameters.WorkspaceId, () => sessions.ConfirmEdits(parameters.WorkspaceId)));
         context.Method(BlueprintContract.DiscardEdits, (parameters, _, _) => Change(() => sessions.DiscardEdits(parameters.WorkspaceId)));
         context.OnFilesChanged(change =>

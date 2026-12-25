@@ -659,7 +659,7 @@ internal static partial class TerminalHostChecks
     // An agent in a host terminal reaches a builtin plugin's tool, Blueprint's, over MCP at the URL stamped into its shell.
     private static async Task Mcp(Uri address, string workspace)
     {
-        await File.WriteAllTextAsync(Path.Combine(workspace, "BLUEPRINT.md"), "# The root\n\n!control select needle\n= One\n- Two\n");
+        await File.WriteAllTextAsync(Path.Combine(workspace, "BLUEPRINT.md"), "```yaml\nsurfaceId: plan\ncomponents:\n  - {id: needle, component: CheckBox, label: Needle, value: {\"@path\": /needle}}\ndataModel:\n  needle: true\n```\n\n# The root\n\n<!-- A2UI object ref needle -->\n");
         using var terminals = new RemoteTerminalAdapter(address, "terminal-token");
         string[] claude = ["CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CONFIG_DIR"];
         var inherited = claude.Select(Environment.GetEnvironmentVariable).ToArray();

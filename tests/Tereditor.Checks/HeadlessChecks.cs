@@ -249,10 +249,10 @@ internal static partial class HeadlessChecks
         string Text(int id) => replies[id]["result"]!["content"]![0]!["text"]!.GetValue<string>();
         bool Failed(int id) => replies[id]["result"]!["isError"]?.GetValue<bool>() ?? false;
         Require(!Failed(6) && Text(6).Contains("\"state\"", StringComparison.Ordinal), "lsp_status failed or did not ignore a foreign workspace argument: " + Text(6));
-        Require(!Failed(7) && Text(7).Contains("!control", StringComparison.Ordinal), "blueprint_check failed: " + Text(7));
+        Require(!Failed(7) && Text(7).Contains("A2UI", StringComparison.Ordinal), "blueprint_check failed: " + Text(7));
         Require(!Failed(8) && Text(8).Contains("code.ts", StringComparison.Ordinal), "lsp_diagnostics did not report the fixture file through the fake server: " + Text(8));
         for (var id = 20; id < 36; id++)
-            Require(!Failed(id) && (id % 2 == 0 ? Text(id).Contains("!control", StringComparison.Ordinal) : Text(id).Contains("\"state\"", StringComparison.Ordinal)), $"Overlapping call {id} was lost or failed: {Text(id)}");
+            Require(!Failed(id) && (id % 2 == 0 ? Text(id).Contains("A2UI", StringComparison.Ordinal) : Text(id).Contains("\"state\"", StringComparison.Ordinal)), $"Overlapping call {id} was lost or failed: {Text(id)}");
 
         host.CloseInput();
         var exit = await host.ExitAsync(TimeSpan.FromSeconds(30));
@@ -303,7 +303,7 @@ internal static partial class HeadlessChecks
     }
 
     /// <summary>What an agent sees when the server starts above its project: the root is stated, paths work absolute and relative, a path under the one child that has it is suggested,
-    /// a real format preview is shown, and a Blueprint file with no controls is answered with the syntax.</summary>
+    /// a real format preview is shown, and a Blueprint file with no components is answered with the syntax.</summary>
     private static async Task Ergonomics(string workspace, string state)
     {
         var demo = Path.Combine(workspace, "demo");
@@ -333,12 +333,12 @@ internal static partial class HeadlessChecks
             "A format preview of a mis-indented file was not a ready, unwritten plan: " + Text(6));
 
         var description = replies[2]["result"]!["tools"]!.AsArray().Single(tool => tool!["name"]!.GetValue<string>() == "blueprint_check")!["description"]!.GetValue<string>();
-        Require(description.Contains("!control select", StringComparison.Ordinal) && description.Contains("reference=true", StringComparison.Ordinal), "The blueprint_check description does not name the format and the reference: " + description);
-        Require(!Failed(7) && Text(7).Contains("0 controls", StringComparison.Ordinal) && Text(7).Contains("reference=true", StringComparison.Ordinal),
-            "A file with no controls is not answered with the pointer: " + Text(7));
-        var shown = Regex.Match(Text(7), "```markdown\n(.*?)\n```", RegexOptions.Singleline);
-        var example = Plugins.Blueprint.BlueprintFormat.Read(shown.Groups[1].Value);
-        Require(shown.Success && Plugins.Blueprint.BlueprintFormat.Controls(example.Doc).Count == 1 && example.Notes.Count == 0, "The example shown for a file with no controls is missing or not valid: " + Text(7));
+        Require(description.Contains("<!-- A2UI object ref", StringComparison.Ordinal) && description.Contains("reference=true", StringComparison.Ordinal), "The blueprint_check description does not name the format and the reference: " + description);
+        Require(!Failed(7) && Text(7).Contains("0 components in the text", StringComparison.Ordinal) && Text(7).Contains("reference=true", StringComparison.Ordinal),
+            "A file with no components is not answered with the pointer: " + Text(7));
+        var shown = Regex.Match(Text(7), "````markdown\n(.*?)\n````", RegexOptions.Singleline);
+        var example = Plugins.Blueprint.Host.BlueprintFormat.Read(shown.Groups[1].Value);
+        Require(shown.Success && example.Parts.Any(part => part.Node is not null) && example.Notes.Count == 0, "The example shown for a file with no components is missing or not valid: " + Text(7));
         var formatFile = Directory.GetFiles(state, "blueprint-format.md", SearchOption.AllDirectories).Single();
         Require(Text(8) == File.ReadAllText(formatFile), "blueprint_check reference=true is not the format file the Blueprint plugin writes.");
         host.CloseInput();

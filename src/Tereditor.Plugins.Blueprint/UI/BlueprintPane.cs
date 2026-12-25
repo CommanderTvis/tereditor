@@ -16,7 +16,7 @@ internal sealed partial class BlueprintPane : UserControl
     private readonly StackPanel document;
     private readonly Dictionary<string, (BlueprintBlock Block, Control Control)> blocks = [];
     private readonly Dictionary<string, MarkdownPreview> previews = [];
-    private BlueprintProperties? frontmatter;
+    private readonly BlueprintLive live;
     private string? dismissed;
     private BlueprintState? state;
 
@@ -26,9 +26,12 @@ internal sealed partial class BlueprintPane : UserControl
         this.context = context; this.store = store; this.workspace = workspace;
         Name = "Blueprint";
         document = this.FindControl<StackPanel>("Document")!;
+        live = new(context, workspace, this);
         this.FindControl<Border>("Header")!.BorderBrush = Ui.BorderBrush;
         this.FindControl<Border>("Edits")!.Background = Ui.InfoWash;
         this.FindControl<Border>("Changes")!.Background = Ui.WarningWash;
+        this.FindControl<Border>("TreeProblem")!.Background = Ui.WarningWash;
+        this.FindControl<Button>("CopyConflicts")!.Click += (_, _) => context.CopyText(this.FindControl<SelectableTextBlock>("ConflictText")!.Text ?? "");
         this.FindControl<Button>("Raw")!.Click += async (_, _) => await context.Editors.OpenAsync(workspace, BlueprintContract.File, new() { Raw = true });
         this.FindControl<Button>("Confirm")!.Click += (_, _) => Run(() => context.RequestAsync(BlueprintContract.ConfirmEdits, new(workspace)));
         this.FindControl<Button>("Discard")!.Click += (_, _) => Run(() => context.RequestAsync(BlueprintContract.DiscardEdits, new(workspace)));
@@ -45,7 +48,7 @@ internal sealed partial class BlueprintPane : UserControl
         find.Attach(this);
         SizeChanged += (_, e) => Fit(e.NewSize);
         AttachedToVisualTree += (_, _) => { store.Changed += Changed; store.Follow(workspace); Render(); };
-        DetachedFromVisualTree += (_, _) => store.Changed -= Changed;
+        DetachedFromVisualTree += (_, _) => { store.Changed -= Changed; live.Flush(); };
         Render();
     }
 
@@ -63,19 +66,11 @@ internal sealed partial class BlueprintPane : UserControl
         this.FindControl<ScrollViewer>("BriefScroll")!.MaxHeight = Math.Max(48, Math.Min(160, size.Height / 3));
         var gap = width < 320 ? 8 : 16;
         foreach (var name in new[] { "Header", "Edits", "Changes" }) this.FindControl<Border>(name)!.Padding = new Avalonia.Thickness(gap, 8);
-        document.Margin = new Avalonia.Thickness(gap, 12);
+        this.FindControl<StackPanel>("Page")!.Margin = new Avalonia.Thickness(gap, 12);
         this.FindControl<ScrollViewer>("Outline")!.Width = Math.Min(180, Math.Max(80, width / 3));
     }
 
-#pragma warning disable TDT001 // A pane button runs a request; nothing awaits it, and it handles its own failures.
-    private async void Run(Func<ValueTask<BlueprintAck>> operation)
-#pragma warning restore TDT001
-    {
-        try { await operation(); }
-        catch (Exception error) { context.Notify(PluginNotificationKind.Error, "Could not update Blueprint", error.Message); }
-    }
-
-    private void Edit(BlueprintEditTarget target, string text) => Run(() => context.RequestAsync(BlueprintContract.Edit, new(workspace, target, text)));
+    private void Run(Func<ValueTask<BlueprintAck>> operation) => live.Enqueue(async () => await operation());
     private void Changed(string id) { if (id == workspace) Render(); }
     private string Signature() => PluginJson.Serialize(state?.Changes);
 
@@ -86,17 +81,20 @@ internal sealed partial class BlueprintPane : UserControl
             async (path, ct) => await context.ReadFileAsync(workspace, path, ct),
             (path, anchor) => _ = context.Editors.OpenAsync(workspace, path), 14,
             settings.MarkdownLineWidth, settings.MarkdownLineWidthBounded)
-        { DocumentIsWorkspaceFile = true })
+        { DocumentIsWorkspaceFile = true, WebImagesOnClick = true })
         { Margin = new Avalonia.Thickness(-24, -16), VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-        preview.SelectionChanged += selection =>
-        {
-            if (state?.Lines.GetValueOrDefault(blockId) is not { } span) return;
-            var lines = selection.Split('\n');
-            context.Editors.ReportSelection(new("blueprint:" + workspace, workspace, BlueprintContract.File, EditorKind.File, false),
-                selection.Length == 0 ? null : new(span.StartLine, 1, span.EndLine, lines[^1].Length + 1, selection));
-        };
+        preview.SelectionChanged += selection => ReportSelection(blockId, selection);
         previews[blockId] = preview;
         return preview;
+    }
+
+    /// <summary>Tells the agents what the user selected, on the lines the passage or the component's comment takes in the file.</summary>
+    private void ReportSelection(string blockId, string selection)
+    {
+        if (state?.Lines.GetValueOrDefault(blockId) is not { } span) return;
+        var lines = selection.Split('\n');
+        context.Editors.ReportSelection(new("blueprint:" + workspace, workspace, BlueprintContract.File, EditorKind.File, false),
+            selection.Length == 0 ? null : new(span.StartLine, 1, span.EndLine, lines[^1].Length + 1, selection));
     }
 
     private void Render()
@@ -108,12 +106,14 @@ internal sealed partial class BlueprintPane : UserControl
         this.FindControl<TextBlock>("Phase")!.IsVisible = awaiting;
         this.FindControl<Button>("OutlineToggle")!.IsVisible = state is { Phase: BlueprintPhase.Ready };
         this.FindControl<Border>("Edits")!.IsVisible = state?.PendingEdits.Count > 0;
-        var edits = state?.PendingEdits.Count ?? 0;
-        this.FindControl<TextBlock>("EditCount")!.Text = $"{edits} {(edits == 1 ? "edit" : "edits")} not in the file yet.";
+        RenderEdits();
         RenderChanges();
+        var broken = state is { Phase: BlueprintPhase.Ready, Doc.Problem: not null };
+        this.FindControl<Border>("TreeProblem")!.IsVisible = broken;
+        this.FindControl<SelectableTextBlock>("TreeProblemText")!.Text = broken ? $"The components do not show. {state!.Doc.Problem}" : "";
         if (state is null || awaiting)
         {
-            document.Children.Clear(); blocks.Clear(); previews.Clear(); frontmatter = null;
+            document.Children.Clear(); blocks.Clear(); previews.Clear();
             var message = !store.Loaded(workspace) ? "Loading…" : state is null
                 ? "This workspace has no specification open. The host keeps one only while it is running."
                 : "The spec shows up here as soon as the agent writes it. All of it is yours to change.";
@@ -123,30 +123,34 @@ internal sealed partial class BlueprintPane : UserControl
             return;
         }
         var controls = new List<Control>();
-        if (state.Doc.Frontmatter.Length > 0)
-        {
-            frontmatter ??= new BlueprintProperties(state.Doc.Frontmatter, next => Edit(new BlueprintFrontmatterTarget(), next));
-            frontmatter.Update(state.Doc.Frontmatter);
-            controls.Add(frontmatter);
-        }
+        // The components read the new values before their places are filled.
+        live.Update(state.Doc.Surface);
         foreach (var block in state.Doc.Blocks)
         {
-            if (blocks.TryGetValue(block.Id, out var existing) && block is BlueprintProse prose && existing.Control is BlueprintEditable editable)
-            { if (existing.Block != block) editable.Update(prose.Text); blocks[block.Id] = (block, editable); }
-            else if (!blocks.TryGetValue(block.Id, out existing) || PluginJson.Serialize(existing.Block) != PluginJson.Serialize(block))
+            switch (block, blocks.GetValueOrDefault(block.Id).Control)
             {
-                Control control = block switch
-                {
-                    BlueprintProse passage => new BlueprintEditable(passage.Text, true, "BlueprintProse", next => Edit(new BlueprintProseTarget(block.Id), next), text => Preview(text, block.Id), "Write a passage…"),
-                    BlueprintControlBlock choice => new BlueprintControlView(choice.Control, ChangedControl(choice.Control.Id),
-                        option => Run(() => context.RequestAsync(BlueprintContract.Select, new(workspace, choice.Control.Id, option))), Edit),
-                    _ => throw new InvalidOperationException("Unknown Blueprint block.")
-                };
-                blocks[block.Id] = (block, control);
+                case (BlueprintProse prose, BlueprintEditable editable):
+                    if (blocks[block.Id].Block != block) editable.Update(prose.Text);
+                    break;
+                case (BlueprintProse prose, _):
+                    blocks[block.Id] = (block, new BlueprintEditable(prose.Text, "BlueprintProse",
+                        (before, after) => Run(() => context.RequestAsync(BlueprintContract.Edit, new(workspace, block.Id, before, after))), text => Preview(text, block.Id)));
+                    break;
+                case (BlueprintReference reference, var existing):
+                    if (existing is not BlueprintComponent component)
+                    {
+                        existing = component = new BlueprintComponent(live, reference);
+                        component.Selected += text => ReportSelection(block.Id, text);
+                    }
+                    // A problem of the whole tree stands once at the top.
+                    component.Update(reference.Problem == state.Doc.Problem && reference.Problem is not null ? reference with { Problem = "" } : reference, IsChanged(reference.ComponentId));
+                    blocks[block.Id] = (block, component);
+                    break;
+                default:
+                    throw new InvalidOperationException("Unknown Blueprint block.");
             }
+            blocks[block.Id] = (block, blocks[block.Id].Control);
             controls.Add(blocks[block.Id].Control);
-            if (block is BlueprintControlBlock decision && blocks[block.Id].Control is BlueprintControlView view)
-                view.SetChanged(ChangedControl(decision.Control.Id));
         }
         foreach (var id in blocks.Keys.Except(state.Doc.Blocks.Select(block => block.Id)).ToArray()) { blocks.Remove(id); previews.Remove(id); }
         foreach (var old in document.Children.Except(controls).ToArray()) document.Children.Remove(old);
@@ -167,13 +171,27 @@ internal sealed partial class BlueprintPane : UserControl
                 }
     }
 
-    private bool ChangedControl(string id) => state?.Changes.Any(change => ControlId(change) == id) == true;
-    private static string? ControlId(BlueprintChange change) => change switch
+    private void RenderEdits()
     {
-        BlueprintControlAdded added => added.ControlId,
-        BlueprintControlRemoved removed => removed.ControlId,
-        BlueprintControlReselected selected => selected.ControlId,
-        BlueprintControlOptionsChanged options => options.ControlId,
+        var waiting = state?.PendingEdits.Count(edit => !edit.Conflict) ?? 0;
+        var conflicts = state?.PendingEdits.Where(edit => edit.Conflict).ToArray() ?? [];
+        var count = this.FindControl<TextBlock>("EditCount")!;
+        count.IsVisible = this.FindControl<Button>("Confirm")!.IsVisible = waiting > 0;
+        count.Text = $"{waiting} {(waiting == 1 ? "edit" : "edits")} not in the file yet.";
+        var note = this.FindControl<TextBlock>("ConflictNote")!;
+        note.IsVisible = this.FindControl<ScrollViewer>("ConflictScroll")!.IsVisible = this.FindControl<Button>("CopyConflicts")!.IsVisible = conflicts.Length > 0;
+        note.Text = conflicts.Length == 1 ? "The file changed the passage you were editing. Your text is not in the file. Copy it if you need it, then choose Revert."
+            : $"The file changed {conflicts.Length} passages you were editing. Your text is not in the file. Copy it if you need it, then choose Revert.";
+        this.FindControl<SelectableTextBlock>("ConflictText")!.Text = string.Join("\n\n", conflicts.Select(edit => edit.After));
+    }
+
+    private bool IsChanged(string component) => state?.Changes.Any(change => ComponentOf(change) == component) == true;
+    private static string? ComponentOf(BlueprintChange change) => change switch
+    {
+        BlueprintComponentAdded added => added.ComponentId,
+        BlueprintComponentRemoved removed => removed.ComponentId,
+        BlueprintValueChanged value => value.ComponentId,
+        BlueprintComponentChanged changed => changed.ComponentId,
         _ => null
     };
 
@@ -188,15 +206,25 @@ internal sealed partial class BlueprintPane : UserControl
         {
             var text = change switch
             {
-                BlueprintControlAdded added => added.Title + " · new",
-                BlueprintControlRemoved removed => removed.Title + " · dropped",
-                BlueprintControlReselected selected => $"{selected.Title} · {selected.From} → {selected.To}",
-                BlueprintControlOptionsChanged options => options.Title + " · new options",
+                BlueprintComponentAdded added => added.Title + " · new",
+                BlueprintComponentRemoved removed => removed.Title + " · dropped",
+                BlueprintValueChanged value => $"{value.Title} · {value.From} → {value.To}{(value.YouSet ? " · you had set this" : "")}",
+                BlueprintComponentChanged changed => changed.Title + " · changed",
                 BlueprintProseChanged prose => $"{prose.Count} {(prose.Count == 1 ? "passage" : "passages")} rewritten",
                 _ => ""
             };
-            if (change is BlueprintProseChanged or BlueprintControlRemoved) list.Children.Add(Wrapped(Ui.Text(text, Ui.Muted, 12)));
-            else list.Children.Add(Ui.Button(text, () => { if (ControlId(change) is { } id && blocks.GetValueOrDefault(id).Control is { } control) control.BringIntoView(); }));
+            Control item;
+            if (change is BlueprintProseChanged or BlueprintComponentRemoved) item = Wrapped(Ui.Text(text, Ui.Muted, 12));
+            else
+            {
+                var button = Ui.Button(text, () => { if (ComponentOf(change) is { } id && blocks.GetValueOrDefault("ref-" + id).Control is { } control) control.BringIntoView(); });
+                // A value can be long; it wraps like the rest of the pane.
+                if (button.Content is TextBlock words) words.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+                item = button;
+            }
+            item.Margin = new Avalonia.Thickness(0, 0, 8, 4);
+            item.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+            list.Children.Add(item);
         }
     }
 }

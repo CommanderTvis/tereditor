@@ -1,1 +1,9 @@
-<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><ProjectReference Include="../../Tereditor.Plugins.Api.Host/Tereditor.Plugins.Api.Host.csproj" /><ProjectReference Include="../Contract/Tereditor.Plugins.Blueprint.csproj" /></ItemGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tereditor.Checks" />
+    <PackageReference Include="YamlDotNet" />
+    <ProjectReference Include="../../Tereditor.A2ui/Tereditor.A2ui.csproj" />
+    <ProjectReference Include="../../Tereditor.Plugins.Api.Host/Tereditor.Plugins.Api.Host.csproj" />
+    <ProjectReference Include="../Contract/Tereditor.Plugins.Blueprint.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -10,54 +8,40 @@ using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.Blueprint.UI;
 
+/// <summary>A passage of the text, shown rendered and edited as Markdown.</summary>
 internal sealed partial class BlueprintEditable : UserControl
 {
     private readonly Border reading;
     private readonly ContentControl value;
     private readonly Button edit;
     private readonly TextBox input;
-    private readonly Action<string> commit;
+    private readonly Action<string, string> commit;
     private readonly Func<string, Control> render;
-    private readonly bool multiline;
     private string text;
+    // The passage as it was when the user began: the file may change while they write.
+    private string started = "";
     private bool editing;
 
-    public BlueprintEditable(string text, bool multiline, string name, Action<string> commit, Func<string, Control>? render = null,
-        string placeholder = "Add a line…")
+    public BlueprintEditable(string text, string name, Action<string, string> commit, Func<string, Control> render)
     {
         AvaloniaXamlLoader.Load(this);
-        this.text = text; this.multiline = multiline; this.commit = commit;
-        this.render = render ?? (next =>
-        {
-            // Selectable so Find can mark a match; it takes no pointer input, so a click still reaches the option row.
-            var line = new SelectableTextBlock
-            {
-                Text = next.Length == 0 ? placeholder : next,
-                Foreground = next.Length == 0 ? Ui.Hint : Ui.TextBrush,
-                FontSize = Ui.FontSize,
-                FontWeight = Ui.InterfaceWeight,
-                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-                IsHitTestVisible = false
-            };
-            line.TextWrapping = Avalonia.Media.TextWrapping.Wrap; line.TextTrimming = Avalonia.Media.TextTrimming.None;
-            return line;
-        });
+        this.text = text; this.commit = commit; this.render = render;
         Name = name;
         reading = this.FindControl<Border>("Reading")!;
         value = this.FindControl<ContentControl>("Value")!;
         edit = this.FindControl<Button>("Edit")!;
         input = this.FindControl<TextBox>("Input")!;
         AutomationProperties.SetName(edit, "Edit");
-        input.AcceptsReturn = multiline;
+        input.AcceptsReturn = true;
         input.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
-        input.MinHeight = multiline ? 60 : 0;
+        input.MinHeight = 60;
         edit.Content = Ui.Icon("pencil", Ui.Hint, 14);
         edit.Click += (_, _) => Begin();
         input.LostFocus += (_, _) => Finish(save: true);
         input.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.Key == Key.Escape) { Finish(save: false); e.Handled = true; }
-            else if (e.Key == Key.Enter && (!multiline || e.KeyModifiers.HasFlag(KeyModifiers.Meta) || e.KeyModifiers.HasFlag(KeyModifiers.Control)))
+            else if (e.Key == Key.Enter && (e.KeyModifiers.HasFlag(KeyModifiers.Meta) || e.KeyModifiers.HasFlag(KeyModifiers.Control)))
             { Finish(save: true); e.Handled = true; }
         }, RoutingStrategies.Tunnel);
         Update(text);
@@ -72,6 +56,7 @@ internal sealed partial class BlueprintEditable : UserControl
     private void Begin()
     {
         editing = true;
+        started = text;
         input.Text = text;
         reading.IsVisible = edit.IsVisible = false;
         input.IsVisible = true;
@@ -83,10 +68,10 @@ internal sealed partial class BlueprintEditable : UserControl
     {
         if (!editing) return;
         editing = false;
-        var next = multiline ? (input.Text ?? "").Trim() : Regex.Replace(input.Text ?? "", @"\s+", " ").Trim();
+        var next = (input.Text ?? "").ReplaceLineEndings("\n").TrimEnd().TrimStart('\n');
         input.IsVisible = false;
         reading.IsVisible = edit.IsVisible = true;
-        if (save && next != text) commit(next);
+        if (save && next != started) commit(started, next);
         value.Content = render(text);
     }
 }

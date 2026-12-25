@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Tereditor.Plugins.Blueprint.UI.BlueprintComponent">
+  <Border x:Name="Frame" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,6">
+    <Panel>
+      <ContentControl x:Name="Live" HorizontalContentAlignment="Stretch" />
+      <SelectableTextBlock x:Name="Problem" TextWrapping="Wrap" IsVisible="False" />
+    </Panel>
+  </Border>
+</UserControl>

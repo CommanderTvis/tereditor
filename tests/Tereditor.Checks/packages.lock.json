@@ -596,13 +596,17 @@
       "tereditor.plugins.blueprint.host": {
         "type": "Project",
         "dependencies": {
+          "Tereditor.A2ui": "[1.0.0, )",
           "Tereditor.Plugins.Api.Host": "[1.0.0, )",
-          "Tereditor.Plugins.Blueprint": "[1.0.0, )"
+          "Tereditor.Plugins.Blueprint": "[1.0.0, )",
+          "YamlDotNet": "[18.1.2, )"
         }
       },
       "tereditor.plugins.blueprint.ui": {
         "type": "Project",
         "dependencies": {
+          "Tereditor.A2ui": "[1.0.0, )",
+          "Tereditor.A2ui.Avalonia": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Blueprint": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"

@@ -204,8 +204,10 @@
       "tereditor.plugins.blueprint.host": {
         "type": "Project",
         "dependencies": {
+          "Tereditor.A2ui": "[1.0.0, )",
           "Tereditor.Plugins.Api.Host": "[1.0.0, )",
-          "Tereditor.Plugins.Blueprint": "[1.0.0, )"
+          "Tereditor.Plugins.Blueprint": "[1.0.0, )",
+          "YamlDotNet": "[18.1.2, )"
         }
       },
       "tereditor.plugins.branchgraph": {

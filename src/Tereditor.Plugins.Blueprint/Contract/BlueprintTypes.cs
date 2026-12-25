@@ -2,19 +2,20 @@ using System.Text.Json.Serialization;
 
 namespace Tereditor.Plugins.Blueprint;
 
-public sealed record BlueprintOption(string Id, string Label, string Axis);
-public enum BlueprintControlKind { Select, Multi }
-public sealed record BlueprintControl(string Id, BlueprintControlKind Kind, string Title,
-    IReadOnlyList<BlueprintOption> Options, IReadOnlyList<string> SelectedIds, bool Pending, bool Locked);
-
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
 [JsonDerivedType(typeof(BlueprintProse), "prose")]
-[JsonDerivedType(typeof(BlueprintControlBlock), "control")]
+[JsonDerivedType(typeof(BlueprintReference), "reference")]
 public abstract record BlueprintBlock(string Id);
 public sealed record BlueprintProse(string Id, string Text) : BlueprintBlock(Id);
-public sealed record BlueprintControlBlock(string Id, BlueprintControl Control) : BlueprintBlock(Id);
+
+/// <summary>The place of an A2UI component in the text. <paramref name="Problem"/> says why it does not show.</summary>
+public sealed record BlueprintReference(string Id, string ComponentId, string? Problem = null) : BlueprintBlock(Id);
 public sealed record BlueprintBlockLines(int StartLine, int EndLine);
-public sealed record BlueprintDoc(IReadOnlyList<BlueprintBlock> Blocks, string Frontmatter);
+
+/// <param name="Blocks">The text after the tree, in order.</param>
+/// <param name="Surface">The A2UI session snapshot (one surface) as JSON; null when the file has no readable tree.</param>
+/// <param name="Problem">Why the tree cannot be read.</param>
+public sealed record BlueprintDoc(IReadOnlyList<BlueprintBlock> Blocks, string? Surface = null, string? Problem = null);
 public enum BlueprintAgentId { Pi, Claude, Codex }
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
@@ -26,30 +27,24 @@ public sealed record BlueprintIdea(string Brief) : BlueprintSource;
 public sealed record BlueprintProduct : BlueprintSource;
 public sealed record BlueprintSpec(string Path) : BlueprintSource;
 
-[JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
-[JsonDerivedType(typeof(BlueprintFrontmatterTarget), "frontmatter")]
-[JsonDerivedType(typeof(BlueprintProseTarget), "prose")]
-[JsonDerivedType(typeof(BlueprintOptionLabelTarget), "option-label")]
-[JsonDerivedType(typeof(BlueprintOptionAxisTarget), "option-axis")]
-public abstract record BlueprintEditTarget;
-public sealed record BlueprintFrontmatterTarget : BlueprintEditTarget;
-public sealed record BlueprintProseTarget(string BlockId) : BlueprintEditTarget;
-public abstract record BlueprintOptionTarget(string ControlId, string OptionId) : BlueprintEditTarget;
-public sealed record BlueprintOptionLabelTarget(string ControlId, string OptionId) : BlueprintOptionTarget(ControlId, OptionId);
-public sealed record BlueprintOptionAxisTarget(string ControlId, string OptionId) : BlueprintOptionTarget(ControlId, OptionId);
-public sealed record BlueprintEdit(BlueprintEditTarget Target, string Before, string After);
+/// <summary>A rewritten passage that is not in the file yet.</summary>
+/// <param name="Conflict">The passage changed or left the file meanwhile, so the rewrite has no place to go.</param>
+public sealed record BlueprintEdit(string BlockId, string Before, string After, bool Conflict = false);
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
-[JsonDerivedType(typeof(BlueprintControlAdded), "control-added")]
-[JsonDerivedType(typeof(BlueprintControlRemoved), "control-removed")]
-[JsonDerivedType(typeof(BlueprintControlReselected), "control-reselected")]
-[JsonDerivedType(typeof(BlueprintControlOptionsChanged), "control-options-changed")]
+[JsonDerivedType(typeof(BlueprintComponentAdded), "component-added")]
+[JsonDerivedType(typeof(BlueprintComponentRemoved), "component-removed")]
+[JsonDerivedType(typeof(BlueprintValueChanged), "value-changed")]
+[JsonDerivedType(typeof(BlueprintComponentChanged), "component-changed")]
 [JsonDerivedType(typeof(BlueprintProseChanged), "prose-changed")]
 public abstract record BlueprintChange;
-public sealed record BlueprintControlAdded(string ControlId, string Title) : BlueprintChange;
-public sealed record BlueprintControlRemoved(string ControlId, string Title) : BlueprintChange;
-public sealed record BlueprintControlReselected(string ControlId, string Title, string From, string To) : BlueprintChange;
-public sealed record BlueprintControlOptionsChanged(string ControlId, string Title) : BlueprintChange;
+public sealed record BlueprintComponentAdded(string ComponentId, string Title) : BlueprintChange;
+public sealed record BlueprintComponentRemoved(string ComponentId, string Title) : BlueprintChange;
+
+/// <param name="ComponentId">The component the text refers to; the changed input is it or stands inside it.</param>
+/// <param name="YouSet">The user had set the value that is gone.</param>
+public sealed record BlueprintValueChanged(string ComponentId, string Title, string From, string To, bool YouSet = false) : BlueprintChange;
+public sealed record BlueprintComponentChanged(string ComponentId, string Title) : BlueprintChange;
 public sealed record BlueprintProseChanged(int Count) : BlueprintChange;
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]

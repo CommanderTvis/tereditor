@@ -84,7 +84,7 @@ internal static partial class ThreadingRaces
     {
         var project = Path.Combine(directory, "project");
         Directory.CreateDirectory(project);
-        const string document = "Intro.\n\n!control select language\n= Python — most conventional\n- Haskell — strongest types\n";
+        const string document = BlueprintChecks.Document;
         var file = Path.Combine(project, BlueprintContract.File);
         var terminals = new PtyTerminalService("/bin/sh");
         var state = new HostStateStore(Path.Combine(directory, "state"));
@@ -116,7 +116,7 @@ internal static partial class ThreadingRaces
         Exception? selectError = null;
         var select = new Thread(() =>
         {
-            try { Call(BlueprintContract.Select, new(project, "language", "haskell")).GetAwaiter().GetResult(); }
+            try { Call(BlueprintContract.Set, new(project, [new("/language", System.Text.Json.JsonDocument.Parse("[\"haskell\"]").RootElement)])).GetAwaiter().GetResult(); }
             catch (Exception error) { selectError = error; }
         })
         { IsBackground = true, Name = "race-select" };

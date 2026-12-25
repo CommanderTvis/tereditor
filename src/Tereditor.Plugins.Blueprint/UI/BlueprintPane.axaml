@@ -14,11 +14,18 @@
       </WrapPanel>
     </Border>
     <Border x:Name="Edits" Grid.Row="1" Padding="16,8" IsVisible="False">
-      <WrapPanel>
-        <TextBlock x:Name="EditCount" Margin="0,0,8,4" VerticalAlignment="Center" TextWrapping="Wrap" />
-        <Button x:Name="Confirm" Content="Confirm edits" Margin="0,0,8,4" />
-        <Button x:Name="Discard" Content="Revert" Margin="0,0,0,4" />
-      </WrapPanel>
+      <StackPanel Spacing="4">
+        <WrapPanel>
+          <TextBlock x:Name="EditCount" Margin="0,0,8,4" VerticalAlignment="Center" TextWrapping="Wrap" />
+          <Button x:Name="Confirm" Content="Confirm edits" Margin="0,0,8,4" />
+          <Button x:Name="CopyConflicts" Content="Copy my text" Margin="0,0,8,4" IsVisible="False" />
+          <Button x:Name="Discard" Content="Revert" Margin="0,0,0,4" />
+        </WrapPanel>
+        <TextBlock x:Name="ConflictNote" TextWrapping="Wrap" IsVisible="False" />
+        <ScrollViewer x:Name="ConflictScroll" MaxHeight="160" HorizontalScrollBarVisibility="Disabled" IsVisible="False">
+          <SelectableTextBlock x:Name="ConflictText" TextWrapping="Wrap" />
+        </ScrollViewer>
+      </StackPanel>
     </Border>
     <Border x:Name="Changes" Grid.Row="2" Padding="16,8" IsVisible="False">
       <Grid ColumnDefinitions="*,Auto">
@@ -34,7 +41,12 @@
         <StackPanel x:Name="HeadingList" Spacing="4" Margin="8" />
       </ScrollViewer>
       <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel x:Name="Document" Margin="16,12" MaxWidth="760" />
+        <StackPanel Margin="16,12" x:Name="Page" MaxWidth="760">
+          <Border x:Name="TreeProblem" CornerRadius="6" Padding="12,8" Margin="0,0,0,8" IsVisible="False">
+            <SelectableTextBlock x:Name="TreeProblemText" TextWrapping="Wrap" />
+          </Border>
+          <StackPanel x:Name="Document" />
+        </StackPanel>
       </ScrollViewer>
     </Grid>
   </Grid>
