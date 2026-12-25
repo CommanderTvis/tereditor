@@ -1,33 +1,31 @@
-using System.Text.Json.Serialization;
-
 using Tereditor.Plugins.Acp;
 using Tereditor.Plugins.Api;
 
 namespace Tereditor.Plugins.Antigravity;
 
-public sealed record AntigravitySettings;
-
-/// <summary>Google Antigravity, a child of the ACP plugin (src/Tereditor.Plugins.Acp/Children.SPEC.md): it reads the agent's own files for ACP's pane.</summary>
+/// <summary>Google Antigravity, a child of the ACP plugin (src/Tereditor.Plugins.Acp/Children.SPEC.md): it reads the agent's own files for ACP's pane and runs the <c>agy</c> CLI in terminal tabs.</summary>
 public static class AntigravityManifest
 {
     public const string Id = "antigravity";
 
-    public static readonly PluginContract Contract = PluginContract.Create<AntigravitySettings>(Id, 1, [], [], AntigravityJson.Default);
+    public const string Name = "Google Antigravity";
+    /// <summary>The name in buttons, tabs and notices.</summary>
+    public const string ShortName = "Antigravity";
+    /// <summary>A generic glyph: tereditor does not ship Antigravity's own mark. A terminal wears the registry's icon when ACP has it on this computer.</summary>
+    public const string Icon = "code-s-slash-line";
 
-    public static readonly PluginManifest Manifest = new(Id, "Google Antigravity", "code-s-slash-line", "0.1.0", PluginApi.Generation, 1)
+    public static readonly PluginManifest Manifest = new(Id, Name, Icon, "0.1.0", PluginApi.Generation, AntigravityContract.WireVersion)
     {
         Category = PluginCategories.Agents,
-        Description = "Antigravity's rules, skills, hooks and login in ACP's pane.",
+        Description = "Runs Antigravity as a chat or in a terminal.",
         Support = PluginSupportLevels.Early,
-        // It does nothing until ACP is on and an Antigravity agent is set up.
+        // It shows nothing until ACP is on and an Antigravity agent is set up or agy is installed.
         EnabledByDefault = true,
         Headless = HeadlessSupport.No,
-        // It reads files on the host's machine and serves ACP, which a browser tab does not run.
+        // It reads files on the host's machine, runs agy there and serves ACP, which a browser tab does not run.
         UnavailableOn = [HostKind.PureWeb],
         DependsOn = [new(AcpManifest.Id, AcpContract.WireVersion)],
-        Host = "Tereditor.Plugins.Antigravity.Host.dll"
+        Host = "Tereditor.Plugins.Antigravity.Host.dll",
+        Ui = "Tereditor.Plugins.Antigravity.UI.dll"
     };
 }
-
-[JsonSerializable(typeof(AntigravitySettings))]
-internal sealed partial class AntigravityJson : JsonSerializerContext;

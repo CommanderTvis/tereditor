@@ -8,7 +8,7 @@ namespace Tereditor.Plugins.Antigravity.Host;
 /// The Settings tab: the values of <c>&lt;home&gt;/antigravity-acp/settings.json</c> the agent reads (<c>settings.py</c>: <c>auth.type</c>, <c>gcp.project</c>,
 /// <c>gcp.location</c>, <c>telemetry.*</c>), the workspace's hook trust and the folder's <c>.aiexclude</c>. Read-only: tereditor never writes these.
 /// </summary>
-internal static class AntigravitySettings
+internal static class AntigravitySettingsFile
 {
     private static readonly (string Path, string Label)[] Keys =
     [

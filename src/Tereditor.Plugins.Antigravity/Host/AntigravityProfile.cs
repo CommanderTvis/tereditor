@@ -37,4 +37,10 @@ internal static class AntigravityProfile
         // checked registry install behind ACP's back.
         UsageVariables = new Dictionary<string, string> { ["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true" }
     };
+
+    /// <summary>The profile while <c>agy</c> is installed: the pane shows a terminal session what it shows the agent's chat.</summary>
+    public static AcpChildProfile With(AntigravityStatus? status, bool mcp) => status is not { Installed: true } ? Profile : Profile with
+    {
+        Terminal = new(AntigravityManifest.Id, status.Command) { Version = status.Version, TereditorSupport = mcp && status.Extras ? "both" : "none" }
+    };
 }

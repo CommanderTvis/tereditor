@@ -9,14 +9,14 @@ namespace Tereditor.Plugins.Antigravity.Host;
 /// <summary>
 /// The Antigravity child's host half: registers its profile with ACP when it activates and withdraws it when it stops, so switching it off
 /// takes its instructions and pane sections away at once, and answers ACP's asks about the agent's files. ACP is its dependency, so it
-/// activates after ACP and stops before it.
+/// activates after ACP and stops before it. It also runs the <c>agy</c> CLI's terminal sessions (<see cref="AntigravityTerminals"/>).
 /// </summary>
 public sealed class AntigravityHost : PluginHostModule
 {
     /// <summary>The user's home folder; a check sets its own.</summary>
     internal string UserHome { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
-    public override PluginContract Contract => AntigravityManifest.Contract;
+    public override PluginContract Contract => AntigravityContract.Contract;
 
     public override async ValueTask<PluginDisposer?> ActivateAsync(IPluginHostContext context)
     {
@@ -50,9 +50,33 @@ public sealed class AntigravityHost : PluginHostModule
                 catch (PluginCallException error) { context.Log.Debug("ACP did not take the answer: " + error.Message); }
             });
         });
+        var terminals = new AntigravityTerminals(context, UserHome);
+        // One registration at a time, each with the newest probe: ACP keeps the last one it got.
+        var turn = new SemaphoreSlim(1, 1);
+        var stopped = false;
+        AntigravityStatus? latest = null;
+        async Task RegisterAsync()
+        {
+            await turn.WaitAsync();
+            try { if (!stopped) await acp.RequestAsync(AcpContract.ChildRegister, AntigravityProfile.With(latest, context.Settings<AntigravitySettings>().Mcp)); }
+            catch (PluginCallException error) { context.Log.Debug("ACP did not take the profile: " + error.Message); }
+            finally { turn.Release(); }
+        }
+        terminals.Probed += status => { latest = status; _ = Task.Run(RegisterAsync); };
+        context.OnSettings<AntigravitySettings>(_ => Task.Run(async () =>
+        {
+            latest = await terminals.ProbeAsync();
+            await RegisterAsync();
+        }));
         await acp.RequestAsync(AcpContract.ChildRegister, AntigravityProfile.Profile);
+        // The version check runs a program: it must not hold up the plugin's start.
+        _ = Task.Run(terminals.ProbeAsync);
         return async () =>
         {
+            terminals.Dispose();
+            await turn.WaitAsync();
+            stopped = true;
+            turn.Release();
             try { await acp.RequestAsync(AcpContract.ChildWithdraw, new AcpChildWithdraw(AntigravityManifest.Id)); }
             catch (PluginCallException) { }
         };
@@ -68,7 +92,7 @@ public sealed class AntigravityHost : PluginHostModule
         {
             Files = files,
             Items = AntigravityCapabilities.Read(place, trust),
-            Values = [.. AntigravitySettings.Read(place, trust), .. AntigravityAccount.Read(place, ask.SetVariables)],
+            Values = [.. AntigravitySettingsFile.Read(place, trust), .. AntigravityAccount.Read(place, ask.SetVariables)],
             Offers = offers,
             Notes = AntigravityGaps.All
         };
