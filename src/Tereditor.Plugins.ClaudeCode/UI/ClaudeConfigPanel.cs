@@ -124,8 +124,10 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         ShowUsage();
         RenderScope();
         Render();
-        // The host watch compares against the old workspace's tab, so it is registered again for the new one.
+        // The host watch compares against the old workspace's tab, and the usage channel is keyed by the workspace, so both are
+        // registered again for the new one.
         watch?.Dispose(); watch = null;
+        usageChannel?.Dispose(); usageChannel = null;
         if (TopLevel.GetTopLevel(this) is not null) Start();
         return true;
     }
@@ -164,7 +166,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         usageChannel ??= context.Subscribe(ClaudeCodeContract.ContextUsage, change =>
         {
             if (change.WorkspaceId == workspaceId) LoadUsage(refresh: false);
-        });
+        }, new StatusSnapshotParams(workspaceId));
         // The one way a change reaches every surface: whoever wrote the configuration through the host, this pane reads it again.
         configChannel ??= context.Subscribe(ClaudeCodeContract.ConfigChange, change =>
         {

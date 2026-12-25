@@ -627,13 +627,17 @@ public static class ClaudeCodeContract
     /// <summary>The tab's context baseline from <c>claude /context</c>, measured in the background when missing or stale.</summary>
     public static readonly PluginMethod<ContextUsageParams, ClaudeContextUsage> ContextUsageGet = new("contextUsageGet");
 
+    /// <summary>Names the asked workspace, so each new subscription to <see cref="ContextUsage"/> reads the baseline again: a run that
+    /// ended before the subscription was live is not missed.</summary>
+    public static readonly PluginMethod<StatusSnapshotParams, IReadOnlyList<ContextUsageChanged>> ContextUsageSnapshot = new("contextUsageSnapshot");
+
     public static readonly PluginChannel<ClaudeCodeStatusPush> Status = PluginChannel<ClaudeCodeStatusPush>.State("status", StatusSnapshot, "workspaceId");
     /// <summary>A lead terminal's teammates changed (one opened, got its name, started or closed).</summary>
     public static readonly PluginChannel<TeammateList> Teammates = PluginChannel<TeammateList>.State("teammates", TeammatesSnapshot, "workspaceId");
     /// <summary>A server's sign-in, reconnect or switch moved on.</summary>
     public static readonly PluginChannel<ClaudeMcpStates> McpStates = PluginChannel<ClaudeMcpStates>.State("mcpStates", McpStatesSnapshot, "workspaceId");
     public static readonly PluginChannel<IdeActionRequest> IdeAction = PluginChannel<IdeActionRequest>.Event("ideAction");
-    public static readonly PluginChannel<ContextUsageChanged> ContextUsage = PluginChannel<ContextUsageChanged>.Event("contextUsage");
+    public static readonly PluginChannel<ContextUsageChanged> ContextUsage = PluginChannel<ContextUsageChanged>.State("contextUsage", ContextUsageSnapshot, "workspaceId");
     /// <summary>Every write the host makes to Claude's configuration; each open pane reads its snapshot again.</summary>
     public static readonly PluginChannel<ConfigChanged> ConfigChange = PluginChannel<ConfigChanged>.Event("configChanged");
     public static readonly PluginChannel<AccountUsageChanged> AccountUsage = PluginChannel<AccountUsageChanged>.Event("accountUsage");
@@ -642,7 +646,7 @@ public static class ClaudeCodeContract
 
     public static readonly PluginContract Contract = PluginContract.Create<ClaudeCodeSettings>(Id, 8,
         [.. ChatContract.Methods, ChatContract.DebugLog, ChatContract.DebugClear, ConfigGet, Account, SystemPromptGet, Installed, InstructionsList, InstructionsSet, PluginUninstallPlan, PluginUninstall, PluginMovePlan, PluginMove,
-            SkillMovePlan, SkillMove, EntryDeletePlan, EntryDelete, MarketplacePlan, MarketplaceRun, McpList, McpAct, McpStatesSnapshot, NestedRules, ReadFile, WriteFile, PlanEdit, ApplyEdit, PermissionModesGet, SessionMode, SelectionChanged, DocumentClosed,
+            SkillMovePlan, SkillMove, EntryDeletePlan, EntryDelete, MarketplacePlan, MarketplaceRun, McpList, McpAct, McpStatesSnapshot, ContextUsageSnapshot, NestedRules, ReadFile, WriteFile, PlanEdit, ApplyEdit, PermissionModesGet, SessionMode, SelectionChanged, DocumentClosed,
             AtMention, ActionReply, StatusSnapshot, ContextUsageGet, TeammatesSnapshot, AgentTeamsGet, AgentToolsContract.Tools],
         [Status, Teammates, McpStates, IdeAction, ContextUsage, ConfigChange, AccountUsage, InstructionsChanged, ChatContract.Updates, AgentToolsContract.Changed], ClaudeCodeJson.Default, ChatContract.Json, AgentToolsContract.Json);
 }
@@ -704,6 +708,7 @@ public static class ClaudeCodeContract
 [JsonSerializable(typeof(FileWriteResult))]
 [JsonSerializable(typeof(IdeActionRequest))]
 [JsonSerializable(typeof(ContextUsageChanged))]
+[JsonSerializable(typeof(IReadOnlyList<ContextUsageChanged>))]
 [JsonSerializable(typeof(ConfigChanged))]
 [JsonSerializable(typeof(AccountUsageChanged))]
 [JsonSerializable(typeof(InstructionSectionsChanged))]

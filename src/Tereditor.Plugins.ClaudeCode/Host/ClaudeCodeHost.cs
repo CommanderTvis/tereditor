@@ -227,6 +227,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
             (spec, timeout, cancellationToken) => Bounded.RunAsync(spec.Argv, timeout, spec.Cwd, spec.Environment, cancellationToken),
             TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(2),
             workspaceId => context.Publish(ClaudeCodeContract.ContextUsage, new ContextUsageChanged(workspaceId)));
+        context.Method(ClaudeCodeContract.ContextUsageSnapshot, (p, _, _) => Done<IReadOnlyList<ContextUsageChanged>>([new(p.WorkspaceId)]));
         context.Method(ClaudeCodeContract.ContextUsageGet, async (p, call, ct) =>
         {
             var scope = await KnownScopeAsync(p.WorkspaceId, p.TabKey, ct);

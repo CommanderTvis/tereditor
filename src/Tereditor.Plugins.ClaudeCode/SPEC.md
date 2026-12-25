@@ -424,7 +424,8 @@ and shows an inline error with Retry. A run starts when a request finds no entry
 inputs (the configuration files the resolver names, flag files, user and project settings, `.mcp.json`) differs, or
 on Refresh; changes reported by the workspace watch or a watch of Claude's configuration directory re-run an entry
 once per 2 s quiet burst, only if its fingerprint changed. A finished run publishes `contextUsage` for the workspace and
-clients ask again.
+clients ask again. It is a state channel keyed by the workspace, whose snapshot (`contextUsageSnapshot`) only names it: each new
+subscription asks again, so a run that ended before the subscription was live cannot leave a pane measuring for good.
 
 Settings retain the winning source and shadowed values. Context includes user and ancestor
 instructions, `AGENTS.md` when a directory has no `CLAUDE.md`, local instructions, rules, imports,
