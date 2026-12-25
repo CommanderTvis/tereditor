@@ -2,6 +2,8 @@
 
 **Know your harness. See what your coding agent sees.**
 
+A GUI for what a terminal agent cannot do in a TUI: clickable forms, real diagrams, a live view of its context. Unlike Claude Desktop, it is not tied to one vendor and does not use Electron.
+
 <img src="docs/screenshots/desktop-workbench.png" alt="The tereditor workbench: projects and agent worktrees with their diff counts on the left, an orchestrating Claude Code terminal and its task board in the center, the file tree and the Claude Code context pane on the right" width="900">
 
 > [!NOTE]
@@ -52,8 +54,8 @@ Files, diffs, terminals and agents from your PC, on Android. Needs a free Tailsc
 </tr>
 <tr>
 <td width="38%" valign="top">
-<b>Agents show, not just tell</b><br><br>
-Diagrams, comparisons and <a href="https://a2ui.org">A2UI</a> forms beside the terminal. Your answers go back to the agent.<br><br>
+<b>Diagrams and forms a terminal can't draw</b><br><br>
+The agent opens a diagram, a comparison or an <a href="https://a2ui.org">A2UI</a> form beside its terminal. You click an answer, and the agent gets it.<br><br>
 <a href="docs/agents.md#visualize">Docs →</a>
 </td>
 <td width="62%">
