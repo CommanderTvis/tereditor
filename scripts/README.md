@@ -190,6 +190,23 @@ token. The token is generated when `TEREDITOR_TOKEN` is unset. Set
 The default advertised address is the first active non-loopback IPv4 address.
 `TEREDITOR_STATE_DIR` defaults to `~/.tereditor/host`. Stop with Ctrl+C.
 
+### One-line host for visitors
+
+`scripts/host.sh` (macOS and Linux) and `scripts/host.ps1` (Windows) start a host from the nightly release, or uninstall it.
+They are no mise tasks: the browser's connect page tells visitors to run them from `main`, so a change here is live once it is there.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/CommanderTvis/tereditor/main/scripts/host.sh | bash
+curl -fsSL https://raw.githubusercontent.com/CommanderTvis/tereditor/main/scripts/host.sh | bash -s -- uninstall
+```
+
+```powershell
+irm https://raw.githubusercontent.com/CommanderTvis/tereditor/main/scripts/host.ps1 | iex
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/CommanderTvis/tereditor/main/scripts/host.ps1))) uninstall
+```
+
+`--host-launch` checks both files. The contract is in `src/Tereditor.Browser/SPEC.md`.
+
 ## Toolchain: mise
 
 Every command goes through `scripts/mise` (`scripts\mise.cmd` on Windows), a checksum-pinned release of

@@ -21,6 +21,12 @@ App state lives in `%USERPROFILE%\.tereditor`.
 
 ## Run a standalone host
 
+For the browser client, run this in PowerShell in your project folder. [Remote](remote.md#start-a-host-from-the-browser-page) has the details and the uninstall command.
+
+```powershell
+irm https://raw.githubusercontent.com/CommanderTvis/tereditor/main/scripts/host.ps1 | iex
+```
+
 The package also has a host without a window, `host/tereditor-host.exe`. Open PowerShell in the extracted
 folder:
 

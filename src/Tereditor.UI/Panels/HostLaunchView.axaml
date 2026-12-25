@@ -1,23 +1,33 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:kit="using:Tereditor.Plugins.UI.Kit" x:Class="Tereditor.UI.Panels.HostLaunchView">
   <UserControl.Styles>
-    <!-- Prose keeps a line of about 75 characters; the command blocks use the whole column. -->
+    <!-- Prose keeps a line of about 75 characters; the command boxes use the whole column. -->
     <Style Selector="TextBlock.prose">
       <Setter Property="TextWrapping" Value="Wrap" />
       <Setter Property="MaxWidth" Value="540" />
       <Setter Property="HorizontalAlignment" Value="Left" />
       <Setter Property="Foreground" Value="{x:Static kit:Ui.Muted}" />
     </Style>
+    <!-- The first line of the command and the 32-pixel Copy button share one center: 2 + 16 = 10 + 8. -->
+    <Style Selector="TextBox.command">
+      <Setter Property="IsReadOnly" Value="True" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="FontFamily" Value="{x:Static kit:Ui.CodeFont}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="LineHeight" Value="16" />
+      <Setter Property="Padding" Value="12,10,4,10" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+    </Style>
   </UserControl.Styles>
   <StackPanel Spacing="12">
     <TextBlock Text="Start a host on this computer" FontSize="20" TextWrapping="Wrap" />
     <TextBlock x:Name="LaunchPairing" Classes="prose" />
-    <StackPanel x:Name="LaunchFirst" Spacing="12" />
-    <Expander x:Name="LaunchOtherExpander" Header="Other options" HorizontalAlignment="Stretch">
-      <StackPanel x:Name="LaunchOther" Spacing="12" />
-    </Expander>
-    <Expander x:Name="LaunchUninstallExpander" Header="Uninstall the host started from this page" HorizontalAlignment="Stretch">
-      <StackPanel x:Name="LaunchUninstall" Spacing="12" />
+    <StackPanel x:Name="LaunchStart" Spacing="16" />
+    <Expander x:Name="LaunchUninstallExpander" Header="Uninstall" HorizontalAlignment="Stretch">
+      <StackPanel Spacing="12">
+        <TextBlock x:Name="LaunchUninstallNotice" Classes="prose" />
+        <StackPanel x:Name="LaunchUninstall" Spacing="16" />
+      </StackPanel>
     </Expander>
     <Expander x:Name="LaunchHelpExpander" Header="If the browser blocks the connection" HorizontalAlignment="Stretch">
       <TextBlock x:Name="LaunchNotice" Classes="prose" />

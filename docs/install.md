@@ -59,6 +59,10 @@ differs from macOS.
 Install the APK from the releases page. The app is a client for a tereditor host on another machine, so set up
 a host first. See [Android client](android.md) and [Pair over Tailscale](tailscale.md).
 
+## Host for the browser client
+
+One command downloads and starts a host without a window. See [Start a host from the browser page](remote.md#start-a-host-from-the-browser-page).
+
 ## Tools not found
 
 An app started from the Dock, Finder, a desktop launcher or the Start menu does not get your shell's PATH. So at start

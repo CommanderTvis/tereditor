@@ -3,20 +3,21 @@ using System.Text;
 
 using Tereditor.Host.Abstractions;
 using Tereditor.Host.Core;
-using Tereditor.UI.Panels;
 
 namespace Tereditor.Checks;
 
-/// <summary>The shell scripts on a real terminal: pasted into interactive shells, or piped into one.</summary>
+/// <summary>The page's uninstall command on a real terminal: pasted into interactive shells, or piped into one.</summary>
 internal static partial class HostLaunchChecks
 {
     private static (string Path, string Arguments)[] Shells() =>
         new (string Path, string Arguments)[] { ("/bin/sh", "-i"), ("/bin/bash", "--norc --noprofile -i"), ("/bin/zsh", "-f -i") }
             .Where(shell => File.Exists(shell.Path)).ToArray();
 
-    private static async Task CheckUninstallQuestion(string scratch, string script)
+    private static async Task CheckUninstallQuestion(string scratch)
     {
-        const string plain = "env -i HOME='{0}' PATH=/usr/bin:/bin:/usr/sbin:/sbin TERM=dumb ";
+        var script = ShellUninstall;
+        var fakes = Path.Combine(scratch, "fakes");
+        var plain = "env -i HOME='{0}' REPO='" + FindRepo() + "' PATH='" + fakes + "':/usr/bin:/bin:/usr/sbin:/sbin TERM=dumb ";
         var shells = Shells();
         await using var terminals = new PtyTerminalService(shell: "/bin/sh");
         var number = 0;
@@ -26,7 +27,7 @@ internal static partial class HostLaunchChecks
                 var (home, install, state) = Installed(Path.Combine(scratch, "tty" + ++number));
                 await using var terminal = await Terminal.Open(terminals, scratch, number);
                 await terminal.Type("exec " + string.Format(plain, home) + shell.Path + " " + shell.Arguments + "\n");
-                // Pasted whole, as the Copy button gives it, then Enter.
+                // Pasted as the Copy button gives it, then Enter.
                 await terminal.Type(script + "\n");
                 var what = $"{shell.Path}, answer '{answer}'";
                 await terminal.Wait(state + " holds the host's settings", what);
@@ -39,7 +40,7 @@ internal static partial class HostLaunchChecks
                 await terminal.Wait("alive-42", what);
             }
         {
-            // The script arrives on standard input: the answer still comes from the terminal, and the next line is not taken for it.
+            // The command itself arrives on standard input: the answer still comes from the terminal, and the next line is not taken for it.
             var (home, _, state) = Installed(Path.Combine(scratch, "piped"));
             var file = Path.Combine(scratch, "piped.sh");
             File.WriteAllText(file, script + "\necho after-$((1+1))\n");
@@ -59,7 +60,7 @@ internal static partial class HostLaunchChecks
             var (home, install, state) = Installed(Path.Combine(scratch, "elsewhere"));
             var elsewhere = Path.Combine(home, "elsewhere");
             Directory.CreateDirectory(elsewhere);
-            File.WriteAllText(Path.Combine(install, "manifest.txt"), HostLaunch.Marker + "\nstate=" + elsewhere + "\n");
+            File.WriteAllText(Path.Combine(install, "manifest.txt"), Marker + "\nstate=" + elsewhere + "\n");
             var run = Sh(scratch, script, home);
             Require(run.Code == 0 && Directory.Exists(elsewhere) && run.Output.Contains("not under ~/.tereditor"), "A state folder outside ~/.tereditor is never offered for deletion: " + run.Output);
         }
@@ -75,7 +76,7 @@ internal static partial class HostLaunchChecks
         Directory.CreateDirectory(state);
         File.WriteAllText(Path.Combine(state, "state.json"), "{}");
         File.WriteAllText(Path.Combine(install, "SHA256SUMS"), "x");
-        File.WriteAllText(Path.Combine(install, "manifest.txt"), string.Join('\n', HostLaunch.Marker, "state=" + state, "path=" + Path.Combine(install, "SHA256SUMS")) + "\n");
+        File.WriteAllText(Path.Combine(install, "manifest.txt"), string.Join('\n', Marker, "state=" + state, "path=" + Path.Combine(install, "SHA256SUMS")) + "\n");
         return (home, install, state);
     }
 

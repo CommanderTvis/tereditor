@@ -11,7 +11,7 @@ namespace Tereditor.UI.Panels;
 public sealed class ConnectColumns : Panel
 {
     public const double FormWidth = 360;
-    // Wide enough for about 110 characters of a script; the prose inside keeps its own narrower measure.
+    // Wide enough for a whole start command on one line; the prose inside keeps its own narrower measure.
     public const double InstructionsWidth = 820;
     // The instructions are not squeezed narrower than this to make room for the form.
     public const double InstructionsBesideForm = 680;

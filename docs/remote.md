@@ -37,11 +37,41 @@ TEREDITOR_REMOTE=http://127.0.0.1:54123 TEREDITOR_TOKEN=your-token artifacts/ter
 
 ### Start a host from the browser page
 
-The browser client has a "Start a host on this computer" button. On Windows it shows a PowerShell script that downloads the nightly Windows build, checks it against `SHA256SUMS`, and runs the host. The host prints its address and a pairing code. Enter both in the page and leave the token blank. The code works once and expires in five minutes. No standing secret is copied.
+Run this in your project folder. The browser client shows the same commands under "Start a host on this computer".
 
-The browser must let the page reach your computer. Chrome, Edge and Brave ask for "Local network access". Click Allow. If you blocked it, use the icon left of the address bar, open Site settings, and allow it. On macOS and Linux the script downloads the desktop app from the nightly release, checks it, and runs it with `--host-only`, which starts the host without a window.
+macOS and Linux:
 
-Every start command installs into one per-user folder and writes a `manifest.txt` there: `%LOCALAPPDATA%\tereditor-host\` on Windows, `~/.tereditor/host-install/` on macOS and Linux. It needs no administrator or root rights and changes nothing system-wide. Just under the start commands the page shows an "Uninstall the host started from this page" command for your system. It stops the host that the install started (only the recorded process), removes the folder and the paths the manifest lists, and prints what it removed. It refuses a folder without the manifest marker, and running it twice is fine. It keeps your own settings and projects in `~/.tereditor/host`. Stopping the host ends all browser pairings. To delete `~/.tereditor/host` too, change `purge=0` to `purge=1` (Windows: `$purge = $true`) on the second line before you run it.
+```sh
+curl -fsSL https://raw.githubusercontent.com/CommanderTvis/tereditor/main/scripts/host.sh | bash
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/CommanderTvis/tereditor/main/scripts/host.ps1 | iex
+```
+
+The host prints its address and a pairing code. Enter both in the page and leave the token blank. The code works once, for five minutes.
+
+The script downloads the nightly build, checks it against `SHA256SUMS` and starts the host. Ctrl+C stops it. Run the command again to start the installed host. To get a newer nightly, uninstall it first. Builds exist for Apple silicon Macs, and for Linux and Windows on x64 and ARM64.
+
+Everything goes into `~/.tereditor/host-install`, or `%LOCALAPPDATA%\tereditor-host` on Windows. It needs a normal user and changes nothing system-wide.
+
+If Chrome, Edge or Brave asks for "Local network access", click Allow. If you blocked it, click the icon left of the address bar, open Site settings and allow it.
+
+To uninstall on macOS or Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/CommanderTvis/tereditor/main/scripts/host.sh | bash -s -- uninstall
+```
+
+On Windows:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/CommanderTvis/tereditor/main/scripts/host.ps1))) uninstall
+```
+
+It stops the host and removes the install folder. Then it asks whether to delete `~/.tereditor/host` too, which holds the host's settings, projects list and workspaces.
 
 ### Use another machine
 

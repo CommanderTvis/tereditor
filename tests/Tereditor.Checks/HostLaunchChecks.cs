@@ -15,7 +15,7 @@ using Tereditor.UI.Panels;
 
 namespace Tereditor.Checks;
 
-/// <summary>The browser's host commands: system detection, the order of the options, the Copy buttons and the local-access notice.</summary>
+/// <summary>The browser's host commands and the scripts they download: detection, order, Copy buttons, notices, and real runs of the scripts.</summary>
 internal static partial class HostLaunchChecks
 {
     internal static void RunUi()
@@ -30,67 +30,52 @@ internal static partial class HostLaunchChecks
 
         foreach (var os in new[] { HostOs.Windows, HostOs.MacOs, HostOs.Linux, HostOs.Other })
         {
-            var (first, other) = HostLaunch.Order(os);
-            Require(first.All(option => option.Os == os) && other.All(option => option.Os != os) && first.Count + other.Count == HostLaunch.All.Count, $"{os}: its own options come first, the rest follow, none is lost.");
+            string[] order = os == HostOs.Windows ? ["windows", "unix"] : ["unix", "windows"];
+            Require(HostLaunch.Start(os).Select(option => option.Id).SequenceEqual(order) && HostLaunch.Uninstall(os).Select(option => option.Id).SequenceEqual(order.Select(id => id + "-uninstall")), $"{os}: its own commands come first, and the others follow.");
         }
-        Require(HostLaunch.Order(HostOs.Windows).First.Single().Id == "windows-script" && HostLaunch.Order(HostOs.MacOs).Other.Any(option => option.Id == "windows-script"), "Windows gets the script first; macOS finds it under the others.");
-
-        // The script names only files the nightly workflow uploads, checks the sum, and refuses administrators.
-        var script = HostLaunch.All.Single(option => option.Id == "windows-script").Command;
-        Require(script.Contains("tereditor-nightly-win-$arch.zip") && script.Contains("SHA256SUMS") && script.Contains("Get-FileHash") && script.Contains("IsInRole") && script.Contains("host\\tereditor-host.exe"), "The script must verify the checksum, refuse administrators and run the packaged host.");
-        Require(!script.Contains("TEREDITOR_TOKEN") && !script.Contains("Invoke-Expression") && !script.Contains("iex"), "The script must neither handle a token nor run downloaded text.");
-        foreach (var id in new[] { "macos-script", "linux-script" })
-        {
-            var unix = HostLaunch.All.Single(option => option.Id == id).Command;
-            Require(unix.Contains("--host-only") && unix.Contains("SHA256SUMS") && unix.Contains("id -u") && !unix.Contains("sudo") && !unix.Contains("| sh ") && !unix.Contains("| sh\n") && !unix.Contains("| bash") && !unix.Contains("TEREDITOR_TOKEN"), id + " must check the sum, refuse root and start the host without a window.");
-        }
-        CheckUninstall(script);
+        CheckLinks();
+        CheckScriptTexts();
+        CheckPowerShell();
+        CheckShellRuns();
         var workflow = File.ReadAllText(Path.Combine(FindRepo(), ".github", "workflows", "nightly.yml"));
-        foreach (var asset in new[] { "tereditor-nightly-linux-x64.AppImage", "tereditor-nightly-linux-arm64.AppImage", "tereditor-nightly-win-x64.zip", "tereditor-nightly-win-arm64.zip", "SHA256SUMS", "tereditor-nightly.dmg", "tereditor-nightly-linux-x64.AppImage" })
+        foreach (var asset in new[] { "tereditor-nightly-linux-x64.AppImage", "tereditor-nightly-linux-arm64.AppImage", "tereditor-nightly-win-x64.zip", "tereditor-nightly-win-arm64.zip", "SHA256SUMS", "tereditor-nightly.dmg" })
             Require(workflow.Contains(asset), "The nightly workflow must publish " + asset);
         Require(HostLaunch.LocalNetworkNotice.Contains("Local network access") && HostLaunch.LocalNetworkNotice.Contains("Access other apps and services on this device") && HostLaunch.LocalNetworkNotice.Contains("Safari") && HostLaunch.LocalNetworkNotice.Contains("Firefox"), "The notice must name the browser prompts.");
 
-        // The view: the visitor's system first, the rest under Other options, a Copy button per command.
+        // The view: both systems on screen, the visitor's own first, and a Copy button in each box.
         var copied = new List<string>();
         var view = new HostLaunchView(HostOs.MacOs, text => { copied.Add(text); return Task.FromResult(true); });
         var window = new Window { Width = 400, Height = 900, Content = view };
         window.Show();
         try
         {
-            var all = view.GetLogicalDescendants().OfType<Control>().ToArray();
-            Control Named(string name) => all.FirstOrDefault(control => control.Name == name) ?? throw new InvalidOperationException("The view lacks " + name);
-            var firstPanel = (Panel)Named("LaunchFirst");
-            var otherPanel = (Panel)Named("LaunchOther");
-            Require(((Panel)Named("LaunchUninstall")).Children.Select(card => card.Name).SequenceEqual(["Launch_macos-uninstall", "Launch_windows-uninstall", "Launch_linux-uninstall"]), "macOS: its uninstall command comes first.");
-            Require(!((Expander)Named("LaunchUninstallExpander")).IsExpanded && !((Expander)Named("LaunchHelpExpander")).IsExpanded && !((Expander)Named("LaunchOtherExpander")).IsExpanded, "Uninstall, troubleshooting and other options start collapsed.");
-            var uninstallCopy = (Button)Named("LaunchCopy_macos-uninstall");
-            uninstallCopy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Require(copied.SequenceEqual([HostLaunch.Uninstall.Single(option => option.Id == "macos-uninstall").Command]), "Copy puts the exact uninstall command on the clipboard.");
-            copied.Clear();
-            Require(firstPanel.Children.Single().Name == "Launch_macos-script" && otherPanel.Children.Select(card => card.Name).SequenceEqual(["Launch_windows-script", "Launch_linux-script"]), "macOS: its option first, the others under Other options.");
-            Require(((TextBlock)Named("LaunchNotice")).Text == HostLaunch.LocalNetworkNotice && ((TextBlock)Named("LaunchPairing")).Text == HostLaunch.PairingNotice, "The local-access and pairing notices are on screen.");
-            var copy = (Button)Named("LaunchCopy_windows-script");
-            var confirmation = (TextBlock)Named("LaunchCopied_windows-script");
-            Require(!confirmation.IsVisible, "Nothing is confirmed before a click.");
-            copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Require(copied.SequenceEqual([script]) && confirmation.IsVisible && confirmation.Text == "Copied", "Copy puts the exact command on the clipboard and says so.");
+            static Control Named(Control view, string name) => view.GetLogicalDescendants().OfType<Control>().FirstOrDefault(control => control.Name == name) ?? throw new InvalidOperationException("The view lacks " + name);
+            static string Text(Control view, string name) => ((TextBlock)Named(view, name)).Text!;
+            static string?[] Cards(Control view, string name) => [.. ((Panel)Named(view, name)).Children.Select(card => card.Name)];
+            static Button Copy(Control view, string id) => (Button)((TextBox)Named(view, "LaunchCommand_" + id)).InnerRightContent!;
+            Require(Cards(view, "LaunchStart").SequenceEqual(["Launch_unix", "Launch_windows"]) && Cards(view, "LaunchUninstall").SequenceEqual(["Launch_unix-uninstall", "Launch_windows-uninstall"]), "macOS: its commands come first.");
+            Require(view.GetLogicalDescendants().OfType<Expander>().Select(expander => (expander.Name, expander.IsExpanded)).SequenceEqual([("LaunchUninstallExpander", false), ("LaunchHelpExpander", false)]), "Only uninstall and troubleshooting are folded.");
+            Require(Text(view, "LaunchNotice") == HostLaunch.LocalNetworkNotice && Text(view, "LaunchPairing") == HostLaunch.PairingNotice && Text(view, "LaunchUninstallNotice") == HostLaunch.UninstallNotice, "The notices are on screen.");
+            foreach (var option in HostLaunch.Start(HostOs.MacOs).Concat(HostLaunch.Uninstall(HostOs.MacOs)))
+            {
+                copied.Clear();
+                var copy = Copy(view, option.Id);
+                Require((string?)ToolTip.GetTip(copy) == "Copy", option.Id + ": the button says what it does.");
+                copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Require(copied.SequenceEqual([option.Command]) && (string?)ToolTip.GetTip(copy) == "Copied" && !Named(view, "LaunchCopyFailed_" + option.Id).IsVisible, option.Id + ": Copy puts the exact command on the clipboard and says so.");
+            }
             var failing = new HostLaunchView(HostOs.Windows, _ => Task.FromResult(false));
             window.Content = failing;
-            var failed = failing.GetLogicalDescendants().OfType<Control>().ToArray();
-            ((Button)failed.First(control => control.Name == "LaunchCopy_windows-script")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var message = (TextBlock)failed.First(control => control.Name == "LaunchCopied_windows-script");
-            Require(message.IsVisible && message.Text!.StartsWith("Copy failed"), "A refused clipboard is reported, not hidden.");
-            Require(((Panel)failed.First(control => control.Name == "LaunchFirst")).Children.Single().Name == "Launch_windows-script", "Windows: the script comes first.");
-            Require(((Panel)failed.First(control => control.Name == "LaunchUninstall")).Children[0].Name == "Launch_windows-uninstall", "Windows: its uninstall command comes first.");
+            Copy(failing, "windows").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Require(Named(failing, "LaunchCopyFailed_windows").IsVisible && (string?)ToolTip.GetTip(Copy(failing, "windows")) == "Copy", "A refused clipboard is reported, not hidden.");
+            Require(Cards(failing, "LaunchStart").SequenceEqual(["Launch_windows", "Launch_unix"]) && Cards(failing, "LaunchUninstall").SequenceEqual(["Launch_windows-uninstall", "Launch_unix-uninstall"]), "Windows: its commands come first.");
             var phone = new HostLaunchView(HostOs.Other, _ => Task.FromResult(true));
             window.Content = phone;
-            var phoneAll = phone.GetLogicalDescendants().OfType<Control>().ToArray();
-            Require(HostLaunch.Uninstall.All(option => phoneAll.Any(control => control.Name == "LaunchCopy_" + option.Id)), "A visitor with no known system still finds every uninstall command.");
-            Require(((Expander)phoneAll.First(control => control.Name == "LaunchOtherExpander")).IsExpanded, "With no system of their own, the visitor sees the start commands open.");
+            Require(Cards(phone, "LaunchStart").SequenceEqual(["Launch_unix", "Launch_windows"]), "A visitor with no known system sees both start commands.");
         }
         finally { window.Close(); }
         CheckLayout();
-        Console.WriteLine("PASS host launch: system detection, option order, release asset names, Copy buttons and the local-access notice");
+        Console.WriteLine("PASS host launch: system detection, order, links, scripts, release asset names, Copy buttons, notices and layout");
     }
 
     // The connect page at a phone's, a laptop's and a wide monitor's width, everything open.
@@ -117,7 +102,7 @@ internal static partial class HostLaunchChecks
             try
             {
                 Dispatcher.UIThread.RunJobs();
-                foreach (var expander in view.GetLogicalDescendants().OfType<Expander>()) expander.IsExpanded = expander.Name != "LaunchOtherExpander";
+                foreach (var expander in view.GetLogicalDescendants().OfType<Expander>()) expander.IsExpanded = true;
                 Dispatcher.UIThread.RunJobs();
                 Rect In(Visual visual) => new(visual.TranslatePoint(default, window)!.Value, visual.Bounds.Size);
                 var (left, right) = (In(instructions), In(form));
@@ -128,88 +113,137 @@ internal static partial class HostLaunchChecks
                 else Require(left.Width == ConnectColumns.InstructionsWidth && right.Width == ConnectColumns.FormWidth && right.X == left.Right + ConnectColumns.ColumnGap && right.Y == left.Y, $"{what}: side by side: {left} {right}");
 
                 var boxes = view.GetVisualDescendants().OfType<TextBox>().Where(box => box.IsEffectivelyVisible).ToArray();
-                Require(boxes.Length >= 4, what + ": the start and uninstall commands are on screen.");
+                Require(boxes.Length == 4, what + ": the start and uninstall commands are on screen.");
                 foreach (var box in boxes)
                 {
-                    var card = (Panel)box.Parent!;
-                    var copy = card.GetVisualDescendants().OfType<Button>().Single(button => button.Name?.StartsWith("LaunchCopy_", StringComparison.Ordinal) == true);
-                    var (code, button) = (In(box), In(copy));
-                    Require(Math.Abs(button.Right - code.Right) <= 1 && button.Bottom <= code.Y && code.Y - button.Bottom <= 12, $"{what}: Copy sits at the top right of its block: {button} {code}");
-                    var label = copy.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "Copy");
-                    var icon = copy.GetVisualDescendants().OfType<Border>().Single(border => border.OpacityMask is not null);
-                    var padding = (button.Right - In(label).Right) - (In(icon).X - button.X);
-                    Require(Math.Abs(padding) <= 1 && button.Width < 100, $"{what}: Copy is as wide as its icon and label: {button}");
+                    var copy = box.GetVisualDescendants().OfType<Button>().Single(button => button.Name?.StartsWith("LaunchCopy_", StringComparison.Ordinal) == true);
+                    var presenter = box.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().Single();
+                    var (code, button, text) = (In(box), In(copy), In(presenter));
+                    var lines = presenter.TextLayout.TextLines;
+                    Require(button.X >= text.X + lines.Max(line => line.Width) && button.Right <= code.Right && code.Right - button.Right <= 4 && button.Y >= code.Y && button.Bottom <= code.Bottom, $"{what}: Copy sits inside the box at its right end, beside the text: {button} {text} {code}");
+                    Require(Math.Abs(button.Center.Y - (text.Y + lines[0].Height / 2)) <= 1, $"{what}: Copy is level with the first line: {button} {text} {lines[0].Height}");
                     var scroll = box.GetVisualDescendants().OfType<ScrollViewer>().Single();
-                    Require(scroll.Extent.Width <= scroll.Viewport.Width + 1 && code.X >= left.X && code.Right <= left.Right + 1, $"{what}: no command line is cut off: {scroll.Extent} {scroll.Viewport}");
-                    Require(code.Height > 200 && code.Height <= 440, $"{what}: the command block is tall enough to read: {code}");
+                    Require(scroll.Extent.Width <= scroll.Viewport.Width + 1 && scroll.Extent.Height <= scroll.Viewport.Height + 1 && Math.Abs(code.X - left.X) <= 1 && Math.Abs(code.Right - left.Right) <= 1, $"{what}: the whole command is on screen: {scroll.Extent} {scroll.Viewport} {code}");
+                    if (width > 390 && !box.Name!.EndsWith("-uninstall", StringComparison.Ordinal)) Require(lines.Count == 1, $"{what}: {box.Name} takes one line.");
                 }
                 foreach (var prose in view.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("prose") && text.IsEffectivelyVisible))
                     Require(prose.Bounds.Width <= 540 && In(prose).Right <= left.Right + 1, $"{what}: prose keeps a readable measure: {prose.Bounds}");
-                if (width == 1800)
-                {
-                    // Most lines of the start scripts fit on one row of the block.
-                    var start = boxes.First(box => box.Name == "LaunchCommand_macos-script");
-                    var presenter = start.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().Single();
-                    var lines = start.Text!.Split('\n').Length;
-                    Require(presenter.TextLayout.TextLines.Count <= lines * 3 / 2, $"{what}: {lines} script lines take {presenter.TextLayout.TextLines.Count} rows.");
-                }
             }
             finally { window.Close(); }
         }
     }
 
-    // The scripts are checked as text, parsed with sh -n where a shell exists, and the shell uninstall runs against a fake install in a temp HOME.
-    private static void CheckUninstall(string windowsInstall)
+    private const string Marker = "tereditor-host-install v1";
+    private const string Raw = "https://raw.githubusercontent.com/CommanderTvis/tereditor/main/";
+    private static readonly string ShellStart = HostLaunch.Start(HostOs.Linux)[0].Command;
+    private static readonly string ShellUninstall = HostLaunch.Uninstall(HostOs.Linux)[0].Command;
+    private static readonly string PowerShellStart = HostLaunch.Start(HostOs.Windows)[0].Command;
+    private static readonly string PowerShellUninstall = HostLaunch.Uninstall(HostOs.Windows)[0].Command;
+
+    private static string Script(string name) => File.ReadAllText(Path.Combine(FindRepo(), "scripts", name)).ReplaceLineEndings("\n");
+
+    // The page runs what these addresses serve, so each must name a file of this repository.
+    private static void CheckLinks()
     {
-        var windowsUninstall = HostLaunch.Uninstall.Single(option => option.Id == "windows-uninstall").Command;
-        var unixUninstall = HostLaunch.Uninstall.Single(option => option.Id == "macos-uninstall").Command;
-        Require(HostLaunch.Uninstall.Single(option => option.Id == "linux-uninstall").Command == unixUninstall, "macOS and Linux share one uninstall script.");
-        var dirLine = "dir=\"" + HostLaunch.UnixDirectory + "\"";
-        foreach (var id in new[] { "macos-script", "linux-script" })
+        foreach (var (command, file) in new[] { (ShellStart, "host.sh"), (ShellUninstall, "host.sh"), (PowerShellStart, "host.ps1"), (PowerShellUninstall, "host.ps1") })
         {
-            var install = HostLaunch.All.Single(option => option.Id == id).Command;
-            Require(install.Contains(dirLine) && unixUninstall.Contains(dirLine), id + ": install and uninstall use the same folder.");
-            Require(install.Contains("'" + HostLaunch.Marker + "'") && unixUninstall.Contains("'" + HostLaunch.Marker + "'"), id + ": install writes and uninstall checks the same marker.");
-            Require(install.Contains("\"$dir/manifest.txt\"") && !install.Contains("mktemp") && !install.Contains("$PWD/") && !install.Contains("--appimage-extract-and-run"), id + ": it installs only into its folder and records a manifest.");
+            var link = System.Text.RegularExpressions.Regex.Matches(command, @"https://[^\s)]+").Single().Value;
+            Require(link == Raw + "scripts/" + file && File.Exists(Path.Combine(FindRepo(), link[Raw.Length..])), "The command must download a script of this repository: " + command);
+            Require(!command.Contains('\n') && Script(file).Contains("#   " + command + "\n"), file + " names the page's command: " + command);
+            Require(File.ReadAllText(Path.Combine(FindRepo(), "docs", "remote.md")).Contains(command), "docs/remote.md names the page's command: " + command);
         }
-        Require(windowsInstall.Contains("Join-Path $env:LOCALAPPDATA 'tereditor-host'") && windowsUninstall.Contains("Join-Path $env:LOCALAPPDATA 'tereditor-host'"), "Windows: install and uninstall use the same folder.");
-        Require(windowsInstall.Contains("'" + HostLaunch.Marker + "'") && windowsUninstall.Contains("'" + HostLaunch.Marker + "'"), "Windows: install writes and uninstall checks the same marker.");
-        Require(!windowsInstall.Contains("-Force") && !windowsInstall.Contains("New-Service") && !windowsInstall.Contains("HKCU") && !windowsInstall.Contains("SetEnvironmentVariable") && !windowsInstall.Contains("Get-Location).Path\n&"), "The Windows install makes no system-wide change.");
-        Require(windowsUninstall.Contains("-LiteralPath") && windowsUninstall.Contains("StartsWith($root") && windowsUninstall.Contains("$proc.Path.StartsWith(\"$dir\\\"") && !windowsUninstall.Contains("Stop-Process -Name") && !windowsUninstall.Contains("Get-Process -Name"), "The Windows uninstall checks the marker, stays inside the folder and stops only the recorded process.");
-        foreach (var line in windowsUninstall.Split('\n').Where(line => line.Contains("Remove-Item")))
-            Require(line.Contains("-LiteralPath"), "Remove-Item must use -LiteralPath: " + line.Trim());
-        Require(!unixUninstall.Contains("pkill -f") && !unixUninstall.Contains("killall") && !unixUninstall.Contains("kill -9") && !unixUninstall.Contains("sudo"), "The uninstall kills no process it did not record.");
-        foreach (var line in (unixUninstall + "\n" + HostLaunch.All.Single(option => option.Id == "macos-script").Command).Split('\n').Where(line => line.Contains("rm -") || line.Contains("rmdir")))
+    }
+
+    private static void CheckScriptTexts()
+    {
+        var (unix, windows) = (Script("host.sh"), Script("host.ps1"));
+        Require(unix.Contains("marker='" + Marker + "'") && windows.Contains("$marker = '" + Marker + "'"), "Both scripts write and check the marker of earlier installs.");
+        Require(unix.Contains("dir=\"$HOME/.tereditor/host-install\"") && windows.Contains("Join-Path $env:LOCALAPPDATA 'tereditor-host'"), "The install folders are those of earlier installs.");
+        Require(unix.Contains("--host-only") && !unix.Contains("sudo") && !unix.Contains("mktemp") && !unix.Contains("--appimage-extract-and-run") && !unix.Contains("TEREDITOR_TOKEN"), "The shell script installs only into its folder, asks for no root rights and handles no token.");
+        Require(!unix.Contains("pkill -f") && !unix.Contains("killall") && !unix.Contains("kill -9"), "The uninstall kills no process it did not record.");
+        foreach (var line in unix.Split('\n').Select(line => line.Trim()).Where(line => !line.StartsWith('#') && (line.Contains("rm -") || line.Contains("rmdir"))))
         {
-            // Outside double and single quotes no dollar sign may remain, and the path must not start with a variable.
+            // Outside double and single quotes no dollar sign may remain, and an empty value must stop an rm.
             var bare = System.Text.RegularExpressions.Regex.Replace(line, "\"[^\"]*\"|'[^']*'", "");
-            Require(!bare.Contains('$'), "An rm command expands a variable without quotes: " + line.Trim());
+            Require(!bare.Contains('$') && (!line.Contains("rm -") || System.Text.RegularExpressions.Regex.IsMatch(line, @"rm -r?f -- ""\$\{\w+:\?\}")), "An rm command must quote its variable and refuse an empty one: " + line);
         }
+        Require(unix.EndsWith("\n{ main \"$@\" </dev/null; }\n", StringComparison.Ordinal), "The shell script calls one function on its last line.");
 
-        Require(HostLaunch.All.Concat(HostLaunch.Uninstall).All(option => !option.Command.Contains("purge") && !option.Steps.Contains("purge") && !option.Steps.Contains("change ", StringComparison.OrdinalIgnoreCase) && !option.Steps.Contains(" line first")), "No command asks the reader to edit it first.");
-        Require(windowsInstall.StartsWith("& {", StringComparison.Ordinal) && windowsInstall.TrimEnd().EndsWith('}') && !System.Text.RegularExpressions.Regex.IsMatch(windowsInstall, @"\bexit\b"), "The Windows start command runs as one block and never exits the visitor's PowerShell.");
-        foreach (var id in new[] { "macos-script", "linux-script" })
+        var code = string.Join('\n', windows.Split('\n').Where(line => !line.TrimStart().StartsWith('#')));
+        Require(windows.All(char.IsAscii), "Windows PowerShell reads a file without a byte order mark in the system's code page, so the script stays ASCII.");
+        Require(code.StartsWith("& {\n", StringComparison.Ordinal) && code.EndsWith("\n} \"$args\"\n", StringComparison.Ordinal) && !System.Text.RegularExpressions.Regex.IsMatch(code, @"(^|[;{])\s*exit\b", System.Text.RegularExpressions.RegexOptions.Multiline), "The PowerShell script is one block and never exits the visitor's window.");
+        Require(windows.Contains("tereditor-nightly-win-$arch.zip") && windows.Contains("SHA256SUMS") && windows.Contains("Get-FileHash") && windows.Contains("IsInRole") && windows.Contains("host\\tereditor-host.exe"), "The PowerShell script must verify the checksum, refuse administrators and run the packaged host.");
+        Require(!windows.Contains("TEREDITOR_TOKEN") && !code.Contains("Invoke-Expression") && !code.Contains("New-Service") && !code.Contains("HKCU") && !code.Contains("SetEnvironmentVariable"), "The PowerShell script handles no token and makes no system-wide change.");
+        Require(code.Contains("StartsWith($root") && code.Contains("$process.Path.StartsWith(\"$dir\\\"") && !code.Contains("Stop-Process -Name") && !code.Contains("Get-Process -Name"), "The Windows uninstall stays inside the folder and stops only the recorded process.");
+        foreach (var line in code.Split('\n'))
         {
-            var start = HostLaunch.All.Single(option => option.Id == id).Command;
-            Require(start.StartsWith("start_tereditor_host() (\nset -eu\n", StringComparison.Ordinal) && start.TrimEnd().EndsWith("\n)\nstart_tereditor_host", StringComparison.Ordinal), id + " is one function with a subshell body, called last.");
+            Require(!line.Contains("Remove-Item") || line.Contains("-LiteralPath"), "Remove-Item must use -LiteralPath: " + line.Trim());
+            Require(!line.Contains("Invoke-WebRequest") || line.Contains("-UseBasicParsing"), "Windows PowerShell asks a question without -UseBasicParsing: " + line.Trim());
         }
-        Require(windowsUninstall.Contains("Read-Host") && windowsUninstall.Contains("IsInputRedirected") && windowsUninstall.Contains("$answer -match '^(y|yes)$'") && windowsUninstall.StartsWith("& {", StringComparison.Ordinal) && windowsUninstall.TrimEnd().EndsWith('}'), "The Windows uninstall asks on a console, deletes only on yes and runs as one block.");
-        Require(unixUninstall.Contains("read -r answer < /dev/tty") && unixUninstall.TrimEnd().EndsWith("\n)\nuninstall_tereditor_host", StringComparison.Ordinal), "The shell uninstall is one function, called last, that reads its answer from the terminal.");
+        Require(code.Contains("Read-Host") && code.Contains("IsInputRedirected") && code.Contains("$answer -match '^(y|yes)$'"), "The Windows uninstall asks on a console and deletes only on yes.");
+        Require(!System.Text.RegularExpressions.Regex.IsMatch(code, @"\$(?!env:|script:|global:)\w+:(?!:)"), "PowerShell reads $name: as a scope or drive, so such a script does not parse.");
+        // Interactive bash and zsh expand "!" followed by a character as history.
+        Require(!ShellStart.Contains('!') && !ShellUninstall.Contains('!'), "A pasted command must not set off history expansion.");
+    }
 
-        Require(HostLaunch.All.Concat(HostLaunch.Uninstall).Where(option => option.Os != HostOs.Windows).All(option => !System.Text.RegularExpressions.Regex.IsMatch(option.Command, "![^ =]")), "A pasted command must not set off history expansion in an interactive shell.");
-        Require(!System.Text.RegularExpressions.Regex.IsMatch(windowsUninstall + windowsInstall, @"\$(?!env:|script:|global:)\w+:(?!:)"), "PowerShell reads $name: as a scope or drive, so such a script does not parse.");
-        var shell = File.Exists("/bin/sh") && !OperatingSystem.IsWindows();
+    // Each PowerShell here parses the script and runs the page's commands, with a stand-in for the network. The install itself needs Windows.
+    private static void CheckPowerShell()
+    {
+        var found = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .SelectMany(folder => OperatingSystem.IsWindows() ? new[] { Path.Combine(folder, "pwsh.exe"), Path.Combine(folder, "powershell.exe") } : [Path.Combine(folder, "pwsh")])
+            .Where(File.Exists).DistinctBy(Path.GetFileName).ToArray();
+        if (found.Length == 0) { Console.WriteLine("SKIP host.ps1 runs: no PowerShell here"); return; }
+        foreach (var shell in found)
+        {
+            var scratch = Directory.CreateDirectory(Path.Combine(CheckRoot.Root, "host-ps1-" + Guid.NewGuid().ToString("N"))).FullName;
+            var local = Directory.CreateDirectory(Path.Combine(scratch, "local")).FullName;
+            var folder = Path.Combine(local, "tereditor-host");
+            var probe = Path.Combine(scratch, "probe.ps1");
+            File.WriteAllText(probe, $$"""
+                $errors = $null
+                [void][Management.Automation.Language.Parser]::ParseFile($env:HOST_PS1, [ref]$null, [ref]$errors)
+                "parse errors: $($errors.Count) $errors"
+                function Get-Page($link) { if ($link -ne '{{Raw}}scripts/host.ps1') { throw "Unexpected address $link" }; [IO.File]::ReadAllText($env:HOST_PS1) }
+                function Invoke-WebRequest { throw 'no network here' }
+                Set-Alias irm Get-Page -Scope Global -Force
+                {{PowerShellUninstall}}
+                try { {{PowerShellStart}} } catch { "start threw: $_" }
+                if (Test-Path -LiteralPath '{{folder}}') { {{PowerShellUninstall}} }
+                New-Item -ItemType Directory '{{folder}}' | Out-Null
+                Set-Content -LiteralPath '{{Path.Combine(folder, "mine.txt")}}' -Value x
+                try { {{PowerShellUninstall}} } catch { "uninstall threw: $_" }
+                "leaked: $(@(Get-Variable marker, manifest, pidFile -ErrorAction SilentlyContinue).Count) $ErrorActionPreference"
+                """);
+            var info = new ProcessStartInfo(shell) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, WorkingDirectory = scratch };
+            foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", probe }) info.ArgumentList.Add(argument);
+            info.Environment["HOST_PS1"] = Path.Combine(FindRepo(), "scripts", "host.ps1");
+            info.Environment["LOCALAPPDATA"] = local;
+            info.Environment["USERPROFILE"] = scratch;
+            using var process = Process.Start(info)!;
+            process.StandardInput.Close();
+            var error = process.StandardError.ReadToEndAsync();
+            var output = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            output += error.GetAwaiter().GetResult();
+            Require(output.Contains("parse errors: 0 ") && output.Contains("Nothing to uninstall: "), shell + ": host.ps1 parses, and the page's uninstall command runs it: " + output);
+            Require(output.Contains("start threw: ") && output.Contains("uninstall threw: Refusing: ") && File.Exists(Path.Combine(folder, "mine.txt")), shell + ": a failure throws, and a folder without the marker is left alone: " + output);
+            Require(output.Contains("leaked: 0 Continue"), shell + ": the session keeps running with its own settings: " + output);
+            Console.WriteLine("host.ps1 parsed and ran in " + shell);
+        }
+    }
+
+    // The shell script runs as the page runs it, with a fake download, in homes under a temp folder.
+    private static void CheckShellRuns()
+    {
         var scratch = Path.Combine(Path.GetTempPath(), "tereditor-uninstall-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(scratch);
         try
         {
-            if (!shell) { Console.WriteLine("SKIP host launch shell checks: no /bin/sh here"); return; }
-            foreach (var id in new[] { "macos-script", "linux-script" })
-            {
-                var parsed = Sh(scratch, HostLaunch.All.Single(option => option.Id == id).Command, parseOnly: true);
-                Require(parsed.Code == 0, id + " does not parse with sh -n: " + parsed.Output);
-            }
-            Require(Sh(scratch, unixUninstall, parseOnly: true).Code == 0, "The uninstall does not parse with sh -n.");
+            if (!File.Exists("/bin/bash") || OperatingSystem.IsWindows()) { Console.WriteLine("SKIP host launch shell checks: no /bin/bash here"); return; }
+            var parsed = Sh(scratch, "bash -n \"$REPO/scripts/host.sh\"");
+            Require(parsed.Code == 0, "host.sh does not parse with bash -n: " + parsed.Output);
+            WriteFakes(scratch);
+            CheckCutScript(scratch);
 
             var home = Path.Combine(scratch, "home");
             var install = Path.Combine(home, ".tereditor", "host-install");
@@ -221,7 +255,7 @@ internal static partial class HostLaunchChecks
             File.WriteAllText(outside, "x");
             File.WriteAllText(Path.Combine(install, "squashfs-root", "AppRun"), "#!/bin/sh\nsleep 60\n");
             File.WriteAllText(Path.Combine(install, "SHA256SUMS"), "x");
-            void WriteManifest(string pidLine) => File.WriteAllText(Path.Combine(install, "manifest.txt"), string.Join('\n', HostLaunch.Marker, "state=" + state, "path=" + Path.Combine(install, "SHA256SUMS"), "path=" + Path.Combine(install, "squashfs-root"), "path=" + Path.Combine(install, "gone"), "path=" + outside, "path=" + install + "/../outside.txt", "path=" + Path.Combine(install, "host.pid")) + "\n");
+            void WriteManifest(string pidLine) => File.WriteAllText(Path.Combine(install, "manifest.txt"), string.Join('\n', Marker, "state=" + state, "path=" + Path.Combine(install, "SHA256SUMS"), "path=" + Path.Combine(install, "squashfs-root"), "path=" + Path.Combine(install, "gone"), "path=" + outside, "path=" + install + "/../outside.txt", "path=" + Path.Combine(install, "host.pid")) + "\n");
             WriteManifest("");
             // A running fake host inside the folder is stopped; an unrelated process whose pid is also on file would be left alone (checked first).
             using var stranger = Process.Start(new ProcessStartInfo("/bin/sleep", "60") { UseShellExecute = false })!;
@@ -229,7 +263,7 @@ internal static partial class HostLaunchChecks
             using var host = Process.Start(new ProcessStartInfo("/bin/sh", $"\"{Path.Combine(install, "squashfs-root", "AppRun")}\"") { UseShellExecute = false })!;
             try
             {
-                var first = Sh(scratch, unixUninstall, home);
+                var first = Sh(scratch, ShellUninstall, home);
                 Require(first.Code == 0 && !stranger.HasExited, "The uninstall must not stop a process that is not from the install folder: " + first.Output);
                 Require(!Directory.Exists(install), "The uninstall must remove the install folder: " + first.Output);
                 Require(File.Exists(outside) && File.Exists(Path.Combine(state, "settings.toml")), "The uninstall must keep files outside the folder and the host state by default.");
@@ -239,16 +273,16 @@ internal static partial class HostLaunchChecks
                 File.WriteAllText(Path.Combine(install, "SHA256SUMS"), "x");
                 WriteManifest("");
                 File.WriteAllText(Path.Combine(install, "host.pid"), host.Id.ToString());
-                var second = Sh(scratch, unixUninstall, home);
+                var second = Sh(scratch, ShellUninstall, home);
                 Require(second.Code == 0 && host.WaitForExit(5000) && second.Output.Contains("Stopped the host"), "The uninstall must stop the host recorded in the install folder: " + second.Output);
-                Require(Sh(scratch, unixUninstall, home).Output.Contains("Nothing to uninstall"), "A second uninstall is a no-op.");
+                Require(Sh(scratch, ShellUninstall, home).Output.Contains("Nothing to uninstall"), "A second uninstall is a no-op.");
 
                 Directory.CreateDirectory(install);
                 File.WriteAllText(Path.Combine(install, "mine.txt"), "x");
-                var refused = Sh(scratch, unixUninstall, home);
+                var refused = Sh(scratch, ShellUninstall, home);
                 Require(refused.Code != 0 && File.Exists(Path.Combine(install, "mine.txt")), "A folder without the marker must be refused and left alone: " + refused.Output);
                 File.Delete(Path.Combine(install, "mine.txt"));
-                Require(Sh(scratch, unixUninstall, "").Code != 0, "An empty HOME must stop the uninstall.");
+                Require(Sh(scratch, ShellUninstall, "").Code != 0, "An empty HOME must stop the uninstall.");
             }
             finally
             {
@@ -256,22 +290,23 @@ internal static partial class HostLaunchChecks
                 if (!host.HasExited) host.Kill();
             }
             // Off the UI thread: the checks' dispatcher is not pumped while this waits.
-            Task.Run(() => CheckUninstallQuestion(scratch, unixUninstall)).GetAwaiter().GetResult();
-            Task.Run(() => CheckStartCommands(scratch, unixUninstall)).GetAwaiter().GetResult();
+            Task.Run(() => CheckUninstallQuestion(scratch)).GetAwaiter().GetResult();
+            Task.Run(() => CheckStartCommands(scratch)).GetAwaiter().GetResult();
         }
         finally { Directory.Delete(scratch, true); }
     }
 
-    private static (int Code, string Output) Sh(string work, string script, string? home = null, bool parseOnly = false)
+    // Runs a line without a terminal. The fakes stand before the system's programs once WriteFakes has made them.
+    private static (int Code, string Output) Sh(string work, string script, string? home = null, params (string Name, string Value)[] settings)
     {
         var info = new ProcessStartInfo("/usr/bin/perl") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = work };
         info.Environment.Clear();
-        info.Environment["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin";
+        info.Environment["PATH"] = Path.Combine(work, "fakes") + ":/usr/bin:/bin:/usr/sbin:/sbin";
+        info.Environment["FAKES"] = Path.Combine(work, "fakes");
+        info.Environment["REPO"] = FindRepo();
         if (home is not null) info.Environment["HOME"] = home;
-        foreach (var argument in new[] { "-MPOSIX", "-e", "setsid; exec @ARGV", "/bin/sh" }) info.ArgumentList.Add(argument);
-        if (parseOnly) info.ArgumentList.Add("-n");
-        info.ArgumentList.Add("-c");
-        info.ArgumentList.Add(script);
+        foreach (var (name, value) in settings) info.Environment[name] = value;
+        foreach (var argument in new[] { "-MPOSIX", "-e", "setsid; exec @ARGV", "/bin/sh", "-c", script }) info.ArgumentList.Add(argument);
         using var process = Process.Start(info)!;
         var error = process.StandardError.ReadToEndAsync();
         var output = process.StandardOutput.ReadToEnd();

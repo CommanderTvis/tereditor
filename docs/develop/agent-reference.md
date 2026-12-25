@@ -313,7 +313,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--browser-pairing` | Browser pairing: origin allow-list, Host check, private network preflight, wrong, used, expired and burned codes, cooldown, hashed credentials, revocation and expiry. |
 | `--local-browser-approval` | Local browser approval at the host (origin and Host gates, CORS, consent, temporary tokens, revocation, cancellation) and its consent prompt and Settings rows in the workbench. |
 | `--local-browser-fixture` | A host for the Playwright browser suite to approve against; run by `slow.yml`'s browser check. |
-| `--host-launch` | The browser's host commands: system detection, option order, release asset names, Copy buttons and the local-access notice. |
+| `--host-launch` | The browser's host commands: system detection, order, links, Copy buttons and notices, and runs of `scripts/host.sh` and `scripts/host.ps1` with a fake download. |
 | `--tailscale` | Tailscale pairing (identity, approval, expiry, persistence, revocation, local and remote authentication), browser Tailscale, and the pairing UI. |
 | `--tailscale-settings` | Settings follows the Tailscale plugin: off, Settings › Host shows one line and an Open Plugins button instead of the connect action, and the plugin's own page is not listed; on, both are back. Gate case `tailscale-settings`. |
 | `--loopback-terminals` | The app's loopback terminal wiring forwards every `ITerminalService` member and stores a pasted clipboard image on the host. |
