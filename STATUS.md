@@ -61,6 +61,8 @@ Nobody has recorded a run of these on the real system. Automated checks cover pa
 - Tailscale pairing between real devices, from Android and the browser: sign-in, approval, reconnect and revoke.
   [Tailscale spec](src/Tereditor.Plugins.Tailscale/SPEC.md#verification)
   Whether pairing should keep a listener of its own beside the shared one is still open.
+- Google Antigravity in a terminal with a signed-in `agy`: its prompt box, its states during a turn, and whether it asks to trust
+  tereditor's folder. [Antigravity spec](src/Tereditor.Plugins.Antigravity/SPEC.md#terminal)
 - Long sessions with real [Claude Code](src/Tereditor.Plugins.ClaudeCode/SPEC.md#verification-and-remaining-gates) and
   [Codex](src/Tereditor.Plugins.Codex/SPEC.md#current-implementation-and-remaining-gates): typing during output, interrupts,
   restarts, sign-in or model changes and remote reconnects.

@@ -42,6 +42,9 @@ Every type is internal and opened to the three host halves and the checks.
 - `AgentVersion` runs `<command> --version` with a 10 s bound and words the failures.
 - `AgentSessionScan` reads the session files of terminal agents for a resume list (Pi, omp): the newest top-level `*.jsonl` of some directories (sub-folders hold subagent files and are not read), the first lines of a file with a line-length cap so an inline image is skipped, a limit of files looked at, and a cancellation token checked in every loop. It writes nothing.
 - `OwnedFile` writes a file tereditor owns whole and atomically, only when its text changes.
+- `AgentIde` is the host's half of an agent's editor context (omp, Antigravity): the per-terminal switch, whether the session has called in, and the
+  prompt text for the app's selection or open file (capped, with a deadline). Each agent keeps its own route.
+- `AgentInstructions` composes tereditor's instruction text for a session (Codex, ACP, Antigravity). `AgentMcpAddress` is a terminal's MCP address.
 - `ProcessSnapshot` is one reading of the process table through `ps` (nothing on Windows) and the reads of one process the
   plugins need: working directory, command line and the UI launch marker the plugin passes. A zombie is not a running
   process. The descendant search stops at depth 4 and never descends through another tereditor app (`Tereditor.UI` or
