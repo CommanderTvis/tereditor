@@ -83,7 +83,7 @@ Definitions, references and diagnostics on <a href="https://claude.ai/code">clau
 - [Google Antigravity](https://antigravity.google): terminal or chat. Early support.
 - Any [Agent Client Protocol](https://agentclientprotocol.com) (ACP) agent: chat. Early support.
 
-Claude Code, Codex, Pi and omp can also use your own model provider.
+[Bring your own model provider](docs/agents.md#model-providers): add its key once, then choose it per agent.
 
 ## Install
 

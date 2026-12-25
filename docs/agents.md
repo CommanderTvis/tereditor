@@ -213,7 +213,7 @@ Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.co
 ## Model providers
 
 Settings › Plugins › Model providers is the one place for provider keys. Add a key for a listed provider, or add one that is not listed.
-Then choose it as the model source on an agent's settings page. Pi, omp, Codex and Claude Code start with that provider, and the key is never on a command line. Keys are never shown again after they are saved,
+Then choose it as the model source on an agent's settings page. Claude Code, Codex, Pi, omp and Freehand start with that provider, and the key is never on a command line. Keys are never shown again after they are saved,
 and a Claude subscription sign-in is not offered: Anthropic takes an API key from the Claude Console.
 Claude Code is offered only providers that work with Anthropic's API format. Your own arguments and variables in the Claude Code command keep working. If the command has its own `--settings` option, the launch stops with a message: remove it or clear the source.
 
