@@ -334,7 +334,7 @@ internal static partial class AirContextChecks
     {
         Require(app.Window.Layout.Tools.All(tool => !tool.Id.StartsWith("plugin:air-context:", StringComparison.Ordinal)), "Air Context contributed a side tool.");
         E2E.E2eWorkspace.Until(() => app.Window.Layout.Tools.Any(tool => tool.Id == "lsp"));
-        app.Window.Layout.RestoreTool("lsp");
+        app.ShowTool("lsp");
         E2E.E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "AirContextPane"));
     }
 

@@ -596,7 +596,6 @@ internal static class LanguagePaneNarrowChecks
     private static void Header(string fixture)
     {
         using var app = new E2E.E2eWorkspace(Path.Combine(fixture, "language-narrow-header"), openFiles: false);
-        app.Click(app.Find<Button>("RailUnplaced_lsp"));
         E2E.E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "LspPanel" && control.IsEffectivelyVisible));
         var headers = app.Window.GetVisualDescendants().OfType<Grid>().Where(grid => grid.Name?.StartsWith("GroupHeader_", StringComparison.Ordinal) == true && grid.IsEffectivelyVisible &&
             grid.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Name == "PaneTitle")).ToArray();

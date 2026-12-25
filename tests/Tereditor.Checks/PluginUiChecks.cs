@@ -149,11 +149,11 @@ internal static partial class PluginUiChecks
         Require(PluginRegistry.ToEnable("c", [Entry("c", PluginStatus.Disabled, "b"), Entry("b", PluginStatus.Disabled, "a"), Entry("a", PluginStatus.Disabled)])
             .Order().SequenceEqual(["a", "b"]), "Disabled dependencies are listed transitively.");
         Require(PluginRegistry.ActiveDependents("base", [Entry("base", PluginStatus.Active), Entry("dependent", PluginStatus.Active, "base"),
-            Entry("claude-code", PluginStatus.Disabled)]).SequenceEqual(["blueprint"]), "Enabled dependents are listed transitively.");
+            Entry("claude-code", PluginStatus.Disabled)]).SequenceEqual(["dependent"]), "Enabled dependents are listed transitively.");
         Require(PluginRegistry.ActiveDependents("base", [Entry("base", PluginStatus.Active), Entry("dependent", PluginStatus.Disabled, "base")]).Count == 0,
             "A dependent that is itself disabled is not listed.");
         Require(PluginRegistry.ToEnable("dependent", [Entry("dependent", PluginStatus.Disabled, "base"), Entry("base", PluginStatus.Disabled)]).SequenceEqual(["base"]),
-            "Enabling Blueprint on a fresh profile, where its dependency is off, brings the dependency along.");
+            "Enabling a plugin on a fresh profile, where its dependency is off, brings the dependency along.");
         Require(PluginRegistry.Unavailable("c", [Entry("c", PluginStatus.Disabled, "b"), Entry("b", PluginStatus.Disabled, "a")]) == ("a", "is not installed"),
             "A missing dependency deep in the chain blocks the enable.");
         Require(PluginRegistry.Unavailable("c", [Entry("c", PluginStatus.Disabled, "b"), Entry("b", PluginStatus.Failed)]) == ("b", "failed to load"),

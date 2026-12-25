@@ -458,7 +458,7 @@ internal static class UnifiedChromeChecks
         var state = DockFrames.TwoRightPanes();
         var left = state.Groups.Single(group => group.Region == "left");
         left.Tools.Add(DockState.Tool("files"));
-        state.Groups.Add(new DockGroup { Region = "left", Tools = [DockState.Tool("lsp")] });
+        state.Groups.Add(new DockGroup { Region = "left", Tools = [DockState.Tool("forge")] });
         state.Groups.Single(group => group.Region == "right" && group.Tools.Any(tab => tab.Id == "files")).Tools.RemoveAll(tab => tab.Id == "files");
         state.LeftVisible = false;
         var legacy = new LayoutSession(state.Copy());
@@ -468,7 +468,7 @@ internal static class UnifiedChromeChecks
         var rights = session.State.Groups.Where(group => group.Region == "right").SelectMany(group => group.Tools).Select(tab => tab.Id).ToArray();
         Require(lefts.Length == 1 && lefts[0].Tools.Select(tab => tab.Id).SequenceEqual(["projects"]) && session.State.LeftVisible,
             "A saved layout's left column becomes the Projects rail alone, shown.");
-        Require(rights.Contains("files") && rights.Contains("lsp"), "The tools the left column held move to the right side.");
+        Require(rights.Contains("files") && rights.Contains("forge"), "The tools the left column held move to the right side.");
         session.Visible("left", false);
         Require(session.State.LeftVisible, "The fixed rail cannot be hidden.");
         Console.WriteLine("PASS unified chrome: old layouts migrate, the rail cannot be hidden");

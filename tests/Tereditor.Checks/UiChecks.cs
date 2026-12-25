@@ -385,6 +385,9 @@ internal static class UiChecks
         Thread.Sleep(Application.Current!.PlatformSettings!.GetDoubleTapTime(PointerType.Mouse) + TimeSpan.FromMilliseconds(10));
         var inactivePreviewTab = Find<Button>(window, "Tab_markdown_README.md");
         tabPoint = Center(window, inactivePreviewTab);
+        // Hit tests read the last drawn frame: until one shows the changed tabs, the first press would miss the tab.
+        Pump(() => window.InputHitTest(tabPoint) is Visual hit && (ReferenceEquals(hit, inactivePreviewTab) || hit.GetVisualAncestors().Contains(inactivePreviewTab)),
+            "The inactive preview tab was not drawn.");
         stamped = E2E.E2eWorkspace.HeadlessTimestamp(window);
         E2E.E2eWorkspace.StampedClick(window, tabPoint, stamped);
         Require(ReferenceEquals(inactivePreviewTab, Find<Button>(window, "Tab_markdown_README.md")),

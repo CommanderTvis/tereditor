@@ -833,8 +833,8 @@ internal static class LanguageChecks
         LanguagePaneNarrowChecks.Run(fixture);
         using var toolWorkspace = new E2E.E2eWorkspace(Path.Combine(fixture, "language-tool-rail"), openFiles: false);
         // The entry follows the host's plugin roster, which can land after the window mounts.
-        E2E.E2eWorkspace.Until(() => toolWorkspace.Window.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "RailUnplaced_lsp"));
-        toolWorkspace.Click(toolWorkspace.Find<Button>("RailUnplaced_lsp"));
+        E2E.E2eWorkspace.Until(() => toolWorkspace.Window.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "Tab_lsp"));
+        toolWorkspace.ShowTool("lsp");
         E2E.E2eWorkspace.Until(() => toolWorkspace.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "LspPanel" && control.IsEffectivelyVisible));
         Require(toolWorkspace.Window.Layout.State.Groups.Any(group => group.Tools.Any(tool => tool.Id == "lsp")),
             "The unplaced LSP rail action did not restore the workspace pane.");

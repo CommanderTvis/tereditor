@@ -50,8 +50,8 @@ internal static class LayoutFrameE2E
         {
             if (tool is "lsp" or "forge")
             {
-                // Neither shows in this saved layout; restoring it is how an older layout reaches it.
-                app.Window.Layout.RestoreTool(tool);
+                // Code Intelligence waits behind Files; Forge is not in this saved layout, and restoring it is how an older layout reaches it.
+                if (tool == "lsp") app.ShowTool(tool); else app.Window.Layout.RestoreTool(tool);
                 var restored = tool == "lsp" ? "LspPanel" : "ForgePane";
                 Until(() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == restored));
             }
