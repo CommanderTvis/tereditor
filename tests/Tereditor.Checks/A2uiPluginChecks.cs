@@ -208,11 +208,11 @@ internal static class A2uiPluginChecks
         File.CreateSymbolicLink(Path.Combine(workspace, "link.png"), Path.Combine(outside, "secret.png"));
         string[] roots = [workspace];
         var relative = await A2uiMediaLoader.LoadAsync("cat.png", roots, CancellationToken.None);
-        Require(relative.Base64 == Convert.ToBase64String([1, 2, 3]), "A relative path inside the workspace loads.");
+        Require(relative.Bytes is [1, 2, 3], "A relative path inside the workspace loads.");
         var absolute = await A2uiMediaLoader.LoadAsync("file://" + Path.Combine(workspace, "cat.png"), roots, CancellationToken.None);
-        Require(absolute.Base64 is not null, "A file: URL inside the workspace loads.");
+        Require(absolute.Bytes is not null, "A file: URL inside the workspace loads.");
         foreach (var url in new[] { "../outside/secret.png", Path.Combine(outside, "secret.png"), "link.png", "javascript:alert(1)", "data:image/png;base64,AAAA", "//evil/x.png" })
-            Require((await A2uiMediaLoader.LoadAsync(url, roots, CancellationToken.None)).Base64 is null, $"'{url}' does not load.");
+            Require((await A2uiMediaLoader.LoadAsync(url, roots, CancellationToken.None)).Bytes is null, $"'{url}' does not load.");
         var huge = Path.Combine(workspace, "huge.png");
         await using (var stream = File.Create(huge)) stream.SetLength(A2uiMediaLoader.MaxBytes + 1);
         Require((await A2uiMediaLoader.LoadAsync("huge.png", roots, CancellationToken.None)).Error?.Contains("10 MB", StringComparison.Ordinal) == true, "A file over 10 MB is refused.");

@@ -59,13 +59,16 @@ public sealed class A2uiNode
 /// <summary>Builds the node tree of a surface and evaluates its checks, accessibility and actions.</summary>
 public static class A2uiTree
 {
-    /// <summary>The tree under the surface's "root", or null until a root is defined.</summary>
-    public static A2uiNode? Build(A2uiSession session, A2uiSurface surface)
+    /// <summary>
+    /// The tree under the surface's "root", or under another component (a document shows parts of one surface in its text), or null
+    /// until that component is defined.
+    /// </summary>
+    public static A2uiNode? Build(A2uiSession session, A2uiSurface surface, string rootId = "root")
     {
-        if (!surface.Components.ContainsKey("root")) return null;
+        if (!surface.Components.ContainsKey(rootId)) return null;
         var context = new A2uiContext(surface.Data, surface.Id, surface.CatalogId);
         var budget = new int[] { A2uiProtocol.MaxRenderedNodes };
-        return Expand(session, surface, "root", context, [], budget);
+        return Expand(session, surface, rootId, context, [], budget);
     }
 
     private static string KeyOf(string componentId, A2uiContext context) => context.Scope is "/" ? componentId : componentId + "@" + context.Scope;
@@ -160,8 +163,8 @@ public static class A2uiTree
         return resolved;
     }
 
-    /// <summary>A component reachable from root that refers back to an ancestor, or null.</summary>
-    public static string? FindCycle(A2uiSession session, A2uiSurface surface)
+    /// <summary>A component reachable from <paramref name="rootId"/> that refers back to an ancestor, or null.</summary>
+    public static string? FindCycle(A2uiSession session, A2uiSurface surface, string rootId = "root")
     {
         var state = new Dictionary<string, int>(StringComparer.Ordinal);
         string? Visit(string id, int depth)
@@ -175,7 +178,7 @@ public static class A2uiTree
             state[id] = 2;
             return null;
         }
-        return Visit("root", 0);
+        return Visit(rootId, 0);
     }
 
     /// <summary>

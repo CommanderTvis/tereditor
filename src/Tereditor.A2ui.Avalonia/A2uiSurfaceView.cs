@@ -42,11 +42,12 @@ public sealed partial class A2uiSurfaceView : Grid
     private bool scheduled;
     private bool attached;
 
-    public A2uiSurfaceView(A2uiSession session, string surfaceId, IA2uiViewHost host, bool scrolls = true)
+    public A2uiSurfaceView(A2uiSession session, string surfaceId, IA2uiViewHost host, bool scrolls = true, string rootId = "root")
     {
         this.session = session;
         this.host = host;
         SurfaceId = surfaceId;
+        RootId = rootId;
         A2uiStyles.Ensure();
         Classes.Add("a2ui-surface");
         scroll = new ScrollViewer
@@ -91,6 +92,9 @@ public sealed partial class A2uiSurfaceView : Grid
     }
 
     public string SurfaceId { get; }
+
+    /// <summary>The component this view draws with its children: "root" for a whole surface, another id for a part of one.</summary>
+    public string RootId { get; }
 
     /// <summary>The control a node key shows now (for checks and focus tests).</summary>
     internal Control? ControlFor(string key) => entries.TryGetValue(key, out var entry) ? entry.Root : null;
@@ -138,11 +142,11 @@ public sealed partial class A2uiSurfaceView : Grid
             status.Text = "This surface was closed.";
             content = status;
         }
-        else if (A2uiTree.Build(session, surface) is { } root)
+        else if (A2uiTree.Build(session, surface, RootId) is { } root)
             content = Render(root);
         else
         {
-            status.Text = "Waiting for the surface's root component…";
+            status.Text = RootId == "root" ? "Waiting for the surface's root component…" : $"Waiting for “{RootId}”";
             content = status;
         }
         if (!ReferenceEquals(scroll.Content, content))

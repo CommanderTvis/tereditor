@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization.Metadata;
 
+using Tereditor.A2ui;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 
@@ -51,7 +52,8 @@ public sealed class A2uiHost : PluginHostModule
             var roots = new List<string>();
             if (Store.Cwd(media.WorkspaceId, media.TabKey) is { } cwd) roots.Add(cwd);
             if (await context.WorkspaceAsync(media.WorkspaceId, cancellationToken) is { } workspace) roots.Add(workspace.Path);
-            return await A2uiMediaLoader.LoadAsync(media.Url, roots, cancellationToken);
+            var file = await A2uiMediaLoader.LoadAsync(media.Url, roots, cancellationToken);
+            return new A2uiMediaResult(file.Bytes is { } bytes ? Convert.ToBase64String(bytes) : null, file.MimeType) { Error = file.Error };
         });
 
         context.OnTerminal(change =>
