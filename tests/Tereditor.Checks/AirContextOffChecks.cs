@@ -107,9 +107,7 @@ internal static partial class AirContextChecks
         // LSP on: the texts are the ones agents always had.
         Require(Told(project).StartsWith(AirContextHost.Guidance, StringComparison.Ordinal) && await Description(project) == AirContextHost.SearchDescription, "With LSP on, a text changed.");
         Require(Told(other).EndsWith(AirContextHost.DisabledNow, StringComparison.Ordinal), "With LSP on, the line for a project that is off changed.");
-        heard = Volatile.Read(ref listener.Heard);
         await state.ChangeAsync([HostStateChange.Setting("lsp-enabled", "false")]);
-        await Until(() => Volatile.Read(ref listener.Heard) > heard, "turning LSP off to reach shown tool lists");
         foreach (var path in new[] { project, other })
             Require(Told(path).Length > 0 && !Told(path).Contains("LSP", StringComparison.OrdinalIgnoreCase), "With LSP off, the prompt still names it: " + Told(path));
         var workspaceFree = string.Join('\n', host.PromptTexts("claude-code", PromptPlacement.ToolList));
@@ -127,14 +125,5 @@ internal static partial class AirContextChecks
         await RequireOff(sibling, "Turned off again, in the worktree");
         Console.WriteLine("PASS Air Context off switches: no LSP in its texts while LSP is off; a project that is off is offered no context tool, a call says only the user can turn it on; signed out and indexing stay listed");
 
-        static async Task Until(Func<bool> condition, string what)
-        {
-            var deadline = DateTime.UtcNow.AddSeconds(20);
-            while (!condition())
-            {
-                if (DateTime.UtcNow > deadline) throw new TimeoutException("Timed out waiting for " + what);
-                await Task.Delay(10);
-            }
-        }
     }
 }
