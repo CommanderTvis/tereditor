@@ -10,6 +10,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 using Tereditor.Plugins.Agent.UI;
+using Tereditor.Plugins.Antigravity;
+using Tereditor.Plugins.Antigravity.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.ClaudeCode;
@@ -186,8 +188,9 @@ internal static class AgentConsistencyChecks
         Shared();
         ToolsRow();
         Launcher();
+        TerminalAgents();
         Render();
-        Console.WriteLine("PASS agent consistency: Capabilities laid out like Claude Code's, shared add dialog, one shared tereditor tools row, shared Account words, Pi launch menu, side-by-side renders");
+        Console.WriteLine("PASS agent consistency: Capabilities laid out like Claude Code's, shared add dialog, one shared tereditor tools row, shared Account words, Pi launch menu, terminal agents built from the shared parts, side-by-side renders");
     }
 
     // Both Capabilities tabs are built from the same parts, and so are both Account version lines.
@@ -452,6 +455,41 @@ internal static class AgentConsistencyChecks
 
         var continued = PiLaunch.Line("pi", new() { Continue = true, SessionId = "abc", InitialPrompt = "hi" });
         Require(continued == "pi -c", $"continue uses Pi's -c, with no --session-id and no prompt: {continued}");
+    }
+
+    // Every agent that runs in a terminal is built from the same parts: the Presentation cards lead its settings (after Model source, where it has
+    // one), one launch menu with the shared presets starts it, and the tab's row, badge and prompt target are the shared ones.
+    private static void TerminalAgents()
+    {
+        Require(AntigravityUI.LaunchPresets.SequenceEqual(PiUI.LaunchPresets), "Antigravity's menu has the presets Pi's has");
+        Require(new PiSettings().Presentation == PiPresentations.Chat && new AntigravitySettings().Presentation == AntigravityPresentations.Chat, "Antigravity opens the presentation Pi opens on a fresh setup");
+        var root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Combine(root, "Tereditor.slnx"))) root = Path.GetDirectoryName(root);
+        string Sources(string plugin, string pattern) => string.Join('\n', Directory.EnumerateFiles(Path.Combine(root!, "src", "Tereditor.Plugins." + plugin), pattern, SearchOption.AllDirectories)
+            .Where(file => !file.Contains("/obj/") && !file.Contains("/bin/")).Order(StringComparer.Ordinal).Select(File.ReadAllText));
+        foreach (var (plugin, page, cards) in new[] { ("ClaudeCode", "ClaudeCodeSettingsSection.axaml", "ClaudeMode"), ("Pi", "PiSettingsView.axaml", "PiPresentation"), ("Antigravity", "AntigravitySettingsView.axaml", "AntigravityPresentation") })
+        {
+            Require(Sources(plugin, "*.cs").Contains("new PresentationChoice(", StringComparison.Ordinal), $"{plugin}: Presentation is the shared choice");
+            // Claude Code's launch command stands above its cards.
+            if (plugin == "ClaudeCode") continue;
+            var text = Sources(plugin, page);
+            var at = text.IndexOf($"\"{cards}\"", StringComparison.Ordinal);
+            Require(at > 0, $"{plugin}: its page has the {cards} cards");
+            var before = text[..at];
+            Require(!new[] { "<TextBox", "<CheckBox", "<ComboBox", "EffortPicker" }.Any(control => before.Contains(control, StringComparison.Ordinal)), $"{plugin}: no setting but Model source comes before Presentation");
+        }
+        foreach (var (shared, plugins) in new (string, string[])[]
+        {
+            ("AgentLaunchComposition.Apply(", ["ClaudeCode", "Codex", "Pi", "Omp", "Antigravity"]),
+            ("new AgentWatch(", ["ClaudeCode", "Codex", "Pi", "Omp", "Antigravity"]),
+            ("AgentLaunchMenu.Attach(", ["Pi", "Omp", "Antigravity"]),
+            ("AgentConfigPane.StartButton(", ["Pi", "Omp", "Antigravity"]),
+            ("TerminalFacts.Kinds(", ["ClaudeCode", "Codex", "Omp", "Antigravity"]),
+            ("new TerminalPromptTarget(", ["ClaudeCode", "Codex", "Antigravity"]),
+            ("new AgentStatusBadge(", ["Codex", "Antigravity"]),
+            ("new AgentIdeUI(", ["Omp", "Antigravity"])
+        })
+            foreach (var plugin in plugins) Require(Sources(plugin, "*.cs").Contains(shared, StringComparison.Ordinal), $"{plugin}: it uses the shared {shared.TrimEnd('(')}");
     }
 
     private static readonly (AgentPaneTab Tab, string Name)[] Tabs =

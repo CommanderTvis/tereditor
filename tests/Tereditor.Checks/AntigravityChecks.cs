@@ -140,7 +140,7 @@ internal static class AntigravityChecks
     private static void Prompt()
     {
         const string rule = "────────────────────";
-        PromptState Read(params string[] lines) => AntigravityPrompt.Read(lines);
+        static PromptState Read(params string[] lines) => AntigravityPrompt.Read(lines);
         Require(Read("answer", rule, "> ", rule, "? for shortcuts") == PromptState.Empty, "an empty box");
         Require(Read("answer", rule, "> half a thought", rule, "? for shortcuts") == PromptState.Draft, "a draft");
         Require(Read(rule, "> one", "  two", rule) == PromptState.Draft && Read(rule, ">", "  two", rule) == PromptState.Draft, "a draft of several lines");

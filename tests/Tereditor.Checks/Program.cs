@@ -2228,7 +2228,6 @@ internal static class Program
         Gate.Case("VisualizeChecks-Host", () => VisualizeChecks.Host(root).GetAwaiter().GetResult());
         Gate.Case("FileIconsChecks-Host", () => FileIconsChecks.Host(root).GetAwaiter().GetResult());
         Gate.Case("codex-host", () => CodexChecks.RunHost(root).GetAwaiter().GetResult());
-        Gate.Case("antigravity", () => Task.Run(() => AntigravityChecks.RunHost(Path.Combine(root, "antigravity"))).GetAwaiter().GetResult());
         Gate.Case("omp-host", () => OmpChecks.RunHost(Path.Combine(root, "omp")).GetAwaiter().GetResult());
         Gate.Case("providers", () => ProvidersChecks.Run(root));
         Gate.Case("cloud-platforms", () => CloudPlatformChecks.Run(Path.Combine(root, "cloud-platforms")));
@@ -2295,7 +2294,6 @@ internal static class Program
         Gate.Case("BranchGraphChecks-RunUi", () => BranchGraphChecks.RunUi(root));
         Gate.Case("FileIconsChecks-UiChecks", () => FileIconsChecks.UiChecks(root));
         Gate.Case("codex-ui", () => E2E.CodexE2E.Run(root));
-        Gate.Case("antigravity-ui", () => AntigravityChecks.RunUi(Path.Combine(root, "antigravity-ui")));
         Gate.Case("omp-ui", () => OmpChecks.RunUi(Path.Combine(root, "omp-ui")));
         Gate.Case("away-notifications", () => AwayNotificationChecks.Run(root));
         Gate.Case("terminal-signals-ui", () => TerminalSignalUiChecks.Run(root));
@@ -2418,6 +2416,8 @@ internal static class Program
         Gate.Case("visualize-pane", VisualizePaneChecks.Run);
         Gate.Case("air-context-off", () => Task.Run(() => AirContextChecks.OffSwitches(root)).GetAwaiter().GetResult());
         Gate.Case("agent-refresh", RefreshButtonChecks.Run);
+        Gate.Case("antigravity", () => Task.Run(() => AntigravityChecks.RunHost(Path.Combine(root, "antigravity"))).GetAwaiter().GetResult());
+        Gate.Case("antigravity-ui", () => AntigravityChecks.RunUi(Path.Combine(root, "antigravity-ui")));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
