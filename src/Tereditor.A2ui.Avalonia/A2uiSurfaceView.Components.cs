@@ -104,7 +104,7 @@ public sealed partial class A2uiSurfaceView
                 }
             case "TextField":
                 {
-                    var label = new TextBlock { Classes = { "a2ui-label" }, TextWrapping = TextWrapping.Wrap };
+                    var label = Words("a2ui-label");
                     var box = new TextBox { Classes = { "a2ui-input" } };
                     var message = Caption("a2ui-message");
                     var entry = new Entry(type, new StackPanel { Classes = { "a2ui-field", "a2ui-leaf" }, Children = { label, box, message } }) { Label = label, Message = message, Focus = box };
@@ -113,7 +113,7 @@ public sealed partial class A2uiSurfaceView
                 }
             case "CheckBox":
                 {
-                    var label = new TextBlock { TextWrapping = TextWrapping.Wrap };
+                    var label = Words();
                     var check = new CheckBox { Classes = { "a2ui-check" }, Content = label };
                     var message = Caption("a2ui-message");
                     var entry = new Entry(type, new StackPanel { Classes = { "a2ui-leaf" }, Children = { check, message } }) { Label = label, Message = message, Focus = check };
@@ -122,7 +122,7 @@ public sealed partial class A2uiSurfaceView
                 }
             case "ChoicePicker":
                 {
-                    var label = new TextBlock { Classes = { "a2ui-label" }, TextWrapping = TextWrapping.Wrap };
+                    var label = Words("a2ui-label");
                     var filter = new TextBox { Classes = { "a2ui-input" }, PlaceholderText = "Filter", IsVisible = false };
                     var options = new StackPanel { Classes = { "a2ui-options" } };
                     var message = Caption("a2ui-message");
@@ -133,7 +133,7 @@ public sealed partial class A2uiSurfaceView
                 }
             case "Slider":
                 {
-                    var label = new TextBlock { Classes = { "a2ui-label" }, TextWrapping = TextWrapping.Wrap };
+                    var label = Words("a2ui-label");
                     var value = new TextBlock { Classes = { "a2ui-slider-value" }, HorizontalAlignment = HorizontalAlignment.Right };
                     var header = new DockPanel();
                     DockPanel.SetDock(value, Dock.Right);
@@ -151,7 +151,7 @@ public sealed partial class A2uiSurfaceView
                 }
             case "DateTimeInput":
                 {
-                    var label = new TextBlock { Classes = { "a2ui-label" }, TextWrapping = TextWrapping.Wrap };
+                    var label = Words("a2ui-label");
                     var date = new CalendarDatePicker { Classes = { "a2ui-date" } };
                     var time = new TimePicker { Classes = { "a2ui-time" } };
                     var message = Caption("a2ui-message");
@@ -164,6 +164,17 @@ public sealed partial class A2uiSurfaceView
             default:
                 return new Entry(type, new TextBlock { Classes = { "a2ui-placeholder", "a2ui-leaf" }, Text = $"Unknown component {type}" });
         }
+    }
+
+    /// <summary>
+    /// The words of an input: a label or an option. They wrap in a narrow pane, and a find bar can mark a match in them; they take no
+    /// pointer input and no focus, so a click still reaches the control.
+    /// </summary>
+    private static SelectableTextBlock Words(string? style = null)
+    {
+        var block = new SelectableTextBlock { TextWrapping = TextWrapping.Wrap, IsHitTestVisible = false, Focusable = false };
+        if (style is not null) block.Classes.Add(style);
+        return block;
     }
 
     private string Text(A2uiNode node, string property) => session.Evaluator.String(node[property], node.Context);
@@ -545,9 +556,11 @@ public sealed partial class A2uiSurfaceView
             var group = "a2ui-" + Guid.NewGuid().ToString("N");
             foreach (var (value, text) in options)
             {
-                ToggleButton control = chips ? new ToggleButton { Classes = { "a2ui-chip" }, Content = text }
-                    : exclusive ? new RadioButton { GroupName = group, Content = text, Classes = { "a2ui-option" } }
-                    : new CheckBox { Content = text, Classes = { "a2ui-option" } };
+                var words = Words();
+                words.Text = text;
+                ToggleButton control = chips ? new ToggleButton { Classes = { "a2ui-chip" }, Content = words }
+                    : exclusive ? new RadioButton { GroupName = group, Content = words, Classes = { "a2ui-option" } }
+                    : new CheckBox { Content = words, Classes = { "a2ui-option" } };
                 AutomationProperties.SetName(control, text);
                 control.IsCheckedChanged += (_, _) => Choose(entry, value, control.IsChecked == true, exclusive);
                 state.Options.Add((value, text, control));
