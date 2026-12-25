@@ -87,7 +87,7 @@ public static class VisualizeContract
     public static readonly PluginManifest Manifest = new(Id, "Visualize", "bar-chart-box-line", "0.1.0", PluginApi.Generation, 1)
     {
         Category = PluginCategories.Documents,
-        Description = "Diagrams, option comparisons, forms and cards that agents show beside their tab or chat.",
+        Description = "Diagrams, comparisons and forms agents show beside a tab.",
         EnabledByDefault = true,
         Headless = HeadlessSupport.No,
         Host = "Tereditor.Plugins.Visualize.Host.dll",
