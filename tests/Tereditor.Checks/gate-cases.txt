@@ -354,3 +354,4 @@ air-context-off
 agent-refresh
 antigravity
 antigravity-ui
+companion-layout

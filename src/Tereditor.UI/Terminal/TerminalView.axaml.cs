@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 
 using Tereditor.Plugins.UI.Kit;
 using Tereditor.Plugins.UI.Kit.Visualization;
+using Tereditor.UI.Plugins;
 
 namespace Tereditor.UI.Terminal;
 
@@ -34,13 +35,9 @@ public sealed partial class TerminalView : UserControl, IDisposable
     private int inputHolds;
     private int holdEpoch;
     private Action? releaseHint;
-    private readonly ContentControl companion;
-    private readonly GridSplitter companionSplitter;
-    private readonly GridSplitter stackSplitter;
-    private readonly Border accessoriesStrip, detachedBar;
-    private readonly Control exitedBar;
+    private readonly CompanionSplit split;
+    private readonly Border accessoriesStrip;
     // 45% of the view beside a 1* terminal column.
-    private GridLength companionWidth = new(45.0 / 55, GridUnitType.Star);
     private int generation;
     private bool disposed;
     private bool agentNewline;
@@ -79,21 +76,16 @@ public sealed partial class TerminalView : UserControl, IDisposable
         AddHandler(GotFocusEvent, (_, _) => UpdateSecureInput(), RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(LostFocusEvent, (_, _) => UpdateSecureInput(), RoutingStrategies.Bubble, handledEventsToo: true);
         Accessories = this.FindControl<StackPanel>("TerminalAccessories")!;
-        companion = this.FindControl<ContentControl>("TerminalCompanion")!;
-        companionSplitter = this.FindControl<GridSplitter>("TerminalCompanionSplitter")!;
-        stackSplitter = this.FindControl<GridSplitter>("TerminalCompanionStackSplitter")!;
-        companionSplitter.DragCompleted += (_, _) => CompanionWidthChanged?.Invoke(CompanionColumns[2].ActualWidth);
+        split = this.FindControl<CompanionSplit>("TerminalCompanionSplit")!;
         accessoriesStrip = this.FindControl<Border>("TerminalAccessoriesStrip")!;
-        detachedBar = this.FindControl<Border>("TerminalDetached")!;
-        exitedBar = this.FindControl<Control>("TerminalExited")!;
         var chipStrip = this.FindControl<TerminalChipStrip>("TerminalChipStrip")!;
         ChipSettings = WireChipSettings(this.FindControl<ContentControl>("TerminalChipSettingsSlot")!);
         chipStrip.SizeChanged += (_, _) =>
         {
             accessoriesStrip.Padding = chipStrip.Bounds.Height > 0 ? new Thickness(0, 2 * LayoutRoles.ChipGap, 0, LayoutRoles.ChipGap) : default;
-            LayoutCompanion();
+            // The stacked surface's minimum counts the chips' height on top.
+            split.InvalidateMeasure();
         };
-        SizeChanged += (_, _) => LayoutCompanion();
         retry.Click += (_, _) => Start(retrying: true);
         this.FindControl<Button>("TerminalResumeOfferResume")!.Click += (_, _) => resumeOffered?.Invoke();
         this.FindControl<Button>("TerminalResumeOfferFresh")!.Click += (_, _) => freshOffered?.Invoke();
@@ -427,114 +419,20 @@ public sealed partial class TerminalView : UserControl, IDisposable
     /// <summary>The least height a stacked surface keeps (several rows plus the composer) and the least a stacked companion keeps.</summary>
     public const double StackedSurfaceMinHeight = 200, StackedCompanionMinHeight = 80;
 
-    /// <summary>Whether the open companion currently is stacked below the surface (the view is narrower than <see cref="CompanionStackBelow"/>).</summary>
-    public bool CompanionStacked { get; private set; }
+    /// <summary>Whether the open companion currently is stacked below the terminal (the view is narrower than <see cref="CompanionStackBelow"/>).</summary>
+    public bool CompanionStacked => split.Stacked;
 
-    /// <summary>Raised with the column's width in pixels after the user drags the splitter or closes a resized companion.</summary>
-    public event Action<double>? CompanionWidthChanged;
+    /// <inheritdoc cref="CompanionSplit.WidthChanged"/>
+    public event Action<double>? CompanionWidthChanged { add => split.WidthChanged += value; remove => split.WidthChanged -= value; }
 
-    /// <summary>Where the rows that stand for the tab's companions sit, above the surface.</summary>
-    public StackPanel CompanionStrips => this.FindControl<StackPanel>("TerminalCompanionStrips")!;
+    /// <summary>Where the row that stands for the tab's companions sits: above the surface, or on the companion when that is stacked.</summary>
+    public StackPanel CompanionStrips => split.Strips;
 
-    private ColumnDefinitions CompanionColumns => ((Grid)companion.Parent!).ColumnDefinitions;
+    /// <inheritdoc cref="CompanionSplit.CompanionWidth"/>
+    public double? CompanionWidth { get => split.CompanionWidth; set => split.CompanionWidth = value; }
 
-    /// <summary>
-    /// The companion column's width in pixels when it is open or was resized, else null (the first opening takes 45%).
-    /// Setting it restores a saved width; it applies at once when the companion is open beside the surface.
-    /// </summary>
-    public double? CompanionWidth
-    {
-        get => companion.IsVisible && !CompanionStacked && CompanionColumns[2].ActualWidth > 0 ? CompanionColumns[2].ActualWidth
-            : companionWidth.IsAbsolute ? companionWidth.Value : null;
-        set
-        {
-            if (value is not > 0) return;
-            companionWidth = new GridLength(value.Value);
-            if (!companion.IsVisible || CompanionStacked) return;
-            CompanionColumns[0].Width = new GridLength(1, GridUnitType.Star);
-            CompanionColumns[2].Width = companionWidth;
-            LayoutCompanion();
-        }
-    }
-
-    /// <summary>The embedded companion pane beside the surface (below it when narrow); null closes it.</summary>
-    public Control? Companion
-    {
-        get => companion.Content as Control;
-        set
-        {
-            var visible = value is not null;
-            if (visible != companion.IsVisible)
-            {
-                var columns = CompanionColumns;
-                var column = columns[2];
-                // The first opening takes 45%; afterwards the width the user left is restored in pixels.
-                if (!visible && !CompanionStacked && column.ActualWidth > 0)
-                {
-                    companionWidth = new(column.ActualWidth);
-                    CompanionWidthChanged?.Invoke(column.ActualWidth);
-                }
-                // A splitter drag rescales both star columns; the terminal's is reset to 1* so it owns the rest.
-                columns[0].Width = new GridLength(1, GridUnitType.Star);
-                column.Width = visible && !NarrowForCompanion ? companionWidth : new GridLength(0);
-            }
-            companion.Content = value;
-            companion.IsVisible = visible;
-            LayoutCompanion();
-        }
-    }
-
-    private bool NarrowForCompanion => Bounds.Width is > 0 && Bounds.Width < CompanionStackBelow;
-
-    // Narrow, the open companion spans the view below the surface, split by a draggable splitter; wide, it is the third column again.
-    private void LayoutCompanion()
-    {
-        var stacked = companion.IsVisible && NarrowForCompanion;
-        var rows = ((Grid)companion.Parent!).RowDefinitions;
-        if (stacked != CompanionStacked)
-        {
-            CompanionStacked = stacked;
-            var columns = CompanionColumns;
-            Grid.SetRow(companion, stacked ? 3 : 1);
-            Grid.SetColumn(companion, stacked ? 0 : 2);
-            Grid.SetColumnSpan(companion, stacked ? 3 : 1);
-            rows[1].Height = new GridLength(stacked ? 3 : 1, GridUnitType.Star);
-            rows[3].Height = stacked ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
-            if (stacked)
-            {
-                if (columns[2].ActualWidth > 0) companionWidth = new(columns[2].ActualWidth);
-                columns[2].Width = new GridLength(0);
-            }
-            else
-            {
-                rows[1].MinHeight = rows[3].MinHeight = 0;
-                if (companion.IsVisible)
-                {
-                    columns[0].Width = new GridLength(1, GridUnitType.Star);
-                    columns[2].Width = companionWidth;
-                }
-            }
-        }
-        if (stacked && Bounds.Height > 0)
-        {
-            rows[1].MinHeight = Math.Max(StackedSurfaceMinHeight, Bounds.Height * (1 - CompanionStackMaxShare));
-            rows[3].MinHeight = StackedCompanionMinHeight;
-        }
-        // One clamp for every path (drag, restored width, resize, zoom): the surface keeps its minimum, the companion yields.
-        var wideColumns = CompanionColumns;
-        wideColumns[0].MinWidth = companion.IsVisible && !stacked ? Math.Min(Math.Max(SurfaceMinWidth, SurfaceMinShare * Bounds.Width), Bounds.Width) : 0;
-        wideColumns[2].MinWidth = companion.IsVisible && !stacked ? CompanionMinWidth : 0;
-        wideColumns[2].MaxWidth = companion.IsVisible && !stacked && Bounds.Width > 0 ? CompanionMaxWidth(Bounds.Width) : double.PositiveInfinity;
-        companionSplitter.IsVisible = companion.IsVisible && !stacked;
-        stackSplitter.IsVisible = stacked;
-        // Beside the companion the chips and the status rows stay in the surface's column, so the companion reaches the bottom edge.
-        var span = companion.IsVisible && !stacked ? 1 : 3;
-        Grid.SetColumnSpan(accessoriesStrip, span);
-        Grid.SetColumnSpan(detachedBar, span);
-        Grid.SetColumnSpan(exitedBar, span);
-        Grid.SetRowSpan(companion, span == 1 ? 5 : 1);
-        Grid.SetRowSpan(companionSplitter, companion.IsVisible && !stacked ? 5 : 1);
-    }
+    /// <summary>The embedded companion pane beside the surface (below the terminal's box when narrow); null closes it.</summary>
+    public Control? Companion { get => split.Companion; set => split.Companion = value; }
 
     /// <summary>Whether <see cref="Write"/> and <see cref="Paste"/> reach the shell: it has started, runs, and this view holds it.</summary>
     public bool AcceptsInput => Backend is { } backend && backend.Started.IsCompletedSuccessfully && !IsExited && !IsDetached && !IsWatching;

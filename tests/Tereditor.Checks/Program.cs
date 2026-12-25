@@ -687,6 +687,13 @@ internal static class Program
             CompanionHeaderChecks.Run();
             return;
         }
+        if (args.SequenceEqual(["--companion-layout"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            CompanionLayoutChecks.Run();
+            return;
+        }
         if (args.SequenceEqual(["--menu-placement"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2424,6 +2431,7 @@ internal static class Program
         Gate.Case("agent-refresh", RefreshButtonChecks.Run);
         Gate.Case("antigravity", () => Task.Run(() => AntigravityChecks.RunHost(Path.Combine(root, "antigravity"))).GetAwaiter().GetResult());
         Gate.Case("antigravity-ui", () => AntigravityChecks.RunUi(Path.Combine(root, "antigravity-ui")));
+        Gate.Case("companion-layout", CompanionLayoutChecks.Run);
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

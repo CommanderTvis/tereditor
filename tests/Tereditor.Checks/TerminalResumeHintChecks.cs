@@ -224,8 +224,8 @@ internal static class TerminalResumeHintChecks
         var one = Tereditor.UI.Plugins.CompanionStrip.Create("CheckStrip", Tereditor.Plugins.UI.Kit.Ui.Icon("close"), "Drawing", "visualization", ["Drawing"], false, () => presses++);
         view.CompanionStrips.Children.Add(one); Settle();
         Require(one.TranslatePoint(new Point(0, 0), view) is { } corner && Math.Abs(corner.X) < 0.5 && Math.Abs(corner.Y) < 0.5 && Math.Abs(one.Bounds.Width - view.Bounds.Width) < 0.5 &&
-            Math.Abs(one.Bounds.Height - Tereditor.Plugins.UI.Kit.LayoutRoles.PaneHeaderStrip) < 0.5 && one.BorderThickness.Bottom == 1 && Math.Abs(body.Bounds.Top - one.Bounds.Height) < 0.5,
-            $"The strip sits at the very top, full width, one slim row high with a divider; the surface starts below it: {one.Bounds}, surface at {body.Bounds.Top}.");
+            Math.Abs(one.Bounds.Height - Tereditor.Plugins.UI.Kit.LayoutRoles.PaneHeaderStrip) < 0.5 && one.BorderThickness.Bottom == 1 && Math.Abs(Top(body) - one.Bounds.Height) < 0.5,
+            $"The strip sits at the very top, full width, one slim row high with a divider; the surface starts below it: {one.Bounds}, surface at {Top(body)}.");
         Require(one.GetLogicalDescendants().OfType<TextBlock>().Last().Text == "· 1 visualization" && one.GetLogicalDescendants().OfType<Button>().Count() == 1 && one.ContextMenu is null, "One closed item reads as a singular count, with no list and no menu.");
         one.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "CheckStripToggle").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Require(presses == 1, "Pressing the strip toggles the companion.");
@@ -233,8 +233,10 @@ internal static class TerminalResumeHintChecks
         Require(ToolTip.GetPlacement(toggle) == PlacementMode.TopEdgeAlignedLeft && ToolTip.GetVerticalOffset(toggle) < 0,
             "The strip's tooltip opens above it, so it never covers the banner below the strip (a chat's failure line).");
         view.CompanionStrips.Children.Clear(); Settle();
-        Require(Math.Abs(body.Bounds.Top) < 0.5, "Without a strip there is no gap above the surface.");
+        Require(Math.Abs(Top(body)) < 0.5, "Without a strip there is no gap above the surface.");
         Console.WriteLine("PASS terminal companion: first opening takes 45%, a saved width is restored, a narrow view stacks it below within bounded shares, it runs down beside the chips");
+
+        double Top(Control control) => control.TranslatePoint(default, view)!.Value.Y;
     }
 
     private sealed class Fixture : IDisposable

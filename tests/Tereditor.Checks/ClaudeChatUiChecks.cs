@@ -545,6 +545,14 @@ internal static partial class ClaudeChatUiChecks
         Require(!ChatPrompts.Insert(Workspace, Chat, "late"), "A closed chat takes no prompt.");
     }
 
+    /// <summary>A chat with a few messages, for checks of what surrounds it.</summary>
+    internal static Control PlainChat()
+    {
+        var chat = new FakeChat();
+        chat.Snapshot.Add(Item(new ChatUserItem("u1", 1, "Hello")));
+        return new ChatView(new ChatEnvironment(chat, TestAgent), Workspace, Chat);
+    }
+
     // A chat tab's body is a companion host like a terminal's: the chat stays the left column and the pane takes the right one, the close button folds it away and a later open restores the width.
     private static void CompanionSplit()
     {

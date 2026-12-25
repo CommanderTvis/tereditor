@@ -499,20 +499,22 @@ public sealed partial class WorkbenchWindow
     private void FillCompanionStrips(Panel strips, string prefix, CompanionHost hostRef, PluginRow<CompanionRegistration>[] available, string? openKey,
         Action<PluginRow<CompanionRegistration>> toggle, Action<PluginRow<CompanionRegistration>> open)
     {
-        // A rebuild (a choice made from the keyboard, a status change) keeps the keyboard on the same chip or button of the new row.
-        var focusedName = strips.IsKeyboardFocusWithin ? TopLevel.GetTopLevel(strips)?.FocusManager?.GetFocusedElement() is Control { Name: { } name } ? name : null : null;
-        strips.Children.Clear();
         var entries = available.SelectMany(companion => CompanionEntries(companion, hostRef, openKey, () => open(companion))).ToArray();
+        // A row that stands for the same companions is updated in place: its menus, the keyboard and a press stay on it, also while it moves to the pane.
+        Control[] rows;
         if (entries.Length <= 1)
+            rows = [.. available.Select((companion, index) => CompanionStripFor(strips.Children.ElementAtOrDefault(index), prefix, companion, hostRef, openKey, () => toggle(companion)))];
+        else
         {
-            foreach (var companion in available)
-                strips.Children.Add(CompanionStripFor(prefix, companion, hostRef, openKey, () => toggle(companion)));
-            return;
+            var shown = available.FirstOrDefault(row => openKey == row.PluginId + ":" + row.Value.Kind);
+            rows = [CompanionStrip.UpdateSelector(strips.Children.FirstOrDefault(), prefix + "Selector", entries, shown is null ? null : () => toggle(shown))];
         }
-        var shown = available.FirstOrDefault(row => openKey == row.PluginId + ":" + row.Value.Kind);
-        var selector = CompanionStrip.CreateSelector(prefix + "Selector", entries, shown is null ? null : () => toggle(shown));
-        strips.Children.Add(selector);
-        if (focusedName is not null && selector.GetLogicalDescendants().OfType<Button>().FirstOrDefault(button => button.Name == focusedName) is { } again)
+        if (strips.Children.SequenceEqual(rows)) return;
+        // A new row (an item came or went) keeps the keyboard on the chip or button of the same name.
+        var focusedName = strips.IsKeyboardFocusWithin ? (TopLevel.GetTopLevel(strips)?.FocusManager?.GetFocusedElement() as Control)?.Name : null;
+        strips.Children.Clear();
+        strips.Children.AddRange(rows);
+        if (focusedName is not null && rows.SelectMany(row => row.GetLogicalDescendants()).OfType<Button>().FirstOrDefault(button => button.Name == focusedName) is { } again)
             again.Focus(Avalonia.Input.NavigationMethod.Directional);
     }
 
@@ -525,7 +527,7 @@ public sealed partial class WorkbenchWindow
         Action Select(int index) => () => { open(); if (companion.Value.SelectItem is { } select) Safely(() => select(hostRef, index)); };
         if (companion.Value.ItemDetails is { } details && Safely(() => details(hostRef)) is { Count: > 0 } items)
             return items.Select((item, index) => new CompanionStrip.Entry(key + index, () => PluginIcons.Resolve(item.Icon ?? companion.Value.Icon, entry, Ui.Muted, 14),
-                item.Title, item.Status, shown && item.Current, Select(index)));
+                item.Title, item.Status, shown && item.Current, Select(index)) { IconName = item.Icon ?? companion.Value.Icon });
         IReadOnlyList<string> titles = !companion.Value.ShowsAllItems && companion.Value.Items is { } list ? Safely(() => list(hostRef)) : [];
         if (titles.Count > 0)
             return titles.Select((title, index) => new CompanionStrip.Entry(key + index, () => PluginIcons.Resolve(companion.Value.Icon, entry, Ui.Muted, 14),
@@ -534,11 +536,11 @@ public sealed partial class WorkbenchWindow
         return [new CompanionStrip.Entry(key + "0", () => PluginIcons.Resolve(companion.Value.Icon, entry, Ui.Muted, 14), name, CompanionItemStatus.None, shown, open)];
     }
 
-    private Border CompanionStripFor(string prefix, PluginRow<CompanionRegistration> companion, CompanionHost hostRef, string? openKey, Action toggle)
+    private Control CompanionStripFor(Control? current, string prefix, PluginRow<CompanionRegistration> companion, CompanionHost hostRef, string? openKey, Action toggle)
     {
         var title = (companion.Value.InstanceTitle is { } instance ? Safely(() => instance(hostRef)) : null) ?? companion.Value.Title;
         var items = companion.Value.Items is { } list ? Safely(() => list(hostRef)) : [];
-        return CompanionStrip.Create(prefix + companion.PluginId + "_" + companion.Value.Kind,
+        return CompanionStrip.Update(current, prefix + companion.PluginId + "_" + companion.Value.Kind,
             PluginIcons.Resolve(companion.Value.Icon, Plugins.Entry(companion.PluginId), Ui.Muted, 14), title, companion.Value.Title.ToLowerInvariant(), items,
             openKey == companion.PluginId + ":" + companion.Value.Kind, toggle);
     }

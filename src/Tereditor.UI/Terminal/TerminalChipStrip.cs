@@ -17,7 +17,7 @@ internal sealed class TerminalChipStrip : Panel
     // The rows' own inset, where the first chip of a row sits.
     private const double RowInset = 8;
 
-    // Whether the gear took a line of its own at the last arrange; only then does the strip measure a line for it.
+    // Whether the gear takes a line of its own; only then does the strip measure a line for it.
     private bool ownLine;
 
     private Control? Rows => Children.Count > 0 ? Children[0] : null;
@@ -32,6 +32,12 @@ internal sealed class TerminalChipStrip : Panel
         gear.Measure(Size.Infinity);
         // The gear sits in a slot: a hidden gear leaves it empty.
         if (gear.DesiredSize.Width <= 0) return size;
+        // The rows wrap at this width already, so the strip's first height is final: the terminal above it is resized once.
+        if (!double.IsInfinity(availableSize.Width))
+        {
+            rows.Arrange(new Rect(0, 0, availableSize.Width, size.Height));
+            ownLine = Place(rows, gear, availableSize.Width).Wraps;
+        }
         var height = ownLine || size.Height < 0.5 ? size.Height + gear.DesiredSize.Height : size.Height;
         return new Size(Math.Max(size.Width, RowInset + gear.DesiredSize.Width), height);
     }
@@ -45,24 +51,7 @@ internal sealed class TerminalChipStrip : Panel
             Gear?.Arrange(default);
             return finalSize;
         }
-        var width = gear.DesiredSize.Width;
-        var height = gear.DesiredSize.Height;
-        Rect place;
-        var wraps = true;
-        if (LastChip(rows) is { } last && Offset(last.Parent) is { } line)
-        {
-            // The right end of the last chip's line: any untagged chip after it on that line counts too.
-            var right = last.Parent.Children.Where(child => child.IsVisible && Overlaps(child, last.Chip))
-                .Max(child => child.Bounds.Right + child.Margin.Right);
-            var top = last.Chip.Bounds.Top - last.Chip.Margin.Top;
-            if (line.X + right + width <= finalSize.Width - RowInset + 0.5)
-            {
-                place = new Rect(line.X + right, line.Y + top, width, height);
-                wraps = false;
-            }
-            else place = new Rect(line.X, rows.DesiredSize.Height, width, height);
-        }
-        else place = new Rect(RowInset, rows.DesiredSize.Height, width, height);
+        var (place, wraps) = Place(rows, gear, finalSize.Width);
         gear.Arrange(place);
         if (wraps != ownLine)
         {
@@ -70,6 +59,22 @@ internal sealed class TerminalChipStrip : Panel
             InvalidateMeasure();
         }
         return finalSize;
+    }
+
+    // The gear's box after the arranged rows, and whether it is on a line of its own.
+    private (Rect Place, bool Wraps) Place(Control rows, Control gear, double available)
+    {
+        var width = gear.DesiredSize.Width;
+        var height = gear.DesiredSize.Height;
+        if (LastChip(rows) is not { } last || Offset(last.Parent) is not { } line)
+            return (new Rect(RowInset, rows.DesiredSize.Height, width, height), true);
+        // The right end of the last chip's line: any untagged chip after it on that line counts too.
+        var right = last.Parent.Children.Where(child => child.IsVisible && Overlaps(child, last.Chip))
+            .Max(child => child.Bounds.Right + child.Margin.Right);
+        var top = last.Chip.Bounds.Top - last.Chip.Margin.Top;
+        return line.X + right + width <= available - RowInset + 0.5
+            ? (new Rect(line.X + right, line.Y + top, width, height), false)
+            : (new Rect(line.X, rows.DesiredSize.Height, width, height), true);
     }
 
     // The last visible chip a row tagged: the lowest line, then the rightmost on it.

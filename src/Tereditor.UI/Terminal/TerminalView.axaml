@@ -2,16 +2,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:rendering="using:Tereditor.Plugins.UI.Kit"
              xmlns:terminal="using:Tereditor.UI.Terminal"
+             xmlns:plugins="using:Tereditor.UI.Plugins"
              x:Class="Tereditor.UI.Terminal.TerminalView"
              Background="Transparent"
              FontFamily="{x:Static rendering:Ui.InterfaceFont}" Foreground="{x:Static rendering:Ui.TextBrush}">
-  <!-- Plugin accessory rows sit below the surface; a plugin companion pane opens in an embedded split beside it (below it when narrow). -->
-  <Grid RowDefinitions="Auto,*,Auto,0,Auto,Auto" ColumnDefinitions="*,Auto,0">
-    <Border x:Name="FileDropHighlight" Grid.RowSpan="6" Grid.ColumnSpan="3" BorderBrush="{x:Static rendering:Ui.Accent}" BorderThickness="2" IsVisible="False" IsHitTestVisible="False" ZIndex="10" />
+  <Panel>
+  <!-- The companion's selector, its pane and both splitters are the split's own; it places them around the notices and the terminal's box. -->
+  <plugins:CompanionSplit x:Name="TerminalCompanionSplit" Prefix="Terminal" KeepsColumnMinimums="True">
+    <plugins:CompanionSplit.Notices>
     <!-- A revived agent tab's session, offered rather than resumed: another tereditor may have it open. -->
-    <StackPanel Grid.Row="0" Grid.ColumnSpan="3">
-    <!-- The companion strips of this tab: one slim row each above the surface, none while the tab has no companion. -->
-    <StackPanel x:Name="TerminalCompanionStrips" />
+    <StackPanel>
     <Border x:Name="TerminalResumeOffer" IsVisible="False" Padding="12,0,8,0" Height="{x:Static rendering:LayoutRoles.PaneHeaderStrip}"
             BorderThickness="0,0,0,1" BorderBrush="{x:Static rendering:Ui.BorderBrush}" Background="{x:Static rendering:Ui.Elevated}">
       <DockPanel>
@@ -39,24 +39,12 @@
       </StackPanel>
     </Border>
     </StackPanel>
-    <!-- The strip behind the accessory chips is the terminal's own background, with no border: it is part of the terminal's box. Beside a companion it spans the surface's column only, so the companion runs down to the bottom edge. -->
-    <!-- Padded only while a row shows: 8 px above the first row and, with the chips' own 4 px gap, 8 px below the last. -->
-    <!-- The gear sits right after the last visible chip, as one more chip of the flow, and chooses which chips show; it stays when every chip is hidden, so the strip keeps one row. -->
-    <Border x:Name="TerminalAccessoriesStrip" Grid.Row="5" Grid.ColumnSpan="3" Background="{x:Static rendering:Ui.Terminal}">
-      <terminal:TerminalChipStrip x:Name="TerminalChipStrip">
-        <StackPanel x:Name="TerminalAccessories" />
-        <ContentControl x:Name="TerminalChipSettingsSlot" />
-      </terminal:TerminalChipStrip>
-    </Border>
-    <ContentControl x:Name="TerminalBody" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-    <GridSplitter x:Name="TerminalCompanionSplitter" Grid.Row="1" Grid.Column="1" Width="1" IsVisible="False"
-                  Background="{x:Static rendering:Ui.BorderBrush}" ResizeDirection="Columns" />
-    <!-- Narrow, the companion stacks below the surface: this splitter sets the split, the companion takes row 3. -->
-    <GridSplitter x:Name="TerminalCompanionStackSplitter" Grid.Row="2" Grid.ColumnSpan="3" Height="1" IsVisible="False"
-                  Background="{x:Static rendering:Ui.BorderBrush}" ResizeDirection="Rows" />
-    <ContentControl x:Name="TerminalCompanion" Grid.Row="1" Grid.Column="2" IsVisible="False"
-                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-    <StackPanel x:Name="TerminalStartFailure" Grid.Row="1" IsVisible="False" Spacing="12" MaxWidth="520" Margin="24"
+    </plugins:CompanionSplit.Notices>
+    <plugins:CompanionSplit.Body>
+    <!-- The terminal's box: the surface, its exit or detached line and the accessory chips directly under it. -->
+    <Grid RowDefinitions="*,Auto,Auto">
+    <ContentControl x:Name="TerminalBody" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    <StackPanel x:Name="TerminalStartFailure" IsVisible="False" Spacing="12" MaxWidth="520" Margin="24"
                 HorizontalAlignment="Center" VerticalAlignment="Center">
       <TextBlock Text="The terminal couldn’t start" Classes="tr-heading-sm" />
       <SelectableTextBlock x:Name="TerminalStartFailureText" TextWrapping="Wrap" />
@@ -65,7 +53,7 @@
       <Button x:Name="TerminalStartRetry" Content="Retry" HorizontalAlignment="Left" />
     </StackPanel>
     <!-- Under the live screen of a terminal another client holds. -->
-    <Border x:Name="TerminalDetached" Grid.Row="4" Grid.ColumnSpan="3" IsVisible="False" Padding="12,4,8,4"
+    <Border x:Name="TerminalDetached" Grid.Row="1" IsVisible="False" Padding="12,4,8,4"
             BorderThickness="0,1,0,0" BorderBrush="{x:Static rendering:Ui.BorderBrush}">
       <DockPanel>
         <Button x:Name="TerminalTakeBack" DockPanel.Dock="Right" Content="Take over" Padding="8,2" FontSize="12" />
@@ -73,23 +61,36 @@
                    Foreground="{x:Static rendering:Ui.Muted}" FontSize="12" />
       </DockPanel>
     </Border>
-    <TextBlock x:Name="TerminalExited" Grid.Row="4" Grid.ColumnSpan="3" IsVisible="False" Margin="12,4"
+    <TextBlock x:Name="TerminalExited" Grid.Row="1" IsVisible="False" Margin="12,4"
                Foreground="{x:Static rendering:Ui.Muted}" FontSize="12" />
-    <Border x:Name="TerminalResumeHint" Grid.Row="1" IsVisible="False" Margin="12" Padding="8,4"
+    <Border x:Name="TerminalResumeHint" IsVisible="False" Margin="12" Padding="8,4"
             HorizontalAlignment="Right" VerticalAlignment="Top" MaxWidth="400" CornerRadius="4"
             Background="{x:Static rendering:Ui.Elevated}" IsHitTestVisible="False">
       <TextBlock Foreground="{x:Static rendering:Ui.Muted}" FontSize="12" TextWrapping="Wrap"
                  Text="Press Enter to resume this tab’s previous session." />
     </Border>
     <!-- Ghostty's secure input indication: the keyboard this terminal reads is hidden from other apps. -->
-    <Border x:Name="TerminalSecureInput" Grid.Row="1" Grid.Column="0" IsVisible="False" Margin="0,8,8,0" Padding="4"
+    <Border x:Name="TerminalSecureInput" IsVisible="False" Margin="0,8,8,0" Padding="4"
             HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="4" Background="{x:Static rendering:Ui.Elevated}"
             ToolTip.Tip="Secure keyboard entry is on: other apps cannot read what you type." />
     <!-- While a plugin types a command into the agent, the user's keys are held back. -->
-    <Border x:Name="TerminalInputHeld" Grid.Row="1" IsVisible="False" Margin="12" Padding="8,4"
+    <Border x:Name="TerminalInputHeld" IsVisible="False" Margin="12" Padding="8,4"
             HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="4"
             Background="{x:Static rendering:Ui.Elevated}" IsHitTestVisible="False">
       <TextBlock Foreground="{x:Static rendering:Ui.Muted}" FontSize="12" Text="Input paused while tereditor types…" />
     </Border>
-  </Grid>
+    <!-- The strip behind the accessory chips is the terminal's own background, with no border: it is part of the terminal's box. -->
+    <!-- Padded only while a row shows: 8 px above the first row and, with the chips' own 4 px gap, 8 px below the last. -->
+    <!-- The gear sits right after the last visible chip, as one more chip of the flow, and chooses which chips show; it stays when every chip is hidden, so the strip keeps one row. -->
+    <Border x:Name="TerminalAccessoriesStrip" Grid.Row="2" Background="{x:Static rendering:Ui.Terminal}">
+      <terminal:TerminalChipStrip x:Name="TerminalChipStrip">
+        <StackPanel x:Name="TerminalAccessories" />
+        <ContentControl x:Name="TerminalChipSettingsSlot" />
+      </terminal:TerminalChipStrip>
+    </Border>
+    </Grid>
+    </plugins:CompanionSplit.Body>
+  </plugins:CompanionSplit>
+  <Border x:Name="FileDropHighlight" BorderBrush="{x:Static rendering:Ui.Accent}" BorderThickness="2" IsVisible="False" IsHitTestVisible="False" />
+  </Panel>
 </UserControl>
