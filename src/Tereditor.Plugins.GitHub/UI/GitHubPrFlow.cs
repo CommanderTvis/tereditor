@@ -113,6 +113,7 @@ internal static class GitHubPrFlow
             surface.RefreshStatus();
             if (result.DirtyFiles > 0)
                 surface.Toast("info", "Uncommitted changes", $"{result.DirtyFiles} uncommitted {(result.DirtyFiles == 1 ? "file" : "files")} stayed local.");
+            if (result.Action == "canceled") return (Outcome.Done, null);
             if (result.Action == "authFailed") return (Outcome.Setup, new("pushAuth"));
             if (result.Action == "compare" && result.Problem.Length > 0) return (Outcome.Setup, new(result.Problem, result.Url));
             state.LastSubmit = null;

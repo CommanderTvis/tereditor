@@ -52,7 +52,13 @@ public sealed partial class WorkbenchWindow
             var at = drafted ?? window.Target();
             // The remote the user saw when the dialog opened; the host refuses when the branch belongs to another one by now.
             var remote = drafted is null ? window.branchStatus?.Remote ?? "" : draftedRemote;
-            var result = await Task.Run(async () => await at.Host.OpenPrAsync(new(request.Title, request.TitleEdited, request.Body, request.Draft) { Remote = remote }, cancellationToken), cancellationToken);
+            var wire = new PrRequest(request.Title, request.TitleEdited, request.Body, request.Draft) { Remote = remote };
+            var result = await Task.Run(async () => await at.Host.OpenPrAsync(wire, cancellationToken), cancellationToken);
+            if (result.Action == "confirmSubmodules")
+            {
+                if (!await window.ConfirmSubmodulesAsync(result.Problem, at.Removed)) return new("canceled", "", 0, 0, "");
+                result = await Task.Run(async () => await at.Host.OpenPrAsync(wire with { ConfirmSubmodules = true }, cancellationToken), cancellationToken);
+            }
             return new(result.Action, result.Url, result.Number, result.DirtyFiles, result.Problem);
         }
 

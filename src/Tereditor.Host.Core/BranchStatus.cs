@@ -113,6 +113,7 @@ public sealed partial class ProjectServices
             {
                 case "push":
                     if (branch == baseName && !action.ConfirmBase) return new("confirmBase", $"This pushes {branch}, the branch other workspaces are based on.");
+                    if (!action.ConfirmSubmodules && await SubmodulePush.MissingAsync(currentRoot, remote, cancellationToken) is { } missing) return new("confirmSubmodules", missing);
                     if (await PushAsync(currentRoot, remote, branch, cancellationToken) is not null) return new("authFailed", "git push could not authenticate.");
                     return new("done", $"Pushed {branch} to {remote}.");
                 case "ready" or "merge" or "reopen" or "delete-remote":

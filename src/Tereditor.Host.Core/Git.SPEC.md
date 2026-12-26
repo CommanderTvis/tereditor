@@ -170,6 +170,8 @@ clients re-read Git although no file in the workspace changed.
   ones included) for 60 s per worktree and branch, never failures, shares concurrent lookups, and `fresh` skips the
   cache (joining a call already running) and fetches the branch so the behind count can be trusted. The `gh`
   specifics are [GitHub](../Tereditor.Plugins.GitHub/SPEC.md).
+- A push asks first when it records submodule commits that are on no remote, and never pushes a submodule ([Submodules](Submodules.SPEC.md), Push).
+  Status and diffs of a moved commit and of files inside submodules follow the same spec (Changes and diffs).
 - `PreviewPrAsync` proposes the branch name as title and the commit subjects since the base as body.
   `OpenPrAsync` guards in order: a branch shaped like an option or failing the ref-shape check, a repository
   without a remote, a request made for another remote than the branch's, a base that is not on that remote, and the base branch itself (nothing is pushed in these cases). It counts dirty

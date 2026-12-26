@@ -33,7 +33,7 @@ public sealed record RepoPrDraft(string Title, string Body);
 /// <summary>The request a user composed.</summary>
 public sealed record RepoPrRequest(string Title, bool TitleEdited, string Body, bool Draft);
 
-/// <summary>Action is created, updated, pushed, compare or authFailed; Problem is missing or unauthenticated when the tool could not be used.</summary>
+/// <summary>Action is created, updated, pushed, compare, authFailed or canceled (the user stopped before anything was pushed); Problem is missing or unauthenticated when the tool could not be used.</summary>
 public sealed record RepoPrResult(string Action, string Url, int Number, int DirtyFiles, string Problem);
 
 /// <summary>

@@ -296,12 +296,27 @@ public sealed partial class WorkbenchWindow
     private async Task PushBranchAsync(BranchStatus status)
     {
         var at = Target();
-        var result = await BranchActionAsync(at, new("push", status.Branch, status.Head) { Remote = status.Remote }, "Push failed");
-        if (result?.Outcome != "confirmBase") return;
-        // A branch that is its own base is shared: pushing it is asked first and names the branch.
-        if (!await Dialogs.Confirm(this, $"Push {status.Branch}?", result.Message + $" Push it to {status.RemoteName} anyway?", "Push", "RemotePushConfirm", at.Removed)) return;
-        await BranchActionAsync(at, new("push", status.Branch, status.Head, ConfirmBase: true) { Remote = status.Remote }, "Push failed");
+        var action = new BranchAction("push", status.Branch, status.Head) { Remote = status.Remote };
+        while (await BranchActionAsync(at, action, "Push failed") is { } result)
+        {
+            // A branch that is its own base is shared: pushing it is asked first and names the branch.
+            if (result.Outcome == "confirmBase" && !action.ConfirmBase)
+            {
+                if (!await Dialogs.Confirm(this, $"Push {status.Branch}?", result.Message + $" Push it to {status.RemoteName} anyway?", "Push", "RemotePushConfirm", at.Removed)) return;
+                action = action with { ConfirmBase = true };
+            }
+            else if (result.Outcome == "confirmSubmodules" && !action.ConfirmSubmodules)
+            {
+                if (!await ConfirmSubmodulesAsync(result.Message, at.Removed)) return;
+                action = action with { ConfirmSubmodules = true };
+            }
+            else return;
+        }
     }
+
+    /// <summary>Asks before a push that records submodule commits nobody else can get.</summary>
+    private Task<bool> ConfirmSubmodulesAsync(string message, CancellationToken removed) =>
+        Dialogs.Confirm(this, "Push without the submodules?", message, "Push anyway", "PushSubmodulesConfirm", removed);
 
     /// <summary>Sync shows the shell-inert integration command to copy; it never force-pushes.</summary>
     private async Task SyncBranchAsync(BranchStatus status)

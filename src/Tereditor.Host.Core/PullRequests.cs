@@ -143,6 +143,7 @@ public sealed partial class ProjectServices
         if (await CurrentBranchAsync(currentRoot, cancellationToken) != branch)
             throw new InvalidOperationException("The workspace switched branches while the pull request was being prepared.");
 
+        if (!request.ConfirmSubmodules && await SubmodulePush.MissingAsync(currentRoot, at.Name, cancellationToken) is { } missing) return new("confirmSubmodules", "", 0, dirty, missing);
         var pushed = await PushAsync(currentRoot, at.Name, branch, cancellationToken);
         DropLookups(currentRoot, branch);
         if (pushed is not null) return new("authFailed", "", 0, dirty, "");
@@ -178,7 +179,7 @@ public sealed partial class ProjectServices
             string.IsNullOrWhiteSpace(await ConfigAsync(currentRoot, "core.sshCommand", ct)))
             env["GIT_SSH_COMMAND"] = "ssh -oBatchMode=yes";
         ChildProcess.Result result;
-        try { result = await ChildProcess.RunAsync("git", currentRoot, ["push", "--set-upstream", remote, "--end-of-options", branch], PushBudget, ct, env); }
+        try { result = await ChildProcess.RunAsync("git", currentRoot, ["push", "--recurse-submodules=no", "--set-upstream", remote, "--end-of-options", branch], PushBudget, ct, env); }
         catch (TimeoutException) { throw new IOException("git push timed out; check the network and that your SSH keys are loaded."); }
         if (result.ExitCode == 0) return null;
         var text = result.Error;
