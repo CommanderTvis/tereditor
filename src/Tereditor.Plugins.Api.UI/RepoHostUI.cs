@@ -143,4 +143,16 @@ public sealed record RepoHostForge(
 
     /// <summary>Raises <see cref="Changed"/>; call it on the UI thread.</summary>
     public void NotifyChanged() => Changed?.Invoke();
+
+    /// <summary>Signing in from the pane, for a provider that serves a remote only once the user has a login for its server; null for none.</summary>
+    public RepoHostForgeSignIn? SignIn { get; init; }
 }
+
+/// <summary>What a provider offers the Forge pane for servers without a login (W28).</summary>
+/// <param name="Offers">The addresses of servers behind a workspace's remotes that no provider serves and that this one could sign in to; called off the UI thread, asks no server.</param>
+/// <param name="Open">Opens the provider's sign-in form for an address; called on the UI thread by a click.</param>
+/// <param name="Help">Makes the control that stands beside a problem <see cref="RepoHostForge.Remotes"/> gave for a workspace: a button that helps against it, or nothing visible; called on the UI thread.</param>
+public sealed record RepoHostForgeSignIn(
+    [property: PluginCrossing(PluginCrossing.Live)] Func<string, CancellationToken, ValueTask<IReadOnlyList<string>>> Offers,
+    [property: PluginCrossing(PluginCrossing.Live)] Action<string> Open,
+    [property: PluginCrossing(PluginCrossing.Live, IsolatedShape = "called with the workspace and the problem; the plugin process returns its own control")] Func<string, string, Control> Help);

@@ -20,7 +20,11 @@ public sealed class GiteaHost : PluginHostModule
         var provider = new GiteaProvider(run, remotes, browser) { Log = message => context.Log.Warn(message) };
         // Read tea's logins once now, off the activation path, so the host's first recognition already knows them, and again when tea's own file changes.
         var config = new TeaConfig(() => _ = remotes.RefreshAsync(CancellationToken.None, force: true));
-        remotes.Changed += () => context.Publish(ForgeMethods.RemotesChanged, new ForgeRemotesChanged());
+        remotes.Changed += () =>
+        {
+            browser.ForgetLogins();
+            context.Publish(ForgeMethods.RemotesChanged, new ForgeRemotesChanged());
+        };
         _ = Task.Run(() =>
         {
             config.Watch();
@@ -65,7 +69,6 @@ public sealed class GiteaHost : PluginHostModule
         context.Method(ForgeMethods.Cache, async (p, _, _) => new ForgeCacheSize(p.Clear ? await browser.ClearCacheAsync() : await browser.CacheSizeAsync()));
         context.Method(ForgeMethods.Avatar, async (p, _, ct) => new ForgeAvatarData(await browser.AvatarAsync(p.Url, ct)));
         context.Method(ForgeMethods.HasCommit, async (p, _, ct) => await browser.HasCommitAsync(await Directory(p.WorkspaceId, ct), p.Sha, ct));
-        context.Method(GiteaContract.Logins, async (_, _, ct) => await browser.LoginsAsync(ct));
         context.Method(GiteaContract.Files, async (p, _, ct) => await browser.FilesAsync(await Directory(p.WorkspaceId, ct), p, ct));
         context.Method(GiteaContract.Commits, async (p, _, ct) => await browser.CommitsAsync(await Directory(p.WorkspaceId, ct), p, ct));
         context.Method(GiteaContract.MergeInfo, async (p, _, ct) => await browser.MergeInfoAsync(await Directory(p.WorkspaceId, ct), p, ct));
@@ -74,6 +77,21 @@ public sealed class GiteaHost : PluginHostModule
         context.Method(GiteaContract.Review, async (p, _, ct) => await browser.ReviewAsync(await Directory(p.WorkspaceId, ct), p, ct));
         context.Method(GiteaContract.Branches, async (p, _, ct) => await browser.BranchesAsync(await Directory(p.WorkspaceId, ct), p, ct));
         context.Method(GiteaContract.CreatePull, async (p, _, ct) => await browser.CreatePullAsync(await Directory(p.WorkspaceId, ct), p, ct));
-        return ValueTask.FromResult<PluginDisposer?>(() => { config.Dispose(); return ValueTask.CompletedTask; });
+        var signIn = SignInMethods(context, remotes, browser, run, Directory);
+        return ValueTask.FromResult<PluginDisposer?>(async () => { config.Dispose(); await signIn(); });
+    }
+
+    /// <summary>Signing in and out through tea, and which button helps against a problem.</summary>
+    private static PluginDisposer SignInMethods(IPluginHostContext context, GiteaRemotes remotes, GiteaBrowser browser, ToolRunner run, Func<string, CancellationToken, ValueTask<string>> directory)
+    {
+        var signIn = new GiteaSignIn(run, remotes, browser);
+        return ForgeSignInHost.Register(context, signIn.LoginsAsync, signIn.RunAsync, signIn.SignOutAsync, signIn.ChangedAsync,
+            async (p, ct) => await signIn.FixAsync(await directory(p.WorkspaceId, ct), p, ct),
+            async (p, ct) =>
+            {
+                var all = await context.RepoHostRemotesAsync(await directory(p.WorkspaceId, ct), ct);
+                // Beside a forge that serves the project, only a person who uses tea is told of a server that may not be Gitea's at all.
+                return all.Any(remote => remote.Provider.Length > 0) && !TeaConfig.Exists() ? new([]) : GiteaSignIn.Offers(all);
+            });
     }
 }

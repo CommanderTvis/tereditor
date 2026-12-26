@@ -556,7 +556,7 @@ internal static partial class GitHubBrowserChecks
         Require(closed is { Ok: true, State: "closed" } && calls.Any(call => call.Contains("-X PATCH repos/o/r/issues/7 -f state=closed", StringComparison.Ordinal)), "Close posts the comment first, then sets the state");
         posting = true;
         var denied = await browser.PostAsync("/w", new("w", "changes", 7, "comment", "Hi"), default);
-        Require(!denied.Ok && denied.Event is null && denied.Problem!.Contains("gh auth refresh -s repo", StringComparison.Ordinal), "A missing write scope names the fix");
+        Require(!denied.Ok && denied.Event is null && GitHubAccess.ScopeOf(denied.Problem!) == "repo" && !denied.Problem!.Contains("gh auth", StringComparison.Ordinal), "A missing write permission is named, without a command: " + denied.Problem);
         posting = false;
         var reply = await browser.PostAsync("/w", new("w", "discussions", 3, "comment", "Hi"), default);
         Require(reply.Ok && reply.Event is { Id: "901" }, "A discussion comment goes through the GraphQL mutation");

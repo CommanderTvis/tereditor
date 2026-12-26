@@ -36,17 +36,23 @@ public static class GitHubAvatarUrl
     }
 }
 
+public sealed record GitHubUseForGit;
+
 public static class GitHubContract
 {
     public const string Id = "github";
 
     public static readonly PluginMethod<GitHubContributorsParams, GitHubContributors> ContributorStats = new("contributors");
 
-    /// <summary>The shared Forge methods (lists, conversations, runs, logs and the rest) plus GitHub's own contributor statistics.</summary>
-    public static readonly PluginContract Contract = PluginContract.Create<ForgeSettings>(Id, 2, [.. ForgeMethods.All, ContributorStats], ForgeMethods.Channels, ForgeMethods.Json, GitHubJson.Default);
+    /// <summary>Lets Git push over https with the GitHub login; it changes the user's Git config, so only a button that says so asks for it.</summary>
+    public static readonly PluginMethod<GitHubUseForGit, ForgeChangeResult> UseForGit = new("useForGit");
+
+    /// <summary>The shared Forge methods (lists, conversations, runs, logs and the rest) and the sign-in methods plus GitHub's own contributor statistics and Git setup.</summary>
+    public static readonly PluginContract Contract = PluginContract.Create<ForgeSettings>(Id, 3, [.. ForgeMethods.All, .. ForgeSignInMethods.All, ContributorStats, UseForGit],
+        ForgeMethods.Channels, ForgeMethods.Json, ForgeSignInMethods.Json, GitHubJson.Default);
 
     public const string Scheme = "github";
-    public static readonly PluginManifest Manifest = new(Id, "GitHub", "asset:github.svg", "0.1.0", PluginApi.Generation, 2)
+    public static readonly PluginManifest Manifest = new(Id, "GitHub", "asset:github.svg", "0.1.0", PluginApi.Generation, 3)
     {
         Category = PluginCategories.VersionControl,
         // Runs the gh command-line tool on the host's operating system, which a browser tab does not have.
@@ -62,6 +68,8 @@ public static class GitHubContract
 
 [JsonSerializable(typeof(GitHubContributorsParams))]
 [JsonSerializable(typeof(GitHubContributors))]
+[JsonSerializable(typeof(GitHubUseForGit))]
+[JsonSerializable(typeof(ForgeChangeResult))]
 public sealed partial class GitHubJson : JsonSerializerContext;
 
 /// <summary>Where a GitHub link points inside this repository; everything else is not ours to open.</summary>

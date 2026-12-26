@@ -140,9 +140,10 @@ public sealed partial class GitHubBrowser
 
     private static string WriteProblem(string error, string scope)
     {
-        var text = error.Trim().Length == 0 ? "gh could not post." : error.Trim().Split('\n')[0];
+        var text = GitHubAccess.Plain(error, "gh could not post.");
+        if (GitHubAccess.ScopeOf(text) is not null) return text;
         return text.Contains("scope", StringComparison.OrdinalIgnoreCase) || text.Contains("403", StringComparison.Ordinal) || text.Contains("not accessible", StringComparison.OrdinalIgnoreCase)
-            ? text + " gh may lack a write scope. Run: gh auth refresh -s " + scope
+            ? text.TrimEnd('.') + ". " + GitHubAccess.Lacks(scope)
             : text;
     }
 

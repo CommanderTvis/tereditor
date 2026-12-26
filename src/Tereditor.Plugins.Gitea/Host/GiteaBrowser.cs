@@ -75,6 +75,7 @@ public sealed partial class GiteaBrowser(ToolRunner run, GiteaRemotes remotes, F
         await remotes.RefreshAsync(ct);
         // The address it fetches from decides, else the first of ours it pushes to (a second URL or a pushurl).
         TeaTarget? target = null;
+        var host = "";
         foreach (var args in new[] { new[] { "remote", "get-url", name }, ["remote", "get-url", "--push", "--all", name] })
         {
             RepoHostToolResult result;
@@ -85,10 +86,12 @@ public sealed partial class GiteaBrowser(ToolRunner run, GiteaRemotes remotes, F
             await remotes.ResolveAliasesAsync(directory, urls, ct);
             target = urls.Select(remotes.Match).FirstOrDefault(found => found is not null);
             if (target is not null) break;
+            // The server to name when none matches: one that could be ours before one that runs something else.
+            if (host.Length == 0 || GiteaRemotes.IsOther(host)) host = urls.Select(url => GiteaRemotes.Parse(url)?.Host ?? "").FirstOrDefault(name => name.Length > 0 && !GiteaRemotes.IsOther(name)) ?? (host.Length > 0 ? host : GiteaRemotes.Parse(urls.FirstOrDefault() ?? "")?.Host ?? "");
         }
         if (target is null) throw new TeaException(remotes.Problem ?? (remotes.Logins.Count == 0
-            ? "tea has no login. Run: tea login add --url <your server>"
-            : "The remote " + name + " is not on a server tea has a login for. Run: tea login add --url <its server>"));
+            ? Tea.NoLogin
+            : Tea.NoLoginFor + (host.Length > 0 ? host : "the server of the remote " + name) + "."));
         targets[key] = (target, Environment.TickCount64);
         return target;
     }
@@ -484,9 +487,9 @@ public sealed partial class GiteaBrowser(ToolRunner run, GiteaRemotes remotes, F
         {
             var target = await TargetAsync(directory, remote, ct);
             var viewer = await ViewerAsync(directory, target, ct);
-            if (viewer is null) return new(false, "The login " + target.Login.Name + " did not answer as signed in.", target.Slug, target.Url, false, pollSeconds, CachedRevisions);
+            if (viewer is null) return new(false, Tea.Refused, target.Slug, target.Url, false, pollSeconds, CachedRevisions);
             var repo = await FactsAsync(directory, target, ct);
-            return new(true, viewer.Login + " on " + target.WebRoot + " (tea login " + target.Login.Name + ")", target.Slug, repo.Url.Length > 0 ? repo.Url : target.Url, false, pollSeconds, CachedRevisions);
+            return new(true, viewer.Login + " on " + target.WebRoot + " (named " + target.Login.Name + " in tea)", target.Slug, repo.Url.Length > 0 ? repo.Url : target.Url, false, pollSeconds, CachedRevisions);
         }
         catch (Exception error) when (IsExpected(error)) { return new(false, Describe(error), "", "", false, pollSeconds, CachedRevisions, Describe(error)); }
     }
@@ -502,7 +505,7 @@ public sealed partial class GiteaBrowser(ToolRunner run, GiteaRemotes remotes, F
             await remotes.RefreshAsync(ct, force: true);
             if (remotes.Problem is { } problem) return new([], problem);
             var logins = remotes.Logins;
-            if (logins.Count == 0) return new([], "tea has no login. Run: tea login add --url <your server>");
+            if (logins.Count == 0) return new([], Tea.NoLogin);
             var directory = Path.GetTempPath();
             var checks = logins.Select(async login =>
             {
@@ -522,7 +525,11 @@ public sealed partial class GiteaBrowser(ToolRunner run, GiteaRemotes remotes, F
                     }
                     return new GiteaLogin(login.Name, login.Url, login.User, login.Default, true, "Signed in as " + Text(json.RootElement, "login")) { Server = server };
                 }
-                catch (Exception error) when (IsExpected(error)) { return new GiteaLogin(login.Name, login.Url, login.User, login.Default, false, Describe(error)); }
+                catch (Exception error) when (IsExpected(error))
+                {
+                    return new GiteaLogin(login.Name, login.Url, login.User, login.Default, false, Describe(error)) { Refused = error is TeaException refused && (refused.Status is 401 or 403 || refused.Message == Tea.Gone) };
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return new GiteaLogin(login.Name, login.Url, login.User, login.Default, false, "The server did not answer in time."); }
             });
             return new([.. await Task.WhenAll(checks)]);
         }

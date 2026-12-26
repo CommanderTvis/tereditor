@@ -106,6 +106,9 @@ override Tereditor.Plugins.Api.UI.RepoHostForge.ToString() -> string!
 override Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Equals(object? obj) -> bool
 override Tereditor.Plugins.Api.UI.RepoHostForgeRemote.GetHashCode() -> int
 override Tereditor.Plugins.Api.UI.RepoHostForgeRemote.ToString() -> string!
+override Tereditor.Plugins.Api.UI.RepoHostForgeSignIn.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.UI.RepoHostForgeSignIn.GetHashCode() -> int
+override Tereditor.Plugins.Api.UI.RepoHostForgeSignIn.ToString() -> string!
 override Tereditor.Plugins.Api.UI.SettingsSectionRegistration.Equals(object? obj) -> bool
 override Tereditor.Plugins.Api.UI.SettingsSectionRegistration.GetHashCode() -> int
 override Tereditor.Plugins.Api.UI.SettingsSectionRegistration.ToString() -> string!
@@ -150,6 +153,8 @@ static Tereditor.Plugins.Api.UI.RepoHostForge.operator !=(Tereditor.Plugins.Api.
 static Tereditor.Plugins.Api.UI.RepoHostForge.operator ==(Tereditor.Plugins.Api.UI.RepoHostForge? left, Tereditor.Plugins.Api.UI.RepoHostForge? right) -> bool
 static Tereditor.Plugins.Api.UI.RepoHostForgeRemote.operator !=(Tereditor.Plugins.Api.UI.RepoHostForgeRemote? left, Tereditor.Plugins.Api.UI.RepoHostForgeRemote? right) -> bool
 static Tereditor.Plugins.Api.UI.RepoHostForgeRemote.operator ==(Tereditor.Plugins.Api.UI.RepoHostForgeRemote? left, Tereditor.Plugins.Api.UI.RepoHostForgeRemote? right) -> bool
+static Tereditor.Plugins.Api.UI.RepoHostForgeSignIn.operator !=(Tereditor.Plugins.Api.UI.RepoHostForgeSignIn? left, Tereditor.Plugins.Api.UI.RepoHostForgeSignIn? right) -> bool
+static Tereditor.Plugins.Api.UI.RepoHostForgeSignIn.operator ==(Tereditor.Plugins.Api.UI.RepoHostForgeSignIn? left, Tereditor.Plugins.Api.UI.RepoHostForgeSignIn? right) -> bool
 Tereditor.Plugins.Api.UI.AgentLauncher
 Tereditor.Plugins.Api.UI.AgentLauncher.<Clone>$() -> Tereditor.Plugins.Api.UI.AgentLauncher!
 Tereditor.Plugins.Api.UI.AgentLauncher.AgentLauncher(string! Id, string! Label, string! Icon, System.Func<Tereditor.Plugins.Api.UI.LauncherCommandOptions!, string!>! TerminalCommand, System.Func<Tereditor.Plugins.Api.UI.LauncherAvailability!>! Availability) -> void
@@ -560,6 +565,8 @@ Tereditor.Plugins.Api.UI.RepoHostForge.Retarget.get -> System.Func<Avalonia.Cont
 Tereditor.Plugins.Api.UI.RepoHostForge.Retarget.init -> void
 Tereditor.Plugins.Api.UI.RepoHostForge.Changed -> System.Action?
 Tereditor.Plugins.Api.UI.RepoHostForge.NotifyChanged() -> void
+Tereditor.Plugins.Api.UI.RepoHostForge.SignIn.get -> Tereditor.Plugins.Api.UI.RepoHostForgeSignIn?
+Tereditor.Plugins.Api.UI.RepoHostForge.SignIn.init -> void
 Tereditor.Plugins.Api.UI.RepoHostForgeRemote
 Tereditor.Plugins.Api.UI.RepoHostForgeRemote.<Clone>$() -> Tereditor.Plugins.Api.UI.RepoHostForgeRemote!
 Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Deconstruct(out string! Name, out string! Repo) -> void
@@ -575,6 +582,17 @@ Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Host.get -> string!
 Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Host.init -> void
 Tereditor.Plugins.Api.UI.RepoHostForgeRemote.PushOnly.get -> bool
 Tereditor.Plugins.Api.UI.RepoHostForgeRemote.PushOnly.init -> void
+Tereditor.Plugins.Api.UI.RepoHostForgeSignIn
+Tereditor.Plugins.Api.UI.RepoHostForgeSignIn.<Clone>$() -> Tereditor.Plugins.Api.UI.RepoHostForgeSignIn!
+Tereditor.Plugins.Api.UI.RepoHostForgeSignIn.Help.get -> System.Func<string!, string!, Avalonia.Controls.Control!>!
+Tereditor.Plugins.Api.UI.RepoHostForgeSignIn.Help.init -> void
+Tereditor.Plugins.Api.UI.RepoHostForgeSignIn.Deconstruct(out System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>>! Offers, out System.Action<string!>! Open, out System.Func<string!, string!, Avalonia.Controls.Control!>! Help) -> void
+Tereditor.Plugins.Api.UI.RepoHostForgeSignIn.Equals(Tereditor.Plugins.Api.UI.RepoHostForgeSignIn? other) -> bool
+Tereditor.Plugins.Api.UI.RepoHostForgeSignIn.Offers.get -> System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>>!
+Tereditor.Plugins.Api.UI.RepoHostForgeSignIn.Offers.init -> void
+Tereditor.Plugins.Api.UI.RepoHostForgeSignIn.Open.get -> System.Action<string!>!
+Tereditor.Plugins.Api.UI.RepoHostForgeSignIn.Open.init -> void
+Tereditor.Plugins.Api.UI.RepoHostForgeSignIn.RepoHostForgeSignIn(System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>>! Offers, System.Action<string!>! Open, System.Func<string!, string!, Avalonia.Controls.Control!>! Help) -> void
 Tereditor.Plugins.Api.UI.RepoHostUIRegistration.Forge.get -> Tereditor.Plugins.Api.UI.RepoHostForge?
 Tereditor.Plugins.Api.UI.RepoHostUIRegistration.Forge.init -> void
 Tereditor.Plugins.Api.UI.SettingsSectionRegistration

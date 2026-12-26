@@ -41,9 +41,9 @@ public sealed class GitHubProvider(ToolRunner run) : RepoHostProvider
         {
             var result = await run("gh", Environment.CurrentDirectory, ["auth", "status"], TimeSpan.FromSeconds(10), GhEnvironment, cancellationToken);
             var text = (result.Output + result.Error).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
-            return result.ExitCode == 0 ? new(true, text) : new(false, "gh is installed but not signed in. Run gh auth login.");
+            return result.ExitCode == 0 ? new(true, text) : new(false, GitHubAccess.Plain(result.Output + result.Error, GitHubAccess.NotSignedIn));
         }
-        catch (Win32Exception) { return new(false, "The gh command-line tool was not found on PATH."); }
+        catch (Win32Exception) { return new(false, GitHubAccess.NotInstalled); }
         catch (TimeoutException) { return new(false, "gh did not respond."); }
     }
 
@@ -159,7 +159,7 @@ public sealed class GitHubProvider(ToolRunner run) : RepoHostProvider
     private async Task<RepoHostToolResult> MutateAsync(string directory, IReadOnlyList<string> args, CancellationToken ct)
     {
         var result = await run("gh", directory, args, Mutation, GhEnvironment, ct);
-        if (result.ExitCode != 0) throw new IOException("gh failed: " + result.Error.Trim());
+        if (result.ExitCode != 0) throw new IOException(GitHubAccess.Plain(result.Error, "gh could not change GitHub."));
         return result;
     }
 

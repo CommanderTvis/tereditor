@@ -55,7 +55,7 @@ internal sealed class ForgeViewTab : Border
         kind = parts[0] == "run" ? ForgeMethods.Runs : own?.Id ?? parts[0];
         if (parts.Length == 2) { itemId = parts[1]; standalone = true; }
         linker = new(site, () => repoSlug, HandleLink);
-        freshness = new(page, Refresh, ForgeWebLink.Key(site, workspace, id), site);
+        freshness = new(page, Refresh, ForgeWebLink.Key(site, workspace, id), site) { Fix = new(context, site, workspace, Refresh) };
         Child = freshness;
         page.Show(null, Ui.Status("Loading…"));
         poll.Tick += (_, _) => Refresh();
@@ -97,7 +97,7 @@ internal sealed class ForgeViewTab : Border
         catch (Exception error) { if (mine == generation) page.Show(null, Message(error.Message)); return; }
         if (mine != generation || token.IsCancellationRequested) return;
         freshness.Apply(view.Cached);
-        if (view.Problem is not null) { page.Show(null, Message(view.Problem)); return; }
+        if (view.Problem is not null) { page.Show(null, ForgeFixButton.Under(Message(view.Problem), view.Problem, context, site, workspace, () => { revision = null; Refresh(); })); return; }
         if (view.Unchanged) { composer?.SetViewer(ForgeListTab.Viewer(shown?.Viewer, view.Cached), AvatarSource); return; }
         revision = view.Revision;
         shown = view;
@@ -172,7 +172,8 @@ internal sealed class ForgeViewTab : Border
             {
                 composer = new ForgeComposer($"{site.Key(workspace)}|{kind}|{number}", false, async (action, body) =>
                     await Task.Run(async () => await context.RequestAsync(ForgeMethods.Post, new ForgePostParams(workspace, kind, itemNumber, action, body) { Remote = site.Remote }, lifetime?.Token ?? default).AsTask()),
-                    Posted, linker);
+                    Posted, linker)
+                { Fix = new(context, site, workspace, null) };
                 composerKey = number;
             }
             composer.Detach();

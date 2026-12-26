@@ -119,21 +119,22 @@ internal static class GitHubDialogs
     }
 
     /// <summary>
-    /// Explains a fixable setup gap with copyable commands. <paramref name="platform"/> is the host's (darwin, linux,
-    /// win32) or null when unknown, which gets the generic commands rather than one platform's.
+    /// Explains a fixable setup gap and offers what fixes it: signing in to GitHub in the dialog, the install page of gh, or, for a push Git
+    /// could not sign in to, the SSH command and a button that lets Git use the GitHub login. <paramref name="platform"/> is the host's (darwin,
+    /// linux, win32) or null when unknown, which gets the generic command rather than one platform's.
     /// </summary>
-    public static async Task<GitHubSetupChoice> SetupAsync(Window owner, GitHubSetup setup, string? platform)
+    public static async Task<GitHubSetupChoice> SetupAsync(Window owner, GitHubSetup setup, string? platform, IPluginUIContext context)
     {
         var pushAuth = setup.Problem == "pushAuth";
         var missing = setup.Problem == "missing";
-        var window = DialogWindow.Create(pushAuth ? "Git push couldn't authenticate" : missing ? "GitHub CLI isn't installed" : "GitHub CLI isn't signed in", 520);
+        var window = DialogWindow.Create(pushAuth ? "Git push couldn't authenticate" : missing ? "GitHub CLI isn't installed" : "You aren't signed in to GitHub", 520);
         window.Tag = "PrSetupDialog";
         var explanation = window.FindControl<TextBlock>("DialogExplanation")!;
         explanation.Text = pushAuth
             ? "tereditor pushes without a terminal, so SSH passphrase and credential prompts can't appear. Make your git auth non-interactive, then try again."
             : missing
-                ? "The branch was pushed, but creating the PR directly needs the GitHub CLI on the host. Install it and sign in, then Open PR creates and updates PRs in one click."
-                : "The branch was pushed, but the GitHub CLI on the host isn't signed in, so the PR can't be created directly. Sign in, then try again.";
+                ? "The branch was pushed, but creating the PR needs the GitHub command-line tool gh, and it is not installed on the computer that runs tereditor's host. Install it, then try again."
+                : "The branch was pushed. Sign in to GitHub to create the PR.";
         explanation.IsVisible = true;
         var fields = window.FindControl<StackPanel>("DialogFields")!;
         void Hint(string text)
@@ -163,7 +164,7 @@ internal static class GitHubDialogs
         {
             Hint(platform switch
             {
-                "darwin" => "SSH remote: load your key into the agent once — Keychain remembers the passphrase.",
+                "darwin" => "SSH remote: load your key into the agent once. Keychain remembers the passphrase.",
                 "win32" => "SSH remote: load your key into the ssh-agent once (needs the OpenSSH Agent service).",
                 _ => "SSH remote: load your key into the ssh-agent once."
             });
@@ -173,17 +174,13 @@ internal static class GitHubDialogs
                 "win32" => "ssh-add $env:USERPROFILE\\.ssh\\id_ed25519",
                 _ => "ssh-add ~/.ssh/id_ed25519"
             });
-            Hint("HTTPS remote: sign in with the GitHub CLI instead.");
-            Command("gh auth login");
+            fields.Children.Add(HttpsPush(context));
         }
         else
         {
-            var install = platform switch { "darwin" => "brew install gh", "linux" => "sudo apt install gh", "win32" => "winget install --id GitHub.cli", _ => null };
-            if (missing && platform is null) Hint("Install the GitHub CLI first — cli.github.com — then sign in:");
-            if (missing && platform == "linux") Hint("apt is the Debian/Ubuntu route — use your distro's package manager otherwise.");
-            if (missing && install is not null) Command(install);
-            Command("gh auth login");
-            if (setup.CompareUrl.Length > 0) Hint("No rush — GitHub's compare page can create this PR right now, prefilled with your description.");
+            if (missing) fields.Children.Add(ForgeAccounts.Install(GitHubUI.Definition.SignIn!));
+            else fields.Children.Add(new ForgeSignInForm(context, GitHubUI.Definition, new(), _ => window.Close(GitHubSetupChoice.Retry), null));
+            if (setup.CompareUrl.Length > 0) Hint("You can also create this PR on GitHub's compare page now. Your description is filled in there.");
         }
         var actions = window.FindControl<StackPanel>("DialogActions")!;
         if (!pushAuth && setup.CompareUrl.Length > 0)
@@ -192,10 +189,35 @@ internal static class GitHubDialogs
             compare.Name = "PrSetupCompare";
             actions.Children.Add(compare);
         }
-        var retry = Primary(Ui.Button("Try again", () => window.Close(GitHubSetupChoice.Retry)));
+        var retry = Ui.Button("Try again", () => window.Close(GitHubSetupChoice.Retry));
+        // While the form shows, signing in is the step to take.
+        if (pushAuth || missing) Primary(retry);
         retry.Name = "PrSetupRetry";
         actions.Children.Add(retry);
         window.Opened += (_, _) => retry.Focus();
         return await window.ShowDialog<GitHubSetupChoice>(owner);
+    }
+
+    /// <summary>The https half of the push guidance: a button that lets Git use the GitHub login. It says what it changes, and offers the sign-in when that is what is missing.</summary>
+    private static StackPanel HttpsPush(IPluginUIContext context)
+    {
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(Ui.Note("HTTPS remote: let Git use your GitHub login. This changes your Git settings: Git then asks gh for the login of github.com."));
+        var answer = Ui.Note("", Ui.TextBrush, 13); answer.Name = "PrSetupGitAnswer"; answer.IsVisible = false;
+        var place = new ContentControl();
+        Button? use = null;
+        async Task UseAsync()
+        {
+            use!.IsEnabled = false;
+            ForgeChangeResult result;
+            try { result = await Task.Run(async () => await context.RequestAsync(GitHubContract.UseForGit, new GitHubUseForGit()).AsTask()); }
+            catch (Exception error) when (error is not OutOfMemoryException) { result = new(false, "tereditor's host did not answer. Try again."); }
+            use.IsEnabled = true;
+            answer.Text = result.Ok ? "Git now uses your GitHub login. Try the push again." : result.Problem; answer.IsVisible = true;
+            place.Content = result.Ok ? null : new ForgeSignInForm(context, GitHubUI.Definition, new(), note => { place.Content = null; _ = UseAsync(); }, () => place.Content = null);
+        }
+        use = Ui.Button("Use my GitHub login for Git", () => _ = UseAsync()); use.Name = "PrSetupUseLogin"; use.HorizontalAlignment = HorizontalAlignment.Left;
+        panel.Children.Add(use); panel.Children.Add(answer); panel.Children.Add(place);
+        return panel;
     }
 }

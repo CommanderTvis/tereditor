@@ -51,6 +51,7 @@ internal sealed class ForgeRunsTab : Border
     private readonly List<Control> chips = [];
     private readonly WrapPanel tableHead = new() { Margin = new Thickness(12, 8), Background = Ui.Header, Name = "ForgeRunTableHeader" };
     private readonly TextBox search = new() { Name = "ForgeRunSearch", PlaceholderText = "Search runs" };
+    private readonly ForgeFixButton fix;
     private readonly TextBlock centre = Ui.Text("Loading…", Ui.Muted, 14);
     private readonly ScrollViewer sidebarScroll;
     private IReadOnlyList<ForgeRunGroup> workflows = [];
@@ -108,7 +109,8 @@ internal sealed class ForgeRunsTab : Border
         };
         scroll.Content = list;
         scroll.ScrollChanged += (_, _) => MaybeMore();
-        var listArea = new Grid { Children = { scroll, centre } };
+        fix = new(context, site, workspace, () => _ = ReloadAsync()) { HorizontalAlignment = HorizontalAlignment.Center };
+        var listArea = new Grid { Children = { scroll, new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { centre, fix } } } };
         var table = new Grid { RowDefinitions = new("Auto,*") };
         table.Children.Add(headBorder); Grid.SetRow(listArea, 1); table.Children.Add(listArea);
         var frame = new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), ClipToBounds = true, Margin = new Thickness(24, 0, 24, 16), Child = table };
@@ -120,7 +122,7 @@ internal sealed class ForgeRunsTab : Border
         root.Children.Add(side); Grid.SetColumn(main, 1); root.Children.Add(main);
         // A narrow pane gives the table all its width: the Workflow filter still picks a workflow.
         root.SizeChanged += (_, e) => side.IsVisible = site.Forge.Capabilities.RunGroups && e.NewSize.Width >= SidebarMinWidth;
-        freshness = new(root, () => { if (!busy) _ = PollAsync(); }, ForgeWebLink.Key(site, workspace, ForgeMethods.Runs), site);
+        freshness = new(root, () => { if (!busy) _ = PollAsync(); }, ForgeWebLink.Key(site, workspace, ForgeMethods.Runs), site) { Fix = new(context, site, workspace, () => _ = ReloadAsync()) };
         Child = freshness;
         UpdateRefreshButton();
 
@@ -176,7 +178,7 @@ internal sealed class ForgeRunsTab : Border
         busy = true;
         items.Clear(); pages = 0; hasMore = false; revision = null;
         scroll.Offset = default;
-        centre.Text = "Loading…"; centre.IsVisible = true;
+        centre.Text = "Loading…"; centre.IsVisible = true; fix.Problem = "";
         var view = await FetchAsync(1, null, mine);
         if (view is null) return;
         busy = false;
@@ -207,7 +209,7 @@ internal sealed class ForgeRunsTab : Border
     private void Problem(string text)
     {
         items.Clear();
-        centre.Text = text; centre.IsVisible = true;
+        centre.Text = text; centre.IsVisible = true; fix.Problem = text;
     }
 
     internal async Task PollAsync()

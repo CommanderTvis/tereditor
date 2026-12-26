@@ -80,7 +80,7 @@ internal sealed class ForgeRunTab : Border
         var root = new Grid { RowDefinitions = new("Auto,*") };
         root.Children.Add(top); Grid.SetRow(body, 1); root.Children.Add(body);
         content.Child = root;
-        freshness = new(content, Refresh, ForgeWebLink.Key(site, workspace, id), site);
+        freshness = new(content, Refresh, ForgeWebLink.Key(site, workspace, id), site) { Fix = new(context, site, workspace, Refresh) };
         Child = freshness;
         poll.Tick += (_, _) => Refresh();
         AttachedToVisualTree += (_, _) =>
@@ -107,7 +107,7 @@ internal sealed class ForgeRunTab : Border
         catch (Exception error) { if (mine == generation) Show(error.Message); return; }
         if (mine != generation || token.IsCancellationRequested) return;
         freshness.Apply(view.Cached);
-        if (view.Problem is not null) { Show(view.Problem); return; }
+        if (view.Problem is not null) { Show(view.Problem); stepsPanel.Children.Add(new ForgeFixButton(context, site, workspace, Refresh) { Problem = view.Problem }); return; }
         if (view.Unchanged) return;
         revision = view.Revision;
         Apply(view);
@@ -221,7 +221,7 @@ internal sealed class ForgeRunTab : Border
         Control Note(string text) { var note = Ui.Text(text, Ui.Muted, 13); note.Margin = margin; note.TextWrapping = TextWrapping.Wrap; note.TextTrimming = TextTrimming.None; return note; }
         if (!logs.TryGetValue(job.Id, out var log)) return Note(job.State is "running" or "queued" ? NotReady() : "Loading the log…");
         if (log.InProgress) return Note(NotReady());
-        if (log.Problem is not null) return Note(log.Problem);
+        if (log.Problem is not null) return ForgeFixButton.Under(Note(log.Problem), log.Problem, context, site, workspace, () => { logs.Remove(job.Id); Refresh(); });
         var found = log.Steps.FirstOrDefault(s => s.Number == StepNumber(step)) ?? (log.Steps.Count == 1 && log.Steps[0].Number == 0 ? log.Steps[0] : null);
         if (found is null || found.Lines.Count == 0) return Note(step.State is "skipped" ? "This step was skipped." : "This step wrote no log lines.");
         var view = new ForgeLogView(found, key, state) { Margin = margin };

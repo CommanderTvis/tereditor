@@ -45,6 +45,10 @@ public sealed class GitHubHost : PluginHostModule
         context.Method(ForgeMethods.Cache, async (p, _, _) => new ForgeCacheSize(p.Clear ? await browser.ClearCacheAsync() : await browser.CacheSizeAsync()));
         context.Method(ForgeMethods.Avatar, async (p, _, ct) => new ForgeAvatarData(await browser.AvatarAsync(p.Url, ct)));
         context.Method(ForgeMethods.HasCommit, async (p, _, ct) => await browser.HasCommitAsync(await Directory(p.WorkspaceId, ct), p.Sha, ct));
-        return ValueTask.FromResult<PluginDisposer?>(null);
+        var signIn = new GitHubSignIn(context.RunToolAsync, browser);
+        context.Method(GitHubContract.UseForGit, async (_, _, _) => await signIn.UseForGitAsync());
+        // A github.com remote is always served, signed in or not, so the pane has nothing to offer here.
+        return ValueTask.FromResult<PluginDisposer?>(ForgeSignInHost.Register(context, signIn.LoginsAsync, signIn.RunAsync, signIn.SignOutAsync, signIn.ChangedAsync,
+            (p, _) => Task.FromResult(GitHubSignIn.FixFor(p.Problem)), (_, _) => Task.FromResult(new ForgeSignInOffers([]))));
     }
 }

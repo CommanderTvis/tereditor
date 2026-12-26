@@ -98,6 +98,9 @@ public sealed record ForgeDefinition(string Scheme, string DefaultWebHost, Forge
 
     public ForgeCapabilities Capabilities { get; init; } = new();
 
+    /// <summary>How the forge signs in, for its accounts section and the Sign in buttons; null for a forge without it.</summary>
+    public ForgeSignInOptions? SignIn { get; init; }
+
     /// <summary>The words of the runs search the tab turns into filters (<c>status:failure</c>); the rest is sent as free text.</summary>
     public IReadOnlyList<string> RunQualifiers { get; init; } = ["status"];
 

@@ -30,6 +30,7 @@ internal sealed class ForgeComposer : Border
     private readonly StackPanel heading = new() { Name = "ForgeViewer", Orientation = Orientation.Horizontal, Spacing = 8, IsVisible = false };
     private ForgePerson? viewer;
     private bool posting;
+    private readonly ForgeFixButton? fix;
     private string current = "open";
 
     public ForgeComposer(string key, bool canChangeState, Func<string, string, Task<ForgePostResult>> post, Action<ForgeEvent?, string?> posted, ForgeLinker? linker)
@@ -79,6 +80,17 @@ internal sealed class ForgeComposer : Border
         heading.Children.Add(title);
     }
 
+    /// <summary>The button under a failed post that a sign-in helps with; the text stays in the box.</summary>
+    public ForgeFixButton? Fix
+    {
+        get => fix;
+        init
+        {
+            fix = value;
+            if (value is not null) ((StackPanel)Child!).Children.Insert(((StackPanel)Child!).Children.IndexOf(status) + 1, value);
+        }
+    }
+
     private void Update()
     {
         var has = (box.Text ?? "").Trim().Length > 0;
@@ -103,6 +115,7 @@ internal sealed class ForgeComposer : Border
         if (result.Event is not null) { box.Text = ""; ForgeDrafts.Set(key, ""); }
         if (result.Ok) status.Text = "";
         else { status.Foreground = Ui.Danger; status.Text = result.Problem ?? "The comment could not be posted."; }
+        if (fix is not null) fix.Problem = status.Text;
         Update();
         if (result.Event is not null || result.State is not null) posted(result.Event, result.State);
     }

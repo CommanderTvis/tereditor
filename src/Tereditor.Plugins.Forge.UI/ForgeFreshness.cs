@@ -19,6 +19,8 @@ internal sealed class ForgeFreshness : Grid
     private readonly Action refresh;
     private readonly string key;
     private readonly Button web;
+    private readonly DockPanel line;
+    private readonly ForgeFixButton? fix;
     private readonly ForgeSite? site;
 
     public ForgeFreshness(Control content, Action refresh, string key = "", ForgeSite? site = null)
@@ -34,7 +36,7 @@ internal sealed class ForgeFreshness : Grid
         retryButton = Ui.Button("Retry", () => { Show("Updating…", false); refresh(); });
         retryButton.IsVisible = false;
         retryButton.Padding = new Thickness(8, 0);
-        var line = new DockPanel { Height = 24, Margin = new Thickness(24, 8, 24, 0), LastChildFill = true };
+        line = new DockPanel { Height = 24, Margin = new Thickness(24, 8, 24, 0), LastChildFill = true };
         DockPanel.SetDock(retryButton, Dock.Right);
         web.Padding = new Thickness(8, 0); web.Margin = new Thickness(8, 0, 0, 0);
         DockPanel.SetDock(web, Dock.Right);
@@ -46,9 +48,24 @@ internal sealed class ForgeFreshness : Grid
         Children.Add(content);
     }
 
+    /// <summary>The Sign in or Allow access… button beside the reason why only saved data shows.</summary>
+    public ForgeFixButton? Fix
+    {
+        get => fix;
+        init
+        {
+            fix = value;
+            if (value is null) return;
+            value.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(value, Dock.Right);
+            line.Children.Insert(line.Children.Count - 1, value);
+        }
+    }
+
     /// <summary>The line for an answer. A saved answer that is being refreshed asks again at once, after the caller has drawn it.</summary>
     public void Apply(ForgeCacheNote? note)
     {
+        if (fix is not null) fix.Problem = note is { Refreshing: false } ? note.Reason ?? "" : "";
         if (note is null) Show("", false);
         else if (note.Refreshing)
         {

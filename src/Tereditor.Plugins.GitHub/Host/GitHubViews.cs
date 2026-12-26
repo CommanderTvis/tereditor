@@ -256,9 +256,9 @@ public sealed partial class GitHubBrowser
         foreach (var owner in new[] { "orgs", "users" })
         {
             try { json = await RestAsync(directory, $"{owner}/{repo.Owner}/packages?package_type={Enc(type)}&per_page=100", ct); break; }
-            catch (IOException error) when (error.Message.Contains("read:packages", StringComparison.OrdinalIgnoreCase) || error.Message.Contains("scope", StringComparison.OrdinalIgnoreCase))
+            catch (IOException error) when (GitHubAccess.ScopeOf(error.Message) is not null || error.Message.Contains("read:packages", StringComparison.OrdinalIgnoreCase) || error.Message.Contains("scope", StringComparison.OrdinalIgnoreCase))
             {
-                return Problem("gh needs the read:packages scope to list packages. Run: gh auth refresh -s read:packages");
+                return Problem(GitHubAccess.Lacks("read:packages"));
             }
             catch (IOException) when (owner == "orgs") { }
         }

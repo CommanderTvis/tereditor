@@ -24,6 +24,7 @@ internal sealed class GiteaDetailBox : StackPanel
     private readonly string workspace;
     private readonly int number;
     private readonly bool pull;
+    private readonly ForgeFixButton editFix, reviewFix;
     private Action refresh = () => { };
     private ForgeDetail? detail;
     private string? seenRevision;
@@ -56,13 +57,14 @@ internal sealed class GiteaDetailBox : StackPanel
     {
         this.context = context; this.site = site; this.workspace = workspace; this.number = number; this.pull = pull;
         Name = "GiteaDetailBox";
+        editFix = Fix(null); reviewFix = Fix(null);
         Spacing = 10;
         var edit = Ui.Button("Edit", OpenEditor, ForgeIcons.Pencil); edit.Name = "GiteaEdit";
         var saveRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var save = Ui.Button("Save", () => _ = SaveAsync()); save.Name = "GiteaEditSave";
         saveRow.Children.Add(save);
         saveRow.Children.Add(Ui.Button("Cancel", () => { editor.IsVisible = false; editProblem.IsVisible = false; }));
-        editor.Children.Add(editTitle); editor.Children.Add(editBody); editor.Children.Add(editProblem); editor.Children.Add(saveRow);
+        editor.Children.Add(editTitle); editor.Children.Add(editBody); editor.Children.Add(editProblem); editor.Children.Add(editFix); editor.Children.Add(saveRow);
         tabs.Children.Add(edit);
         if (pull)
         {
@@ -76,12 +78,15 @@ internal sealed class GiteaDetailBox : StackPanel
                 var button = Ui.Button(label, () => _ = ReviewAsync(kind)); button.Name = "GiteaReview_" + kind;
                 verdicts.Children.Add(button);
             }
-            review.Children.Add(reviewBody); review.Children.Add(reviewProblem); review.Children.Add(verdicts);
+            review.Children.Add(reviewBody); review.Children.Add(reviewProblem); review.Children.Add(reviewFix); review.Children.Add(verdicts);
         }
         Children.Add(tabs);
         Children.Add(editor);
         if (pull) { Children.Add(commits); Children.Add(files); Children.Add(review); }
     }
+
+    /// <summary>The Sign in button for a problem text, when signing in helps.</summary>
+    private ForgeFixButton Fix(Action? again, string problem = "") => new(context, site, workspace, again) { Problem = problem };
 
     /// <summary>The box for the shown item, kept across refreshes of its tab: Edit, Commits, Files changed and Review under the title, as on Gitea.</summary>
     internal static Control? For(ForgeChangeContext change) => Box(change);
@@ -127,7 +132,7 @@ internal sealed class GiteaDetailBox : StackPanel
     {
         if (detail is null) return;
         editTitle.Text = detail.Title; editBody.Text = detail.Body;
-        editProblem.IsVisible = false;
+        editProblem.IsVisible = false; editFix.Problem = "";
         editor.IsVisible = true;
     }
 
@@ -136,7 +141,7 @@ internal sealed class GiteaDetailBox : StackPanel
         if (detail is not { } shown) return;
         var request = new GiteaEditParams(workspace, shown.Kind, number, editTitle.Text ?? "", editBody.Text ?? "") { Remote = site.Remote };
         var result = await Call(ct => context.RequestAsync(GiteaContract.Edit, request, ct).AsTask(), new GiteaWriteResult(false, "Gitea could not be asked."));
-        if (!result.Ok) { editProblem.Text = result.Problem; editProblem.IsVisible = true; return; }
+        if (!result.Ok) { editProblem.Text = result.Problem; editProblem.IsVisible = true; editFix.Problem = result.Problem ?? ""; return; }
         editor.IsVisible = false;
         refresh();
     }
@@ -160,7 +165,7 @@ internal sealed class GiteaDetailBox : StackPanel
         var answer = await Call(ct => context.RequestAsync(GiteaContract.Commits, new GiteaPullParams(workspace, number) { Remote = site.Remote }, ct).AsTask(), new GiteaCommits([], "Gitea could not be asked."));
         if (mine != generation) return;
         commits.Children.Clear();
-        if (answer.Problem is { } problem) { commits.Children.Add(Ui.Text(problem, Ui.Danger, 13)); return; }
+        if (answer.Problem is { } problem) { commits.Children.Add(Ui.Note(problem, Ui.Danger, 13)); commits.Children.Add(Fix(() => _ = LoadCommitsAsync(), problem)); return; }
         commits.Children.Add(Ui.Text(answer.Commits.Count == 1 ? "1 commit" : answer.Commits.Count + " commits", Ui.Muted, 13));
         foreach (var commit in answer.Commits)
         {
@@ -185,7 +190,7 @@ internal sealed class GiteaDetailBox : StackPanel
         files.Children.Clear();
         var added = answer.Files.Sum(f => f.Additions); var removed = answer.Files.Sum(f => f.Deletions);
         files.Children.Add(Ui.Text($"{answer.Files.Count} changed files with {added} additions and {removed} deletions", Ui.Muted, 13));
-        if (answer.Problem is { } problem) files.Children.Add(Ui.Text(problem, Ui.Danger, 13));
+        if (answer.Problem is { } problem) { files.Children.Add(Ui.Note(problem, Ui.Danger, 13)); files.Children.Add(Fix(() => _ = LoadFilesAsync(), problem)); }
         foreach (var file in answer.Files) files.Children.Add(File(file));
     }
 
@@ -218,8 +223,8 @@ internal sealed class GiteaDetailBox : StackPanel
     {
         var request = new GiteaReviewParams(workspace, number, kind, reviewBody.Text ?? "") { Remote = site.Remote };
         var result = await Call(ct => context.RequestAsync(GiteaContract.Review, request, ct).AsTask(), new GiteaWriteResult(false, "Gitea could not be asked."));
-        if (!result.Ok) { reviewProblem.Text = result.Problem; reviewProblem.IsVisible = true; return; }
-        reviewProblem.IsVisible = false; reviewBody.Text = ""; review.IsVisible = false;
+        if (!result.Ok) { reviewProblem.Text = result.Problem; reviewProblem.IsVisible = true; reviewFix.Problem = result.Problem ?? ""; return; }
+        reviewProblem.IsVisible = false; reviewFix.Problem = ""; reviewBody.Text = ""; review.IsVisible = false;
         refresh();
     }
 
@@ -259,6 +264,7 @@ internal sealed class GiteaDetailBox : StackPanel
         var statusText = Ui.Text(line, Ui.TextBrush, 13); statusText.Name = "GiteaMergeStatus"; statusText.TextWrapping = TextWrapping.Wrap;
         status.Children.Add(statusText);
         panel.Children.Add(status);
+        if (info.Problem is { } reason) panel.Children.Add(Fix(() => _ = LoadMergeAsync(), reason));
         if (info.CanMerge && info.Styles.Count > 0)
         {
             if (!confirming)
@@ -300,7 +306,7 @@ internal sealed class GiteaDetailBox : StackPanel
                 panel.Children.Add(buttons);
             }
         }
-        if (mergeProblem is { } why) { var text = Ui.Text(why, Ui.Danger, 13); text.Name = "GiteaMergeProblem"; text.TextWrapping = TextWrapping.Wrap; panel.Children.Add(text); }
+        if (mergeProblem is { } why) { var text = Ui.Text(why, Ui.Danger, 13); text.Name = "GiteaMergeProblem"; text.TextWrapping = TextWrapping.Wrap; panel.Children.Add(text); panel.Children.Add(Fix(() => { mergeProblem = null; _ = LoadMergeAsync(); }, why)); }
         mergeBox.Child = panel;
     }
 

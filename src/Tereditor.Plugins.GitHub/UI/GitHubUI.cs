@@ -27,6 +27,7 @@ public sealed class GitHubUI : PluginUIModule
     })
     {
         Capabilities = new() { RunGroups = true },
+        SignIn = new("gh", "https://cli.github.com", "Sign in", "Add account") { Place = "GitHub" },
         RunQualifiers = ["branch", "event", "actor", "status", "created", "head_sha"],
         Tabs =
         [
@@ -53,7 +54,7 @@ public sealed class GitHubUI : PluginUIModule
             Closed = props => ForgeUI.Closed(Definition, props),
             MenuEntries = [OpenInBrowser]
         });
-        context.RepoHostUI(new(surface => new GitHubReviewSection(surface))
+        context.RepoHostUI(new(surface => new GitHubReviewSection(surface, context))
         {
             OpenLink = (workspace, url) => ForgeUI.OpenLinkAsync(context, Definition, workspace, url),
             Forge = ForgeUI.Pane(context, Definition)

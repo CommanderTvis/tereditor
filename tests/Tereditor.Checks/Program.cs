@@ -912,6 +912,14 @@ internal static class Program
             TwoForgesChecks.RunUi();
             return;
         }
+        if (args.SequenceEqual(["--forge-sign-in"]))
+        {
+            // Off the UI thread: no dispatcher is pumped while this waits.
+            Task.Run(ForgeSignInChecks.RunHost).GetAwaiter().GetResult();
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            ForgeSignInChecks.RunUi();
+            return;
+        }
         if (args.SequenceEqual(["--gitea"]))
         {
             // Off the UI thread: no dispatcher is pumped while this waits.
@@ -2452,6 +2460,7 @@ internal static class Program
         Gate.Case("companion-layout", CompanionLayoutChecks.Run);
         Gate.Case("visualize-choice", VisualizeChoiceChecks.Run);
         Gate.Case("two-forges", () => { Task.Run(() => TwoForgesChecks.RunHost(root)).GetAwaiter().GetResult(); TwoForgesChecks.RunUi(); });
+        Gate.Case("forge-sign-in", () => { RunPumped(ForgeSignInChecks.RunHost); ForgeSignInChecks.RunUi(); });
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

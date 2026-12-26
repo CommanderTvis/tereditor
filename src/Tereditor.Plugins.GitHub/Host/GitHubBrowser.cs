@@ -123,9 +123,9 @@ public sealed partial class GitHubBrowser(ToolRunner run, ForgeCache? cache = nu
             var auth = await run("gh", directory, ["auth", "status"], TimeSpan.FromSeconds(10), GhEnvironment, ct);
             account = (auth.Output + auth.Error).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
             signedIn = auth.ExitCode == 0;
-            if (!signedIn) account = "gh is installed but not signed in. Run gh auth login.";
+            if (!signedIn) account = GitHubAccess.Plain(auth.Output + auth.Error, GitHubAccess.NotSignedIn);
         }
-        catch (Win32Exception) { return new(false, "The gh command-line tool was not found on PATH.", "", "", false, pollSeconds, CachedRevisions); }
+        catch (Win32Exception) { return new(false, GitHubAccess.NotInstalled, "", "", false, pollSeconds, CachedRevisions); }
         catch (TimeoutException) { return new(false, "gh did not respond.", "", "", false, pollSeconds, CachedRevisions); }
         if (!signedIn) return new(false, account, "", "", false, pollSeconds, CachedRevisions);
         try
@@ -151,7 +151,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, ForgeCache? cache = nu
             args.Add(slug ?? throw new IOException("The remote " + remote + " is not a GitHub repository."));
         args.AddRange(["--json", "owner,name,url,hasDiscussionsEnabled,hasIssuesEnabled,isArchived,viewerPermission"]);
         var result = await run("gh", directory, args, Query, GhEnvironment, ct);
-        if (result.ExitCode != 0) throw new IOException(Trim(result.Error, "This folder has no GitHub repository, or gh is not signed in."));
+        if (result.ExitCode != 0) throw new IOException(Trim(result.Error, "This folder has no GitHub repository."));
         using var json = JsonDocument.Parse(result.Output);
         var root = json.RootElement;
         var facts = new RepoFacts(Text(root.GetProperty("owner"), "login"), Text(root, "name"), Text(root, "url"), Bool(root, "hasDiscussionsEnabled"), NewIssueBlocked(root), Text(root, "viewerPermission") is "ADMIN" or "MAINTAIN" or "WRITE");
@@ -358,13 +358,13 @@ public sealed partial class GitHubBrowser(ToolRunner run, ForgeCache? cache = nu
     private static bool Bool(JsonElement element, string property) =>
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.True;
 
-    private static string Trim(string error, string fallback) => error.Trim().Length == 0 ? fallback : error.Trim().Split('\n')[0];
+    private static string Trim(string error, string fallback) => GitHubAccess.Plain(error, fallback);
 
     private static bool IsExpected(Exception error) => error is IOException or TimeoutException or Win32Exception or JsonException or KeyNotFoundException or InvalidOperationException;
 
     private static string Describe(Exception error) => error switch
     {
-        Win32Exception => "The gh command-line tool was not found on PATH.",
+        Win32Exception => GitHubAccess.NotInstalled,
         TimeoutException => "GitHub did not answer in time.",
         JsonException or KeyNotFoundException or InvalidOperationException => "GitHub answered in a form this version does not read.",
         _ => error.Message

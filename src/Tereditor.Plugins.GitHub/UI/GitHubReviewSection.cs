@@ -14,6 +14,7 @@ namespace Tereditor.Plugins.GitHub.UI;
 internal sealed class GitHubReviewSection : StackPanel
 {
     private readonly IRepoHostSurface surface;
+    private readonly IPluginUIContext context;
     private readonly DispatcherTimer checksPoll = new() { Interval = TimeSpan.FromSeconds(20) };
     // The branch's pull request line, edited in place: state, title, checks, review verdict and a link for any state.
     private readonly StackPanel info = new() { Name = "ReviewPrInfo", Orientation = Orientation.Horizontal, Spacing = 8, IsVisible = false };
@@ -23,8 +24,9 @@ internal sealed class GitHubReviewSection : StackPanel
     private readonly TextBlock infoVerdict = Ui.Text("", Ui.Muted, 12);
     private string infoUrl = "";
 
-    public GitHubReviewSection(IRepoHostSurface surface)
+    public GitHubReviewSection(IRepoHostSurface surface, IPluginUIContext context)
     {
+        this.context = context;
         this.surface = surface;
         Name = "ReviewPullRequest";
         Spacing = 8;
@@ -117,7 +119,7 @@ internal sealed class GitHubReviewSection : StackPanel
         var primary = Ui.Button(label, () =>
         {
             if (diverged) _ = surface.CopyCommandAsync(integrate!);
-            else _ = GitHubPrFlow.OpenAsync(surface, false);
+            else _ = GitHubPrFlow.OpenAsync(surface, false, context);
         }, "gitBranch");
         primary.Name = "ReviewOpenPr";
         primary.IsEnabled = !busy && (!diverged || integrate is not null);
@@ -134,7 +136,7 @@ internal sealed class GitHubReviewSection : StackPanel
         row.Children.Add(primary);
         if (review is null)
         {
-            var draft = Ui.Button("Open draft PR", () => _ = GitHubPrFlow.OpenAsync(surface, true));
+            var draft = Ui.Button("Open draft PR", () => _ = GitHubPrFlow.OpenAsync(surface, true, context));
             draft.Name = "ReviewOpenDraftPr"; draft.IsEnabled = !busy;
             row.Children.Add(draft);
         }

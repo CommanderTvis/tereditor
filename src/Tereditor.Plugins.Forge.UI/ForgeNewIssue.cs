@@ -43,6 +43,7 @@ internal sealed class ForgeNewIssue : Border
     private readonly ForgeMarkdownEditor editor;
     private readonly string forgeName;
     private readonly Button submit, cancel;
+    private readonly ForgeFixButton? fix;
     private readonly TextBlock status = Ui.Text("", Ui.Muted, 13);
     private readonly ProgressBar progress = new() { Name = "ForgeIssueProgress", IsIndeterminate = true, IsVisible = false, Height = 4 };
 
@@ -88,6 +89,17 @@ internal sealed class ForgeNewIssue : Border
         if (Current(workspace) is { } running) { status.Text = "Creating the issue…"; _ = FollowAsync(running); }
         Chosen();
         Update();
+    }
+
+    /// <summary>The button under a failed create that a sign-in helps with; the text stays in the form.</summary>
+    public ForgeFixButton? Fix
+    {
+        get => fix;
+        init
+        {
+            fix = value;
+            if (value is not null) ((StackPanel)Child!).Children.Insert(((StackPanel)Child!).Children.IndexOf(status) + 1, value);
+        }
     }
 
     private static string TitleKey(string workspace) => workspace + "|new-issue|title";
@@ -236,12 +248,14 @@ internal sealed class ForgeNewIssue : Border
             ForgeDrafts.Set(LabelsKey(workspace), ""); ForgeDrafts.Set(PeopleKey(workspace), "");
             chosenLabels.Clear(); chosenPeople.Clear(); Sync(); Chosen();
             title.Text = ""; editor.Text = ""; status.Text = "";
+            if (fix is not null) fix.Problem = "";
             Update();
             created(result);
             return;
         }
         status.Foreground = canceled ? Ui.Muted : Ui.Danger;
         status.Text = result.Problem ?? "The issue could not be created.";
+        if (fix is not null) fix.Problem = status.Text;
         Update();
     }
 }

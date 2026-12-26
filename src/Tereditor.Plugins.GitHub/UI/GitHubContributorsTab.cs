@@ -183,7 +183,7 @@ internal sealed class GitHubContributorsTab : Border
 
     internal void Show(GitHubContributors data)
     {
-        if (data.Problem is not null) { Child = Message(data.Problem); return; }
+        if (data.Problem is not null) { Child = ForgeFixButton.Under(Message(data.Problem), data.Problem, context, site, workspace, Refresh); return; }
         if (data.Computing) { Child = Message("GitHub is still computing these numbers. Open this tab again in a minute."); return; }
         if (data.Authors.Count == 0 || data.Weeks.Count == 0) { Child = Message("GitHub has no contribution statistics for this repository."); return; }
         model.SetData(data);

@@ -96,6 +96,7 @@ public class GiteaFakeContext : DispatchProxy
             case "OpenDocumentAsync": Opened.Enqueue(args![1] + ":" + args[2]); return ValueTask.CompletedTask;
             case "Notify": Notes.Enqueue(args![1] + " " + args[2]); return null;
             case "get_Id": return GiteaContract.Id;
+            case "Subscribe": return new MemoryStream();
             case "RequestAsync":
                 var name = ((PluginMethodSpec)args![0]!).Name;
                 Methods.Enqueue(name);
@@ -122,7 +123,6 @@ public class GiteaFakeContext : DispatchProxy
             ForgeCacheQuery => Task.FromResult(new ForgeCacheSize(0)),
             ForgeAvatarQuery => Task.FromResult(new ForgeAvatarData(null)),
             ForgeCommitQuery p => b.HasCommitAsync(Directory, p.Sha, ct),
-            GiteaLoginsQuery => b.LoginsAsync(ct),
             GiteaPullParams p when name == "files" => b.FilesAsync(Directory, p, ct),
             GiteaPullParams p when name == "commits" => b.CommitsAsync(Directory, p, ct),
             GiteaPullParams p => b.MergeInfoAsync(Directory, p, ct),
@@ -232,7 +232,7 @@ internal static class GiteaChecks
             "tea's error text loses anything that looks like a token or user info: " + scrubbed.Message);
         var gone = new FakeTea { Installed = false };
         var none = await Throws<TeaException>(() => new Tea(gone.Run).LoginsAsync(Checkout, CancellationToken.None));
-        Require(none.Message.Contains("tea login add", StringComparison.Ordinal) && none.Message.Contains("gitea.com/gitea/tea", StringComparison.Ordinal), "No tea says how to get it: " + none.Message);
+        Require(none.Message == Tea.Missing && !none.Message.Contains("login", StringComparison.Ordinal), "No tea is said plainly, without a command: " + none.Message);
     }
 
     private static async Task<T> Throws<T>(Func<Task> action) where T : Exception
@@ -394,7 +394,7 @@ internal static class GiteaChecks
         var forgejo = await browser3.ViewAsync(Checkout, new("w", "runs", "", []), CancellationToken.None);
         Require(forgejo.Problem is { } none && none.Contains("no API that lists Actions runs", StringComparison.Ordinal), "A server without a runs API (Forgejo 11) says so: " + forgejo.Problem);
         var denied = await browser2.ListAsync(Checkout, new("w", "issues", "is:open"), CancellationToken.None);
-        Require(denied.Problem is { } no && no.Contains("tea login", StringComparison.Ordinal), "A 401 says to sign in again with tea: " + denied.Problem);
+        Require(denied.Problem is { } no && no == Tea.Refused, "A 401 says to sign in again, without a command: " + denied.Problem);
     }
 
     /// <summary>The screens, run on the headless dispatcher: the real host half answers over the fake tea.</summary>

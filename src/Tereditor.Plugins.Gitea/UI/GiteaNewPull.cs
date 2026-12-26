@@ -24,6 +24,7 @@ internal sealed class GiteaNewPull : Border
     private readonly TextBox title = new() { Name = "GiteaPullTitle", PlaceholderText = "Title" };
     private readonly TextBox body = new() { Name = "GiteaPullBody", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 160, PlaceholderText = "Leave a description" };
     private readonly TextBlock problem = new() { Name = "GiteaPullProblem", Foreground = Ui.Danger, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly ForgeFixButton fix;
     private readonly Button create;
     private bool sending, loaded;
 
@@ -42,6 +43,8 @@ internal sealed class GiteaNewPull : Border
         root.Children.Add(title);
         root.Children.Add(body);
         root.Children.Add(problem);
+        fix = new(context, site, workspace, () => { problem.IsVisible = false; if (baseBranch.ItemsSource is null) _ = LoadAsync(); });
+        root.Children.Add(fix);
         create = Ui.Button("Create pull request", () => _ = CreateAsync());
         create.Name = "GiteaPullCreate"; create.HorizontalAlignment = HorizontalAlignment.Left;
         create.Background = ForgeColors.Open; create.Foreground = Brushes.White; create.BorderBrush = ForgeColors.Open;
@@ -66,7 +69,7 @@ internal sealed class GiteaNewPull : Border
         GiteaBranches answer;
         try { answer = await Task.Run(async () => await context.RequestAsync(GiteaContract.Branches, new GiteaBranchesParams(workspace) { Remote = site.Remote }).AsTask()); }
         catch (Exception error) when (error is not OperationCanceledException) { answer = new([], "", "", error.Message); }
-        if (answer.Problem is { } why) { problem.Text = why; problem.IsVisible = true; return; }
+        if (answer.Problem is { } why) { problem.Text = why; problem.IsVisible = true; fix.Problem = why; return; }
         baseBranch.ItemsSource = answer.Names; headBranch.ItemsSource = answer.Names;
         baseBranch.SelectedItem = answer.Names.Contains(answer.Default) ? answer.Default : answer.Names.FirstOrDefault();
         headBranch.SelectedItem = answer.Names.Contains(answer.Current) && answer.Current != answer.Default ? answer.Current : answer.Names.FirstOrDefault(n => n != answer.Default);
@@ -80,14 +83,14 @@ internal sealed class GiteaNewPull : Border
     {
         if (sending || baseBranch.SelectedItem is not string target || headBranch.SelectedItem is not string source) return;
         sending = true; Enable();
-        problem.IsVisible = false;
+        problem.IsVisible = false; fix.Problem = "";
         create.Content = "Creating the pull request…";
         var request = new GiteaCreatePullParams(workspace, target, source, title.Text ?? "", body.Text ?? "") { Remote = site.Remote };
         GiteaCreatePullResult result;
         try { result = await Task.Run(async () => await context.RequestAsync(GiteaContract.CreatePull, request).AsTask()); }
         catch (Exception error) when (error is not OperationCanceledException) { result = new(false, "Gitea could not be asked. The pull request may exist. Check the list before you try again. " + error.Message); }
         sending = false; create.Content = "Create pull request"; Enable();
-        if (!result.Ok) { problem.Text = result.Problem; problem.IsVisible = true; return; }
+        if (!result.Ok) { problem.Text = result.Problem; problem.IsVisible = true; fix.Problem = result.Problem ?? ""; return; }
         title.Text = ""; body.Text = "";
         try { await context.OpenDocumentAsync(workspace, GiteaContract.Scheme, site.DocumentId("change:" + result.Number), ForgeUI.Title(site, "PR #" + result.Number)); }
         catch (Exception error) when (error is not OperationCanceledException) { context.Notify(PluginNotificationKind.Error, "Couldn't open Gitea", error.Message); }

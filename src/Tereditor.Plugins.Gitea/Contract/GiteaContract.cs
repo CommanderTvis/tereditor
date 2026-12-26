@@ -16,9 +16,10 @@ public sealed record GiteaLogin(string Name, string Url, string User, bool Defau
 {
     /// <summary>The server's software and version (<c>Gitea 1.25.1</c>, <c>Forgejo 11.0.0</c>), empty when unknown.</summary>
     public string Server { get; init; } = "";
-}
 
-public sealed record GiteaLoginsQuery;
+    /// <summary>The server answered and refused the login, so only signing in again helps.</summary>
+    public bool Refused { get; init; }
+}
 
 /// <summary>Every tea login; Problem says why there are none to show (tea missing, no login).</summary>
 public sealed record GiteaLogins(IReadOnlyList<GiteaLogin> Logins, string? Problem = null);
@@ -166,7 +167,6 @@ public static class GiteaContract
     public const string Id = "gitea";
     public const string Scheme = "gitea";
 
-    public static readonly PluginMethod<GiteaLoginsQuery, GiteaLogins> Logins = new("logins");
     public static readonly PluginMethod<GiteaPullParams, GiteaFiles> Files = new("files");
     public static readonly PluginMethod<GiteaPullParams, GiteaCommits> Commits = new("commits");
     public static readonly PluginMethod<GiteaPullParams, GiteaMergeInfo> MergeInfo = new("mergeInfo");
@@ -176,11 +176,12 @@ public static class GiteaContract
     public static readonly PluginMethod<GiteaBranchesParams, GiteaBranches> Branches = new("branches");
     public static readonly PluginMethod<GiteaCreatePullParams, GiteaCreatePullResult> CreatePull = new("createPull");
 
-    /// <summary>The shared Forge methods plus Gitea's own: logins, a pull request's files and commits, merging, editing, reviews and new pull requests.</summary>
-    public static readonly PluginContract Contract = PluginContract.Create<ForgeSettings>(Id, 1,
-        [.. ForgeMethods.All, Logins, Files, Commits, MergeInfo, Merge, Edit, Review, Branches, CreatePull], ForgeMethods.Channels, ForgeMethods.Json, GiteaJson.Default);
+    /// <summary>The shared Forge methods and the sign-in methods plus Gitea's own: a pull request's files and commits, merging, editing, reviews and new pull requests.</summary>
+    public static readonly PluginContract Contract = PluginContract.Create<ForgeSettings>(Id, 2,
+        [.. ForgeMethods.All, .. ForgeSignInMethods.All, Files, Commits, MergeInfo, Merge, Edit, Review, Branches, CreatePull], ForgeMethods.Channels,
+        ForgeMethods.Json, ForgeSignInMethods.Json, GiteaJson.Default);
 
-    public static readonly PluginManifest Manifest = new(Id, "Gitea and Forgejo", "asset:gitea.svg", "0.1.0", PluginApi.Generation, 1)
+    public static readonly PluginManifest Manifest = new(Id, "Gitea and Forgejo", "asset:gitea.svg", "0.1.0", PluginApi.Generation, 2)
     {
         Category = PluginCategories.VersionControl,
         // Runs the tea command-line tool on the host's operating system, which a browser tab does not have.
@@ -194,8 +195,6 @@ public static class GiteaContract
     };
 }
 
-[JsonSerializable(typeof(GiteaLoginsQuery))]
-[JsonSerializable(typeof(GiteaLogins))]
 [JsonSerializable(typeof(GiteaPullParams))]
 [JsonSerializable(typeof(GiteaFiles))]
 [JsonSerializable(typeof(GiteaCommits))]

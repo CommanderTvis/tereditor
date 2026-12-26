@@ -31,7 +31,7 @@ public sealed class GiteaProvider(ToolRunner run, GiteaRemotes remotes, GiteaBro
         return new(logins.Logins.Any(l => l.SignedIn), string.Join("\n", lines));
     }
 
-    private TeaTarget Target(RepoHostBranch branch) => remotes.Match(branch.RemoteUrl) ?? throw new TeaException("This remote is not on a server tea has a login for.");
+    private TeaTarget Target(RepoHostBranch branch) => remotes.Match(branch.RemoteUrl) ?? throw new TeaException(Tea.NoLogin);
 
     public override async ValueTask<PullRequest?> FindAsync(RepoHostBranch branch, CancellationToken cancellationToken)
     {

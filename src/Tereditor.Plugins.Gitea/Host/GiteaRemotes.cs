@@ -75,9 +75,12 @@ public sealed partial class GiteaRemotes(ToolRunner run, Tea tea)
     /// </summary>
     public string? Unanswered(IEnumerable<string> urls) =>
         current.Problem is { } problem && !Tea.Offline && (problem != Tea.Missing || TeaConfig.Exists())
-        && urls.Any(url => Parse(url) is { } address && !OtherForges.Contains(address.Host.ToLowerInvariant())) ? problem : null;
+        && urls.Any(url => Parse(url) is { } address && !IsOther(address.Host)) ? problem : null;
 
-    private static readonly HashSet<string> OtherForges = ["github.com", "ssh.github.com", "gitlab.com", "altssh.gitlab.com", "bitbucket.org", "altssh.bitbucket.org", "ssh.dev.azure.com", "dev.azure.com"];
+    private static readonly HashSet<string> OtherForges = ["github.com", "ssh.github.com", "gitlab.com", "altssh.gitlab.com", "bitbucket.org", "altssh.bitbucket.org", "ssh.dev.azure.com", "dev.azure.com", "vs-ssh.visualstudio.com", "git.sr.ht"];
+
+    /// <summary>Whether a host is known to run something other than Gitea or Forgejo.</summary>
+    internal static bool IsOther(string host) => OtherForges.Contains(host.ToLowerInvariant());
 
     /// <summary>Reads tea's logins again unless they are fresh; callers share one run.</summary>
     public Task RefreshAsync(CancellationToken ct, bool force = false)

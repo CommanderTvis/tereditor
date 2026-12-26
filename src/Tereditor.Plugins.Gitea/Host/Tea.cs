@@ -74,7 +74,26 @@ public sealed partial class Tea(ToolRunner run)
     }
 
     /// <summary>The sentence shown when tea is not installed.</summary>
-    public const string Missing = "The tea command-line tool was not found on PATH. Install tea from gitea.com/gitea/tea, then run: tea login add";
+    public const string Missing = "The tea command-line tool is not installed on the computer that runs tereditor's host.";
+
+    /// <summary>The sentence for a login the server refuses; the screens offer Sign in beside it.</summary>
+    public const string Refused = "Gitea did not accept the login. Sign in again.";
+
+    /// <summary>The sentence for a login tea lost since the logins were read.</summary>
+    public const string Gone = "tea no longer has this login. Sign in again.";
+
+    /// <summary>The sentence when tea has no login at all.</summary>
+    public const string NoLogin = "You are not signed in to a Gitea or Forgejo server.";
+
+    /// <summary>The start of the sentence for a remote on a server without a login.</summary>
+    public const string NoLoginFor = "You are not signed in to ";
+
+    /// <summary>The end of the sentence for a login whose token lacks a scope.</summary>
+    public const string Scopes = "The token may lack a permission. Sign in again with a token that has it.";
+
+    /// <summary>Whether signing in helps against this problem text.</summary>
+    internal static bool SignInHelps(string problem) =>
+        problem.Contains(Refused, StringComparison.Ordinal) || problem.Contains(Gone, StringComparison.Ordinal) || problem.Contains(NoLoginFor, StringComparison.Ordinal) || problem.Contains(Scopes, StringComparison.Ordinal);
 
     /// <summary>One API call. A status of 400 or more throws with the server's message; <paramref name="allow"/> lists statuses returned instead.</summary>
     public async Task<TeaAnswer> ApiAsync(string directory, string login, string endpoint, CancellationToken ct, string method = "GET", string? json = null, TimeSpan? timeout = null, params int[] allow)
@@ -91,8 +110,13 @@ public sealed partial class Tea(ToolRunner run)
         catch (Win32Exception) { throw new TeaException(Missing); }
         var (status, headers) = Headers(result.Error);
         if (result.ExitCode != 0 || status == 0)
-            throw new TeaException(Scrub(FirstLine(result.Error, "tea could not reach Gitea.")) is var line && line.Contains("does not exist", StringComparison.Ordinal)
-                ? line + " Run tea login list to see your logins." : line);
+        {
+            var line = Scrub(FirstLine(result.Error, "tea could not reach Gitea."));
+            if (line.Contains("does not exist", StringComparison.Ordinal)) throw new TeaException(Gone);
+            // An OAuth login whose refresh token ran out: tea stops before it asks the server.
+            if (line.Contains("Failed to refresh token", StringComparison.Ordinal)) throw new TeaException(Refused, 401);
+            throw new TeaException(line.Contains("tea login", StringComparison.Ordinal) ? "tea could not use this login." : line);
+        }
         var answer = new TeaAnswer(status, result.Output, headers);
         if (answer.Ok || allow.Contains(status)) return answer;
         throw new TeaException(Refusal(status, result.Output), status);
@@ -111,8 +135,9 @@ public sealed partial class Tea(ToolRunner run)
         message = Scrub(message.Split('\n')[0].Trim());
         return status switch
         {
-            401 => "Gitea did not accept the login. Run: tea login add (or tea login edit) with a new token.",
-            403 => (message.Length > 0 ? message.TrimEnd('.') + ". " : "") + "The login may lack the permission or the token scope. Check the token's scopes in Gitea, Settings, Applications.",
+            401 => Refused,
+            403 when message.Contains("scope", StringComparison.OrdinalIgnoreCase) => message.TrimEnd('.') + ". " + Scopes,
+            403 => (message.Length > 0 ? message.TrimEnd('.') + ". " : "") + "Your account may not be allowed to do this.",
             404 => message.Length > 0 && message != "not found" ? message : "The server did not find it. The repository may be private, or the feature may be turned off.",
             _ => message.Length > 0 ? message : "Gitea answered with status " + status.ToString(CultureInfo.InvariantCulture) + "."
         };
@@ -158,7 +183,11 @@ public sealed partial class Tea(ToolRunner run)
     [GeneratedRegex(@"^HTTP/[\d.]+ (\d{3})")]
     private static partial Regex StatusLine();
 
-    [GeneratedRegex(@"^[A-Za-z0-9._@+][A-Za-z0-9._@+ -]{0,99}$")]
+    /// <summary>Whether a name is safe as an argument of tea: it cannot read as an option.</summary>
+    internal static bool IsLoginName(string name) => LoginName().IsMatch(name);
+
+    // tea names a login after the server, with its port.
+    [GeneratedRegex(@"^[A-Za-z0-9._@+][A-Za-z0-9._@+: -]{0,99}$")]
     private static partial Regex LoginName();
 
     [GeneratedRegex(@"(token[=: ]+|Authorization: *\w+ +|//[^/@\s:]+:)[^\s@/]+", RegexOptions.IgnoreCase)]

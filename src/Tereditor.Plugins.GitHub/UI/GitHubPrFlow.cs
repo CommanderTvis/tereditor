@@ -61,7 +61,7 @@ internal static class GitHubPrFlow
 
     private enum Outcome { Done, Failed, Setup }
 
-    internal static async Task OpenAsync(IRepoHostSurface surface, bool draft)
+    internal static async Task OpenAsync(IRepoHostSurface surface, bool draft, IPluginUIContext context)
     {
         var state = States.GetOrCreateValue(surface);
         if (state.Busy || surface.Status is not { } start) return;
@@ -92,7 +92,7 @@ internal static class GitHubPrFlow
         if (!submitted) { if (key == surface.Status?.Branch) state.LastSubmit = null; return; }
         while (setup is not null && key == surface.Status?.Branch && state.LastSubmit is { } retry)
         {
-            var choice = await GitHubDialogs.SetupAsync(surface.Owner, setup, surface.IsRemote ? null : OperatingSystem.IsMacOS() ? "darwin" : OperatingSystem.IsWindows() ? "win32" : "linux");
+            var choice = await GitHubDialogs.SetupAsync(surface.Owner, setup, surface.IsRemote ? null : OperatingSystem.IsMacOS() ? "darwin" : OperatingSystem.IsWindows() ? "win32" : "linux", context);
             if (choice == GitHubSetupChoice.Compare) { surface.OpenLink(setup.CompareUrl); state.LastSubmit = null; return; }
             if (choice != GitHubSetupChoice.Retry) return;
             (_, setup) = await SubmitAsync(surface, retry, key);

@@ -59,7 +59,11 @@ public static class ForgeUI
             .Select(remote => new RepoHostForgeRemote(remote.Name, remote.Repo) { Forge = forge.Words.Forge, Host = remote.WebRoot.Length > 0 ? remote.WebRoot : remote.WebHost, PushOnly = remote.PushOnly })],
         (workspace, remote) => new ForgePaneContent(context, Site(forge, workspace, remote), workspace))
         {
-            Retarget = (control, workspace, remote) => control is ForgePaneContent content && content.Retarget(workspace, Site(forge, workspace, remote))
+            Retarget = (control, workspace, remote) => control is ForgePaneContent content && content.Retarget(workspace, Site(forge, workspace, remote)),
+            SignIn = forge.SignIn is null ? null : new(
+                async (workspace, cancellationToken) => (await context.RequestAsync(ForgeSignInMethods.Offers, new ForgeRemotesParams(workspace), cancellationToken)).Addresses,
+                address => ForgeAccounts.Open(context, forge, new(address)),
+                (workspace, problem) => new ForgeFixButton(context, Site(forge, workspace, ""), workspace, null) { Compact = true, Problem = problem })
         };
         context.Subscribe(ForgeMethods.RemotesChanged, _ => pane.NotifyChanged());
         return pane;

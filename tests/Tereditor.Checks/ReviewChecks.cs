@@ -160,9 +160,10 @@ internal static class ReviewChecks
         app.Click(Part<Button>(compose, "PrComposeSubmit"));
         Until(() => Open(app, "PrSetupDialog") && !Open(app, "PrComposeDialog"));
         var setup = WorkspaceFixture.Dialog(app, "PrSetupDialog");
-        Require(Part<TextBlock>(setup, "DialogHeading").Text == "GitHub CLI isn't signed in" &&
-            setup.GetLogicalDescendants().OfType<Button>().Where(button => button.Name == "PrSetupCopy").Select(button => button.Tag).SequenceEqual(["gh auth login"]) &&
-            !Toasted(app, "Branch pushed"), "An unauthenticated gh must explain the sign-in command instead of toasting an outcome.");
+        Require(Part<TextBlock>(setup, "DialogHeading").Text == "You aren't signed in to GitHub" &&
+            setup.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "ForgeSignInBrowser") &&
+            setup.GetLogicalDescendants().OfType<Button>().All(button => button.Name != "PrSetupCopy") &&
+            !Toasted(app, "Branch pushed"), "An unauthenticated gh must offer the sign-in form, and no command, instead of toasting an outcome.");
         File.Delete(Path.Combine(shim, "fail-list"));
         File.Delete(Path.Combine(shim, "unauth"));
         File.Delete(Path.Combine(shim, "log"));

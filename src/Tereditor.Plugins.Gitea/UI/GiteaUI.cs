@@ -10,7 +10,7 @@ namespace Tereditor.Plugins.Gitea.UI;
 /// <summary>
 /// The UI half: Gitea and Forgejo as a forge of the Forge pane, in Gitea's words and order (its list filters, its row lines, scoped labels, its
 /// merge box and Files changed and Commits tabs, its Releases, Milestones and Labels pages, Notifications), the New pull request form, and the
-/// Settings page with each tea login's sign-in state. The Review panel shows no Gitea section; pull requests are made and merged in the Forge pane.
+/// Settings page with the logins of tea. The Review panel shows no Gitea section; pull requests are made and merged in the Forge pane.
 /// </summary>
 public sealed class GiteaUI : PluginUIModule
 {
@@ -29,6 +29,14 @@ public sealed class GiteaUI : PluginUIModule
     })
     {
         Capabilities = new() { RunGroups = true },
+        SignIn = new("tea", "https://gitea.com/gitea/tea#installation", "Add server…", "Add server…")
+        {
+            ServerChoice = true,
+            TokenPage = root => root + "/user/settings/applications",
+            TokenPermissions = "Give the token these permissions: repository and issue (read and write), user and notification (read).",
+            BrowserOnHost = true,
+            BrowserNote = "You have one minute.",
+        },
         RunQualifiers = ["branch", "event", "actor", "status", "head_sha"],
         Tabs =
         [

@@ -44,6 +44,7 @@ public class ForgeFakeContext : DispatchProxy
             case "Document": Documents = (PluginDocumentRegistration)args![0]!; return null;
             case "RepoHostUI": RepoHost = (RepoHostUIRegistration)args![0]!; return null;
             case "OpenDocumentAsync": Opened.Enqueue(args![1] + ":" + args[2]); return ValueTask.CompletedTask;
+            case "Subscribe": return new MemoryStream();
             case "RequestAsync":
                 Calls.Enqueue((((PluginMethodSpec)args![0]!).Name, args[1]!));
                 return Activator.CreateInstance(method.ReturnType, Answer(args[1]!));

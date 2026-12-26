@@ -82,7 +82,7 @@ internal sealed class ForgeListTab : Border
         if (standalone) number = int.Parse(parts[1]);
         queryBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { limit = 25; revision = null; Refresh(); } };
         linker = new(site, () => repoSlug, HandleLink);
-        freshness = new(page, Refresh, ForgeWebLink.Key(site, workspace, id), site);
+        freshness = new(page, Refresh, ForgeWebLink.Key(site, workspace, id), site) { Fix = new(context, site, workspace, Refresh) };
         Child = freshness;
         poll.Tick += (_, _) => Refresh();
         AttachedToVisualTree += (_, _) => { lifetime = new(); Interval(); poll.Start(); Refresh(); };
@@ -105,7 +105,8 @@ internal sealed class ForgeListTab : Border
         form ??= new ForgeNewIssue(site.Key(workspace), linker,
             (draft, ct) => Task.Run(async () => await context.RequestAsync(ForgeMethods.CreateIssue, new ForgeCreateIssueParams(workspace, draft.Title, draft.Body, draft.Labels, draft.Assignees) { Remote = site.Remote }, ct).AsTask(), ct),
             IssueCreated, LeaveForm,
-            ct => Task.Run(async () => await context.RequestAsync(ForgeMethods.Assignees, new ForgeAssigneesParams(workspace) { Remote = site.Remote }, ct).AsTask(), ct));
+            ct => Task.Run(async () => await context.RequestAsync(ForgeMethods.Assignees, new ForgeAssigneesParams(workspace) { Remote = site.Remote }, ct).AsTask(), ct))
+        { Fix = new(context, site, workspace, null) };
         if (factsKnown) form.SetChoices(repoLabels, newIssueExtras);
         (form.Parent as Panel)?.Children.Remove(form);
         if (form.Parent is ContentControl holder) holder.Content = null;
@@ -464,7 +465,8 @@ internal sealed class ForgeListTab : Border
         {
             composer = new ForgeComposer($"{site.Key(workspace)}|{detail.Kind}|{id}", detail.State != "merged", async (action, body) =>
                 await Task.Run(async () => await context.RequestAsync(ForgeMethods.Post, new ForgePostParams(workspace, detail.Kind, id, action, body) { Remote = site.Remote }, lifetime?.Token ?? default).AsTask()),
-                Posted, linker);
+                Posted, linker)
+            { Fix = new(context, site, workspace, null) };
             composerNumber = id;
         }
         composer.Detach();
@@ -661,6 +663,7 @@ internal sealed class ForgeListTab : Border
     {
         var panel = new StackPanel { Name = "ForgeMessage", Spacing = 8, Margin = new Thickness(24), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         panel.Children.Add(Ui.Status(text, Ui.Muted, 14));
+        panel.Children.Add(new ForgeFixButton(context, site, workspace, () => { revision = null; Refresh(); }) { HorizontalAlignment = HorizontalAlignment.Center, Problem = text });
         if (back || retry)
         {
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
@@ -681,6 +684,7 @@ internal sealed class ForgeListTab : Border
         root.Children.Add(Ui.Text(info.SignedIn ? "Connected" : "Not connected", info.SignedIn ? Open : Closed, 14));
         root.Children.Add(Ui.Text("Account: " + info.Account, Ui.Muted, 13));
         root.Children.Add(Ui.Text("Repository: " + (info.Repo.Length > 0 ? info.Repo : info.Problem ?? "none for this workspace"), Ui.Muted, 13));
+        root.Children.Add(new ForgeFixButton(context, site, workspace, Refresh) { Problem = info.SignedIn ? info.Problem ?? "" : info.Account });
         root.Children.Add(Ui.Text($"Refresh every {info.PollSeconds} seconds while a {Words.Forge} tab is shown.", Ui.Muted, 13));
         var interval = new NumericUpDown { Minimum = 15, Maximum = 600, Value = info.PollSeconds, Increment = 15, Width = 140, HorizontalAlignment = HorizontalAlignment.Left };
         interval.ValueChanged += async (_, e) =>

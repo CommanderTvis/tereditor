@@ -32,9 +32,9 @@ internal sealed record ForgePaneState(Func<string> Saved, Action<string> Save, F
 /// The Forge side pane: one pane for every forge. It asks each active repo hosting provider with a Forge part (W28) which of the
 /// workspace's remotes it serves (the host's recognition decides), off the UI thread, and shows the chosen one's content under a line that
 /// names the forge and the repository. Several repositories get a row of choices. A forge that cannot answer gets a line with the reason and
-/// Retry beside the ones that did; one that is late never holds the others up. A workspace change cancels the question and drops a late answer.
+/// Retry beside the ones that did, and so does a server nobody is signed in to, with Sign in; one that is late never holds the others up. A workspace change cancels the question and drops a late answer.
 /// </summary>
-internal sealed class ForgePane : DockPanel
+internal sealed partial class ForgePane : DockPanel
 {
     /// <summary>How long one forge may take to answer; checks shorten it.</summary>
     internal static TimeSpan Deadline { get; set; } = TimeSpan.FromSeconds(15);
@@ -45,7 +45,9 @@ internal sealed class ForgePane : DockPanel
     /// <summary>The least time between two questions asked because something in the repository changed; checks shorten it.</summary>
     internal static TimeSpan Quiet { get; set; } = TimeSpan.FromSeconds(3);
 
-    private sealed record Answer(IReadOnlyList<RepoHostForgeRemote> Remotes, string? Problem);
+    private sealed record Answer(IReadOnlyList<RepoHostForgeRemote> Remotes, string? Problem, IReadOnlyList<string> Servers);
+
+    private const string Unserved = "No forge serves this project. None of its git remotes is on a host that a forge plugin knows.";
 
     private readonly PluginRegistry registry;
     private readonly Func<string> workspace;
@@ -166,11 +168,15 @@ internal sealed class ForgePane : DockPanel
         // Each provider asks its host half; none of it runs on the UI thread, and one that fails or is slow costs only its own remotes.
         var answer = await Task.Run(async () =>
         {
-            try { return new Answer(await row.Value.Forge!.Remotes(current, token).AsTask().WaitAsync(token), null); }
+            try
+            {
+                var remotes = await row.Value.Forge!.Remotes(current, token).AsTask().WaitAsync(token);
+                return new Answer(remotes, null, await ServersAsync(row, current, token));
+            }
             catch (Exception error) when (error is not OutOfMemoryException)
             {
                 if (!token.IsCancellationRequested) Console.Error.WriteLine($"Forge pane: {row.PluginId} could not list remotes: {error.Message}");
-                return new Answer([], error is OperationCanceledException ? "" : error.Message);
+                return new Answer([], error is OperationCanceledException ? "" : error.Message, []);
             }
         }, CancellationToken.None);
         await Dispatcher.UIThread.InvokeAsync(() =>
@@ -228,10 +234,11 @@ internal sealed class ForgePane : DockPanel
         var current = foundFor;
         var pick = current.Length > 0 ? Pick() : null;
         var troubles = answers.Where(entry => entry.Value.Problem is not null).OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(entry => (Plugin: entry.Key, Text: Trouble(entry.Key, entry.Value.Problem!))).ToArray();
+        var signedOut = SignedOut();
         // Only a first or an asked-for question says who is still thinking; one behind the pane stays silent.
         var late = reveal ? waiting.Order(StringComparer.Ordinal).ToArray() : [];
         // An answer equal to the last one leaves every control alone.
-        var next = string.Join('\n', [current, pick?.Key ?? "", string.Join(',', Providers().Select(row => row.PluginId)), .. found.Select(choice => choice.Key + " " + choice.Remote + " " + string.Join(',', choice.Names)), .. troubles.Select(trouble => trouble.Text), .. late]);
+        var next = string.Join('\n', [current, pick?.Key ?? "", string.Join(',', Providers().Select(row => row.PluginId)), .. found.Select(choice => choice.Key + " " + choice.Remote + " " + string.Join(',', choice.Names)), .. troubles.Select(trouble => trouble.Text), .. signedOut.Select(server => server.Plugin + " " + server.Address), .. late]);
         if (next == shown) return;
         Clear();
         shown = next;
@@ -240,12 +247,16 @@ internal sealed class ForgePane : DockPanel
         if (pick is null)
         {
             if (late.Length > 0) { Message("Looking for this project's forge…"); return; }
-            if (troubles.Length == 0) { Message("No forge serves this project. None of its git remotes is on a host that a forge plugin knows."); return; }
+            if (troubles.Length == 0 && signedOut.Length == 0) { Message(Unserved); return; }
+            var panel = new StackPanel { Children = { Line(troubles.Length == 0 ? Unserved : "Couldn't ask the forge plugins about this project. " + string.Join(" ", troubles.Select(trouble => trouble.Text))) } };
+            body.Content = panel;
+            foreach (var server in signedOut) panel.Children.Add(SignInNote(server));
+            if (troubles.Length == 0) return;
             // A failed question is not an empty answer: say what failed and offer to ask again.
             var retry = Retry();
-            retry.HorizontalAlignment = HorizontalAlignment.Left;
-            retry.Margin = new Thickness(12, 0);
-            body.Content = new StackPanel { Children = { Line("Couldn't ask the forge plugins about this project. " + string.Join(" ", troubles.Select(trouble => trouble.Text))), retry } };
+            var actions = new WrapPanel { Margin = new Thickness(12, 0), ItemSpacing = 8, LineSpacing = 8, Children = { retry } };
+            foreach (var (plugin, _) in troubles) if (Help(plugin) is { } help) actions.Children.Add(help);
+            panel.Children.Insert(1, actions);
             return;
         }
         if (found.Count > 1)
@@ -273,8 +284,9 @@ internal sealed class ForgePane : DockPanel
         repository.Text = pick.Forge + " · " + pick.Remote.Repo;
         ToolTip.SetTip(repository, Describe(pick));
         AutomationProperties.SetName(repository, pick.Forge + " repository " + pick.Remote.Repo);
-        foreach (var (plugin, text) in troubles) notes.Children.Add(Note("ForgeProblem_" + plugin, text, Retry()));
-        foreach (var plugin in late) notes.Children.Add(Note("ForgeWaiting_" + plugin, "Still asking " + Label(plugin) + "…", null));
+        foreach (var (plugin, text) in troubles) notes.Children.Add(Note("ForgeProblem_" + plugin, text, Help(plugin), Retry()));
+        foreach (var server in signedOut) notes.Children.Add(SignInNote(server));
+        foreach (var plugin in late) notes.Children.Add(Note("ForgeWaiting_" + plugin, "Still asking " + Label(plugin) + "…"));
         notes.IsVisible = notes.Children.Count > 0;
         Content(pick, current);
     }
@@ -299,17 +311,23 @@ internal sealed class ForgePane : DockPanel
     }
 
     // One small line beside the working forge; the full reason is its tooltip.
-    private static Grid Note(string name, string text, Button? action)
+    private static Grid Note(string name, string text, params Control?[] actions)
     {
         var line = Ui.Text(text, Ui.Muted, 12);
         line.Name = name;
         line.TextWrapping = TextWrapping.Wrap; line.MaxLines = 3;
         ToolTip.SetTip(line, text);
         var note = new Grid { ColumnDefinitions = new("*,Auto"), Margin = new Thickness(12, 4, 8, 0), Children = { line } };
-        if (action is null) return note;
-        action.Padding = new Thickness(8, 0); action.Margin = new Thickness(8, 0, 0, 0);
-        Grid.SetColumn(action, 1);
-        note.Children.Add(action);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+        foreach (var action in actions)
+        {
+            if (action is null) continue;
+            if (action is Button button) button.Padding = new Thickness(8, 0);
+            row.Children.Add(action);
+        }
+        if (row.Children.Count == 0) return note;
+        Grid.SetColumn(row, 1);
+        note.Children.Add(row);
         return note;
     }
 
