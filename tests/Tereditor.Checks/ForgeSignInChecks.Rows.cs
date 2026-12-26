@@ -65,8 +65,10 @@ internal static partial class ForgeSignInChecks
         var form = FormIn(window, page, "a-first");
         Require(!Shown(form, "ForgeSignInAddress") && !Says(form, "Server address") && !Says(form, "Sign in again"), "In its row the form needs no title and no address: " + string.Join(" | ", ForgeChecks.Words(form)));
         Require(!Shown(Row(page, "a-first"), "ForgeSignInAgain") && !Shown(Row(page, "a-first"), "ForgeSignOut") && Shown(Row(page, "b-second"), "ForgeSignInAgain") && Shown(page, "ForgeAddLogin"), "The form takes the place of its own row's buttons only");
+        Require(Button(form, "ForgeSignInBrowser").IsFocused, "The keyboard goes on in the form");
         Save(window, "gitea-row-form");
         Click(window, form, "ForgeSignInClose");
+        Require(Button(Row(page, "a-first"), "ForgeSignInAgain").IsFocused, "Cancel gives the keyboard back to the button");
         Require(Forms(page).Length == 0 && Shown(Row(page, "a-first"), "ForgeSignInAgain") && Shown(Row(page, "a-first"), "ForgeSignOut"), "Cancel brings the buttons back");
 
         // A redraw with other logins keeps the form, the half typed token and the focus.

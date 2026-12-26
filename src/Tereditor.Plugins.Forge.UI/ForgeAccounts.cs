@@ -248,7 +248,7 @@ public sealed class ForgeAccounts : StackPanel
         row.Ask.Text = asking ? $"Sign out of {login.Title}? {options.Tool} forgets this login, also for your terminals." : "";
         row.Ask.IsVisible = asking;
         // New buttons only when they differ: a redraw leaves the focus on them.
-        var buttons = (row == open, asking, leaving, login.Refused, login.CanSignOut, login.Title);
+        var buttons = (row == open, asking, asking ? leaving : "", login.Refused, login.CanSignOut, login.Title);
         if (row.Buttons.Equals(buttons)) return;
         row.Buttons = buttons;
         var actions = row.Actions.Children;
