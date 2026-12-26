@@ -65,18 +65,7 @@ public sealed partial class ProjectServices
     /// <summary>Tracked and untracked-but-not-ignored files; a folder without Git has nothing ignored.</summary>
     internal static async Task<IEnumerable<string>> SearchablePathsAsync(string currentRoot, CancellationToken cancellationToken)
     {
-        try
-        {
-            var listed = await GitRepository.RunAsync(currentRoot, cancellationToken, "ls-files", "--cached", "--others", "--exclude-standard", "-z");
-            var paths = listed.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
-            // Git lists a submodule as one entry; its files are listed by its own repository, under its own ignore rules.
-            var submodules = await Submodules.CheckedOutAsync(currentRoot, cancellationToken);
-            foreach (var group in submodules.Chunk(Submodules.Parallel))
-                foreach (var (submodule, inner) in await Task.WhenAll(group.Select(async submodule =>
-                    (submodule.Path, await GitRepository.TryRunAsync(submodule.Folder, cancellationToken, "ls-files", "--cached", "--others", "--exclude-standard", "-z")))))
-                    foreach (var path in (inner ?? "").Split('\0', StringSplitOptions.RemoveEmptyEntries)) paths.Add(submodule + "/" + path);
-            return paths.Order(StringComparer.Ordinal);
-        }
+        try { return await GitPathsAsync(currentRoot, cancellationToken); }
         catch (IOException)
         {
             var options = new EnumerationOptions { RecurseSubdirectories = false, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
@@ -94,5 +83,24 @@ public sealed partial class ProjectServices
             }
             return found.Order(StringComparer.Ordinal);
         }
+    }
+
+    /// <summary>
+    /// What Git lists for a folder and for each checked-out submodule below it, sorted, with forward slashes; plugins get the same
+    /// list (<see cref="Tereditor.Plugins.Api.Host.IPluginHostContext.ListFilesAsync"/>). Throws <see cref="IOException"/> outside a repository.
+    /// </summary>
+    internal static async Task<IReadOnlyList<string>> GitPathsAsync(string currentRoot, CancellationToken cancellationToken)
+    {
+        var listed = await GitRepository.RunAsync(currentRoot, cancellationToken, "ls-files", "--cached", "--others", "--exclude-standard", "-z");
+        var paths = listed.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+        // Git lists a submodule as one entry; its files are listed by its own repository, under its own ignore rules.
+        var submodules = await Submodules.CheckedOutAsync(currentRoot, cancellationToken);
+        foreach (var group in submodules.Chunk(Submodules.Parallel))
+            foreach (var (submodule, inner) in await Task.WhenAll(group.Select(async submodule =>
+                (submodule.Path, await GitRepository.TryRunAsync(submodule.Folder, cancellationToken, "ls-files", "--cached", "--others", "--exclude-standard", "-z")))))
+                foreach (var path in (inner ?? "").Split('\0', StringSplitOptions.RemoveEmptyEntries)) paths.Add(submodule + "/" + path);
+        // The entry itself is a folder, not a file.
+        foreach (var (submodule, _) in submodules) paths.Remove(submodule);
+        return [.. paths.Order(StringComparer.Ordinal)];
     }
 }

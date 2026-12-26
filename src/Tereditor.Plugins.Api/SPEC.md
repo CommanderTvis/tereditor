@@ -705,7 +705,7 @@ never reused.
 | H13 | read its own settings namespace and observe changes (`Settings<T>`, `OnSettings<T>`) |
 | H14 | read and write namespaced JSON state under the state directory (`ReadState`, `WriteState`) |
 | H15 | a logger, its own assets directory, activation and a disposer awaited on a toggle (`Log`, `AssetsDirectory`) |
-| H17 | run Git in a project or workspace through the host's bounded runner (`GitAsync`) |
+| H17 | run Git in a project or workspace through the host's bounded runner (`GitAsync`), or list its files as Search does, submodules included (`ListFilesAsync`) |
 | H18 | contribute to another plugin's agent launch on the host, and read the active plugins' contributions (`AgentLaunch`, `AgentLaunchContributions`; [below](#agent-launch-contributions-h18-w22)) |
 | H19 | its own directory for files under the state directory (`StateDirectory`) |
 | H20 | contribute text to the instructions agent plugins give sessions, and read what the host and the enabled plugins contribute (`Prompt` with a `PromptContribution`, `ToolGuidance`, `PromptTexts`, `ToolGuidanceSections`); list and toggle a project's instruction sections (`InstructionSectionsAsync`, `SetInstructionSectionAsync`, `OnInstructionSectionsChanged`) |

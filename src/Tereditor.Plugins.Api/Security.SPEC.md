@@ -233,7 +233,7 @@ Permissioned members:
 
 | permission | members | told to the user as |
 | --- | --- | --- |
-| `files.read:<scope>` | `ReadFileAsync`, `FileRevision`, `ObserveFileRevision`, `OnFilesChanged`, `Editors.OnEvent` (selections carry text) | reads files in your projects |
+| `files.read:<scope>` | `ReadFileAsync`, `ListFilesAsync`, `FileRevision`, `ObserveFileRevision`, `OnFilesChanged`, `Editors.OnEvent` (selections carry text) | reads files in your projects |
 | `files.write:<scope>` | `Editors.SaveAsync`, and the brokered write surface | changes files in your projects |
 | `files.secrets:<scope>` | reads of key, certificate and `.env`-pattern files inside a granted workspace | reads secrets stored in your projects |
 | `files.external:<paths>` | `ExternalFiles`, `ReadOnlyExternalFiles` | offers files outside your projects for editing |

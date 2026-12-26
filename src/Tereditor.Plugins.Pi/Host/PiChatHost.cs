@@ -270,11 +270,7 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
     private async ValueTask<ChatFileList> FindFilesAsync(ChatFilesParams p, CancellationToken cancellationToken)
     {
         var root = await RootOf(p.WorkspaceId, cancellationToken);
-        return await ChatFileSearch.FindAsync(async token =>
-        {
-            var listing = await context.GitAsync(root, ["ls-files", "--cached", "--others", "--exclude-standard"], new GitRunOptions(TimeSpan.FromSeconds(10)), token);
-            return (listing.Ok, listing.Out);
-        }, root, p.Query, cancellationToken);
+        return await ChatFileSearch.FindAsync(context.ListFilesAsync, root, p.Query, cancellationToken);
     }
 
     private async ValueTask<ChatPathList> CompletePathAsync(ChatPathParams p, CancellationToken cancellationToken)

@@ -63,6 +63,7 @@
 - A new workspace gets its submodules from the copies on your computer. If a commit is not there yet, one button fetches it. **Clone repository** checks out submodules for you.
 - Changes shows a moved submodule as one row with the old and new commit. Click it to see the commits between. Files you changed inside a submodule are listed under its name, and you can stage or revert them there.
 - **Go back to recorded commit** checks out the commit the project expects. It refuses when that would lose work.
+- Search, go to file and the `@` list in agent chats find the files inside submodules.
 - Push and Publish warn you when the project uses submodule commits that you have not pushed yet. tereditor never pushes a submodule for you: open it as its own project to do that.
 - tereditor does not delete a workspace silently when a submodule in it has work that exists nowhere else.
 

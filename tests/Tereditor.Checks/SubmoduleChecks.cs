@@ -48,6 +48,7 @@ internal static partial class SubmoduleChecks
         await Step("a project of its own", () => OwnProject(Path.Combine(area, "own")));
         await Step("watching", () => Watching(Path.Combine(area, "watching")));
         await Step("search and build output", () => SearchAndOutput(Path.Combine(area, "search")));
+        await Step("chat file lists", () => Chats(Path.Combine(area, "chats")));
         await Step("untrusted .gitmodules", () => Untrusted(Path.Combine(area, "untrusted")));
         Console.WriteLine("Submodule checks passed.");
     }

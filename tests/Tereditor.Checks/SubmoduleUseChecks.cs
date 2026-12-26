@@ -1,6 +1,15 @@
+using System.Reflection;
+
 using Tereditor.Checks.E2E;
 using Tereditor.Host.Abstractions;
 using Tereditor.Host.Core;
+using Tereditor.Host.Core.Plugins;
+using Tereditor.Plugins.Acp.Host;
+using Tereditor.Plugins.Api;
+using Tereditor.Plugins.Api.Host;
+using Tereditor.Plugins.Chat;
+using Tereditor.Plugins.ClaudeCode.Host.Chat;
+using Tereditor.Plugins.Pi.Host;
 
 namespace Tereditor.Checks;
 
@@ -196,6 +205,69 @@ internal static partial class SubmoduleChecks
         foreach (var inside in new[] { "libs/tool", "libs/one" })
             copied.AddRange(await WorkspaceClone.CloneConfiguredAsync(fixture.Super, target, default, (_, _) => true, inside: inside));
         Require(copied is ["libs/tool/needle.log"], "The project's rules must apply inside its submodules: " + string.Join(", ", copied));
+    }
+
+    /// <summary>The <c>@</c> list of each agent's chat, asked through its chat host over the real host call: files in submodules are in it, ignored ones are not. No agent plugin is activated, so no agent starts.</summary>
+    private static async Task Chats(string root)
+    {
+        using var fixture = new SubmoduleFixture(root);
+        File.WriteAllText(fixture.In("libs/tool/vendor/inner/needle.txt"), "x");
+        File.WriteAllText(fixture.In("libs/tool/needle.log"), "ignored by the submodule");
+        File.WriteAllText(fixture.In("needle \u00e9.md"), "x");
+        var plain = Path.Combine(root, "plain folder");
+        Directory.CreateDirectory(plain);
+        File.WriteAllText(Path.Combine(plain, "needle.txt"), "x");
+        var state = new HostStateStore(Path.Combine(root, "state"));
+        await state.ChangeAsync([HostStateChange.OpenProject(fixture.Super)]);
+        IPluginHostContext? real = null;
+        var probe = new PluginManifest("probe", "Probe", "puzzle", "1", PluginApi.Generation, 1) { EnabledByDefault = true };
+        await using var runtime = new PluginRuntime(new() { StateDirectory = Path.Combine(root, "state"), State = state, Builtins = [(probe, new Probe(context => real = context))] });
+        await runtime.Start();
+        await runtime.Schedule();
+        Require(real is not null, "The probe plugin must be active.");
+        foreach (var (agent, register) in new (string, Action<IPluginHostContext>)[]
+        {
+            ("Claude Code", context => new ClaudeChatHost(context, _ => new Dictionary<string, string>(), () => "", _ => { }, "", _ => []).Register()),
+            ("ACP", context => new AcpChatHost(context).Register()),
+            ("Pi", context => new PiChatHost(context).Register())
+        })
+        {
+            var proxy = DispatchProxy.Create<IPluginHostContext, ChatContext>();
+            var chat = (ChatContext)(object)proxy;
+            chat.Real = real;
+            register(proxy);
+            async Task<string> Find(string workspace, string query) =>
+                string.Join(", ", (await chat.Call<ChatFileList>(ChatContract.Files.Name, new ChatFilesParams(workspace, query))).Paths.Order(StringComparer.Ordinal));
+            var found = await Find(fixture.Super, "needle");
+            Require(found == "libs/tool/vendor/inner/needle.txt, needle \u00e9.md", $"{agent}: the @ list must hold the files of submodules, under their own ignore rules: {found}");
+            // The submodule is a folder to open, never also a file of that name.
+            found = await Find(fixture.Super, "tool");
+            Require(found.Split(", ").Contains("libs/tool/") && !found.Split(", ").Contains("libs/tool"), $"{agent}: a submodule must be listed as a folder: {found}");
+            found = await Find(plain, "needle");
+            Require(found == "needle.txt", $"{agent}: a folder without Git is still walked: {found}");
+        }
+    }
+
+    private sealed class Probe(Action<IPluginHostContext> activated) : PluginHostModule
+    {
+        public override PluginContract Contract { get; } = PluginContract.Create("probe", 1, [], []);
+        public override ValueTask<PluginDisposer?> ActivateAsync(IPluginHostContext context)
+        {
+            activated(context);
+            return ValueTask.FromResult<PluginDisposer?>(null);
+        }
+    }
+
+    /// <summary>A chat host's context that answers nothing but the file list, which it takes from a real one; a workspace's id is its path.</summary>
+    public class ChatContext : AcpResumeChecks.Context
+    {
+        internal IPluginHostContext? Real { get; set; }
+        protected override object? Invoke(MethodInfo? method, object?[]? args) => method!.Name switch
+        {
+            nameof(IPluginHostContext.ListFilesAsync) => Real!.ListFilesAsync((string)args![0]!, (CancellationToken)args[1]!),
+            nameof(IPluginHostContext.WorkspaceAsync) => ValueTask.FromResult<HostWorkspace?>(null),
+            _ => base.Invoke(method, args)
+        };
     }
 
     /// <summary>A repository that tries to run something, to leave the project or to pass options through its .gitmodules.</summary>

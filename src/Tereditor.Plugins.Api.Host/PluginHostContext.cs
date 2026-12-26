@@ -500,6 +500,16 @@ public interface IPluginHostContext
     ValueTask<GitRunResult> GitAsync(string cwd, IReadOnlyList<string> args, GitRunOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Lists the files of a project or workspace the way Search sees them (H17): tracked and untracked files, without what Git ignores.
+    /// The files of each checked-out submodule are in the list, under the submodule's own ignore rules.
+    /// </summary>
+    /// <param name="root">The project or workspace folder.</param>
+    /// <param name="cancellationToken">Stops the listing.</param>
+    /// <returns>Paths relative to <paramref name="root"/> with forward slashes, or <see langword="null"/> when Git cannot list the folder.</returns>
+    [PluginPermission("files.read")]
+    ValueTask<IReadOnlyList<string>?> ListFilesAsync(string root, CancellationToken cancellationToken = default) => ValueTask.FromResult<IReadOnlyList<string>?>(null);
+
+    /// <summary>
     /// Provides this plugin's repo hosting provider (H24) for the remotes it recognizes. The host routes a workspace's
     /// branch to the first active provider, by plugin id, that recognizes its remote; none means a plain remote. A
     /// second registration by the same plugin is ignored.

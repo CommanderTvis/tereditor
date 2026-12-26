@@ -363,11 +363,7 @@ internal sealed class ClaudeChatHost
     }
 
     private async ValueTask<ChatFileList> FindFilesAsync(ChatFilesParams p, CancellationToken cancellationToken) =>
-        await ChatFileSearch.FindAsync(async token =>
-        {
-            var listing = await context.GitAsync(p.WorkspaceId, ["ls-files", "--cached", "--others", "--exclude-standard"], new GitRunOptions(TimeSpan.FromSeconds(10)), token);
-            return (listing.Ok, listing.Out);
-        }, p.WorkspaceId, p.Query, cancellationToken);
+        await ChatFileSearch.FindAsync(context.ListFilesAsync, p.WorkspaceId, p.Query, cancellationToken);
 
     /// <summary>The chats whose Claude Code runs now.</summary>
     public IReadOnlyList<ClaudeChatSession> Running() => [.. sessions.Values.Where(session => session.Pid is not null)];

@@ -102,9 +102,9 @@ submodules. A Git directory kept inside a submodule's folder is seen by the watc
 
 ## Search and the rest
 
-Search, go to file and workspace diagnostics list each checked-out submodule with its own ignore rules, so a file is found once. The project's
-`.tereditor/workspace.toml` also applies to ignored paths inside submodules, once they are checked out. The file lists of the agents' chats
-(`@` mentions) still ask Git for the project alone and miss files inside submodules; a typed path works.
+Search, go to file, workspace diagnostics and the `@` lists in the agents' chats show each checked-out submodule with its own ignore rules, so
+a file is found once. The chats (Claude Code, ACP, Pi) get the list with one call of the plugin host, `IPluginHostContext.ListFilesAsync`. The
+project's `.tereditor/workspace.toml` also applies to ignored paths inside submodules, once they are checked out.
 
 ## Before this support (audit, 2026-12-26, git 2.43)
 

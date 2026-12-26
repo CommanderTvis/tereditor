@@ -360,6 +360,12 @@ internal sealed partial class PluginHostContext(PluginRuntime runtime, PluginEnt
     public async ValueTask<GitRunResult> GitAsync(string cwd, IReadOnlyList<string> args, GitRunOptions? options = null, CancellationToken cancellationToken = default) =>
         await runtime.Seams.Git(cwd, args, options, cancellationToken);
 
+    public async ValueTask<IReadOnlyList<string>?> ListFilesAsync(string root, CancellationToken cancellationToken = default)
+    {
+        try { return await Task.Run(() => ProjectServices.GitPathsAsync(root, cancellationToken), cancellationToken); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or TimeoutException) { return null; }
+    }
+
     public IPluginDependencyHandle Dependency(PluginContract dependency)
     {
         if (entry.Manifest.DependsOn.All(declared => declared.Id != dependency.Id))

@@ -130,11 +130,11 @@ public static class ChatFileSearch
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return new([]); }
     }
 
-    /// <summary>The workspace file search every chat host answers: Git's file list, or a walk of a folder outside Git, ranked fuzzily.</summary>
-    public static async ValueTask<ChatFileList> FindAsync(Func<CancellationToken, ValueTask<(bool Ok, string Out)>> gitFiles, string root, string query, CancellationToken cancellationToken)
+    /// <summary>The workspace file search every chat host answers: the host's file list (<c>IPluginHostContext.ListFilesAsync</c>, submodules included), or a walk of a folder outside Git, ranked fuzzily.</summary>
+    public static async ValueTask<ChatFileList> FindAsync(Func<string, CancellationToken, ValueTask<IReadOnlyList<string>?>> listFiles, string root, string query, CancellationToken cancellationToken)
     {
-        var listing = await gitFiles(cancellationToken);
-        var paths = await Task.Run(() => Rank(listing.Ok ? listing.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries) : Walk(root, 20_000, cancellationToken), query, 50), cancellationToken);
+        var listing = await listFiles(root, cancellationToken);
+        var paths = await Task.Run(() => Rank(listing ?? Walk(root, 20_000, cancellationToken), query, 50), cancellationToken);
         return new([.. paths]);
     }
 }
