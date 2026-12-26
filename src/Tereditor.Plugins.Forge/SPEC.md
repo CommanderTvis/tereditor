@@ -128,7 +128,16 @@ One flow and one form for every forge (`ForgeSignInContract`, `ForgeSignInHost`,
   comes when a login changed outside tereditor (Gitea). The settings rows, open tabs and the Forge pane follow it without a restart.
 - In the pane, a server without a login gets a line like a failed forge's, with "Sign in" in place of Retry. A failed forge's own
   line gets the button that helps beside Retry. Both come from the pane's one question per forge.
-- Settings show one row per login: "Sign in again" when it is refused, "Sign out…" with a confirmation in the row otherwise.
+- Settings show one row per login, with "Sign in again" when it is refused and "Sign out…" with a confirmation in the row when the
+  tool owns it.
+- "Sign in again" opens the form inside that login's row, in place of its buttons. It has no title and no address field: the row
+  names the server. Cancel brings the buttons back. The result of a sign-in or a sign-out shows at the row while the row is there,
+  else below the list.
+- Every other sign-in (add a server, the first sign-in, allow a permission) opens by the add button, with its title and address. A
+  request from another place with a login opens in that login's row, after the logins are read; with no such login, by the button.
+- One form at a time. Opening another one closes the first and ends its sign-in. "Sign out…" on another row keeps the open form.
+- A redraw changes the rows in place and never takes the form out of the tree, so it keeps the typed text, the focus and the
+  running sign-in. A login that goes while its form is open keeps its row until the form closes.
 - `ForgeFixButton` stands beside every reported problem and asks `signInFix` what helps: "Sign in" (opens the form with the server
   filled in), "Allow access…" (the same flow for one permission), the install page, or nothing.
 - No text names a command. A tool's output is never shown as is when it says to run something.

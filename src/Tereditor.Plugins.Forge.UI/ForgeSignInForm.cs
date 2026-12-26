@@ -3,6 +3,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.UI.Kit;
@@ -14,7 +16,8 @@ public sealed record ForgeSignInRequest(string Address = "", string LoginId = ""
 
 /// <summary>
 /// The one sign-in form of every forge: the server address (when the forge has several), browser sign-in with its one-time code, or an access
-/// token, then the progress with Cancel and a plain reason on failure. The settings page and a dialog show the same form. The token field is
+/// token, then the progress with Cancel and a plain reason on failure. The settings page and a dialog show the same form; in a login's own row it
+/// has no title and no address field, since the row names the server. The token field is
 /// masked and emptied the moment it is sent; the form asks the host half how the sign-in is going and cancels it when it is closed.
 /// </summary>
 public sealed class ForgeSignInForm : StackPanel
@@ -50,7 +53,8 @@ public sealed class ForgeSignInForm : StackPanel
     /// <param name="request">What the form is opened for.</param>
     /// <param name="done">Called with the note of a finished sign-in, or an empty text.</param>
     /// <param name="cancel">Called when the user closes the form; null shows no Cancel button beside the ways to sign in.</param>
-    public ForgeSignInForm(IPluginUIContext context, ForgeDefinition forge, ForgeSignInRequest request, Action<string> done, Action? cancel)
+    /// <param name="inRow">The form stands in the row of the login it signs in again: it shows no title and no address field.</param>
+    public ForgeSignInForm(IPluginUIContext context, ForgeDefinition forge, ForgeSignInRequest request, Action<string> done, Action? cancel, bool inRow = false)
     {
         this.context = context; this.forge = forge; this.request = request; this.done = done;
         options = forge.SignIn ?? throw new ArgumentException("This forge has no sign-in.", nameof(forge));
@@ -62,18 +66,18 @@ public sealed class ForgeSignInForm : StackPanel
             : options.ServerChoice ? again ? "Sign in again" : "Add a server"
             : "Sign in to " + options.Place, Ui.TextBrush, 14);
         title.FontWeight = FontWeight.SemiBold;
-        Children.Add(title);
+        if (!inRow) Children.Add(title);
         problem.Name = "ForgeSignInProblem"; problem.IsVisible = false;
         if (options.ServerChoice)
         {
-            entry.Children.Add(Ui.Note("Server address", Ui.TextBrush, 13));
             AutomationProperties.SetName(address, "Server address");
             address.Text = request.Address;
             // A login belongs to its server: signing in again never sends anything to another one.
             address.IsReadOnly = again;
             address.TextChanged += (_, _) => { problem.IsVisible = false; Sync(); };
             address.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { e.Handled = true; if (BrowserOffered) Start(ForgeSignInWays.Browser); else ShowToken(); } };
-            entry.Children.Add(address);
+            // In a row the address is only what is sent: the login's own.
+            if (!inRow) { entry.Children.Add(Ui.Note("Server address", Ui.TextBrush, 13)); entry.Children.Add(address); }
             allowHttp.Content = new TextBlock { Text = "This address is not encrypted. Others on the network could read your login. Sign in anyway.", TextWrapping = TextWrapping.Wrap };
             entry.Children.Add(allowHttp);
         }
@@ -112,7 +116,12 @@ public sealed class ForgeSignInForm : StackPanel
         Children.Add(entry);
         Children.Add(progress);
         Children.Add(problem);
-        AttachedToVisualTree += (_, _) => { if (options.ServerChoice && !again) address.Focus(); };
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (options.ServerChoice && !again) address.Focus();
+            // The button that opened a form in a row is gone, so the keyboard goes on in the form.
+            else if (inRow) Dispatcher.UIThread.Post(() => this.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyVisible)?.Focus(), DispatcherPriority.Loaded);
+        };
         DetachedFromVisualTree += (_, _) => { token.Text = ""; Cancel(); };
         Sync();
     }
