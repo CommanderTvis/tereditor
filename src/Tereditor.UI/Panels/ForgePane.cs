@@ -75,7 +75,7 @@ internal sealed class ForgePane : DockPanel
         Name = "ForgePane";
         Background = Ui.Sidebar;
         repository = Ui.Text("", Ui.Muted, 12);
-        repository.Name = "ForgeRepository"; repository.Margin = new Thickness(12, 6, 12, 0); repository.IsVisible = false;
+        repository.Name = "ForgeRepository"; repository.Margin = new Thickness(12, 4, 12, 0); repository.IsVisible = false;
         foreach (var part in new Control[] { choices, repository, notes }) { SetDock(part, Dock.Top); Children.Add(part); }
         Children.Add(body);
         DetachedFromVisualTree += (_, _) => { asking?.Cancel(); generation++; waiting.Clear(); nudges++; nudged = false; again = false; askedKey = ""; };
