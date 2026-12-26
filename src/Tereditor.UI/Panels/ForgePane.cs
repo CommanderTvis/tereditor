@@ -274,7 +274,8 @@ internal sealed partial class ForgePane : DockPanel
         }
         ShowSubmodules(pick);
         repository.IsVisible = true;
-        repository.Text = (pick.Submodule.Length > 0 ? pick.Submodule + " · " : "") + pick.Forge + " · " + pick.Remote.Repo;
+        // The path comes last: when the pane is narrow the marked choice above still shows it, and the repository stays readable.
+        repository.Text = pick.Forge + " · " + pick.Remote.Repo + (pick.Submodule.Length > 0 ? " · " + pick.Submodule : "");
         ToolTip.SetTip(repository, Describe(pick));
         AutomationProperties.SetName(repository, pick.Forge + " repository " + pick.Remote.Repo + (pick.Submodule.Length > 0 ? " of the submodule " + pick.Submodule : ""));
         foreach (var (plugin, text) in troubles) notes.Children.Add(Note("ForgeProblem_" + plugin, text, Help(plugin), Retry()));
