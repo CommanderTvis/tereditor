@@ -384,7 +384,7 @@ internal static class GiteaChecks
         var (fake, browser, provider) = Make();
         fake.Origin = "https://github.com/o/r.git";
         var list = await browser.ListAsync(Checkout, new("w", "issues", "is:open"), CancellationToken.None);
-        Require(list.Problem is { } why && why.Contains("tea", StringComparison.Ordinal), "A remote on a host tea has no login for says so: " + list.Problem);
+        Require(list.Problem == "You are not signed in to github.com.", "A remote on a host tea has no login for says so: " + list.Problem);
         Require(fake.Calls.Where(c => c.Tool == "tea").All(c => c.Args[0] == "login"), "A remote on an unknown host is never asked about: " + string.Join(" | ", fake.Calls.Select(c => string.Join(' ', c.Args))));
         Require(!provider.Recognizes("https://github.com/o/r.git"), "Another host is not recognized");
         var (fake2, browser2, _) = Make();

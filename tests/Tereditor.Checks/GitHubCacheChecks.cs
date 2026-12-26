@@ -103,7 +103,7 @@ internal static partial class GitHubBrowserChecks
         var open = await Within(browser.ListAsync(project, ListOf(), default), "A failing gh still opens the saved copy");
         Require(open.Cached is { Refreshing: true } && open.Items.Count == 2, "The saved copy opens while gh is failing");
         var failed = await Within(browser.ListAsync(project, ListOf(open.Revision), default), "A failing gh answers");
-        Require(failed.Problem is null && failed.Cached is { Refreshing: false, Reason: { Length: > 0 } reason } && reason.Contains("bad credentials", StringComparison.Ordinal) && failed.Unchanged, "A gh failure keeps the saved copy and says why: " + failed.Cached);
+        Require(failed.Problem is null && failed.Cached is { Refreshing: false, Reason: { Length: > 0 } reason } && reason == GitHubAccess.Refused && failed.Unchanged, "A gh failure keeps the saved copy and says why: " + failed.Cached);
         var other = await browser.ListAsync(project, ListOf(null, "is:closed"), default);
         Require(other.Problem is not null && other.Cached is null, "Without a saved copy the failure is the old problem");
 

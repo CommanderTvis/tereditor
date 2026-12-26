@@ -491,7 +491,7 @@ internal static partial class ForgeSignInChecks
         ForgeChecks.Frame(owner);
         var dialog = DialogWindow.On(owner).OfType<DialogWindow>().Single();
         NoCommand(dialog, "The PR guidance for " + problem);
-        Save(owner, "pr-" + problem);
+        Save(dialog, "pr-" + problem);
         if (problem == "unauthenticated")
         {
             Click(owner, dialog, "ForgeSignInBrowser");
@@ -535,7 +535,7 @@ internal static partial class ForgeSignInChecks
                     Console.WriteLine("RENDER " + path);
                     foreach (var control in window.GetLogicalDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c is TextBlock { Text.Length: > 0 } or Avalonia.Controls.Button))
                         if (control.TranslatePoint(new Point(control.Bounds.Width, 0), window) is { } end)
-                            Require(end.X <= wide + 1, $"{name} at {wide} px: {control.Name} {(control as TextBlock)?.Text} runs out of the window ({end.X})");
+                            Require(end.X <= wide - (window is DialogWindow ? 40 : 0) + 1, $"{name} at {wide} px: {control.Name} {(control as TextBlock)?.Text} runs out of the window ({end.X})");
                 }
         }
         finally { Ui.Apply(original); application.RequestedThemeVariant = variant; }
