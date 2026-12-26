@@ -2395,7 +2395,7 @@ const Tereditor.Host.Abstractions.HostSettings.MinChangesOutlineWidth = 160 -> i
 const Tereditor.Host.Abstractions.HostSettings.MaxChangesOutlineWidth = 1200 -> int
 static Tereditor.Host.Abstractions.HostSettings.ValidChangesOutlineWidth(int value) -> bool
 const Tereditor.Host.Abstractions.HostProtocol.ToolPath = 32 -> int
-const Tereditor.Host.Abstractions.HostProtocol.Current = 34 -> int
+const Tereditor.Host.Abstractions.HostProtocol.Current = 35 -> int
 const Tereditor.Host.Abstractions.HostProtocol.ForgeChoices = 34 -> int
 override Tereditor.Host.Abstractions.HostToolPath.Equals(object? obj) -> bool
 override Tereditor.Host.Abstractions.HostToolPath.GetHashCode() -> int
@@ -2473,3 +2473,124 @@ static Tereditor.Host.Abstractions.Submodule.operator !=(Tereditor.Host.Abstract
 static Tereditor.Host.Abstractions.Submodule.operator ==(Tereditor.Host.Abstractions.Submodule? left, Tereditor.Host.Abstractions.Submodule? right) -> bool
 static Tereditor.Host.Abstractions.SubmoduleRemote.operator !=(Tereditor.Host.Abstractions.SubmoduleRemote? left, Tereditor.Host.Abstractions.SubmoduleRemote? right) -> bool
 static Tereditor.Host.Abstractions.SubmoduleRemote.operator ==(Tereditor.Host.Abstractions.SubmoduleRemote? left, Tereditor.Host.Abstractions.SubmoduleRemote? right) -> bool
+Tereditor.Host.Abstractions.BranchAction.ConfirmSubmodules.get -> bool
+Tereditor.Host.Abstractions.BranchAction.ConfirmSubmodules.init -> void
+Tereditor.Host.Abstractions.DiffSides.Submodule.get -> Tereditor.Host.Abstractions.SubmoduleDiff?
+Tereditor.Host.Abstractions.DiffSides.Submodule.init -> void
+Tereditor.Host.Abstractions.GitChange.Pointer.get -> Tereditor.Host.Abstractions.SubmodulePointer?
+Tereditor.Host.Abstractions.GitChange.Pointer.init -> void
+Tereditor.Host.Abstractions.GitChange.Submodule.get -> string!
+Tereditor.Host.Abstractions.GitChange.Submodule.init -> void
+Tereditor.Host.Abstractions.GitSnapshot.Submodules.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.Submodule!>!
+Tereditor.Host.Abstractions.GitSnapshot.Submodules.init -> void
+Tereditor.Host.Abstractions.IProjectServices.ApplySubmoduleActionAsync(Tereditor.Host.Abstractions.SubmoduleAction! action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Tereditor.Host.Abstractions.IProjectServices.ListSubmodulesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.Submodule!>!>
+Tereditor.Host.Abstractions.PrRequest.ConfirmSubmodules.get -> bool
+Tereditor.Host.Abstractions.PrRequest.ConfirmSubmodules.init -> void
+Tereditor.Host.Abstractions.ProjectFile.IsSubmodule.get -> bool
+Tereditor.Host.Abstractions.ProjectFile.IsSubmodule.init -> void
+Tereditor.Host.Abstractions.ProjectFile.NotCheckedOut.get -> bool
+Tereditor.Host.Abstractions.ProjectFile.NotCheckedOut.init -> void
+Tereditor.Host.Abstractions.SubmoduleAction
+Tereditor.Host.Abstractions.SubmoduleAction.<Clone>$() -> Tereditor.Host.Abstractions.SubmoduleAction!
+Tereditor.Host.Abstractions.SubmoduleAction.Deconstruct(out string! Kind, out System.Collections.Generic.IReadOnlyList<string!>! Paths) -> void
+Tereditor.Host.Abstractions.SubmoduleAction.Equals(Tereditor.Host.Abstractions.SubmoduleAction? other) -> bool
+Tereditor.Host.Abstractions.SubmoduleAction.Kind.get -> string!
+Tereditor.Host.Abstractions.SubmoduleAction.Kind.init -> void
+Tereditor.Host.Abstractions.SubmoduleAction.Paths.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Host.Abstractions.SubmoduleAction.Paths.init -> void
+Tereditor.Host.Abstractions.SubmoduleAction.SubmoduleAction(string! Kind, System.Collections.Generic.IReadOnlyList<string!>! Paths) -> void
+Tereditor.Host.Abstractions.SubmoduleCheckout
+Tereditor.Host.Abstractions.SubmoduleCheckout.<Clone>$() -> Tereditor.Host.Abstractions.SubmoduleCheckout!
+Tereditor.Host.Abstractions.SubmoduleCheckout.Canceled.get -> bool
+Tereditor.Host.Abstractions.SubmoduleCheckout.Canceled.init -> void
+Tereditor.Host.Abstractions.SubmoduleCheckout.Current.get -> string!
+Tereditor.Host.Abstractions.SubmoduleCheckout.Current.init -> void
+Tereditor.Host.Abstractions.SubmoduleCheckout.Deconstruct(out string! Id, out bool Running, out int Done, out int Total, out string! Current) -> void
+Tereditor.Host.Abstractions.SubmoduleCheckout.Done.get -> int
+Tereditor.Host.Abstractions.SubmoduleCheckout.Done.init -> void
+Tereditor.Host.Abstractions.SubmoduleCheckout.Equals(Tereditor.Host.Abstractions.SubmoduleCheckout? other) -> bool
+Tereditor.Host.Abstractions.SubmoduleCheckout.Failures.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.SubmoduleFailure!>!
+Tereditor.Host.Abstractions.SubmoduleCheckout.Failures.init -> void
+Tereditor.Host.Abstractions.SubmoduleCheckout.Id.get -> string!
+Tereditor.Host.Abstractions.SubmoduleCheckout.Id.init -> void
+Tereditor.Host.Abstractions.SubmoduleCheckout.Network.get -> bool
+Tereditor.Host.Abstractions.SubmoduleCheckout.Network.init -> void
+Tereditor.Host.Abstractions.SubmoduleCheckout.Running.get -> bool
+Tereditor.Host.Abstractions.SubmoduleCheckout.Running.init -> void
+Tereditor.Host.Abstractions.SubmoduleCheckout.SubmoduleCheckout(string! Id, bool Running, int Done, int Total, string! Current) -> void
+Tereditor.Host.Abstractions.SubmoduleCheckout.Total.get -> int
+Tereditor.Host.Abstractions.SubmoduleCheckout.Total.init -> void
+Tereditor.Host.Abstractions.SubmoduleDiff
+Tereditor.Host.Abstractions.SubmoduleDiff.<Clone>$() -> Tereditor.Host.Abstractions.SubmoduleDiff!
+Tereditor.Host.Abstractions.SubmoduleDiff.Added.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.GitCommit!>!
+Tereditor.Host.Abstractions.SubmoduleDiff.Added.init -> void
+Tereditor.Host.Abstractions.SubmoduleDiff.AddedCount.get -> int
+Tereditor.Host.Abstractions.SubmoduleDiff.AddedCount.init -> void
+Tereditor.Host.Abstractions.SubmoduleDiff.BaseCommit.get -> string!
+Tereditor.Host.Abstractions.SubmoduleDiff.BaseCommit.init -> void
+Tereditor.Host.Abstractions.SubmoduleDiff.Deconstruct(out string! Kind, out string! OldCommit, out string! NewCommit) -> void
+Tereditor.Host.Abstractions.SubmoduleDiff.Equals(Tereditor.Host.Abstractions.SubmoduleDiff? other) -> bool
+Tereditor.Host.Abstractions.SubmoduleDiff.Kind.get -> string!
+Tereditor.Host.Abstractions.SubmoduleDiff.Kind.init -> void
+Tereditor.Host.Abstractions.SubmoduleDiff.Known.get -> bool
+Tereditor.Host.Abstractions.SubmoduleDiff.Known.init -> void
+Tereditor.Host.Abstractions.SubmoduleDiff.NewCommit.get -> string!
+Tereditor.Host.Abstractions.SubmoduleDiff.NewCommit.init -> void
+Tereditor.Host.Abstractions.SubmoduleDiff.OldCommit.get -> string!
+Tereditor.Host.Abstractions.SubmoduleDiff.OldCommit.init -> void
+Tereditor.Host.Abstractions.SubmoduleDiff.Removed.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.GitCommit!>!
+Tereditor.Host.Abstractions.SubmoduleDiff.Removed.init -> void
+Tereditor.Host.Abstractions.SubmoduleDiff.RemovedCount.get -> int
+Tereditor.Host.Abstractions.SubmoduleDiff.RemovedCount.init -> void
+Tereditor.Host.Abstractions.SubmoduleDiff.SubmoduleDiff(string! Kind, string! OldCommit, string! NewCommit) -> void
+Tereditor.Host.Abstractions.SubmoduleFailure
+Tereditor.Host.Abstractions.SubmoduleFailure.<Clone>$() -> Tereditor.Host.Abstractions.SubmoduleFailure!
+Tereditor.Host.Abstractions.SubmoduleFailure.Deconstruct(out string! Path, out string! Reason, out bool NeedsFetch) -> void
+Tereditor.Host.Abstractions.SubmoduleFailure.Equals(Tereditor.Host.Abstractions.SubmoduleFailure? other) -> bool
+Tereditor.Host.Abstractions.SubmoduleFailure.NeedsFetch.get -> bool
+Tereditor.Host.Abstractions.SubmoduleFailure.NeedsFetch.init -> void
+Tereditor.Host.Abstractions.SubmoduleFailure.Path.get -> string!
+Tereditor.Host.Abstractions.SubmoduleFailure.Path.init -> void
+Tereditor.Host.Abstractions.SubmoduleFailure.Reason.get -> string!
+Tereditor.Host.Abstractions.SubmoduleFailure.Reason.init -> void
+Tereditor.Host.Abstractions.SubmoduleFailure.SubmoduleFailure(string! Path, string! Reason, bool NeedsFetch) -> void
+Tereditor.Host.Abstractions.SubmodulePointer
+Tereditor.Host.Abstractions.SubmodulePointer.<Clone>$() -> Tereditor.Host.Abstractions.SubmodulePointer!
+Tereditor.Host.Abstractions.SubmodulePointer.Conflict.get -> bool
+Tereditor.Host.Abstractions.SubmodulePointer.Conflict.init -> void
+Tereditor.Host.Abstractions.SubmodulePointer.Deconstruct(out string! OldCommit, out string! NewCommit, out bool Conflict) -> void
+Tereditor.Host.Abstractions.SubmodulePointer.Equals(Tereditor.Host.Abstractions.SubmodulePointer? other) -> bool
+Tereditor.Host.Abstractions.SubmodulePointer.NewCommit.get -> string!
+Tereditor.Host.Abstractions.SubmodulePointer.NewCommit.init -> void
+Tereditor.Host.Abstractions.SubmodulePointer.OldCommit.get -> string!
+Tereditor.Host.Abstractions.SubmodulePointer.OldCommit.init -> void
+Tereditor.Host.Abstractions.SubmodulePointer.SubmodulePointer(string! OldCommit, string! NewCommit, bool Conflict = false) -> void
+Tereditor.Host.Abstractions.WorkspaceFileChanges.Submodules.get -> Tereditor.Host.Abstractions.SubmoduleCheckout?
+Tereditor.Host.Abstractions.WorkspaceFileChanges.Submodules.init -> void
+const Tereditor.Host.Abstractions.HostProtocol.Submodules = 35 -> int
+override Tereditor.Host.Abstractions.SubmoduleAction.Equals(object? obj) -> bool
+override Tereditor.Host.Abstractions.SubmoduleAction.GetHashCode() -> int
+override Tereditor.Host.Abstractions.SubmoduleAction.ToString() -> string!
+override Tereditor.Host.Abstractions.SubmoduleCheckout.Equals(object? obj) -> bool
+override Tereditor.Host.Abstractions.SubmoduleCheckout.GetHashCode() -> int
+override Tereditor.Host.Abstractions.SubmoduleCheckout.ToString() -> string!
+override Tereditor.Host.Abstractions.SubmoduleDiff.Equals(object? obj) -> bool
+override Tereditor.Host.Abstractions.SubmoduleDiff.GetHashCode() -> int
+override Tereditor.Host.Abstractions.SubmoduleDiff.ToString() -> string!
+override Tereditor.Host.Abstractions.SubmoduleFailure.Equals(object? obj) -> bool
+override Tereditor.Host.Abstractions.SubmoduleFailure.GetHashCode() -> int
+override Tereditor.Host.Abstractions.SubmoduleFailure.ToString() -> string!
+override Tereditor.Host.Abstractions.SubmodulePointer.Equals(object? obj) -> bool
+override Tereditor.Host.Abstractions.SubmodulePointer.GetHashCode() -> int
+override Tereditor.Host.Abstractions.SubmodulePointer.ToString() -> string!
+static Tereditor.Host.Abstractions.SubmoduleAction.operator !=(Tereditor.Host.Abstractions.SubmoduleAction? left, Tereditor.Host.Abstractions.SubmoduleAction? right) -> bool
+static Tereditor.Host.Abstractions.SubmoduleAction.operator ==(Tereditor.Host.Abstractions.SubmoduleAction? left, Tereditor.Host.Abstractions.SubmoduleAction? right) -> bool
+static Tereditor.Host.Abstractions.SubmoduleCheckout.operator !=(Tereditor.Host.Abstractions.SubmoduleCheckout? left, Tereditor.Host.Abstractions.SubmoduleCheckout? right) -> bool
+static Tereditor.Host.Abstractions.SubmoduleCheckout.operator ==(Tereditor.Host.Abstractions.SubmoduleCheckout? left, Tereditor.Host.Abstractions.SubmoduleCheckout? right) -> bool
+static Tereditor.Host.Abstractions.SubmoduleDiff.operator !=(Tereditor.Host.Abstractions.SubmoduleDiff? left, Tereditor.Host.Abstractions.SubmoduleDiff? right) -> bool
+static Tereditor.Host.Abstractions.SubmoduleDiff.operator ==(Tereditor.Host.Abstractions.SubmoduleDiff? left, Tereditor.Host.Abstractions.SubmoduleDiff? right) -> bool
+static Tereditor.Host.Abstractions.SubmoduleFailure.operator !=(Tereditor.Host.Abstractions.SubmoduleFailure? left, Tereditor.Host.Abstractions.SubmoduleFailure? right) -> bool
+static Tereditor.Host.Abstractions.SubmoduleFailure.operator ==(Tereditor.Host.Abstractions.SubmoduleFailure? left, Tereditor.Host.Abstractions.SubmoduleFailure? right) -> bool
+static Tereditor.Host.Abstractions.SubmodulePointer.operator !=(Tereditor.Host.Abstractions.SubmodulePointer? left, Tereditor.Host.Abstractions.SubmodulePointer? right) -> bool
+static Tereditor.Host.Abstractions.SubmodulePointer.operator ==(Tereditor.Host.Abstractions.SubmodulePointer? left, Tereditor.Host.Abstractions.SubmodulePointer? right) -> bool

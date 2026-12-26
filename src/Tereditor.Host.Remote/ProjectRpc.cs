@@ -15,7 +15,7 @@ public sealed partial class ProjectRpc(ProjectSessions sessions, IHostApplicatio
             try { next = await changes.MoveNextAsync(); }
             catch (OperationCanceledException) when (watch.IsCancellationRequested) { }
             if (!next) yield break;
-            yield return new() { Paths = changes.Current.Paths.ToList(), GitChanged = changes.Current.GitChanged, Rescan = changes.Current.Rescan };
+            yield return new() { Paths = changes.Current.Paths.ToList(), GitChanged = changes.Current.GitChanged, Rescan = changes.Current.Rescan, Submodules = SubmoduleMessages.Map(changes.Current.Submodules) };
         }
     }
 
@@ -38,7 +38,7 @@ public sealed partial class ProjectRpc(ProjectSessions sessions, IHostApplicatio
             if (clock.Elapsed >= TimeSpan.FromSeconds(5))
                 Console.Error.WriteLine($"Trace slow listing: start={started:O} total={clock.ElapsedMilliseconds}ms path='{request.Path}'");
         }
-        return new ProjectFilesReply { Files = result.Select(file => new ProjectFileReply { Path = file.Path, Name = file.Name, IsDirectory = file.IsDirectory, GitIgnored = file.GitIgnored }).ToList() };
+        return new ProjectFilesReply { Files = result.Select(file => new ProjectFileReply { Path = file.Path, Name = file.Name, IsDirectory = file.IsDirectory, GitIgnored = file.GitIgnored, IsSubmodule = file.IsSubmodule, NotCheckedOut = file.NotCheckedOut }).ToList() };
     });
 
     public ValueTask<DocumentReply> ReadFileAsync(ProjectRequest request, CallContext context = default) => Execute(async () =>
@@ -96,7 +96,8 @@ public sealed partial class ProjectRpc(ProjectSessions sessions, IHostApplicatio
             OriginalInfo = Info(sides.OriginalInfo),
             ModifiedInfo = Info(sides.ModifiedInfo),
             OriginalRevision = sides.OriginalRevision,
-            ModifiedRevision = sides.ModifiedRevision
+            ModifiedRevision = sides.ModifiedRevision,
+            Submodule = SubmoduleMessages.Map(sides.Submodule, Map)
         };
     });
 
@@ -194,7 +195,7 @@ public sealed partial class ProjectRpc(ProjectSessions sessions, IHostApplicatio
 
     public ValueTask<BranchActionReply> ApplyBranchActionAsync(BranchActionRequest request, CallContext context = default) => Replayed(context, request, async (host, token) =>
     {
-        var result = await host.ApplyBranchActionAsync(new(request.Kind, request.Branch, request.Head, request.ConfirmBase, request.Method, request.DeleteBranch) { Remote = request.Remote }, token);
+        var result = await host.ApplyBranchActionAsync(new(request.Kind, request.Branch, request.Head, request.ConfirmBase, request.Method, request.DeleteBranch) { Remote = request.Remote, ConfirmSubmodules = request.ConfirmSubmodules }, token);
         return new BranchActionReply { Outcome = result.Outcome, Message = result.Message };
     });
 
@@ -206,7 +207,7 @@ public sealed partial class ProjectRpc(ProjectSessions sessions, IHostApplicatio
 
     public ValueTask<PrReply> OpenPrAsync(OpenPrRequest request, CallContext context = default) => Replayed(context, request, async (host, token) =>
     {
-        var result = await host.OpenPrAsync(new(request.Title, request.TitleEdited, request.Body, request.Draft) { Remote = request.Remote }, token);
+        var result = await host.OpenPrAsync(new(request.Title, request.TitleEdited, request.Body, request.Draft) { Remote = request.Remote, ConfirmSubmodules = request.ConfirmSubmodules }, token);
         return new PrReply { Action = result.Action, Url = result.Url, Number = result.Number, DirtyFiles = result.DirtyFiles, Problem = result.Problem };
     });
 
@@ -236,6 +237,15 @@ public sealed partial class ProjectRpc(ProjectSessions sessions, IHostApplicatio
         return new WorkspaceActionReply { Workspace = result is null ? null : WorkspaceMessages.Map(result) };
     });
 
+    public ValueTask<SubmodulesReply> ListSubmodulesAsync(ProjectRequest request, CallContext context = default) => Execute(async () =>
+        new SubmodulesReply { Submodules = (await Host(context).ListSubmodulesAsync(context.CancellationToken)).Select(SubmoduleMessages.Map).ToList() });
+
+    public ValueTask<SaveFileReply> ApplySubmoduleActionAsync(SubmoduleActionRequest request, CallContext context = default) => Replayed(context, request, async (host, token) =>
+    {
+        await host.ApplySubmoduleActionAsync(new(request.Kind, request.Paths), token);
+        return new SaveFileReply();
+    });
+
     public ValueTask<WorkspaceSizeReply> GetWorkspaceSizeAsync(ProjectRequest request, CallContext context = default) => Execute(async () =>
         await Host(context).GetWorkspaceSizeAsync(request.Path, context.CancellationToken) is { } bytes ? new WorkspaceSizeReply { Known = true, Bytes = bytes } : new WorkspaceSizeReply());
 
@@ -261,7 +271,8 @@ public sealed partial class ProjectRpc(ProjectSessions sessions, IHostApplicatio
         Branch = result.Branch,
         Branches = result.Branches.ToList(),
         Commits = result.Commits.Select(Map).ToList(),
-        Changes = result.Changes.Select(change => new ChangeReply { Path = change.Path, IndexStatus = change.IndexStatus, WorktreeStatus = change.WorktreeStatus, OriginalPath = change.OriginalPath, Added = change.Added, Removed = change.Removed }).ToList(),
+        Changes = result.Changes.Select(change => new ChangeReply { Path = change.Path, IndexStatus = change.IndexStatus, WorktreeStatus = change.WorktreeStatus, OriginalPath = change.OriginalPath, Added = change.Added, Removed = change.Removed, Submodule = change.Submodule, Pointer = SubmoduleMessages.Map(change.Pointer) }).ToList(),
+        Submodules = result.Submodules.Select(SubmoduleMessages.Map).ToList(),
         Worktrees = result.Worktrees.Select(tree => new WorktreeReply { Path = tree.Path, Branch = tree.Branch, IsMain = tree.IsMain, IsLocked = tree.IsLocked }).ToList()
     };
 

@@ -17,12 +17,12 @@ public sealed partial class WorkbenchWindow
 
     private Control? ProjectFileIcon(ProjectFile file)
     {
-        var folder = FileIcon(file.Path, file.IsDirectory, file.IsDirectory ? "folder" : "fileText", file.GitIgnored ? Ui.Hint : null);
+        var folder = FileIcon(file.Path, file.IsDirectory, file.IsSubmodule ? "box" : file.IsDirectory ? "folder" : "fileText", file.GitIgnored ? Ui.Hint : null);
         if (folder is null || !file.IsDirectory || ProjectsAt(file.Path).Count == 0) return folder;
         return new ProjectFolderIcon(folder);
     }
 
-    private object ProjectFileIconKey(ProjectFile file) => (FileTreeIconKey(file),
+    private object ProjectFileIconKey(ProjectFile file) => (FileTreeIconKey(file), file.IsSubmodule,
         string.Join('|', ProjectsAt(file.Path).Select(project => project.Server + ":" + project.Manifest)));
 
     private string? ProjectFileTip(ProjectFile file)
@@ -30,6 +30,7 @@ public sealed partial class WorkbenchWindow
         var projects = file.IsDirectory ? ProjectsAt(file.Path) : [];
         var text = string.Join("\n\n", projects.Select(project =>
             $"{project.Kind}\n{(project.Manifest.Length > 0 ? "Build file: " + project.Manifest : "Folder: " + (project.Root.Length > 0 ? project.Root : "workspace"))}\nLanguage service: {LanguageServerNameConverter.Display(project.Server)}"));
+        if (file.IsSubmodule) text = file.NotCheckedOut ? "Submodule, not checked out" : "Submodule" + (text.Length > 0 ? "\n\n" + text : "");
         return text.Length > 0 ? (file.GitIgnored ? "Ignored by git\n" : "") + text : file.GitIgnored ? "Ignored by git" : null;
     }
 

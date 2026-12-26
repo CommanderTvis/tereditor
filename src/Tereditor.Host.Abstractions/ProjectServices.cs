@@ -18,7 +18,13 @@ public record FileTransferRequest(string WorkspaceRoot, string? Folder, IReadOnl
 
 /// <param name="Overwrite">Saves over whatever is on disk instead of failing with <see cref="HostErrorCode.FileChangedOnDisk"/> when it differs from <paramref name="OriginalText"/>; every other refusal still applies.</param>
 public record FileSaveRequest(string WorkspaceRoot, string Path, string OriginalText, string Text, bool Overwrite = false);
-public record ProjectFile(string Path, string Name, bool IsDirectory, bool GitIgnored = false);
+public record ProjectFile(string Path, string Name, bool IsDirectory, bool GitIgnored = false)
+{
+    /// <summary>The folder is a submodule; <see cref="GitSnapshot.Submodules"/> has its commits.</summary>
+    public bool IsSubmodule { get; init; }
+    /// <summary>The folder is a submodule Git has not checked out here.</summary>
+    public bool NotCheckedOut { get; init; }
+}
 /// <summary>
 /// What the host knows about a resource's bytes: SHA-256 in lowercase hex and byte length (both null when the resource is
 /// absent), whether it is text, and its media type from magic numbers, then the filename. A byte-only resource has no
@@ -37,14 +43,26 @@ public record FileDocument(string Path, string Text, byte[]? ImageData = null)
     public string? ReadOnlyNotice { get; init; }
 }
 /// <summary>Changed workspace-relative paths, Git metadata changes and a request to refresh after lost filesystem events.</summary>
-public record WorkspaceFileChanges(IReadOnlyList<string> Paths, bool GitChanged = false, bool Rescan = false);
-public record GitChange(string Path, string IndexStatus, string WorktreeStatus, string? OriginalPath, int Added, int Removed);
+public record WorkspaceFileChanges(IReadOnlyList<string> Paths, bool GitChanged = false, bool Rescan = false)
+{
+    /// <summary>The workspace's submodule check-out when it moved, or on the first batch when there is or just was one; null for no news.</summary>
+    public SubmoduleCheckout? Submodules { get; init; }
+}
+public record GitChange(string Path, string IndexStatus, string WorktreeStatus, string? OriginalPath, int Added, int Removed)
+{
+    /// <summary>The path of the submodule whose repository owns this change; empty for the project's own. <see cref="Path"/> stays relative to the workspace.</summary>
+    public string Submodule { get; init; } = "";
+    /// <summary>Set when the change is a submodule's commit instead of a file; it counts no lines.</summary>
+    public SubmodulePointer? Pointer { get; init; }
+}
 public record WorktreeInfo(string Path, string Branch, bool IsMain, bool IsLocked);
 public record GitCommit(string Sha, string ShortSha, string Subject, string Author, string CommittedAt);
 public record GitSnapshot(bool IsRepository, string Branch, IReadOnlyList<GitChange> Changes,
     IReadOnlyList<WorktreeInfo> Worktrees, IReadOnlyList<string> Branches)
 {
     public IReadOnlyList<GitCommit> Commits { get; init; } = [];
+    /// <summary>The workspace's submodules, those of submodules included; empty in a commit's scope.</summary>
+    public IReadOnlyList<Submodule> Submodules { get; init; } = [];
 }
 /// <summary>
 /// Whole-file contents on both sides of a diff scope; a missing side is empty. The hashes are SHA-256 of each side's
@@ -65,6 +83,8 @@ public record DiffSides(string Original, string Modified)
     /// </summary>
     public string? OriginalRevision { get; init; }
     public string? ModifiedRevision { get; init; }
+    /// <summary>Set instead of contents when the path is a submodule or a repository of its own.</summary>
+    public SubmoduleDiff? Submodule { get; init; }
 }
 /// <summary>The raw bytes of one resource with their metadata. The host never decodes or interprets them.</summary>
 public record ContentBytes(byte[] Data, ContentMetadata Info);
@@ -143,16 +163,20 @@ public record BranchAction(string Kind, string Branch, string Head, bool Confirm
 {
     /// <summary>The remote the caller's status named; the host refuses when the branch belongs to another one by now. Empty skips the check.</summary>
     public string Remote { get; init; } = "";
+    /// <summary>Allows pushing although the branch records submodule commits that no remote of the submodule has.</summary>
+    public bool ConfirmSubmodules { get; init; }
 }
-/// <summary>Outcome is done, confirmBase or authFailed; Message says what happened or why not.</summary>
+/// <summary>Outcome is done, confirmBase, confirmSubmodules or authFailed; Message says what happened or why not.</summary>
 public record BranchActionResult(string Outcome, string Message);
 public record PrDraft(string Title, string Body);
 public record PrRequest(string Title, bool TitleEdited, string Body, bool Draft)
 {
     /// <summary>The remote the caller's status named; the host refuses when the branch belongs to another one by now. Empty skips the check.</summary>
     public string Remote { get; init; } = "";
+    /// <summary>As <see cref="BranchAction.ConfirmSubmodules"/>.</summary>
+    public bool ConfirmSubmodules { get; init; }
 }
-/// <summary>Action is created, updated, pushed, compare or authFailed; Problem is missing or unauthenticated when the provider's tool could not be used.</summary>
+/// <summary>Action is created, updated, pushed, compare, confirmSubmodules (nothing was pushed; Problem says why) or authFailed; Problem is otherwise missing or unauthenticated when the provider's tool could not be used.</summary>
 public record PrResult(string Action, string Url, int Number, int DirtyFiles, string Problem);
 public record SearchHit(string Path, int Line, string Text);
 /// <summary>Hits in path then line order; <paramref name="Truncated"/> when the host stopped at its limit.</summary>

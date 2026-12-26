@@ -35,6 +35,7 @@ public sealed partial class WorkbenchWindow
 
     private void StopWatching()
     {
+        DropSubmoduleNotice();
         watchDebounce?.Stop();
         changedPaths.Clear();
         watchGitPending = watchUrgent = false;
@@ -85,6 +86,7 @@ public sealed partial class WorkbenchWindow
                     Dispatcher.UIThread.Post(() =>
                     {
                         if (request != projectRequest || directory != workspaceRoot || !WorkspaceMounted || cancellationToken.IsCancellationRequested) return;
+                        if (changes.Submodules is { } submodules) ShowSubmoduleCheckout(submodules);
                         var paths = changes.Paths;
                         if (ready || restored || changes.Rescan)
                             paths = paths.Concat(Layout.State.Workspaces.GetValueOrDefault(directory)?.Documents.Values

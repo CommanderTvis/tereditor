@@ -68,7 +68,7 @@ public sealed partial class ProjectServices
 
     public async ValueTask<WorkspaceRecord?> ApplyWorkspaceActionAsync(WorkspaceAction action, CancellationToken cancellationToken = default) => action.Kind switch
     {
-        "create" => await CreateWorkspaceAsync(ProjectPath(action.ProjectRoot), action.Name, action.BaseBranch, null, null, cancellationToken),
+        "create" => await CreateWorkspaceAsync(ProjectPath(action.ProjectRoot), action.Name, action.BaseBranch, null, null, null, cancellationToken),
         "attach" => await AttachWorktreeAsync(ProjectPath(action.ProjectRoot), action.Path, cancellationToken),
         "forget" => ForgetWorkspace(action.Id),
         "remove" => await RemoveWorkspaceAsync(action.Id, false, cancellationToken),
@@ -87,11 +87,11 @@ public sealed partial class ProjectServices
     {
         using var ordered = await GitActionTurnAsync(cancellationToken);
         await mutations.WaitAsync(cancellationToken);
-        try { await CreateWorkspaceAsync(await MainWorktreeAsync(root, cancellationToken), "", baseBranch, path, branch, cancellationToken); }
+        try { await CreateWorkspaceAsync(await MainWorktreeAsync(root, cancellationToken), "", baseBranch, path, branch, root, cancellationToken); }
         finally { mutations.Release(); }
     }
 
-    private async Task<WorkspaceRecord> CreateWorkspaceAsync(string project, string name, string baseBranch, string? path, string? branch,
+    private async Task<WorkspaceRecord> CreateWorkspaceAsync(string project, string name, string baseBranch, string? path, string? branch, string? from,
         CancellationToken cancellationToken)
     {
         var label = DisplayName(name);
@@ -144,6 +144,8 @@ public sealed partial class ProjectServices
         // A created workspace starts no language server by itself: the first language request or workspace_create's languageServers does, after the clone (bounded wait).
         if (path != project) _ = WorkspaceClone.StartConfigured(project, path, message => System.Diagnostics.Trace.TraceWarning(message),
             [.. registry.LanguageCatalog.Where(server => server.Spec.PrimeWorkspaceAsync is not null).Select(server => LanguagePrime.For(server, registry.LanguageDirectory))]);
+        // The workspace the user stands in names the submodules, if it is one of this project.
+        if (path != project) SubmoduleCheckouts.StartLocal(from is not null && ResolveGitDirectories(from).CommonDirectory is { } shared && shared == ResolveGitDirectories(project).CommonDirectory ? from : project, project, path);
         return workspace;
     }
 
@@ -236,6 +238,7 @@ public sealed partial class ProjectServices
                 ? "An existing worktree stays on disk; remove it from tereditor instead." : "The Default workspace cannot be removed.");
         // Deleting a large checkout takes seconds, so Git does it outside the registry gate: every session's worktree sync,
         // and behind it that session's next open, would otherwise wait for the whole deletion. Only the record change is serialised.
+        await SubmoduleCheckouts.StopAsync(workspace.Path);
         if (!reclaim)
         {
             await WorktreeRemoval.RemoveAsync(workspace.ProjectRoot, workspace.Path, force, cancellationToken);

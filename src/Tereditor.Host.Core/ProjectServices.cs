@@ -76,6 +76,9 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
         var currentRoot = root;
         var directory = Resolve(currentRoot, relativePath);
         var files = new List<ProjectFile>();
+        // The repository that owns what the folder holds: Git answers for a submodule's files only when asked there.
+        var owner = await Submodules.InsideAsync(currentRoot, relativePath, cancellationToken);
+        var submodules = (await Submodules.LinksAsync(owner.Root, cancellationToken)).Select(link => Path.Combine(owner.Root, link.Path)).ToHashSet(StringComparer.Ordinal);
         foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -85,21 +88,25 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
             if (Hidden(name)) continue;
             var path = entry;
             var isDirectory = Directory.Exists(entry);
-            while (isDirectory && SingleChildDirectory(path) is { } child)
+            while (isDirectory && !submodules.Contains(path) && SingleChildDirectory(path) is { } child)
             {
                 path = child; name += "/" + Path.GetFileName(child);
             }
-            files.Add(new(Path.GetRelativePath(currentRoot, path).Replace(Path.DirectorySeparatorChar, '/'), name, isDirectory));
+            files.Add(new(Path.GetRelativePath(currentRoot, path).Replace(Path.DirectorySeparatorChar, '/'), name, isDirectory)
+            {
+                IsSubmodule = isDirectory && submodules.Contains(path),
+                NotCheckedOut = isDirectory && submodules.Contains(path) && Submodules.GitDirectory(path) is null
+            });
         }
         if (files.Count > 0)
         {
             // Listing is interactive: a stalled Git costs the ignore marks, never the listing.
-            var result = await GitRepository.RunBoundedAsync(currentRoot, ["check-ignore", "-z", "--stdin"], new(ListingGitTimeout),
-                cancellationToken, string.Join('\0', files.Select(file => file.Path)) + "\0");
+            var result = await GitRepository.RunBoundedAsync(owner.Root, ["check-ignore", "-z", "--stdin"], new(ListingGitTimeout),
+                cancellationToken, string.Join('\0', files.Select(file => owner.Inner(file.Path))) + "\0");
             if (result.Ok)
             {
                 var ignored = result.Out.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
-                files = files.Select(file => file with { GitIgnored = ignored.Contains(file.Path) }).ToList();
+                files = files.Select(file => file with { GitIgnored = ignored.Contains(owner.Inner(file.Path)) }).ToList();
             }
         }
         return files.OrderByDescending(file => file.IsDirectory)
@@ -176,7 +183,12 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
         string[] shallow = depth is { } commits ? ["--depth", commits.ToString(System.Globalization.CultureInfo.InvariantCulture)] : [];
         var clone = await GitRepository.RunBoundedAsync(parentPath, ["clone", .. shallow, "--", source, target],
             new(CloneTimeout, Network: true), cancellationToken).ConfigureAwait(false);
-        if (clone.Ok) return target;
+        if (clone.Ok)
+        {
+            // The project opens now; its submodules follow, and one that fails is named by a notice there.
+            SubmoduleCheckouts.StartNetwork(target, [], automatic: true);
+            return target;
+        }
         try { if (Directory.Exists(target)) Directory.Delete(target, true); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         throw new IOException(clone.Failure == GitRunFailure.Timeout ? "git clone did not finish within ten minutes."
@@ -346,7 +358,7 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
                     await GitRepository.RunAsync(currentRoot, cancellationToken, "restore", "--staged", "--", action.Path);
                     break;
                 case "create-worktree":
-                    await CreateWorkspaceAsync(await MainWorktreeAsync(currentRoot, cancellationToken), "", action.BaseBranch, action.Path, action.Branch, cancellationToken);
+                    await CreateWorkspaceAsync(await MainWorktreeAsync(currentRoot, cancellationToken), "", action.BaseBranch, action.Path, action.Branch, currentRoot, cancellationToken);
                     break;
                 case "remove-worktree" or "force-remove-worktree":
                     var snapshot = await GitRepository.SnapshotAsync(currentRoot, "", cancellationToken);
@@ -356,6 +368,7 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
                     if (registry.Current.Workspaces.Any(workspace => workspace.Path == target.Path && workspace.Kind == WorkspaceKinds.External))
                         throw new InvalidOperationException("An existing worktree stays on disk; remove it from tereditor instead.");
                     // Git deletes the checkout outside the registry gate, as a workspace removal does; only the record change is serialised.
+                    await SubmoduleCheckouts.StopAsync(target.Path);
                     await WorktreeRemoval.RemoveAsync(currentRoot, target.Path, action.Kind == "force-remove-worktree", cancellationToken);
                     using (await registry.LockWorkspacesAsync(CancellationToken.None))
                         registry.ChangeWorkspaces(current => current.Where(workspace => workspace.Path != target.Path));

@@ -1902,6 +1902,14 @@ internal static class Program
             Console.WriteLine("PASS workspace and project E2E checks");
             return;
         }
+        if (args.SequenceEqual(["--submodules-ui"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            E2E.SubmodulesE2E.Run(root);
+            Console.WriteLine("PASS submodule UI checks");
+            return;
+        }
         if (args.SequenceEqual(["--files-modes"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2467,6 +2475,7 @@ internal static class Program
         Gate.Case("two-forges", () => { Task.Run(() => TwoForgesChecks.RunHost(root)).GetAwaiter().GetResult(); TwoForgesChecks.RunUi(); });
         Gate.Case("forge-sign-in", () => { RunPumped(ForgeSignInChecks.RunHost); ForgeSignInChecks.RunUi(); });
         Gate.Case("submodules", () => Task.Run(() => SubmoduleChecks.Run(root)).GetAwaiter().GetResult());
+        Gate.Case("submodules-ui", () => E2E.SubmodulesE2E.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

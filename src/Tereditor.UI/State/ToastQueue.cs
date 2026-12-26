@@ -64,6 +64,15 @@ public sealed class ToastQueue
         return toast.Id;
     }
 
+    /// <summary>Changes the message of a shown toast in place, such as the progress of a long task.</summary>
+    public void Update(long id, string message)
+    {
+        var index = items.FindIndex(item => item.Id == id);
+        if (index < 0 || items[index].Message == message) return;
+        items[index] = items[index] with { Message = message };
+        Changed?.Invoke();
+    }
+
     public void Dismiss(long id)
     {
         if (items.RemoveAll(item => item.Id == id) > 0) Changed?.Invoke();

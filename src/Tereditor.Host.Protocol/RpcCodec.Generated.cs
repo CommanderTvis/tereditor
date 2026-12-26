@@ -225,6 +225,22 @@ internal static class RpcCodec
         RpcMessage<HandshakeRequest>.Read = static (ref ProtoReader reader) => ReadHandshakeRequest(ref reader, null);
         RpcMessage<HandshakeReply>.Write = WriteHandshakeReply;
         RpcMessage<HandshakeReply>.Read = static (ref ProtoReader reader) => ReadHandshakeReply(ref reader, null);
+        RpcMessage<SubmoduleRemoteMessage>.Write = WriteSubmoduleRemoteMessage;
+        RpcMessage<SubmoduleRemoteMessage>.Read = static (ref ProtoReader reader) => ReadSubmoduleRemoteMessage(ref reader, null);
+        RpcMessage<SubmoduleMessage>.Write = WriteSubmoduleMessage;
+        RpcMessage<SubmoduleMessage>.Read = static (ref ProtoReader reader) => ReadSubmoduleMessage(ref reader, null);
+        RpcMessage<SubmodulesReply>.Write = WriteSubmodulesReply;
+        RpcMessage<SubmodulesReply>.Read = static (ref ProtoReader reader) => ReadSubmodulesReply(ref reader, null);
+        RpcMessage<SubmoduleFailureMessage>.Write = WriteSubmoduleFailureMessage;
+        RpcMessage<SubmoduleFailureMessage>.Read = static (ref ProtoReader reader) => ReadSubmoduleFailureMessage(ref reader, null);
+        RpcMessage<SubmoduleCheckoutMessage>.Write = WriteSubmoduleCheckoutMessage;
+        RpcMessage<SubmoduleCheckoutMessage>.Read = static (ref ProtoReader reader) => ReadSubmoduleCheckoutMessage(ref reader, null);
+        RpcMessage<SubmoduleActionRequest>.Write = WriteSubmoduleActionRequest;
+        RpcMessage<SubmoduleActionRequest>.Read = static (ref ProtoReader reader) => ReadSubmoduleActionRequest(ref reader, null);
+        RpcMessage<SubmodulePointerMessage>.Write = WriteSubmodulePointerMessage;
+        RpcMessage<SubmodulePointerMessage>.Read = static (ref ProtoReader reader) => ReadSubmodulePointerMessage(ref reader, null);
+        RpcMessage<SubmoduleDiffMessage>.Write = WriteSubmoduleDiffMessage;
+        RpcMessage<SubmoduleDiffMessage>.Read = static (ref ProtoReader reader) => ReadSubmoduleDiffMessage(ref reader, null);
         RpcMessage<TerminalTabMessage>.Write = WriteTerminalTabMessage;
         RpcMessage<TerminalTabMessage>.Read = static (ref ProtoReader reader) => ReadTerminalTabMessage(ref reader, null);
         RpcMessage<TerminalCatalogRequest>.Write = WriteTerminalCatalogRequest;
@@ -1967,6 +1983,8 @@ internal static class RpcCodec
         if (value.Name is { } field2) writer.String(2, field2);
         if (value.IsDirectory) writer.Bool(3, value.IsDirectory);
         if (value.GitIgnored) writer.Bool(4, value.GitIgnored);
+        if (value.IsSubmodule) writer.Bool(5, value.IsSubmodule);
+        if (value.NotCheckedOut) writer.Bool(6, value.NotCheckedOut);
     }
 
     private static ProjectFileReply ReadProjectFileReply(ref ProtoReader reader, ProjectFileReply? value)
@@ -1980,6 +1998,8 @@ internal static class RpcCodec
                 case 2: value.Name = reader.String(); break;
                 case 3: value.IsDirectory = reader.Bool(); break;
                 case 4: value.GitIgnored = reader.Bool(); break;
+                case 5: value.IsSubmodule = reader.Bool(); break;
+                case 6: value.NotCheckedOut = reader.Bool(); break;
                 default: reader.Skip(); break;
             }
         }
@@ -2158,6 +2178,12 @@ internal static class RpcCodec
         }
         if (value.OriginalRevision is { } field8) writer.String(8, field8);
         if (value.ModifiedRevision is { } field9) writer.String(9, field9);
+        if (value.Submodule is { } field10)
+        {
+            var start = writer.BeginMessage(10);
+            WriteSubmoduleDiffMessage(writer, field10);
+            writer.EndMessage(start);
+        }
     }
 
     private static DiffSidesReply ReadDiffSidesReply(ref ProtoReader reader, DiffSidesReply? value)
@@ -2188,6 +2214,13 @@ internal static class RpcCodec
                 }
                 case 8: value.OriginalRevision = reader.String(); break;
                 case 9: value.ModifiedRevision = reader.String(); break;
+                case 10:
+                {
+                    var outer = reader.Enter();
+                    value.Submodule = ReadSubmoduleDiffMessage(ref reader, value.Submodule);
+                    reader.Leave(outer);
+                    break;
+                }
                 default: reader.Skip(); break;
             }
         }
@@ -2299,6 +2332,13 @@ internal static class RpcCodec
         if (value.OriginalPath is { } field4) writer.String(4, field4);
         if (value.Added != 0) writer.Int32(5, value.Added);
         if (value.Removed != 0) writer.Int32(6, value.Removed);
+        if (value.Submodule is { } field7) writer.String(7, field7);
+        if (value.Pointer is { } field8)
+        {
+            var start = writer.BeginMessage(8);
+            WriteSubmodulePointerMessage(writer, field8);
+            writer.EndMessage(start);
+        }
     }
 
     private static ChangeReply ReadChangeReply(ref ProtoReader reader, ChangeReply? value)
@@ -2314,6 +2354,14 @@ internal static class RpcCodec
                 case 4: value.OriginalPath = reader.String(); break;
                 case 5: value.Added = reader.Int32(); break;
                 case 6: value.Removed = reader.Int32(); break;
+                case 7: value.Submodule = reader.String(); break;
+                case 8:
+                {
+                    var outer = reader.Enter();
+                    value.Pointer = ReadSubmodulePointerMessage(ref reader, value.Pointer);
+                    reader.Leave(outer);
+                    break;
+                }
                 default: reader.Skip(); break;
             }
         }
@@ -2430,6 +2478,13 @@ internal static class RpcCodec
                 if (item is not null) WriteCommitReply(writer, item);
                 writer.EndMessage(start);
             }
+        if (value.Submodules is { } field7)
+            foreach (var item in field7)
+            {
+                var start = writer.BeginMessage(7);
+                if (item is not null) WriteSubmoduleMessage(writer, item);
+                writer.EndMessage(start);
+            }
     }
 
     private static GitReply ReadGitReply(ref ProtoReader reader, GitReply? value)
@@ -2460,6 +2515,13 @@ internal static class RpcCodec
                 {
                     var outer = reader.Enter();
                     (value.Commits ??= new()).Add(ReadCommitReply(ref reader, null));
+                    reader.Leave(outer);
+                    break;
+                }
+                case 7:
+                {
+                    var outer = reader.Enter();
+                    (value.Submodules ??= new()).Add(ReadSubmoduleMessage(ref reader, null));
                     reader.Leave(outer);
                     break;
                 }
@@ -2531,6 +2593,12 @@ internal static class RpcCodec
             foreach (var item in field1) writer.String(1, item ?? throw new ArgumentNullException(nameof(value), "A repeated RPC string is null."));
         if (value.GitChanged) writer.Bool(2, value.GitChanged);
         if (value.Rescan) writer.Bool(3, value.Rescan);
+        if (value.Submodules is { } field4)
+        {
+            var start = writer.BeginMessage(4);
+            WriteSubmoduleCheckoutMessage(writer, field4);
+            writer.EndMessage(start);
+        }
     }
 
     private static WorkspaceFileChangesReply ReadWorkspaceFileChangesReply(ref ProtoReader reader, WorkspaceFileChangesReply? value)
@@ -2543,6 +2611,13 @@ internal static class RpcCodec
                 case 1: (value.Paths ??= new()).Add(reader.String()); break;
                 case 2: value.GitChanged = reader.Bool(); break;
                 case 3: value.Rescan = reader.Bool(); break;
+                case 4:
+                {
+                    var outer = reader.Enter();
+                    value.Submodules = ReadSubmoduleCheckoutMessage(ref reader, value.Submodules);
+                    reader.Leave(outer);
+                    break;
+                }
                 default: reader.Skip(); break;
             }
         }
@@ -3060,6 +3135,7 @@ internal static class RpcCodec
         if (value.Method is { } field5) writer.String(5, field5);
         if (value.DeleteBranch) writer.Bool(6, value.DeleteBranch);
         if (value.Remote is { } field7) writer.String(7, field7);
+        if (value.ConfirmSubmodules) writer.Bool(8, value.ConfirmSubmodules);
     }
 
     private static BranchActionRequest ReadBranchActionRequest(ref ProtoReader reader, BranchActionRequest? value)
@@ -3076,6 +3152,7 @@ internal static class RpcCodec
                 case 5: value.Method = reader.String(); break;
                 case 6: value.DeleteBranch = reader.Bool(); break;
                 case 7: value.Remote = reader.String(); break;
+                case 8: value.ConfirmSubmodules = reader.Bool(); break;
                 default: reader.Skip(); break;
             }
         }
@@ -3110,6 +3187,7 @@ internal static class RpcCodec
         if (value.Body is { } field3) writer.String(3, field3);
         if (value.Draft) writer.Bool(4, value.Draft);
         if (value.Remote is { } field5) writer.String(5, field5);
+        if (value.ConfirmSubmodules) writer.Bool(6, value.ConfirmSubmodules);
     }
 
     private static OpenPrRequest ReadOpenPrRequest(ref ProtoReader reader, OpenPrRequest? value)
@@ -3124,6 +3202,7 @@ internal static class RpcCodec
                 case 3: value.Body = reader.String(); break;
                 case 4: value.Draft = reader.Bool(); break;
                 case 5: value.Remote = reader.String(); break;
+                case 6: value.ConfirmSubmodules = reader.Bool(); break;
                 default: reader.Skip(); break;
             }
         }
@@ -4228,6 +4307,279 @@ internal static class RpcCodec
             {
                 case 1: value.ProtocolVersion = reader.Int32(); break;
                 case 2: value.HostVersion = reader.String(); break;
+                default: reader.Skip(); break;
+            }
+        }
+        return value;
+    }
+
+    private static void WriteSubmoduleRemoteMessage(ProtoWriter writer, SubmoduleRemoteMessage value)
+    {
+        if (value.Name is { } field1) writer.String(1, field1);
+        if (value.Url is { } field2) writer.String(2, field2);
+    }
+
+    private static SubmoduleRemoteMessage ReadSubmoduleRemoteMessage(ref ProtoReader reader, SubmoduleRemoteMessage? value)
+    {
+        value ??= new();
+        while (reader.Next())
+        {
+            switch (reader.Field)
+            {
+                case 1: value.Name = reader.String(); break;
+                case 2: value.Url = reader.String(); break;
+                default: reader.Skip(); break;
+            }
+        }
+        return value;
+    }
+
+    private static void WriteSubmoduleMessage(ProtoWriter writer, SubmoduleMessage value)
+    {
+        if (value.Name is { } field1) writer.String(1, field1);
+        if (value.Path is { } field2) writer.String(2, field2);
+        if (value.RecordedCommit is { } field3) writer.String(3, field3);
+        if (value.CheckedOutCommit is { } field4) writer.String(4, field4);
+        if (value.Branch is { } field5) writer.String(5, field5);
+        if (value.State is { } field6) writer.String(6, field6);
+        if (value.Parent is { } field7) writer.String(7, field7);
+        if (value.Changes != 0) writer.Int32(8, value.Changes);
+        if (value.Detail is { } field9) writer.String(9, field9);
+        if (value.Remotes is { } field10)
+            foreach (var item in field10)
+            {
+                var start = writer.BeginMessage(10);
+                if (item is not null) WriteSubmoduleRemoteMessage(writer, item);
+                writer.EndMessage(start);
+            }
+    }
+
+    private static SubmoduleMessage ReadSubmoduleMessage(ref ProtoReader reader, SubmoduleMessage? value)
+    {
+        value ??= new();
+        while (reader.Next())
+        {
+            switch (reader.Field)
+            {
+                case 1: value.Name = reader.String(); break;
+                case 2: value.Path = reader.String(); break;
+                case 3: value.RecordedCommit = reader.String(); break;
+                case 4: value.CheckedOutCommit = reader.String(); break;
+                case 5: value.Branch = reader.String(); break;
+                case 6: value.State = reader.String(); break;
+                case 7: value.Parent = reader.String(); break;
+                case 8: value.Changes = reader.Int32(); break;
+                case 9: value.Detail = reader.String(); break;
+                case 10:
+                {
+                    var outer = reader.Enter();
+                    (value.Remotes ??= new()).Add(ReadSubmoduleRemoteMessage(ref reader, null));
+                    reader.Leave(outer);
+                    break;
+                }
+                default: reader.Skip(); break;
+            }
+        }
+        return value;
+    }
+
+    private static void WriteSubmodulesReply(ProtoWriter writer, SubmodulesReply value)
+    {
+        if (value.Submodules is { } field1)
+            foreach (var item in field1)
+            {
+                var start = writer.BeginMessage(1);
+                if (item is not null) WriteSubmoduleMessage(writer, item);
+                writer.EndMessage(start);
+            }
+    }
+
+    private static SubmodulesReply ReadSubmodulesReply(ref ProtoReader reader, SubmodulesReply? value)
+    {
+        value ??= new();
+        while (reader.Next())
+        {
+            switch (reader.Field)
+            {
+                case 1:
+                {
+                    var outer = reader.Enter();
+                    (value.Submodules ??= new()).Add(ReadSubmoduleMessage(ref reader, null));
+                    reader.Leave(outer);
+                    break;
+                }
+                default: reader.Skip(); break;
+            }
+        }
+        return value;
+    }
+
+    private static void WriteSubmoduleFailureMessage(ProtoWriter writer, SubmoduleFailureMessage value)
+    {
+        if (value.Path is { } field1) writer.String(1, field1);
+        if (value.Reason is { } field2) writer.String(2, field2);
+        if (value.NeedsFetch) writer.Bool(3, value.NeedsFetch);
+    }
+
+    private static SubmoduleFailureMessage ReadSubmoduleFailureMessage(ref ProtoReader reader, SubmoduleFailureMessage? value)
+    {
+        value ??= new();
+        while (reader.Next())
+        {
+            switch (reader.Field)
+            {
+                case 1: value.Path = reader.String(); break;
+                case 2: value.Reason = reader.String(); break;
+                case 3: value.NeedsFetch = reader.Bool(); break;
+                default: reader.Skip(); break;
+            }
+        }
+        return value;
+    }
+
+    private static void WriteSubmoduleCheckoutMessage(ProtoWriter writer, SubmoduleCheckoutMessage value)
+    {
+        if (value.Id is { } field1) writer.String(1, field1);
+        if (value.Running) writer.Bool(2, value.Running);
+        if (value.Done != 0) writer.Int32(3, value.Done);
+        if (value.Total != 0) writer.Int32(4, value.Total);
+        if (value.Current is { } field5) writer.String(5, field5);
+        if (value.Network) writer.Bool(6, value.Network);
+        if (value.Canceled) writer.Bool(7, value.Canceled);
+        if (value.Failures is { } field8)
+            foreach (var item in field8)
+            {
+                var start = writer.BeginMessage(8);
+                if (item is not null) WriteSubmoduleFailureMessage(writer, item);
+                writer.EndMessage(start);
+            }
+    }
+
+    private static SubmoduleCheckoutMessage ReadSubmoduleCheckoutMessage(ref ProtoReader reader, SubmoduleCheckoutMessage? value)
+    {
+        value ??= new();
+        while (reader.Next())
+        {
+            switch (reader.Field)
+            {
+                case 1: value.Id = reader.String(); break;
+                case 2: value.Running = reader.Bool(); break;
+                case 3: value.Done = reader.Int32(); break;
+                case 4: value.Total = reader.Int32(); break;
+                case 5: value.Current = reader.String(); break;
+                case 6: value.Network = reader.Bool(); break;
+                case 7: value.Canceled = reader.Bool(); break;
+                case 8:
+                {
+                    var outer = reader.Enter();
+                    (value.Failures ??= new()).Add(ReadSubmoduleFailureMessage(ref reader, null));
+                    reader.Leave(outer);
+                    break;
+                }
+                default: reader.Skip(); break;
+            }
+        }
+        return value;
+    }
+
+    private static void WriteSubmoduleActionRequest(ProtoWriter writer, SubmoduleActionRequest value)
+    {
+        if (value.Kind is { } field1) writer.String(1, field1);
+        if (value.Paths is { } field2)
+            foreach (var item in field2) writer.String(2, item ?? throw new ArgumentNullException(nameof(value), "A repeated RPC string is null."));
+    }
+
+    private static SubmoduleActionRequest ReadSubmoduleActionRequest(ref ProtoReader reader, SubmoduleActionRequest? value)
+    {
+        value ??= new();
+        while (reader.Next())
+        {
+            switch (reader.Field)
+            {
+                case 1: value.Kind = reader.String(); break;
+                case 2: (value.Paths ??= new()).Add(reader.String()); break;
+                default: reader.Skip(); break;
+            }
+        }
+        return value;
+    }
+
+    private static void WriteSubmodulePointerMessage(ProtoWriter writer, SubmodulePointerMessage value)
+    {
+        if (value.OldCommit is { } field1) writer.String(1, field1);
+        if (value.NewCommit is { } field2) writer.String(2, field2);
+        if (value.Conflict) writer.Bool(3, value.Conflict);
+    }
+
+    private static SubmodulePointerMessage ReadSubmodulePointerMessage(ref ProtoReader reader, SubmodulePointerMessage? value)
+    {
+        value ??= new();
+        while (reader.Next())
+        {
+            switch (reader.Field)
+            {
+                case 1: value.OldCommit = reader.String(); break;
+                case 2: value.NewCommit = reader.String(); break;
+                case 3: value.Conflict = reader.Bool(); break;
+                default: reader.Skip(); break;
+            }
+        }
+        return value;
+    }
+
+    private static void WriteSubmoduleDiffMessage(ProtoWriter writer, SubmoduleDiffMessage value)
+    {
+        if (value.Kind is { } field1) writer.String(1, field1);
+        if (value.OldCommit is { } field2) writer.String(2, field2);
+        if (value.NewCommit is { } field3) writer.String(3, field3);
+        if (value.BaseCommit is { } field4) writer.String(4, field4);
+        if (value.Known) writer.Bool(5, value.Known);
+        if (value.AddedCount != 0) writer.Int32(6, value.AddedCount);
+        if (value.RemovedCount != 0) writer.Int32(7, value.RemovedCount);
+        if (value.Added is { } field8)
+            foreach (var item in field8)
+            {
+                var start = writer.BeginMessage(8);
+                if (item is not null) WriteCommitReply(writer, item);
+                writer.EndMessage(start);
+            }
+        if (value.Removed is { } field9)
+            foreach (var item in field9)
+            {
+                var start = writer.BeginMessage(9);
+                if (item is not null) WriteCommitReply(writer, item);
+                writer.EndMessage(start);
+            }
+    }
+
+    private static SubmoduleDiffMessage ReadSubmoduleDiffMessage(ref ProtoReader reader, SubmoduleDiffMessage? value)
+    {
+        value ??= new();
+        while (reader.Next())
+        {
+            switch (reader.Field)
+            {
+                case 1: value.Kind = reader.String(); break;
+                case 2: value.OldCommit = reader.String(); break;
+                case 3: value.NewCommit = reader.String(); break;
+                case 4: value.BaseCommit = reader.String(); break;
+                case 5: value.Known = reader.Bool(); break;
+                case 6: value.AddedCount = reader.Int32(); break;
+                case 7: value.RemovedCount = reader.Int32(); break;
+                case 8:
+                {
+                    var outer = reader.Enter();
+                    (value.Added ??= new()).Add(ReadCommitReply(ref reader, null));
+                    reader.Leave(outer);
+                    break;
+                }
+                case 9:
+                {
+                    var outer = reader.Enter();
+                    (value.Removed ??= new()).Add(ReadCommitReply(ref reader, null));
+                    reader.Leave(outer);
+                    break;
+                }
                 default: reader.Skip(); break;
             }
         }

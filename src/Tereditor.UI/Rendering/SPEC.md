@@ -52,6 +52,7 @@ Most shared controls this spec describes live in [the plugin UI kit](../../Tered
   document with `<ins>`/`<del>` marks.
 - `MermaidRenderer` / `MermaidDialog` render fenced Mermaid through Merman's native library and show the
   full-screen viewer.
+- A toast whose message changes (`ToastQueue.Update`) keeps its card, buttons and timer; long tasks show progress that way.
 - `ToastStack` draws a `State/ToastQueue` as stacked cards above the window's bottom-right corner: a
   variant stripe (accent, success or danger), optional title, wrapped message, the toast's one action (or its two,
   on a row under the message) and a

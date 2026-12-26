@@ -24,7 +24,8 @@ name, path, recorded commit, checked-out commit, branch and state (`NotCheckedOu
 - Git never runs in the folder of a submodule that is not checked out: it would climb to the project and answer for that.
 - Reading is bounded: 8 levels, 200 submodules, 4 at a time. One unreadable submodule never fails the whole.
 - `.gitmodules` is untrusted. Git parses it (`git config --file`, no includes), up to 1 MiB, never through a symbolic link, and only
-  `path` and `url` are read. `update`, `branch`, `ignore` and every other key mean nothing to tereditor. Names follow Git's own rule
+  `path`, `url` and `update` are read. Of `update` only `none` counts: a clone leaves that submodule alone. No command it names is
+  ever run, and `branch`, `ignore` and every other key mean nothing to tereditor. Names follow Git's own rule
   (no `..`), never start like an option, and paths pass the workspace containment rule (inside the project, no link on the way).
   URLs are shown without user info.
 
@@ -39,6 +40,31 @@ name, path, recorded commit, checked-out commit, branch and state (`NotCheckedOu
 - A revert of a file inside a submodule reads its original from the submodule's repository. The pointer itself is no file and refuses.
 - Moving a folder that is or holds a submodule uses `git mv`, which keeps the Git directory, `.gitmodules` and the index right and
   carries uncommitted files. It therefore stages the move. A submodule cannot move into or out of another one.
+
+## Checking out
+
+`SubmoduleCheckouts` runs one job per workspace, outside the call that started it. Its `SubmoduleCheckout` (running, done, total,
+current, failures) travels with the workspace's file changes, so every window shows the same progress and any of them can cancel. A
+finished job is remembered for a few minutes, for a window that opens late. A project without submodules starts no job.
+
+- New workspaces copy from this disk and never use the network. A submodule is checked out when it is checked out in the workspace the
+  new one comes from, or in the project's own folder, recursively, at the commit the new branch records. The copy has its own objects
+  (`clone --local --dissociate`), so it stays whole when its source goes. It keeps the source's remotes, remote refs, tags and partial
+  clone settings, takes none of its branches, and has a detached HEAD. A commit that no remote had still counts as not pushed.
+- It is built beside its place and moved in at the end. A failure or a cancel removes what was begun and leaves the empty folder.
+- A commit that is not on this disk fails that submodule alone, marked as needing a fetch. The notice has one button for all of them.
+- Removing a workspace first stops its job. Language servers wait for it, up to the clone wait. `workspace_create` (MCP) waits up to
+  a minute and names what is not checked out.
+- Clone repository returns when the project is there; its submodules follow over the network, with their whole history also when the
+  clone is shallow. One that fails is named in a notice of the opened project.
+- Opening a project fetches nothing. Files shows an empty submodule folder as "not checked out"; its menu checks out all of them, or
+  that one with the submodules it holds. This is `git submodule update --init --checkout`: `--checkout` overrides any configured way
+  to update, and which transports are allowed stays Git's own rule.
+
+## Files
+
+A folder listing reads the submodule entries of the repository that owns the folder. It marks submodule folders and those not checked
+out, asks that repository which entries are ignored, and never joins a chain of folders past a submodule.
 
 ## Before this support (audit, 2026-12-26, git 2.43)
 

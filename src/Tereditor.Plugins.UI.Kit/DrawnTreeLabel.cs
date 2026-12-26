@@ -92,6 +92,7 @@ internal sealed class DrawnTreeLabel : Decorator
     internal void Refresh(bool forceIcon = false)
     {
         if (dropTarget != Entry.DropTarget) { dropTarget = Entry.DropTarget; InvalidateVisual(); }
+        if (!Equals(ToolTip.GetTip(this), Entry.Tip)) ToolTip.SetTip(this, Entry.Tip);
         var active = ReferenceEquals(tree.SelectedItem, Entry);
         var key = Entry.IconKey?.Invoke(active) ?? Entry;
         if (forceIcon || !Equals(iconKey, key) || (Entry.IconKey is null && selected != active))

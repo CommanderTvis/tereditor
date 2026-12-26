@@ -229,6 +229,12 @@ public sealed partial class WorkbenchWindow
             item.Name = name;
             menu.Items.Add(item);
         }
+        if (file.NotCheckedOut && state.Supports(HostProtocol.Submodules))
+        {
+            Add("Check out submodules", "FileNodeCheckOutSubmodules", () => _ = CheckOutSubmodulesAsync(at, []));
+            Add("Check out only this submodule", "FileNodeCheckOutSubmodule", () => _ = CheckOutSubmodulesAsync(at, [file.Path]));
+            menu.Items.Add(new Separator());
+        }
         Add("New file…", "FileNodeNewFile", () => _ = CreatePathAsync(at, into, false, expand), ActionIcon.NewFile);
         Add("New folder…", "FileNodeNewFolder", () => _ = CreatePathAsync(at, into, true, expand), ActionIcon.NewFolder);
         menu.Items.Add(new Separator());

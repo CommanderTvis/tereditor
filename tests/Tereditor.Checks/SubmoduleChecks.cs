@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 
+using Tereditor.Checks.E2E;
 using Tereditor.Host.Abstractions;
 using Tereditor.Host.Core;
 
@@ -29,6 +30,8 @@ internal static partial class SubmoduleChecks
         var area = Path.Combine(root, "submodules");
         await Step("index", () => Index(Path.Combine(area, "index")));
         await Step("removal", () => Removal(Path.Combine(area, "removal")));
+        await Step("new workspaces", () => NewWorkspaces(Path.Combine(area, "workspaces")));
+        await Step("clones and files", () => ClonesAndFiles(Path.Combine(area, "clones")));
         await Step("reverts and moves", () => RevertsAndMoves(Path.Combine(area, "moves")));
         Console.WriteLine("Submodule checks passed.");
     }
@@ -138,8 +141,139 @@ internal static partial class SubmoduleChecks
         Require((await Refused(() => WorktreeRemoval.RemoveAsync(fixture.Super, bare, false, default), "Files in an empty submodule folder were deleted.")).Contains("libs/tool", StringComparison.Ordinal), "The refusal must name the folder.");
     }
 
-    // Until workspaces check submodules out by themselves there is nothing to wait for.
-    private static Task Submodules_WhenCheckedOut(string path) => Task.CompletedTask;
+    private static async Task Submodules_WhenCheckedOut(string path) =>
+        Require(await SubmoduleCheckouts.WhenDoneAsync(path, TimeSpan.FromSeconds(60), default), "The check-out in a new workspace must end.");
+
+    /// <summary>A clone brings its submodules, and the file list says what is a submodule and what is not checked out.</summary>
+    private static async Task ClonesAndFiles(string root)
+    {
+        using var fixture = new SubmoduleFixture(root);
+        var host = new ProjectServices(fixture.Super, new HostStateStore(Path.Combine(root, "state.json")));
+        await host.OpenProjectAsync(fixture.Super);
+        // One remote is out of reach: the clone opens and names it.
+        Directory.Move(fixture.Tool, fixture.Tool + ".away");
+        var clone = await host.CloneProjectAsync(fixture.Super, root, "clone");
+        Require(File.Exists(Path.Combine(clone, ".gitmodules")), "The clone must be ready before its submodules.");
+        await Submodules_WhenCheckedOut(clone);
+        var status = SubmoduleCheckouts.Status(clone)!;
+        Require(status.Failures is [{ Path: "libs/tool", NeedsFetch: true }] && File.Exists(Path.Combine(clone, "libs", "one", "src", "a.txt")), "Only the failing submodule may be missing: " + string.Join(", ", status.Failures));
+        Directory.Move(fixture.Tool + ".away", fixture.Tool);
+
+        var opened = new ProjectServices(clone, new HostStateStore(Path.Combine(root, "clone.json")));
+        await opened.OpenProjectAsync(clone);
+        var files = await opened.ListFilesAsync("libs");
+        Require(files.Single(file => file.Name == "tool") is { IsSubmodule: true, NotCheckedOut: true } && files.Single(file => file.Name == "one") is { IsSubmodule: true, NotCheckedOut: false },
+            "The list must tell a submodule, and one that is not checked out: " + string.Join(", ", files));
+        await opened.ApplySubmoduleActionAsync(new("check-out", ["libs/tool"]));
+        await Submodules_WhenCheckedOut(clone);
+        Require(File.Exists(Path.Combine(clone, "libs", "tool", "vendor", "inner", "src", "a.txt")), "Checking one out must bring the ones it holds.");
+        // Ignore rules are the submodule's own, and a chain of folders does not run into a submodule.
+        File.WriteAllText(Path.Combine(clone, "libs", "one", ".gitignore"), "out/\n");
+        Directory.CreateDirectory(Path.Combine(clone, "libs", "one", "out"));
+        File.WriteAllText(Path.Combine(clone, "libs", "one", "out", "x"), "x");
+        Require((await opened.ListFilesAsync("libs/one")).Single(file => file.Path == "libs/one/out").GitIgnored, "A submodule's own rules must decide what is ignored in it.");
+        var tool = await opened.ListFilesAsync("libs/tool");
+        Require(tool.Single(file => file.Path == "libs/tool/vendor/inner").IsSubmodule, "The nested submodule must end the row that leads to it: " + string.Join(", ", tool));
+        var none = new SubmoduleAction("check-out", ["README.md"]);
+        try { await opened.ApplySubmoduleActionAsync(none); throw new InvalidOperationException("A file is no submodule."); } catch (ArgumentException) { }
+
+        var plain = IsolatedGit.Repository(Path.Combine(root, "plain"), ("b.txt", "b"));
+        var simple = new ProjectServices(plain, new HostStateStore(Path.Combine(root, "plain.json")));
+        await simple.OpenProjectAsync(plain);
+        var runs = Interlocked.Read(ref GitRepository.Invocations);
+        await simple.ListFilesAsync("");
+        Require(Interlocked.Read(ref GitRepository.Invocations) == runs + 1, "A list in a project without submodules must cost the one ignore check it did.");
+    }
+
+    /// <summary>A new workspace has the submodules of the one it comes from, from local copies, whole on their own.</summary>
+    private static async Task NewWorkspaces(string root)
+    {
+        using var fixture = new SubmoduleFixture(root);
+        var store = new HostStateStore(Path.Combine(root, "state.json"));
+        var host = new ProjectServices(fixture.Super, store);
+        await host.OpenProjectAsync(fixture.Super);
+        // One is not checked out, one records a commit no remote has.
+        Git(fixture.Super, "submodule", "--quiet", "deinit", "-f", "libs/relative");
+        var ahead = fixture.CommitIn("libs/one");
+        Git(fixture.Super, "commit", "-qm", "Record it", "libs/one");
+        // The remotes are out of reach: anything that asked them would fail.
+        Directory.Move(fixture.Lib, fixture.Lib + ".away");
+        Directory.Move(fixture.Tool, fixture.Tool + ".away");
+
+        var path = Path.Combine(root, "new");
+        await host.ApplyGitActionAsync(new("create-worktree", path, "new"));
+        await Submodules_WhenCheckedOut(path);
+        var status = SubmoduleCheckouts.Status(path)!;
+        Require(status is { Running: false, Network: false, Done: 4, Total: 4, Failures.Count: 0 }, "Four submodules must be checked out from local copies: " + status + string.Join(", ", status.Failures));
+        foreach (var (at, remote) in new[] { ("libs/one", fixture.Lib), ("libs/tool", fixture.Tool), ("libs/tool/vendor/inner", Path.Combine(root, "inner.git")), (SubmoduleFixture.Spaces, Path.Combine(root, "spä ce.git")) })
+        {
+            var folder = Path.Combine(path, at);
+            Require(Git(folder, "rev-parse", "HEAD") == Git(fixture.In(at), "rev-parse", "HEAD") && File.Exists(Path.Combine(folder, "src", "a.txt")), $"{at} must be at the recorded commit.");
+            Require(Git(folder, "remote", "get-url", "origin") == remote, $"{at} must keep its remote, not point at the copy: {Git(folder, "remote", "get-url", "origin")}");
+            Require(Git(folder, "for-each-ref", "refs/heads").Length == 0 && Git(folder, "for-each-ref", "--format=%(refname) %(objectname) %(symref)", "refs/remotes") == Git(fixture.In(at), "for-each-ref", "--format=%(refname) %(objectname) %(symref)", "refs/remotes"),
+                $"{at} must have the source's remote refs and none of its branches.");
+            Require(!File.Exists(Path.Combine(Git(folder, "rev-parse", "--absolute-git-dir"), "objects", "info", "alternates")), $"{at} must not borrow objects.");
+        }
+        Require(!Directory.EnumerateFileSystemEntries(Path.Combine(path, "libs", "relative")).Any(), "A submodule that is not checked out in the source stays so.");
+        Require(Git(path, "status", "--porcelain").Length == 0, "The new workspace must be clean.");
+        Require(!Git(path, "submodule", "status", "--recursive").Split('\n').Any(row => row.StartsWith('-') && !row.Contains("libs/relative", StringComparison.Ordinal)), "Git must take the submodules as its own.");
+        Require(Git(Path.Combine(path, "libs", "one"), "rev-list", "HEAD", "--not", "--remotes") == ahead, "A commit that is on no remote must still show as not pushed.");
+
+        // From a workspace, not only from the project; and whole when the source is gone.
+        var second = new ProjectServices(path, store);
+        await second.OpenProjectAsync(path);
+        var other = Path.Combine(root, "second");
+        await second.ApplyGitActionAsync(new("create-worktree", other, "second"));
+        await Submodules_WhenCheckedOut(other);
+        Require(SubmoduleCheckouts.Status(other) is { Done: 4, Failures.Count: 0 }, "A workspace made from a workspace gets its submodules.");
+        await host.ApplyGitActionAsync(new("force-remove-worktree", path));
+        IsolatedGit.DeleteFixture(Path.Combine(fixture.Super, ".git", "modules"));
+        Git(Path.Combine(other, "libs", "tool"), "fsck", "--full");
+        Require(Git(Path.Combine(other, "libs", "tool"), "log", "--oneline").Length > 0, "A workspace's submodules must live on their own.");
+        fixture.Rebuild();
+
+        // A commit that is not here yet: the workspace is made, the rest is checked out, and one is named.
+        Directory.Move(fixture.Lib + ".away", fixture.Lib);
+        Directory.Move(fixture.Tool + ".away", fixture.Tool);
+        var missing = fixture.RemoteCommit("lib");
+        Git(fixture.Super, "update-index", "--cacheinfo", "160000," + missing + ",libs/one");
+        Git(fixture.Super, "commit", "-qm", "Record a commit that is not here");
+        var third = Path.Combine(root, "third");
+        await host.ApplyGitActionAsync(new("create-worktree", third, "third"));
+        await Submodules_WhenCheckedOut(third);
+        var needs = SubmoduleCheckouts.Status(third)!;
+        Require(needs.Failures is [{ Path: "libs/one", NeedsFetch: true }] && Directory.Exists(third) && File.Exists(Path.Combine(third, "libs", "tool", "vendor", "inner", "src", "a.txt")),
+            "A missing commit must name its submodule and stop nothing else: " + string.Join(", ", needs.Failures));
+        Require(!Directory.EnumerateFileSystemEntries(Path.Combine(third, "libs", "one")).Any(), "A submodule that failed must leave its folder empty.");
+        // The one button.
+        var opened = new ProjectServices(third, store);
+        await opened.OpenProjectAsync(third);
+        await opened.ApplySubmoduleActionAsync(new("check-out", [.. needs.Failures.Select(failure => failure.Path)]));
+        await Submodules_WhenCheckedOut(third);
+        Require(SubmoduleCheckouts.Status(third) is { Network: true, Failures.Count: 0 } && Git(Path.Combine(third, "libs", "one"), "rev-parse", "HEAD") == missing, "Fetching must bring the missing commit: " + SubmoduleCheckouts.Status(third));
+
+        // Progress reaches a window through its file stream; canceling leaves nothing half made.
+        using var end = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        await using var stream = opened.WatchFilesAsync(end.Token).GetAsyncEnumerator(end.Token);
+        Require(await stream.MoveNextAsync() && stream.Current.Submodules is { Running: false, Network: true }, "The first batch must carry the last check-out.");
+        Git(third, "submodule", "--quiet", "deinit", "-f", "--all");
+        await opened.ApplySubmoduleActionAsync(new("check-out", []));
+        SubmoduleCheckout? last = null;
+        while (last is not { Running: false }) { Require(await stream.MoveNextAsync(), "The stream ended."); last = stream.Current.Submodules ?? last; }
+        Require(last is { Done: 5, Total: 5, Failures.Count: 0 }, "Progress must end with every submodule: " + last);
+        Git(third, "submodule", "--quiet", "deinit", "-f", "--all");
+        await opened.ApplySubmoduleActionAsync(new("check-out", []));
+        await opened.ApplySubmoduleActionAsync(new("cancel", []));
+        Require(SubmoduleCheckouts.Status(third) is { Running: false }, "Cancel must stop it.");
+        foreach (var folder in Directory.EnumerateDirectories(Path.Combine(third, "libs")))
+            Require(!Directory.EnumerateFileSystemEntries(folder).Any() || Git(folder, "status", "--porcelain").Length == 0, $"A canceled check-out left {folder} half done.");
+
+        // No submodules: no job and no Git run for it.
+        var plain = IsolatedGit.Repository(Path.Combine(root, "plain"));
+        var runs = Interlocked.Read(ref GitRepository.Invocations);
+        SubmoduleCheckouts.StartLocal(plain, plain, plain);
+        Require(SubmoduleCheckouts.Status(plain) is null && Interlocked.Read(ref GitRepository.Invocations) == runs, "A project without submodules must start nothing.");
+    }
 
     private static async Task RevertsAndMoves(string root)
     {

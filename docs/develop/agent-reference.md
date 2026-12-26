@@ -321,6 +321,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--loopback-terminals` | The app's loopback terminal wiring forwards every `ITerminalService` member and stores a pasted clipboard image on the host. |
 | `--workspace-clone` | Copy-on-write warm start of a created workspace: what is cloned, what is never touched, and the silent fallbacks. |
 | `--submodules` | Projects with Git submodules on real repositories: reading the index without Git, what a removal, revert or move must never lose. |
+| `--submodules-ui` | A window over real repositories with submodules: the "not checked out" mark and its menu, nothing fetched on opening, a failing check-out named with one button, progress that moves on in one notice; pictures at 300 and 640 px in both themes (`RENDER` paths). Gate case `submodules-ui`. |
 | `--tereditor-exclude` | Excluding `.tereditor` through `.git/info/exclude` (status, append, per-project keep) locally and over RPC, and the prompt that offers it. |
 | `--project-language-file` | `.tereditor/language.toml`: validation, precedence, watching, atomic write, local and remote parity. |
 | `--gc-settings` | The desktop app and host ship the memory settings from `performance/README.md` (Android and Browser do not), and when the idle trim fires; the memory counters reach a listener, and probe-fed values read NaN before any probe. |

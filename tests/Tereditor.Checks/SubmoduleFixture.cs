@@ -86,6 +86,27 @@ internal sealed class SubmoduleFixture : IDisposable
         return Git(In(path), "rev-parse", "HEAD");
     }
 
+    /// <summary>A commit only the remote has.</summary>
+    internal string RemoteCommit(string name)
+    {
+        var work = Path.Combine(Root, name + ".work");
+        Git(work, "commit", "-q", "--allow-empty", "-m", "Remote only");
+        Git(work, "push", "-q", Path.Combine(Root, name + ".git"), "HEAD:main");
+        return Git(work, "rev-parse", "HEAD");
+    }
+
+    /// <summary>Gives the project its submodules back after their Git directories were deleted.</summary>
+    internal void Rebuild()
+    {
+        foreach (var folder in Directory.EnumerateDirectories(In("libs"))) IsolatedGit.DeleteFixture(folder);
+        foreach (var (at, from) in new[] { ("libs/tool", Path.Combine(Root, "tool.work")), ("libs/one", Path.Combine(Root, "lib.work")), (Spaces, Path.Combine(Root, "spä ce.work")) })
+        {
+            Git(Root, "clone", "-q", from, In(at));
+            if (at == "libs/tool") Git(In(at), "-c", "protocol.file.allow=always", "submodule", "--quiet", "update", "--init");
+        }
+        Directory.CreateDirectory(In("libs/relative"));
+    }
+
     /// <summary>A plain repository inside the project that is no submodule.</summary>
     internal string PlainNested(string path = "plain")
     {

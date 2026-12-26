@@ -725,6 +725,8 @@ internal sealed class E2eHost(IProjectServices inner, E2eHost? shared = null) : 
         }
     }
     public ValueTask<BranchCatalog> ListBranchesAsync(bool fetchDefault, CancellationToken ct = default) => inner.ListBranchesAsync(fetchDefault, ct);
+    public ValueTask<IReadOnlyList<Submodule>> ListSubmodulesAsync(CancellationToken ct = default) => inner.ListSubmodulesAsync(ct);
+    public ValueTask ApplySubmoduleActionAsync(SubmoduleAction action, CancellationToken ct = default) => inner.ApplySubmoduleActionAsync(action, ct);
     public ValueTask<DiffStats?> GetDiffStatsAsync(string workspacePath, CancellationToken ct = default) => inner.GetDiffStatsAsync(workspacePath, ct);
     public ValueTask<TereditorDirectoryStatus> GetTereditorDirectoryAsync(CancellationToken ct = default) => inner.GetTereditorDirectoryAsync(ct);
     public ValueTask<TereditorDirectoryStatus> ExcludeTereditorDirectoryAsync(CancellationToken ct = default) => inner.ExcludeTereditorDirectoryAsync(ct);

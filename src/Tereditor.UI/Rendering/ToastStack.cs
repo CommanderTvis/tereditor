@@ -42,7 +42,7 @@ public sealed class ToastStack : StackPanel
         }
         foreach (var toast in queue.Items)
         {
-            if (cards.ContainsKey(toast.Id)) continue;
+            if (cards.TryGetValue(toast.Id, out var shown)) { shown.Card.DataContext = toast; continue; }
             DispatcherTimer? timer = null;
             if (toast.Lifetime is { } lifetime)
             {

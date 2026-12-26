@@ -9,8 +9,10 @@ namespace Tereditor.Host.Abstractions;
 /// </summary>
 public static class HostProtocol
 {
-    public const int Current = 34;
+    public const int Current = 35;
 
+    /// <summary>Submodules: <c>IProjectRpc.ListSubmodulesAsync</c> and <c>ApplySubmoduleActionAsync</c>, their marks in listings, status and diffs, and the check-out in file changes. A host below it shows a submodule as one plain row, so a client offers nothing for it there.</summary>
+    public const int Submodules = 35;
     /// <summary>The <c>forge-choice</c> change and the state's forge choices: the remote the Forge pane shows for a project. A host below it rejects the change, so a client keeps the choice for the session only.</summary>
     public const int ForgeChoices = 34;
 

@@ -262,6 +262,20 @@ internal static class RpcDispatch
                 await stream.Send(await service.GetWorkspaceSizeAsync(request, context));
                 break;
             }
+            case "IProjectRpc/ListSubmodulesAsync":
+            {
+                var service = ActivatorUtilities.CreateInstance<ProjectRpc>(services);
+                var request = await ReadOne<ProjectRequest>(stream);
+                await stream.Send(await service.ListSubmodulesAsync(request, context));
+                break;
+            }
+            case "IProjectRpc/ApplySubmoduleActionAsync":
+            {
+                var service = ActivatorUtilities.CreateInstance<ProjectRpc>(services);
+                var request = await ReadOne<SubmoduleActionRequest>(stream);
+                await stream.Send(await service.ApplySubmoduleActionAsync(request, context));
+                break;
+            }
             case "IProjectRpc/ListHostDirectoryAsync":
             {
                 var service = ActivatorUtilities.CreateInstance<ProjectRpc>(services);
@@ -526,6 +540,8 @@ internal static class RpcDispatch
         "IProjectRpc/ListWorkspacesAsync",
         "IProjectRpc/ApplyWorkspaceActionAsync",
         "IProjectRpc/GetWorkspaceSizeAsync",
+        "IProjectRpc/ListSubmodulesAsync",
+        "IProjectRpc/ApplySubmoduleActionAsync",
         "IProjectRpc/ListHostDirectoryAsync",
         "IProjectRpc/InspectProjectPathAsync",
         "IProjectRpc/PrewarmWorkspaceAsync",

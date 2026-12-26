@@ -85,7 +85,7 @@ public sealed partial class WorkbenchWindow
             if (file.IsDirectory)
             {
                 var marked = markedFolders.Contains(key);
-                entry.Tint = marked ? Ui.Warning : null; entry.Dot = marked; entry.Badge = null;
+                entry.Tint = marked ? Ui.Warning : null; entry.Dot = marked; entry.Badge = file.NotCheckedOut ? "not checked out" : null;
             }
             else if (fileMarks.TryGetValue(key, out var mark)) { entry.Tint = mark.Brush; entry.Badge = mark.Letter; entry.Dot = false; }
             else { entry.Tint = null; entry.Badge = null; entry.Dot = false; }

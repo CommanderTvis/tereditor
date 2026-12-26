@@ -69,6 +69,8 @@ public sealed class ProjectFileReply
     [ProtoMember(2)] public string Name { get; set; } = "";
     [ProtoMember(3)] public bool IsDirectory { get; set; }
     [ProtoMember(4)] public bool GitIgnored { get; set; }
+    [ProtoMember(5)] public bool IsSubmodule { get; set; }
+    [ProtoMember(6)] public bool NotCheckedOut { get; set; }
 }
 
 [ProtoContract]
@@ -127,6 +129,7 @@ public sealed class DiffSidesReply
     [ProtoMember(7)] public ContentMetadataDto? ModifiedInfo { get; set; }
     [ProtoMember(8)] public string? OriginalRevision { get; set; }
     [ProtoMember(9)] public string? ModifiedRevision { get; set; }
+    [ProtoMember(10)] public SubmoduleDiffMessage? Submodule { get; set; }
 }
 
 [ProtoContract]
@@ -177,6 +180,8 @@ public sealed class ChangeReply
     [ProtoMember(4)] public string? OriginalPath { get; set; }
     [ProtoMember(5)] public int Added { get; set; }
     [ProtoMember(6)] public int Removed { get; set; }
+    [ProtoMember(7)] public string Submodule { get; set; } = "";
+    [ProtoMember(8)] public SubmodulePointerMessage? Pointer { get; set; }
 }
 
 [ProtoContract]
@@ -213,6 +218,7 @@ public sealed class GitReply
     [ProtoMember(4)] public List<WorktreeReply> Worktrees { get; set; } = [];
     [ProtoMember(5)] public List<string> Branches { get; set; } = [];
     [ProtoMember(6)] public List<CommitReply> Commits { get; set; } = [];
+    [ProtoMember(7)] public List<SubmoduleMessage> Submodules { get; set; } = [];
 }
 
 [ProtoContract]
@@ -236,6 +242,7 @@ public sealed class WorkspaceFileChangesReply
     [ProtoMember(1)] public List<string> Paths { get; set; } = [];
     [ProtoMember(2)] public bool GitChanged { get; set; }
     [ProtoMember(3)] public bool Rescan { get; set; }
+    [ProtoMember(4)] public SubmoduleCheckoutMessage? Submodules { get; set; }
 }
 
 public partial interface IProjectRpc
@@ -280,6 +287,10 @@ public partial interface IProjectRpc
     ValueTask<WorkspaceActionReply> ApplyWorkspaceActionAsync(WorkspaceActionRequest request, CallContext context = default);
     /// <summary>The private disk size of the workspace at <see cref="ProjectRequest.Path"/>.</summary>
     ValueTask<WorkspaceSizeReply> GetWorkspaceSizeAsync(ProjectRequest request, CallContext context = default);
+    /// <summary>The submodules of the workspace with their remotes (protocol 35).</summary>
+    ValueTask<SubmodulesReply> ListSubmodulesAsync(ProjectRequest request, CallContext context = default);
+    /// <summary>Starts or cancels a check-out of submodules; its progress arrives with <see cref="WatchFilesAsync"/> (protocol 35).</summary>
+    ValueTask<SaveFileReply> ApplySubmoduleActionAsync(SubmoduleActionRequest request, CallContext context = default);
 }
 
 [ProtoContract]
@@ -445,6 +456,7 @@ public sealed class BranchActionRequest
     [ProtoMember(5)] public string Method { get; set; } = "";
     [ProtoMember(6)] public bool DeleteBranch { get; set; }
     [ProtoMember(7)] public string Remote { get; set; } = "";
+    [ProtoMember(8)] public bool ConfirmSubmodules { get; set; }
 }
 
 [ProtoContract]
@@ -462,6 +474,7 @@ public sealed class OpenPrRequest
     [ProtoMember(3)] public string Body { get; set; } = "";
     [ProtoMember(4)] public bool Draft { get; set; }
     [ProtoMember(5)] public string Remote { get; set; } = "";
+    [ProtoMember(6)] public bool ConfirmSubmodules { get; set; }
 }
 
 [ProtoContract]

@@ -37,6 +37,20 @@ public sealed partial class ProjectServices
             }
             signals.Writer.TryWrite(true);
         }
+        var told = true;
+        var key = SubmoduleCheckouts.Key(directory);
+        void CheckedOut(string moved)
+        {
+            if (moved != key) return;
+            lock (gate)
+            {
+                lastChange = DateTime.UtcNow;
+                told = false;
+                // The files and Git folders of a finished check-out are read again as a whole.
+                if (SubmoduleCheckouts.Status(directory) is { Running: false }) rescan = true;
+            }
+            signals.Writer.TryWrite(true);
+        }
         // Subscriptions to one workspace share its watchers; each keeps its own coalescing window.
         var subscription = WorkspaceWatches.Subscribe(directory, Changed, git: Repository);
         // The digest the safety net compares against later (PrewarmWorkspaceAsync); taken after the watchers run.
@@ -48,10 +62,12 @@ public sealed partial class ProjectServices
             if (common == commonDirectory && state?.Current.DiffBase(directory) == reference) Repository();
         }
         BaseMoved += Moved;
+        SubmoduleCheckouts.Changed += CheckedOut;
         try
         {
             // Re-read after registration to cover changes between the initial listing and subscription.
-            yield return new([], Rescan: true);
+            lock (gate) told = true;
+            yield return new([], Rescan: true) { Submodules = SubmoduleCheckouts.Status(directory) };
             while (await signals.Reader.WaitToReadAsync(cancellationToken))
             {
                 var started = DateTime.UtcNow;
@@ -70,7 +86,8 @@ public sealed partial class ProjectServices
                 lock (gate)
                 {
                     while (signals.Reader.TryRead(out _)) { }
-                    change = new(paths.ToArray(), GitChanged: git || rescan, Rescan: rescan);
+                    change = new(paths.ToArray(), GitChanged: git || rescan, Rescan: rescan) { Submodules = told ? null : SubmoduleCheckouts.Status(directory) };
+                    told = true;
                     paths.Clear(); rescan = false; git = false;
                 }
                 yield return change;
@@ -79,6 +96,7 @@ public sealed partial class ProjectServices
         finally
         {
             BaseMoved -= Moved;
+            SubmoduleCheckouts.Changed -= CheckedOut;
             subscription.Dispose();
         }
     }

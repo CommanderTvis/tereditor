@@ -13,7 +13,7 @@ public sealed class WorkspaceMcpTools(HostStateStore state)
 
     public McpServer.McpTool Create(string workspace, TerminalRef? terminal = null) => new(
         "workspace_create", "Create a workspace",
-        "Create a Git worktree for this terminal's project in tereditor's managed directory. The description is displayed in Projects. Returns the path and branch; does not switch your terminal. Example: workspace_create({description, languageServers:[\"csharp\"]}) " + (state.Current.Settings.LspEnabled
+        "Create a Git worktree for this terminal's project in tereditor's managed directory. The description is displayed in Projects. Submodules checked out in the calling workspace are checked out in the new one from local copies; one that needs a fetch is named in the result. Returns the path and branch; does not switch your terminal. Example: workspace_create({description, languageServers:[\"csharp\"]}) " + (state.Current.Settings.LspEnabled
             ? "also starts the C# server; without languageServers no server starts until the first lsp_* call or editor open, and idle servers stop after the idle limit."
             : "would also start the C# server, but language servers are turned off in Settings, so none start."),
         JsonNode.Parse("""
@@ -90,6 +90,8 @@ public sealed class WorkspaceMcpTools(HostStateStore state)
                 }
             }
             if (terminal is not null) state.RecordWorkspaceCreator(path, terminal);
+            // An agent builds right away, so it gets the workspace with its submodules in place, or is told which are not.
+            using (WorkspaceCreateStages.Step("submodules")) await SubmoduleCheckouts.WhenDoneAsync(path, SubmoduleWait, token);
             IReadOnlyList<(string Server, string State, string Detail)> started = [];
             if (languages.Length > 0)
                 using (WorkspaceCreateStages.Step("language-servers"))
@@ -106,9 +108,17 @@ public sealed class WorkspaceMcpTools(HostStateStore state)
             var reply = new JsonObject { ["path"] = path };
             if (branch is not null) reply["branch"] = branch;
             reply["description"] = description;
+            if (SubmoduleCheckouts.Status(path) is { } submodules)
+            {
+                var told = new JsonObject { ["state"] = submodules.Running ? $"still checking out {submodules.Current} ({submodules.Done} of {submodules.Total} done)" : $"{submodules.Total - submodules.Failures.Count} checked out" };
+                if (submodules.Failures.Count > 0) told["notCheckedOut"] = new JsonArray([.. submodules.Failures.Select(failure => (JsonNode)new JsonObject { ["path"] = failure.Path, ["reason"] = failure.Reason, ["needsFetch"] = failure.NeedsFetch })]);
+                reply["submodules"] = told;
+            }
             if (started.Count > 0) reply["languageServers"] = new JsonArray([.. started.Select(row => (JsonNode)new JsonObject { ["server"] = row.Server, ["state"] = row.State, ["detail"] = row.Detail })]);
             return (reply.ToJsonString(), false);
         });
+
+    private static readonly TimeSpan SubmoduleWait = TimeSpan.FromSeconds(60);
 
     // Language servers can install and index for minutes; the creation answers with their state so far instead of waiting for all of it.
     private static readonly TimeSpan LanguageBudget = TimeSpan.FromSeconds(60);

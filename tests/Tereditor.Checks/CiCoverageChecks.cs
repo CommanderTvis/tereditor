@@ -275,6 +275,7 @@ internal static partial class CiCoverageChecks
         ["--startup"] = Cases("StartupChecks"),
         ["--state"] = Cases("state"),
         ["--submodules"] = Cases("submodules"),
+        ["--submodules-ui"] = Cases("submodules-ui"),
         ["--switch"] = Cases("plugin-ui"),
         ["--switch-latency"] = new Exempt("Wall-clock p90 budget (100 ms, TEREDITOR_SWITCH_BUDGET_MS) that a shared CI runner stretches; --workspace-switch counts host calls instead and is in the gate"),
         ["--sync"] = new Matrix("sync"),

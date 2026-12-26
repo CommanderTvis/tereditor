@@ -51,6 +51,8 @@ public sealed partial class LocalProjectAdapter(IProjectServices host) : IProjec
     public ValueTask<WorkspaceCatalog> ListWorkspacesAsync(string projectRoot, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.ListWorkspacesAsync(projectRoot, cancellationToken));
     public ValueTask<WorkspaceRecord?> ApplyWorkspaceActionAsync(WorkspaceAction action, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.ApplyWorkspaceActionAsync(action, cancellationToken));
     public ValueTask<long?> GetWorkspaceSizeAsync(string path, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.GetWorkspaceSizeAsync(path, cancellationToken));
+    public ValueTask<IReadOnlyList<Submodule>> ListSubmodulesAsync(CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.ListSubmodulesAsync(cancellationToken));
+    public ValueTask ApplySubmoduleActionAsync(SubmoduleAction action, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.ApplySubmoduleActionAsync(action, cancellationToken));
 }
 
 public sealed partial class RemoteProjectAdapter : IProjectServices, IDisposable
@@ -93,7 +95,7 @@ public sealed partial class RemoteProjectAdapter : IProjectServices, IDisposable
         try
         {
             var reply = await service.ListFilesAsync(new() { Path = relativePath }, Context(cancellationToken));
-            return reply.Files.Select(file => new ProjectFile(file.Path, file.Name, file.IsDirectory, file.GitIgnored)).ToArray();
+            return reply.Files.Select(file => new ProjectFile(file.Path, file.Name, file.IsDirectory, file.GitIgnored) { IsSubmodule = file.IsSubmodule, NotCheckedOut = file.NotCheckedOut }).ToArray();
         }
         catch (RpcException error) when (error.StatusCode == StatusCode.NotFound) { throw new DirectoryNotFoundException(error.Status.Detail); }
     }
@@ -102,7 +104,7 @@ public sealed partial class RemoteProjectAdapter : IProjectServices, IDisposable
     {
         cancellationToken.ThrowIfCancellationRequested();
         await foreach (var changes in service.WatchFilesAsync(new(), Context(cancellationToken, stream: true)).WithCancellation(cancellationToken))
-            yield return new(changes.Paths, changes.GitChanged, changes.Rescan);
+            yield return new(changes.Paths, changes.GitChanged, changes.Rescan) { Submodules = SubmoduleMessages.Map(changes.Submodules) };
     }
 
     public async ValueTask<FileDocument> ReadFileAsync(string relativePath, CancellationToken cancellationToken = default)
@@ -156,7 +158,8 @@ public sealed partial class RemoteProjectAdapter : IProjectServices, IDisposable
             OriginalInfo = Info(reply.OriginalInfo),
             ModifiedInfo = Info(reply.ModifiedInfo),
             OriginalRevision = reply.OriginalRevision,
-            ModifiedRevision = reply.ModifiedRevision
+            ModifiedRevision = reply.ModifiedRevision,
+            Submodule = SubmoduleMessages.Map(reply.Submodule, Map)
         };
     }
 
@@ -265,7 +268,8 @@ public sealed partial class RemoteProjectAdapter : IProjectServices, IDisposable
             ConfirmBase = action.ConfirmBase,
             Method = action.Method,
             DeleteBranch = action.DeleteBranch,
-            Remote = action.Remote
+            Remote = action.Remote,
+            ConfirmSubmodules = action.ConfirmSubmodules
         }, Context(cancellationToken, deadline: TimeSpan.FromMinutes(5)));
         return new(reply.Outcome, reply.Message);
     }
@@ -279,7 +283,7 @@ public sealed partial class RemoteProjectAdapter : IProjectServices, IDisposable
     // Pushing and gh together may run for minutes, so this call carries its own long deadline.
     public async ValueTask<PrResult> OpenPrAsync(PrRequest request, CancellationToken cancellationToken = default)
     {
-        var reply = await service.OpenPrAsync(new OpenPrRequest { Title = request.Title, TitleEdited = request.TitleEdited, Body = request.Body, Draft = request.Draft, Remote = request.Remote },
+        var reply = await service.OpenPrAsync(new OpenPrRequest { Title = request.Title, TitleEdited = request.TitleEdited, Body = request.Body, Draft = request.Draft, Remote = request.Remote, ConfirmSubmodules = request.ConfirmSubmodules },
             Context(cancellationToken, deadline: TimeSpan.FromMinutes(5)));
         return new(reply.Action, reply.Url, reply.Number, reply.DirtyFiles, reply.Problem);
     }
@@ -314,11 +318,21 @@ public sealed partial class RemoteProjectAdapter : IProjectServices, IDisposable
     public async ValueTask<long?> GetWorkspaceSizeAsync(string path, CancellationToken cancellationToken = default)
         => await service.GetWorkspaceSizeAsync(new() { Path = path }, Context(cancellationToken)) is { Known: true } reply ? reply.Bytes : null;
 
+    public async ValueTask<IReadOnlyList<Submodule>> ListSubmodulesAsync(CancellationToken cancellationToken = default)
+    {
+        try { return (await service.ListSubmodulesAsync(new(), Context(cancellationToken))).Submodules.Select(SubmoduleMessages.Map).ToArray(); }
+        catch (RpcException error) when (error.StatusCode == StatusCode.Unimplemented) { return []; }
+    }
+
+    public async ValueTask ApplySubmoduleActionAsync(SubmoduleAction action, CancellationToken cancellationToken = default)
+        => await service.ApplySubmoduleActionAsync(new() { Kind = action.Kind, Paths = [.. action.Paths] }, Context(cancellationToken));
+
     private static GitSnapshot Map(GitReply reply) => new(reply.IsRepository, reply.Branch,
-        reply.Changes.Select(change => new GitChange(change.Path, change.IndexStatus, change.WorktreeStatus, change.OriginalPath, change.Added, change.Removed)).ToArray(),
+        reply.Changes.Select(change => new GitChange(change.Path, change.IndexStatus, change.WorktreeStatus, change.OriginalPath, change.Added, change.Removed) { Submodule = change.Submodule, Pointer = SubmoduleMessages.Map(change.Pointer) }).ToArray(),
         reply.Worktrees.Select(tree => new WorktreeInfo(tree.Path, tree.Branch, tree.IsMain, tree.IsLocked)).ToArray(), reply.Branches)
     {
-        Commits = reply.Commits.Select(Map).ToArray()
+        Commits = reply.Commits.Select(Map).ToArray(),
+        Submodules = reply.Submodules.Select(SubmoduleMessages.Map).ToArray()
     };
 
     private static GitCommit Map(CommitReply commit) => new(commit.Sha, commit.ShortSha, commit.Subject, commit.Author, commit.CommittedAt);

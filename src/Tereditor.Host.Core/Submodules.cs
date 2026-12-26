@@ -18,6 +18,10 @@ internal static class Submodules
     internal sealed record Owned(string Root, string Path, string Prefix, GitIndex.Gitlink? Pointer)
     {
         internal bool IsInner => Prefix.Length > 0;
+        /// <summary>A project-relative path at or below the owner, as the owner names it.</summary>
+        internal string Inner(string path) => Prefix.Length == 0 ? path : path[(Prefix.Length + 1)..];
+        /// <summary>The project-relative path of what the owner calls <paramref name="path"/>.</summary>
+        internal string Outer(string path) => Prefix.Length == 0 ? path : Prefix + "/" + path;
     }
 
     /// <summary>One changed file as Git's status reports it, relative to the submodule.</summary>
@@ -67,6 +71,13 @@ internal static class Submodules
             (owner, inner, prefix) = (folder, inner[(link.Path.Length + 1)..], prefix.Length == 0 ? link.Path : prefix + "/" + link.Path);
         }
         return new(owner, inner, prefix, null);
+    }
+
+    /// <summary>The repository that owns what is in the folder at <paramref name="path"/>: for the folder of a checked-out submodule, the submodule.</summary>
+    internal static async ValueTask<Owned> InsideAsync(string root, string path, CancellationToken ct)
+    {
+        var owner = await OwnerAsync(root, path, ct);
+        return owner.Pointer is { } link && Folder(owner.Root, link.Path) is { } folder && GitDirectory(folder) is not null ? new(folder, "", owner.Outer(link.Path), null) : owner;
     }
 
     /// <summary>The scope a file of a submodule is read in: what is committed there shows as the submodule's own change, so every range means "uncommitted".</summary>
@@ -141,8 +152,8 @@ internal static class Submodules
         return (commit, branch, changes);
     }
 
-    /// <summary>What <c>.gitmodules</c> says about one path.</summary>
-    internal sealed record Module(string Name, string Url);
+    /// <summary>What <c>.gitmodules</c> says about one path; <see cref="Skipped"/> is <c>update = none</c>: the project does not want it checked out unasked.</summary>
+    internal sealed record Module(string Name, string Url, bool Skipped);
 
     private sealed record KnownModules(long Ticks, long Length, IReadOnlyDictionary<string, Module> Modules);
     private static readonly ConcurrentDictionary<string, KnownModules> ModulesCache = new(StringComparer.Ordinal);
@@ -150,7 +161,7 @@ internal static class Submodules
 
     /// <summary>
     /// The names and URLs <c>.gitmodules</c> gives, by path. Git parses the file, without following includes; only names Git
-    /// itself would accept are kept, and no other key is read (an update command in it is nothing to us).
+    /// itself would accept are kept. Of <c>update</c> only the word <c>none</c> means anything; a command in it is nothing to us.
     /// </summary>
     internal static async Task<IReadOnlyDictionary<string, Module>> ModulesAsync(string root, CancellationToken ct)
     {
@@ -161,8 +172,9 @@ internal static class Submodules
             if (!info.Exists || info.LinkTarget is not null || info.Length > ModulesFileLimit) return NoModules;
             var (ticks, length) = (info.LastWriteTimeUtc.Ticks, info.Length);
             if (ModulesCache.TryGetValue(path, out var known) && known.Ticks == ticks && known.Length == length) return known.Modules;
-            if (await GitRepository.TryRunAsync(root, ct, "config", "--file", ".gitmodules", "-z", "--get-regexp", @"^submodule\..*\.(path|url)$") is not { } listing) return NoModules;
+            if (await GitRepository.TryRunAsync(root, ct, "config", "--file", ".gitmodules", "-z", "--get-regexp", @"^submodule\..*\.(path|url|update)$") is not { } listing) return NoModules;
             var (paths, urls) = (new Dictionary<string, string>(StringComparer.Ordinal), new Dictionary<string, string>(StringComparer.Ordinal));
+            var skipped = new HashSet<string>(StringComparer.Ordinal);
             foreach (var row in listing.Split('\0', StringSplitOptions.RemoveEmptyEntries))
             {
                 var line = row.IndexOf('\n');
@@ -172,10 +184,15 @@ internal static class Submodules
                 if (dot <= "submodule.".Length) continue;
                 var name = key["submodule.".Length..dot];
                 if (!SafeName(name)) continue;
-                if (key[dot..] == ".path") paths[name] = value; else urls[name] = value;
+                switch (key[dot..])
+                {
+                    case ".path": paths[name] = value; break;
+                    case ".url": urls[name] = value; break;
+                    case ".update" when value == "none": skipped.Add(name); break;
+                }
             }
             var modules = new Dictionary<string, Module>(StringComparer.Ordinal);
-            foreach (var (name, at) in paths) modules.TryAdd(at.TrimEnd('/'), new(name, urls.GetValueOrDefault(name) ?? ""));
+            foreach (var (name, at) in paths) modules.TryAdd(at.TrimEnd('/'), new(name, urls.GetValueOrDefault(name) ?? "", skipped.Contains(name)));
             if (DateTime.UtcNow.Ticks - ticks > TimeSpan.TicksPerSecond * 2)
             {
                 if (ModulesCache.Count >= 256) ModulesCache.Clear();
