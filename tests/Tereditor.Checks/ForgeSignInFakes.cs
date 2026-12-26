@@ -59,7 +59,8 @@ internal sealed class FakeSignInTools : IDisposable
             echo "$url $user $token" > "$d/logins/$name"
             [ -f "$d/default" ] || echo "$name" > "$d/default"
             echo "Login as $user on $url successful." ;;
-          'login delete') [ -f "$d/logins/$3" ] || { echo "Error: login name '$3' does not exist" >&2; exit 1; }
+          'login delete') [ -f "$d/locked" ] && { echo 'Error: the file is locked' >&2; exit 1; }
+            [ -f "$d/logins/$3" ] || { echo "Error: login name '$3' does not exist" >&2; exit 1; }
             rm -f "$d/logins/$3" "$d/refresh/$3" "$d/refused/$3"; [ "$(cat "$d/default" 2>/dev/null)" = "$3" ] && rm "$d/default"; exit 0 ;;
           'login default') echo "$3" > "$d/default" ;;
           'login oauth-refresh')
@@ -170,7 +171,10 @@ internal sealed class FakeSignInTools : IDisposable
 
     public void TeaLogin(string name, string url, string user, bool isDefault = false, bool refused = false, bool oauth = false)
     {
-        File.WriteAllText(Path.Combine(Root, "tea", "logins", name), url + " " + user + " old-token\n");
+        // Moved into place: a page that is open may be listing the logins.
+        var made = Path.Combine(Root, "tea", name + ".new");
+        File.WriteAllText(made, url + " " + user + " old-token\n");
+        File.Move(made, Path.Combine(Root, "tea", "logins", name), overwrite: true);
         if (isDefault) File.WriteAllText(Path.Combine(Root, "tea", "default"), name);
         if (refused) File.WriteAllText(Path.Combine(Root, "tea", "refused", name), "");
         if (oauth) File.WriteAllText(Path.Combine(Root, "tea", "refresh", name), "");

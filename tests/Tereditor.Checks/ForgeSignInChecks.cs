@@ -303,7 +303,7 @@ internal static partial class ForgeSignInChecks
         var quiet = ForgePane.Quiet;
         ForgePane.Quiet = TimeSpan.Zero;
         ForgeSignInForm.OpenPage = pages.Add; ForgeSignInForm.Ask = TimeSpan.FromMilliseconds(30);
-        try { GiteaScreens(pages); GitHubScreens(pages); }
+        try { GiteaScreens(pages); GitHubScreens(pages); GiteaRows(); GitHubRows(); }
         finally { ForgeSignInForm.OpenPage = open; ForgeSignInForm.Ask = ask; ForgePane.Quiet = quiet; Tea.OfflineOverride = null; }
         Console.WriteLine("PASS Forge sign-in, screens: one form for both forges, a masked field that empties when sent, the browser only on a click, rows and the Forge pane that follow a change, and Sign in or Allow access… beside a problem");
     }
@@ -378,7 +378,7 @@ internal static partial class ForgeSignInChecks
         ForgeChecks.Pump(() => Says(page, "alice on 127.0.0.1:") && !Shown(page, "ForgeSignInForm"), "the new account's row");
         ForgeChecks.Pump(() => pane.Found.Count == 1 && Shown(pane, "ForgePaneContent"), "the Forge pane to show the remote without a restart");
 
-        // Refused later: the row, a tab's button and the same form with a fixed address. The browser way this time.
+        // Refused later: the row, a tab's button and the same form in the login's row. The browser way this time.
         var name = tools.TeaDefault();
         File.WriteAllText(Path.Combine(tools.Root, "tea", "refused", name), "");
         var tab = rig.Ui.Documents!.Create(new("w", "labels", "Labels"));
@@ -392,7 +392,7 @@ internal static partial class ForgeSignInChecks
         window.Close();
         Click(tabWindow, tab, "ForgeFixSignIn");
         ForgeChecks.Frame(againWindow);
-        Require(ForgeChecks.Named(again, "ForgeSignInAddress") is TextBox { IsReadOnly: true, Text: var kept } && kept == server.Root, "Signing in again keeps the login's own address");
+        Require(!Shown(FormIn(againWindow, again, name), "ForgeSignInAddress"), "The fix lands in the login's row, with no address to change");
         pages.Clear();
         File.WriteAllText(Path.Combine(tools.Root, "tea", "refresh", name), "");
         Click(againWindow, again, "ForgeSignInBrowser");
