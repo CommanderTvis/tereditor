@@ -1,7 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 
 using Tereditor.Plugins.Agent.UI;
@@ -15,8 +18,129 @@ namespace Tereditor.Checks;
 /// <summary>The gear chip after the last chip of a terminal's chip strip and the popup that chooses which chips show.</summary>
 internal static class TerminalChipChecks
 {
+    // The most the open menu may stand off its gear, and how far edges meant to line up may differ.
+    private const double Reach = 8, InLine = 1.5;
+
+    // Where the chip menu opens, measured in the window: by its gear and inside the window, at any interface zoom, in a narrow and a wide pane, with
+    // the chips on one row or two, the gear at either edge and little room above; and it does not move while chips come and go.
+    private static void MenuByGear()
+    {
+        foreach (var zoom in new[] { 1, 0.8, 1.25, 2 })
+            foreach (var (width, height) in new[] { (300.0, 620.0), (900.0, 620.0) })
+                foreach (var rows in new[] { 1, 2 })
+                    foreach (var right in new[] { false, true })
+                        Place(zoom, width, height, rows, right, top: false);
+        // Too little room above for the whole menu, the gear at the bottom of a short window; and a gear near the window's top.
+        foreach (var zoom in new[] { 1, 1.25 })
+        {
+            Place(zoom, 300, 170, 2, false, top: false);
+            Place(zoom, 900, 170, 1, true, top: false);
+            Place(zoom, 300, 620, 1, false, top: true);
+        }
+        Console.WriteLine("PASS terminal chip menu: opens by its gear and inside the window at every zoom, narrow and wide, one row and two, gear left and right, little room above, and stays put while chips are toggled");
+    }
+
+    private static void Place(double zoom, double width, double height, int rows, bool right, bool top)
+    {
+        var what = $"zoom {zoom}, {width}x{height}, {rows} row(s), gear {(right ? "right" : "left")}{(top ? ", at the top" : "")}";
+        using var terminal = new TerminalView(_ => new FileDropChecks.RecordingTerminal(), new("/tmp", "chip-place", "", "chip-client"));
+        // A terminal under something else, so its own top is not the window's. At the top the terminal is only its strip.
+        var below = new DockPanel();
+        var above = new Border { Height = top || height < 300 ? 0 : 60 };
+        DockPanel.SetDock(above, Dock.Top);
+        below.Children.Add(above);
+        if (top) { terminal.VerticalAlignment = VerticalAlignment.Top; terminal.Height = 70; }
+        below.Children.Add(terminal);
+        var window = new Window { Width = width, Height = height, Content = new LayoutTransformControl { Child = below, LayoutTransform = new ScaleTransform(zoom, zoom) } };
+        window.Show();
+        try
+        {
+            var row = new WrapPanel { Margin = new Thickness(8, 0) };
+            row.SetValue(TerminalChips.KindsProperty, TerminalFacts.Kinds("model", "effort", "usage", "attach"));
+            Control Chip(string id, double chipWidth)
+            {
+                var chip = TerminalChips.Tag(TerminalFacts.FactChip(id, id, id), id);
+                chip.Margin = Chips.Gap;
+                chip.MaxWidth = double.PositiveInfinity;
+                chip.Width = chipWidth;
+                row.Children.Add(chip);
+                return chip;
+            }
+            terminal.Accessories.Children.Add(new ContentControl { Content = row });
+            terminal.ShowChips([]);
+            var flow = terminal.FindControl<Control>("TerminalChipStrip")!;
+            void Frames()
+            {
+                for (var pass = 0; pass < 4; pass++)
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    window.UpdateLayout();
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                }
+            }
+            Frames();
+            var gear = terminal.ChipSettings;
+            var line = flow.Bounds.Width - 16;
+            var gearWidth = gear.Bounds.Width;
+            // The line the gear shares: a chip that leaves it at the right end, or a short one.
+            var last = right ? line - gearWidth - 2 * LayoutRoles.ChipGap - 2 : 60;
+            var first = rows == 2 ? Chip("model", line - 2) : null;
+            var second = Chip("effort", last);
+            Frames();
+            Rect InWindow(Visual control)
+            {
+                var low = control.TranslatePoint(default, window)!.Value;
+                return new(low, control.TranslatePoint(new Point(control.Bounds.Width, control.Bounds.Height), window)!.Value);
+            }
+            var at = InWindow(gear);
+            Require(!right || InWindow(terminal).Right - at.Right < 24 * zoom, $"{what}: the gear is at the right edge ({at}).");
+            Require(first is null || InWindow(first).Bottom <= at.Top + 1, $"{what}: the chips take two rows.");
+
+            gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Frames();
+            var list = (Control)terminal.ChipMenu!.Content!;
+            var presenter = list.FindAncestorOfType<FlyoutPresenter>()!;
+            var menu = InWindow(presenter);
+            var bounds = new Rect(window.ClientSize);
+            string Where() => $"{what}: menu {menu}, gear {at}";
+            Require(menu.Left >= -1 && menu.Top >= -1 && menu.Right <= bounds.Right + 1 && menu.Bottom <= bounds.Bottom + 1, $"The menu stays inside the window. {Where()}");
+            var over = at.Top - menu.Bottom;
+            var under = menu.Top - at.Bottom;
+            Require(top ? under >= -0.5 && under <= Reach : over >= -0.5 && over <= Reach, $"The menu opens {(top ? "under" : "over")} its gear, at most {Reach} px off. {Where()}");
+            // Left edges in line; right edges when the menu would pass the window's right edge; against that edge when the window is too narrow for either.
+            var (edge, expected) = at.Left + menu.Width <= bounds.Right ? ("left", at.Left)
+                : at.Right >= menu.Width ? ("right", at.Right - menu.Width) : ("window's right", bounds.Right - menu.Width);
+            Require(Math.Abs(menu.Left - expected) <= InLine, $"The menu's {edge} edge is in line. {Where()}");
+            var toggle = list.GetLogicalDescendants().OfType<CheckBox>().First();
+            Require(toggle.Bounds.Height > 0, $"{what}: the menu has rows.");
+
+            // Chips hidden and shown again move the gear; the open menu keeps its place.
+            foreach (var id in new[] { "effort", "model", "effort", "model" })
+            {
+                var box = list.GetLogicalDescendants().OfType<CheckBox>().Single(item => item.Name == "TerminalChipToggle_" + id);
+                box.IsChecked = box.IsChecked != true;
+                Frames();
+                var now = InWindow(presenter);
+                Require(terminal.ChipMenu.IsOpen && Point.Distance(now.TopLeft, menu.TopLeft) <= 1 && Point.Distance(now.BottomRight, menu.BottomRight) <= 1,
+                    $"The open menu stays put while chips are toggled. {what}: {menu} against {now}");
+            }
+            // Opened again from where the gear is now.
+            terminal.ChipMenu.Hide();
+            terminal.ShowChips(["effort", "model"]);
+            Frames();
+            at = InWindow(gear);
+            gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Frames();
+            menu = InWindow(((Control)terminal.ChipMenu!.Content!).FindAncestorOfType<FlyoutPresenter>()!);
+            var gapNow = top ? menu.Top - at.Bottom : at.Top - menu.Bottom;
+            Require(gapNow >= -0.5 && gapNow <= Reach && menu.Right <= bounds.Right + 1 && menu.Top >= -1, $"Opened again, the menu is by the moved gear. {Where()}");
+        }
+        finally { window.Close(); }
+    }
+
     internal static void Run()
     {
+        MenuByGear();
         using var terminal = new TerminalView(_ => new FileDropChecks.RecordingTerminal(), new("/tmp", "chip-probe", "", "chip-client"));
         var window = new Window { Width = 900, Height = 400, Content = terminal };
         window.Show();
