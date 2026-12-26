@@ -34,8 +34,8 @@ It does not run `git`: pushes, fetches, ahead/behind and the remote branch stay 
 
 ## What stays in the host
 
-`origin` and remote-URL reading, `GetBranchStatusAsync` git facts (has origin, published, ahead, behind, ahead of
-base, on base, HEAD), push (never forced, `confirmBase`), delete-remote-branch (leased `git push origin --delete`),
+The choice of the branch's remote and remote-URL reading, `GetBranchStatusAsync` git facts (has origin, published, ahead, behind, ahead of
+base, on base, HEAD), push (never forced, `confirmBase`), delete-remote-branch (leased `git push <remote> --delete`),
 the Remote segment and its Publish/Push/Sync step, the Open-review guards and push step, the draft proposal (branch
 name and commit subjects), request budgets, the lookup cache and routing ([Git](../Tereditor.Host.Core/Git.SPEC.md)).
 
@@ -77,8 +77,9 @@ Forge methods; the screens are the shared ones (`Tereditor.Plugins.Forge.UI`), f
 - GitHub's part of the Forge pane is only buttons: Issues, Pull requests, Actions, Discussions, Releases, Contributors, Deployments,
   Packages, Settings. Each opens a tab of the plugin's document scheme `github` (ids `issues`, `changes`, `runs`, `settings`, `issue:N`,
   `change:N`, `run:ID`, `discussion:N` and the own tabs' ids; `@remote` for a remote other than origin). The pane shows GitHub for every
-  remote the host routes to it (`remotes`: `RepoHostRemotesAsync`, github.com URLs only); for a remote other than origin, every `gh repo
-  view` names that repository, so gh never falls back to its default repository.
+  remote the host routes to it (`remotes`: `RepoHostRemotesAsync`, github.com URLs only, push addresses included); for a remote other than origin, every `gh repo
+  view` names that repository, so gh never falls back to its default repository. A branch on such a remote passes `--repo` to every `gh pr`
+  call, and its pull request is opened in that remote's own repository.
 - The list tabs show GitHub's layout: Open and Closed counts, a query box that takes GitHub's own search syntax (the host adds
   `repo:` and `is:issue|pr`), rows with state icon, labels, checks, author, age and comment count. A plain click opens the
   conversation in the same tab; right click or Command/Control click opens it in a tab of its own.

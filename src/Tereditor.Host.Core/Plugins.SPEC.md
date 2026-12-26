@@ -530,7 +530,7 @@ Git stays in the host; what a forge adds on top of a remote is contributed by pl
 `RepoHost(id, provider)` (H24), and `GitHub` ([GitHub](../Tereditor.Plugins.GitHub/SPEC.md)) is the first and `gitea`
 ([Gitea and Forgejo](../Tereditor.Plugins.Gitea/SPEC.md)) the second; GitLab or anything else is another plugin, with no host change.
 
-- Routing. For a workspace the host reads `origin`'s URL (git, never the string's shape for remote-ness) and asks the
+- Routing. For a workspace the host picks the branch's remote ([Git](Git.SPEC.md#branch-status-and-actions)) and asks the
   active providers `Recognizes(url)` in plugin id order; the first yes owns the branch. None means a plain remote:
   no pull request segment, no lookup, push and sync unchanged. `BranchStatus.Provider` is the owner's id or empty.
 - The provider supplies: `Recognizes`, sign-in status, `Find` (the neutral `PullRequest`: open one first, else the
@@ -542,11 +542,12 @@ Git stays in the host; what a forge adds on top of a remote is contributed by pl
   seconds per worktree and branch by the host, shared between concurrent callers, dropped after a push, a mutation, a
   provider leaving, or `fresh`; failures are never cached. A provider that throws or times out reads as no
   review and is logged against its plugin. Nothing runs on the UI thread.
-- Commit checks. `CommitChecksAsync(directory, shas)` on the host context routes the directory's `origin` the same way and asks the owner's
+- Commit checks. `CommitChecksAsync(directory, shas)` on the host context routes the checked out branch's remote the same way, then the others for commits still unknown (at most four addresses), and asks each owner's
   `CommitChecks` (state, passed, total, names, link; at most 50 commits). No provider, an unrecognized remote or a provider that
   throws answers an empty list. It is how the Git Graph shows CI without depending on a provider plugin.
-- Every remote. `RepoHostRemotesAsync(directory)` lists the checkout's remotes (`git remote`, then `git remote get-url` each) with the
-  provider that owns each, by the same routing as `origin`; an unrecognized remote has an empty provider. It runs only local git and
+- Every remote. `RepoHostRemotesAsync(directory)` lists the checkout's remotes (`git remote -v`: the fetch address and every push address,
+  with `insteadOf` applied) with the provider that owns each. A remote whose addresses lead to several forges has one entry for each,
+  `PushOnly` where git only pushes; an unrecognized remote has an empty provider. When git fails inside a repository the call fails. It runs only local git and
   asks no provider anything but `Recognizes`. The Forge pane reaches it through each forge's host half
   ([Forge](../Tereditor.Plugins.Forge/SPEC.md)).
 - Observer. `OnBranchStatus` hands each finished status (git facts plus the owner's `PullRequest`) to the plugins that
@@ -555,7 +556,7 @@ Git stays in the host; what a forge adds on top of a remote is contributed by pl
   removed on teardown, the cache for its branches is dropped, and workspaces re-route (another provider may now
   recognize the remote). Nothing else cascades.
 
-W28 is the UI side: a provider's UI half contributes its Review panel section (the header's status area carries no pull request), an optional part of the Forge pane (`Forge`: the remotes it serves and the pane content, [Forge](../Tereditor.Plugins.Forge/SPEC.md)) and an optional `OpenLink` that opens one of its links in its own tab (`IPluginUIContext.OpenRepoHostLinkAsync` routes to the active provider and answers false when none takes the link, so the caller opens the browser)
+W28 is the UI side: a provider's UI half contributes its Review panel section (the header's status area carries no pull request), an optional part of the Forge pane (`Forge`: the remotes it serves and the pane content, [Forge](../Tereditor.Plugins.Forge/SPEC.md)) and an optional `OpenLink` that opens one of its links in its own tab (`IPluginUIContext.OpenRepoHostLinkAsync` offers the link to each active provider and answers false when none takes it, so the caller opens the browser)
 (Plugin API W28, W23, W4).
 
 ## Not built

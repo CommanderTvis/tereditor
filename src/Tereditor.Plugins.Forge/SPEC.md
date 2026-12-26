@@ -34,19 +34,33 @@ None of them is a plugin. Host projects stay free of UI code.
 - Which forge: the pane asks every active repo hosting provider with a Forge part (`RepoHostUIRegistration.Forge`, W28) which of the
   workspace's remotes it serves. Each provider's host half answers through `ForgeMethods.Remotes`, which reads the host's own routing
   (`RepoHostRemotesAsync`, H24): every remote's URL goes through the same `Recognizes` step `origin` already used, first active
-  provider by plugin id. So a remote belongs to at most one forge, and the pane never guesses from a URL itself.
-- The questions run off the UI thread, all providers at once, with a 15 second deadline. A provider that fails or times out does not
-  read as "no forge": with nothing found, the pane says which failed and offers Retry. A workspace change or a plugin change
-  cancels them, and an answer for a workspace no longer shown is dropped.
-- One served remote: its forge shows. Several: a row of choices (`remote · Forge`), origin first, then by name. The choice is kept per
-  workspace for the session only, in memory. None: "No forge serves this project. None of its git remotes is on a host that a forge
-  plugin knows." No forge plugin on: "No forge plugin is on. Turn one on in Settings, Plugins."
+  provider by plugin id. So an address belongs to at most one forge, and the pane never guesses from a URL itself.
+- One remote can lead to two forges: a second URL (`git remote set-url --add`) or a `pushurl` on the other one. Each forge that owns an
+  address gets the remote; the one git only pushes to is marked `PushOnly`, sorts after the other and its tabs add the forge's name to
+  their titles, since both have tabs for that remote. Addresses are read as git uses them, with `insteadOf` applied.
+- The questions run off the UI thread, all providers at once, with a 15 second deadline. A forge that answers late holds nobody up: after
+  400 ms the pane shows what it has, with "Still asking …" for the rest. A forge that fails or times out never reads as "no forge" and
+  never disappears silently: it gets one line with the reason and Retry beside the working one, and keeps the remotes it named before. A
+  workspace or plugin change cancels the questions, and an answer for a workspace no longer shown is dropped.
+- One line always names the repository shown (`GitHub · Owner/app`); its tooltip names the server and the git remotes behind it. Several
+  repositories get a row of choices above it: the forge's name, plus the remote's name when one forge repeats. Remotes that lead to the
+  same repository on the same server are one choice. Order: origin, then by name.
+- Which one shows: the project's remembered choice (`HostState.ForgeChoices`, changed through the host, so it survives a restart and every
+  window follows), else the repository of the remote the current branch belongs to, else origin's, else the first by name. A remembered
+  remote that is gone is skipped, not deleted, so it counts again when the remote comes back. On a host below protocol 34 a choice lasts for the session.
+- The pane asks again behind what it shows (at most every 3 s, a burst counts once) when the repository changes (`config` is part of the Git
+  change notification), when a forge publishes `ForgeMethods.RemotesChanged` (its sign-ins changed) and when the window comes to the front.
+  Nothing polls. An equal answer replaces no control.
+- None: "No forge serves this project. None of its git remotes is on a host that a forge plugin knows." No forge plugin on: "No forge
+  plugin is on. Turn one on in Settings, Plugins."
 - The shown content belongs to the provider (`Create`, `Retarget`), and a failure to render stays inside it.
 
 ## Screens
 
 The shared screens are documents of the forge's own scheme. Ids: `issues`, `changes`, `issue:N`, `change:N`, `runs`, `run:ID`,
 `settings`, and the forge's own tabs. A remote other than origin adds `@remote` (`issues@upstream`) and the title adds `(upstream)`.
+A restored tab of a forge without a default host first asks which server its remote is on. A link opens as a tab only when it leads into a
+repository of this workspace on its own forge; the same number in another repository goes to the browser.
 
 - Issues and change requests: list with Open and Closed counts, query box, Author, Label and Sort chips, rows; the conversation with
   its timeline, labels, assignees, avatars and the change request facts; the comment box with Close and Reopen; the New issue form
@@ -99,7 +113,9 @@ A forge is one plugin with a host half and a UI half. GitLab would look like thi
    - Register a `RepoHostProvider` (H24) whose `Recognizes` accepts your remotes. Its lookup and actions feed the branch status; the
      Review panel's section that draws them (`ReviewSection`) is still each provider's own control (GitHub's is not shared yet).
    - Answer every `ForgeMethods` method. `remotes`: call `RepoHostRemotesAsync`, keep the remotes whose provider is your plugin id,
-     and give each its repository name and web host. The other methods take a workspace id and a remote (empty means origin): map
+     and give each its repository name and web host. Throw with a plain reason when you cannot know (a sign-in list that could not be read);
+     an empty answer means "none of mine". Publish `ForgeMethods.RemotesChanged` when a sign-in changes what you serve, and declare
+     `ForgeMethods.Channels` in your contract. The other methods take a workspace id and a remote (empty means origin): map
      your service's answers onto the records. Use the shared kinds `issues`, `changes`, `runs` and the shared states.
    - Wrap your fetches in `ForgeAnswers` with a `ForgeCache` under your state folder, and keep avatars in a `ForgeAvatarStore` with
      your avatar host rule. You get the saved copy, single flight and Unchanged answers for free.
@@ -140,3 +156,7 @@ plain; the screens call only the shared methods; the workbench pane offers sever
 and drops a late answer; no file of the shared projects names GitHub, Gitea or Forgejo or runs gh or tea. It saves PNGs of the pane beside an issue list and a
 runs list for GitHub and Tanuki (`forge-pane/*.png`). GitHub's own checks (`--github-browser`, `--github`) and Gitea's (`--gitea`) run
 against the shared screens.
+
+`--two-forges` (also part of `--branch-status` and `--forge`): one repository on GitHub and Forgejo over real git repositories with fake `gh` and `tea`:
+two remotes, one remote with two URLs, a pushurl, insteadOf, a branch on the second remote, a remote and a login added later, tea failing;
+and the pane's line, choices, default, remembered choice, failure and late lines, with PNGs at 300 and 640 px, light and dark (`two-forges/*.png`).

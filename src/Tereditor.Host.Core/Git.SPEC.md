@@ -164,19 +164,19 @@ clients re-read Git although no file in the workspace changed.
   at (`branch --no-track`) and never moves an existing one. The `fetch` action brings every remote up to date
   (`fetch --all --no-prune`) and moves no local branch.
 - The pull request lookup (the neutral `PullRequest`, in `GetBranchStatusAsync`; unpushed and behind counts, -1 when unknown, only for an
-  open one) goes through the repo hosting provider that recognizes `origin` (Plugin API H24, routing in
+  open one) goes through the repo hosting provider that recognizes the branch's remote (Plugin API H24, routing in
   [Plugins](Plugins.SPEC.md#repo-hosting-providers-h24-w28)); without one, or when the provider's tool is missing,
   unauthenticated or late, the answer is no review. The host runs it with the 8 s query budget, caches successful answers (empty
   ones included) for 60 s per worktree and branch, never failures, shares concurrent lookups, and `fresh` skips the
   cache (joining a call already running) and fetches the branch so the behind count can be trusted. The `gh`
   specifics are [GitHub](../Tereditor.Plugins.GitHub/SPEC.md).
 - `PreviewPrAsync` proposes the branch name as title and the commit subjects since the base as body.
-  `OpenPrAsync` guards in order: a branch shaped like an option or failing the ref-shape check, a missing `origin`,
-  a base that is not on `origin`, and the base branch itself (nothing is pushed in these cases). It counts dirty
-  files without blocking, re-reads the live branch, pushes `--set-upstream origin <branch>` with prompts
+  `OpenPrAsync` guards in order: a branch shaped like an option or failing the ref-shape check, a repository
+  without a remote, a request made for another remote than the branch's, a base that is not on that remote, and the base branch itself (nothing is pushed in these cases). It counts dirty
+  files without blocking, re-reads the live branch, pushes `--set-upstream <remote> <branch>` with prompts
   disabled (`GIT_TERMINAL_PROMPT=0`, `LC_MESSAGES=C` with `LC_ALL` demoted to `LC_CTYPE`, a batch-mode SSH
   command only when the user configured none) and reports `authFailed` for rejected credentials. With no provider
-  for the origin it ends as `pushed`. Otherwise the provider creates or updates the pull request within a 5-minute
+  for the remote it ends as `pushed`. Otherwise the provider creates or updates the pull request within a 5-minute
   budget (GitHub edits an existing one by number, the title only when edited, else creates one with an explicit
   base). Any provider failure ends as `compare`, a pre-filled compare link from the provider (GitHub caps its body at
   4000 characters) and a `Problem` (GitHub: `missing` or `unauthenticated`). The lookup cache is dropped after a push
@@ -185,19 +185,26 @@ clients re-read Git although no file in the workspace changed.
 
 ## Branch status and actions
 
+The branch's remote (`GitRemotes`): where it pushes (`branch.<name>.pushRemote`, `remote.pushDefault`), else what it tracks, else
+`origin`, else the first by name that a forge serves, else the first by name. The forge is decided by the first address a push to that
+remote reaches that a provider owns, else by its fetch address. Remote names shaped like an option are dropped. Everything below uses this
+one remote, and `BranchStatus.Remote` names it. A push goes to that remote only; one with several URLs is pushed to all of them by git's own
+rule. The remote branch keeps the local branch's name. The base is the project's default base when it is on that remote, else that
+remote's own `HEAD`, else its branch of the same name.
+
 Ported from ThinkRail #771 and #776. `GetBranchStatusAsync(fresh)` reports the current branch's remote facts: whether
-origin exists and which repo hosting provider owns it (its plugin id, empty when none or when it is switched off),
-whether `origin/<branch>` exists (published), commits ahead and behind it (a fresh read fetches that branch first),
+a remote exists (`HasOrigin`, a name from before there were several) and which repo hosting provider owns it (its plugin id, empty when none or when it is switched off),
+whether `<remote>/<branch>` exists (published), commits ahead and behind it (a fresh read fetches that branch first),
 commits ahead of the review base, whether the branch is its own base, and HEAD. These are git and are always
 reported. With a provider it adds the cached lookup: the open pull request of the branch, else the newest in any
 state (`state`, `draft`, `checks`, `review`, `mergeability`, `sameRepository`, `mergeMethods`; Plugin API H24, the model is in
 [GitHub](../Tereditor.Plugins.GitHub/SPEC.md#data-contract)). An unborn branch has no status.
 
 `ApplyBranchActionAsync` runs push, ready, merge, reopen or delete-remote only when the workspace is still on the
-branch and commit the caller saw. Push and delete-remote are git and stay here; ready, merge and reopen go to the
+branch and commit the caller saw, and the branch still belongs to the remote it saw (`BranchAction.Remote`). Push and delete-remote are git and stay here; ready, merge and reopen go to the
 provider. Push never forces and asks for confirmation (`confirmBase`) on the base branch. Pull request actions refuse a
 pull request from another repository with the same branch name. Merge passes the method and a head match;
-deleting the remote branch runs `git push origin --delete` leased to the last fetched tip, never the provider's
+deleting the remote branch runs `git push <remote> --delete` leased to the last fetched tip, never the provider's
 own branch deletion, and only after the provider reports `merged`, so a queued merge keeps its branch. Both
 operations travel over WebSocket RPC; a host that predates them reports no status.
 

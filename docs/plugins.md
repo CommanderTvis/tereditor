@@ -46,6 +46,11 @@ Plugins without restarting the app, where they are grouped by the categories bel
 | Tailscale | Off | Pairs clients on your tailnet. See [Pair over Tailscale](tailscale.md). |
 | Discord | Off | Shows what you're working on as Discord Rich Presence. |
 
+A project can have several git remotes on different servers, for example GitHub and a Forgejo backup. The Forge pane names the repository
+it shows, and with several you choose one above the list. tereditor remembers the choice for each project. If one server cannot be read,
+the pane says why and offers Retry, and the other keeps working. Publish, Push, Sync and Open PR use the remote that your branch tracks,
+and the header shows its name.
+
 ### Language servers
 
 Each language has its own plugin, enabled by default, and terminal agents reach the servers through MCP.

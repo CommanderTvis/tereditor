@@ -35,7 +35,13 @@ say Gitea.
 - Logins come from `tea login list --output json` (name, url, ssh_host, user, default), read off the UI thread when the host starts,
   then at most once a minute and on demand (single flight). `Recognizes` is synchronous: it answers from the last snapshot and asks
   for a fresh one when the snapshot is old. The Forge pane's `remotes` method waits for the read, so a cold start does not show "no
-  forge".
+  forge". A read that failed is not kept for the minute: the next question after 2 s runs tea again.
+- A failed read is told, not hidden: when no remote is ours and one is on a host that is not known to run something else (github.com,
+  gitlab.com, bitbucket.org, dev.azure.com), `remotes` fails with tea's scrubbed reason. Nothing is said when tea is missing and was never set
+  up here (none of its config files exists).
+- A login added or removed while the app runs is noticed: `TeaConfig` watches tea's config folders (never opening the file, which holds
+  tokens), reads the logins again, and publishes `RemotesChanged` when they differ.
+- A remote counts with its fetch address, else with the first push address a login serves.
 - A remote belongs to a login when (stricter than tea's own prefix match in `modules/context/context_remote.go`):
   - http(s): same scheme, host and port as the login URL, and the path is under the login URL's path (a server under `/git`), then
     exactly `owner/name[.git]`;

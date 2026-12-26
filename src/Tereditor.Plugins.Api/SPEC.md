@@ -1625,15 +1625,15 @@ H24 and W28 are the two halves of one contribution, as H18 and W22 are for agent
 
 H24: `RepoHost(provider)` takes a `RepoHostProvider` (`Recognizes`, `SignInAsync`, `FindAsync`,
 `CreateOrUpdateAsync`, `ReadyAsync`, `ReopenAsync`, `MergeAsync`, `CompareUrl`, `CommitChecksAsync`) over
-`RepoHostBranch` and the neutral `PullRequest` model. The host routes by `origin` and owns Git, guards, push, cache
+`RepoHostBranch` and the neutral `PullRequest` model. The host routes by the branch's remote (`RepoHostBranch.Remote`; `PushOnly` when only its push address is the forge's) and owns Git, guards, push, cache
 and budgets. `OnBranchStatus` delivers a `BranchStatusEvent`. `CommitChecksAsync` on the context is a call from any
 plugin's host half to core, not to the provider's plugin; `RepoHostRemotesAsync` lists every remote with its owning
 provider by the same routing; `RunToolAsync` is the host-bounded tool runner. Types: `src/Tereditor.Plugins.Api.Host/RepoHost.cs`.
 
 W28: a `RepoHostUIRegistration` carries a Review panel section built per window, which hides itself while it has
-nothing to show and on a workspace whose remote it does not own; an optional `OpenLink` that opens a link the
-provider gave out in its own tab, which any plugin reaches through `OpenRepoHostLinkAsync`; and an optional `Forge`
-part of the workbench's Forge pane (`RepoHostForge`: the remotes it serves, the content and its retarget). It works
+nothing to show and on a workspace whose remote it does not own (with several providers, the one that owns the branch's remote is shown); an optional `OpenLink` that opens a link the
+provider gave out in its own tab, which any plugin reaches through `OpenRepoHostLinkAsync` (every active provider is offered the link until one takes it); and an optional `Forge`
+part of the workbench's Forge pane (`RepoHostForge`: the remotes it serves, the content, its retarget and `NotifyChanged` when a sign-in changes what it serves). It works
 over the window's `IRepoHostSurface` (branch status, apply/preview/open-PR, toasts, dialogs). The section follows the
 registry like a slot (W24): a disabled provider leaves no section. A provider's channel carries the status per
 `workspaceId` (snapshot `get`); the UI half never runs a tool itself. The header's status area carries no pull

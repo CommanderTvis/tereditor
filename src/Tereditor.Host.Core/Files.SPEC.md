@@ -186,7 +186,7 @@ every save is refused. Any other absolute path is still refused as outside the w
   ignores `.git`, `.tools`, `node_modules`, `.DS_Store` and transfer staging entries.
 - Repository changes, from the app, an agent's terminal or any other process, in this worktree or another of the
   same repository, are seen through Git watchers (`GitMetadata.cs`): the common directory itself (`HEAD`,
-  `packed-refs`, the main worktree's `index`, and `worktrees` or `reftable` appearing), recursive ones on `refs` and
+  `packed-refs`, `config` with the remotes and what each branch tracks, the main worktree's `index`, and `worktrees` or `reftable` appearing), recursive ones on `refs` and
   `reftable`, one on `worktrees` (each linked worktree's `HEAD` and, with reftable, its own `reftable` tables,
   worktrees added and removed), and for a linked worktree its own Git directory (`HEAD`, `index`). So commit, amend,
   rebase, reset, checkout, branch and tag create or delete, fetch, pull, push, stash, `pack-refs` and

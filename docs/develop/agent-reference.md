@@ -307,7 +307,8 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--changes-menu` | The Changes panel's message for a failed Git read (needs `TEREDITOR_TEST_GIT_SOURCE`). |
 | `--changes-revision-picker` | Clicking the commit hash on the Changes scope pill opens the revision picker, also while Git refreshes (needs `TEREDITOR_TEST_GIT_SOURCE`). |
 | `--changes-failed-action` | A Git action that fails while Git loads leaves the Changes panel usable, not stuck on Loading Git (needs `TEREDITOR_TEST_GIT_SOURCE`). |
-| `--branch-status` | The host's branch status and branch actions against local bare origins and a `gh` shim, the header's next-step rule, remote parity; no network. |
+| `--branch-status` | The host's branch status and branch actions against local bare origins and a `gh` shim, the header's next-step rule, remote parity; no network. Runs the host half of `--two-forges` too. |
+| `--two-forges` | One repository on GitHub and Forgejo with fake `gh` and `tea`: two remotes, two URLs, a pushurl, insteadOf, a branch on the second remote, a remote and a login added later, a failing `tea`; then the Forge pane's choices, default, failure and late lines, links and PNGs (`two-forges/*.png`). `--forge` runs the pane half too. |
 | `--reconnect` | Named host failures and reconnects through the embedded and WebSocket RPC hosts; a remote window behind `CutProxy` re-reads what it needs when the connection returns. |
 | `--browser`, `--transport` | Browser transport (authentication, protobuf fragmentation, replay, error trailers, deadlines, state watch, host clipboard, duplex PTYs) and WebSocket RPC flow (multiplexing, chunking, slow consumers, cancellation, receive credit). |
 | `--browser-pairing` | Browser pairing: origin allow-list, Host check, private network preflight, wrong, used, expired and burned codes, cooldown, hashed credentials, revocation and expiry. |

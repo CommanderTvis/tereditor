@@ -693,10 +693,10 @@ host's draft (branch name and commit subjects).
   hand-written description unseen.
 - A lookup reporting commits behind is a sync conflict, not a force-push cue, and takes precedence: the
   action reads Branch diverged, the panel explains that a plain push cannot land and force-pushing would
-  drop the remote's commits, and the action copies `git pull --rebase origin <branch>`. The command is offered
+  drop the remote's commits, and the action copies `git pull --rebase <remote> <branch>`. The command is offered
   only for a branch name that is inert in every shell (`[A-Za-z0-9][A-Za-z0-9._/-]*`); any other name gets the
   instruction as text and a disabled action.
-- Every outcome toasts: PR opened, PR updated, Branch pushed (an origin no provider owns, or the compare page, which
+- Every outcome toasts: PR opened, PR updated, Branch pushed (a remote no provider owns, or the compare page, which
   opens in the browser), and separately how many uncommitted files stayed local.
 - A fixable setup gap opens guidance instead of a toast: a push that could not authenticate, or a compare
   result naming a provider tool that is missing or unauthenticated (GitHub CLI for GitHub), with copyable commands for the host's platform
@@ -741,7 +741,7 @@ disappearance shows.
 
 The Agent pane (`agent`, rail icon robot) holds every agent's configuration: chips for the enabled and usable agents, where each ACP agent is its own chip with its own name and icon beside Claude Code, Pi and omp (one row that wraps; no dropdown, no second row), and the tabs Context, Settings, Capabilities and Account. A gear after the chips opens Settings, Plugins, wherever the plugins are turned on; with no chip there is no gear. Plugins fill the tabs; Plugins/SPEC.md has the follow rules. It is one control per window and a workspace switch retargets each agent's content like the Code Intelligence pane ([Panels/SPEC.md](Panels/SPEC.md#code-intelligence-pane)). Its tab strip scrolls horizontally when narrow without a visible scrollbar. With no usable agent it says so and points to Settings, Plugins; with ACP on and no agent set up yet it says so and offers "Add an ACP agent". The default layout seats it in the right group after Files, Specs and Review ([Default layout](Docking/SPEC.md#default-layout)). When the focused tab is a session or chat of an agent, that agent's content describes that session (its terminal key or chat), not the first shown one.
 
-The Forge pane (`forge`, `ForgePane`) is one pane for every forge: it asks each active repo hosting provider with a Forge part (W28) which of the workspace's remotes it serves, off the UI thread with a 15 s deadline, and shows the chosen one's content. Several remotes get a row of choices, origin first, remembered per workspace for the session; none gets a plain line. A workspace change cancels the question and drops a late answer. What the content shows is the [Forge](../Tereditor.Plugins.Forge/SPEC.md) plugin's.
+The Forge pane (`forge`, `ForgePane`) is one pane for every forge: it asks each active repo hosting provider with a Forge part (W28) which of the workspace's remotes it serves, off the UI thread with a 15 s deadline, and shows the chosen one's content under a line that names the forge and repository. Several repositories get a row of choices, remembered per project in the host state; a forge that fails or is late gets its own line with Retry beside the working one. It asks again when the repository or a sign-in changes. A workspace change cancels the question and drops a late answer. The rules and what the content shows is the [Forge](../Tereditor.Plugins.Forge/SPEC.md) plugin's.
 
 ## Not built
 
