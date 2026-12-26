@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
+using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.UI.Kit;
 using Tereditor.UI.Plugins;
@@ -16,14 +17,17 @@ namespace Tereditor.UI.Panels;
 /// <summary>One repository a forge serves: the plugin that owns it (H24 routing), the forge's name, the remote its tabs use, and every remote that leads to it.</summary>
 internal sealed record ForgeChoice(string PluginId, string Forge, RepoHostForgeRemote Remote, IReadOnlyList<string> Names)
 {
-    public string Key => PluginId + "|" + Remote.Name;
+    public string Key => PluginId + "|" + Remote.Id;
+
+    /// <summary>The submodule's path as the screen shows it; empty for a repository of the project itself.</summary>
+    public string Submodule { get; } = Remote.Submodule.Length == 0 ? "" : new RepoHostRemoteId(Remote.Submodule, Remote.Name).ShownSubmodule;
 
     /// <summary>Whether a remembered key means this repository, under any of its remotes' names.</summary>
-    public bool Answers(string key) => Names.Any(name => key == PluginId + "|" + name);
+    public bool Answers(string key) => Names.Any(name => key == PluginId + "|" + RepoHostRemoteId.Format(Remote.Submodule, name));
 }
 
 /// <summary>
-/// What the pane reads from the window, all in memory: the choice the host remembers for the project (<c>plugin id|remote name</c>, empty for
+/// What the pane reads from the window, all in memory: the choice the host remembers for the project (<c>plugin id|remote</c>, see <see cref="RepoHostForgeRemote.Id"/>; empty for
 /// none), how to change it, and the remote the current branch belongs to (empty while unknown).
 /// </summary>
 internal sealed record ForgePaneState(Func<string> Saved, Action<string> Save, Func<string> Branch);
@@ -31,7 +35,7 @@ internal sealed record ForgePaneState(Func<string> Saved, Action<string> Save, F
 /// <summary>
 /// The Forge side pane: one pane for every forge. It asks each active repo hosting provider with a Forge part (W28) which of the
 /// workspace's remotes it serves (the host's recognition decides), off the UI thread, and shows the chosen one's content under a line that
-/// names the forge and the repository. Several repositories get a row of choices. A forge that cannot answer gets a line with the reason and
+/// names the forge and the repository. Several repositories get a row of choices, and those of submodules a part of their own under it. A forge that cannot answer gets a line with the reason and
 /// Retry beside the ones that did, and so does a server nobody is signed in to, with Sign in; one that is late never holds the others up. A workspace change cancels the question and drops a late answer.
 /// </summary>
 internal sealed partial class ForgePane : DockPanel
@@ -78,7 +82,7 @@ internal sealed partial class ForgePane : DockPanel
         Background = Ui.Sidebar;
         repository = Ui.Text("", Ui.Muted, 12);
         repository.Name = "ForgeRepository"; repository.Margin = new Thickness(12, 4, 12, 0); repository.IsVisible = false;
-        foreach (var part in new Control[] { choices, repository, notes }) { SetDock(part, Dock.Top); Children.Add(part); }
+        foreach (var part in new Control[] { choices, submodules, repository, notes }) { SetDock(part, Dock.Top); Children.Add(part); }
         Children.Add(body);
         DetachedFromVisualTree += (_, _) => { asking?.Cancel(); generation++; waiting.Clear(); nudges++; nudged = false; again = false; askedKey = ""; };
         AttachedToVisualTree += (_, _) => Sync();
@@ -89,7 +93,7 @@ internal sealed partial class ForgePane : DockPanel
     internal IReadOnlyList<PluginRow<RepoHostUIRegistration>> Providers() =>
         [.. registry.RepoHostUis.Where(row => registry.Active.Contains(row.PluginId) && row.Value.Forge is not null).OrderBy(row => row.PluginId, StringComparer.Ordinal)];
 
-    /// <summary>The repositories found for the current workspace, origin's first.</summary>
+    /// <summary>The repositories found for the current workspace: the project's own with origin's first, then the submodules' by path.</summary>
     internal IReadOnlyList<ForgeChoice> Found => found;
 
     /// <summary>The repository the pane shows; null when none was found.</summary>
@@ -205,27 +209,29 @@ internal sealed partial class ForgePane : DockPanel
     private void Settle(string current)
     {
         // The first answers may name nothing while another forge still thinks: that is not "no forge" yet.
-        if (waiting.Count > 0 && answers.Values.All(answer => answer.Remotes.Count == 0)) return;
+        // A submodule's repository alone waits too, unless it is the remembered one: the project's own may still come and goes first.
+        var saved = state.Saved();
+        if (waiting.Count > 0 && answers.All(entry => entry.Value.Remotes.All(remote => remote.Submodule.Length > 0 && saved != entry.Key + "|" + remote.Id))) return;
         found = [.. answers.SelectMany(entry => entry.Value.Remotes.Select(remote => (Plugin: entry.Key, Remote: remote)))
-            .OrderBy(entry => entry.Remote.Name == "origin" ? 0 : 1).ThenBy(entry => entry.Remote.Name, StringComparer.Ordinal).ThenBy(entry => entry.Remote.PushOnly).ThenBy(entry => entry.Plugin, StringComparer.Ordinal)
-            // Remotes that lead to one repository of one forge are one choice.
-            .GroupBy(entry => (entry.Plugin, Host: entry.Remote.Host.ToLowerInvariant(), Repo: entry.Remote.Repo.ToLowerInvariant()))
+            .OrderBy(entry => entry.Remote.Submodule, StringComparer.Ordinal).ThenBy(entry => entry.Remote.Name == "origin" ? 0 : 1).ThenBy(entry => entry.Remote.Name, StringComparer.Ordinal).ThenBy(entry => entry.Remote.PushOnly).ThenBy(entry => entry.Plugin, StringComparer.Ordinal)
+            // Remotes that lead to one repository of one forge are one choice; a submodule is always apart, since its folder is another one.
+            .GroupBy(entry => (entry.Plugin, entry.Remote.Submodule, Host: entry.Remote.Host.ToLowerInvariant(), Repo: entry.Remote.Repo.ToLowerInvariant()))
             .Select(group => new ForgeChoice(group.Key.Plugin, group.First().Remote.Forge is { Length: > 0 } name ? name : Label(group.Key.Plugin), group.First().Remote, [.. group.Select(entry => entry.Remote.Name).Distinct()]))];
         foundFor = current;
         Show();
     }
 
-    /// <summary>The remembered repository while it exists, else the one the current branch's remote leads to, else the first (origin's, then by name).</summary>
+    /// <summary>The remembered repository while it exists, else the one the current branch's remote leads to, else the first (the project's origin, then by name, then the submodules').</summary>
     private ForgeChoice? Pick()
     {
         var (saved, branch) = (state.Saved(), state.Branch());
-        return found.FirstOrDefault(choice => saved.Length > 0 && choice.Answers(saved)) ?? found.FirstOrDefault(choice => branch.Length > 0 && choice.Names.Contains(branch)) ?? found.FirstOrDefault();
+        return found.FirstOrDefault(choice => saved.Length > 0 && choice.Answers(saved)) ?? found.FirstOrDefault(choice => branch.Length > 0 && choice.Submodule.Length == 0 && choice.Names.Contains(branch)) ?? found.FirstOrDefault();
     }
 
     private void Clear()
     {
-        choices.Children.Clear(); notes.Children.Clear();
-        choices.IsVisible = notes.IsVisible = repository.IsVisible = false;
+        choices.Children.Clear(); submodules.Children.Clear(); notes.Children.Clear();
+        choices.IsVisible = submodules.IsVisible = notes.IsVisible = repository.IsVisible = false;
         shown = "";
     }
 
@@ -259,36 +265,40 @@ internal sealed partial class ForgePane : DockPanel
             panel.Children.Insert(1, actions);
             return;
         }
+        var own = found.Where(choice => choice.Submodule.Length == 0).ToArray();
         if (found.Count > 1)
         {
-            choices.IsVisible = true;
-            foreach (var choice in found)
-            {
-                // The forge's name is enough until two choices share it.
-                var label = found.Count(other => other.Forge == choice.Forge) > 1 ? choice.Forge + " · " + choice.Remote.Name : choice.Forge;
-                var chip = Ui.Segment("ForgeChoice_" + choice.PluginId + "_" + choice.Remote.Name, label);
-                chip.Content = new TextBlock { Text = label, MaxWidth = 220, TextTrimming = TextTrimming.CharacterEllipsis };
-                chip.IsChecked = choice == pick;
-                ToolTip.SetTip(chip, Describe(choice));
-                AutomationProperties.SetName(chip, "Show " + choice.Forge + " " + choice.Remote.Repo + " for the remote " + choice.Remote.Name);
-                chip.Click += (_, _) =>
-                {
-                    // The host answers with the new state, which moves the mark; until then it stays where it is.
-                    chip.IsChecked = choice == Pick();
-                    state.Save(choice.Key);
-                };
-                choices.Children.Add(chip);
-            }
+            choices.IsVisible = own.Length > 0;
+            // The forge's name is enough until two choices share it.
+            foreach (var choice in own) choices.Children.Add(Chip(choice, own.Count(other => other.Forge == choice.Forge) > 1 ? choice.Forge + " · " + choice.Remote.Name : choice.Forge, pick));
         }
+        ShowSubmodules(pick);
         repository.IsVisible = true;
-        repository.Text = pick.Forge + " · " + pick.Remote.Repo;
+        repository.Text = (pick.Submodule.Length > 0 ? pick.Submodule + " · " : "") + pick.Forge + " · " + pick.Remote.Repo;
         ToolTip.SetTip(repository, Describe(pick));
-        AutomationProperties.SetName(repository, pick.Forge + " repository " + pick.Remote.Repo);
+        AutomationProperties.SetName(repository, pick.Forge + " repository " + pick.Remote.Repo + (pick.Submodule.Length > 0 ? " of the submodule " + pick.Submodule : ""));
         foreach (var (plugin, text) in troubles) notes.Children.Add(Note("ForgeProblem_" + plugin, text, Help(plugin), Retry()));
         foreach (var server in signedOut) notes.Children.Add(SignInNote(server));
         foreach (var plugin in late) notes.Children.Add(Note("ForgeWaiting_" + plugin, "Still asking " + Label(plugin) + "…"));
         notes.IsVisible = notes.Children.Count > 0;
         Content(pick, current);
+    }
+
+    private ToggleButton Chip(ForgeChoice choice, string label, ForgeChoice pick)
+    {
+        var chip = Ui.Segment("ForgeChoice_" + choice.PluginId + "_" + choice.Remote.Id, label);
+        // The end of a path tells submodules apart, the start of a forge's name does.
+        chip.Content = new TextBlock { Text = label, MaxWidth = 220, TextTrimming = choice.Submodule.Length > 0 ? TextTrimming.LeadingCharacterEllipsis : TextTrimming.CharacterEllipsis };
+        chip.IsChecked = choice == pick;
+        ToolTip.SetTip(chip, Describe(choice));
+        AutomationProperties.SetName(chip, "Show " + choice.Forge + " " + choice.Remote.Repo + " for the remote " + choice.Remote.Name + (choice.Submodule.Length > 0 ? " of the submodule " + choice.Submodule : ""));
+        chip.Click += (_, _) =>
+        {
+            // The host answers with the new state, which moves the mark; until then it stays where it is.
+            chip.IsChecked = choice == Pick();
+            state.Save(choice.Key);
+        };
+        return chip;
     }
 
     private string Trouble(string plugin, string problem) => problem.Length == 0 ? Label(plugin) + " did not answer in time." : Label(plugin) + ": " + problem;
@@ -298,7 +308,7 @@ internal sealed partial class ForgePane : DockPanel
     {
         var host = Uri.TryCreate(choice.Remote.Host, UriKind.Absolute, out var address) && address.Host.Length > 0 ? address.Authority : choice.Remote.Host;
         var names = string.Join(", ", choice.Names);
-        return choice.Forge + ": " + choice.Remote.Repo + (host.Length > 0 ? " on " + host : "") + "\n" + (choice.Names.Count > 1 ? "Git remotes: " : "Git remote: ") + names
+        return (choice.Submodule.Length > 0 ? "Submodule " + choice.Submodule + "\n" : "") + choice.Forge + ": " + choice.Remote.Repo + (host.Length > 0 ? " on " + host : "") + "\n" + (choice.Names.Count > 1 ? "Git remotes: " : "Git remote: ") + names
             + (choice.Remote.PushOnly ? " (pushes here, fetches from elsewhere)" : "");
     }
 
@@ -336,14 +346,14 @@ internal sealed partial class ForgePane : DockPanel
         if (Providers().FirstOrDefault(row => row.PluginId == pick.PluginId) is not { Value.Forge: { } forge }) return;
         if (contents.TryGetValue(pick.PluginId, out var held) && (held.Workspace != current || held.Remote != pick.Remote))
         {
-            var kept = forge.Retarget is { } retarget && Safe(() => retarget(held.Content, current, pick.Remote.Name));
+            var kept = forge.Retarget is { } retarget && Safe(() => retarget(held.Content, current, pick.Remote.Id));
             if (kept) contents[pick.PluginId] = held = held with { Workspace = current, Remote = pick.Remote };
             else contents.Remove(pick.PluginId);
         }
         if (!contents.TryGetValue(pick.PluginId, out held))
         {
             Control? made = null;
-            var host = mount(pick.PluginId, () => made = forge.Create(current, pick.Remote.Name));
+            var host = mount(pick.PluginId, () => made = forge.Create(current, pick.Remote.Id));
             contents[pick.PluginId] = held = (made ?? host, host, current, pick.Remote);
         }
         if (ReferenceEquals(body.Content, held.Host)) return;

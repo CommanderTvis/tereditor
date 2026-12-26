@@ -94,6 +94,7 @@ public sealed partial class WorkbenchWindow
                         // History and ref views read again at once; the rest of the refresh still coalesces below.
                         var repository = changes.GitChanged || ready || restored || changes.Rescan;
                         if (repository) { workbench.BumpGitRevision(directory); ForgePaneControl?.Nudge(); }
+                        else ForgePaneControl?.FilesChanged(changes.Paths);
                         if (paths.Count > 0 || changes.GitChanged || changes.Rescan || restored)
                             ScheduleWatchRefresh(paths, changes.GitChanged || changes.Paths.Count > 0 || restored || changes.Rescan, urgent: changes.GitChanged);
                     });
