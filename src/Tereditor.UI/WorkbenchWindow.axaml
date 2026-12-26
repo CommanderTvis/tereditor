@@ -158,7 +158,7 @@
                 </Button>
               </Grid>
               <Grid x:Name="RemoteBlock" Grid.Column="1" RowDefinitions="14,20" Margin="8,0,0,0" MinWidth="200" ClipToBounds="True" IsVisible="False">
-                <!-- Captioned by the branch it pushes to (origin/<branch>); "Remote" only while there is none to name. -->
+                <!-- Captioned by the branch it pushes to (<remote>/<branch>); "Remote" only while there is none to name. -->
                 <TextBlock x:Name="RemoteCaption" Classes="location-caption tr-text-metadata" Text="Remote" />
                 <DockPanel x:Name="RemoteRow" Grid.Row="1" Height="20" Margin="8,0,0,0" VerticalAlignment="Center" />
               </Grid>

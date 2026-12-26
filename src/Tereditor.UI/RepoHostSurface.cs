@@ -22,6 +22,7 @@ public sealed partial class WorkbenchWindow
     {
         // The workspace a pull request draft was read in; opening the request acts there, wherever the window is by then.
         private ActionTarget? drafted;
+        private string draftedRemote = "";
 
         public RepoBranchStatus? Status => window.branchStatus is { } status ? Map(status) : null;
         public bool IsBusy => window.shipBusy;
@@ -32,8 +33,8 @@ public sealed partial class WorkbenchWindow
 
         public async Task<RepoActionResult?> ApplyAsync(RepoAction action, string? failureTitle = null)
         {
-            if (window.branchStatus is null) return null;
-            var result = await window.BranchActionAsync(window.Target(), new(action.Kind, action.Branch, action.Head, Method: action.Method, DeleteBranch: action.DeleteBranch), failureTitle);
+            if (window.branchStatus is not { } status) return null;
+            var result = await window.BranchActionAsync(window.Target(), new(action.Kind, action.Branch, action.Head, Method: action.Method, DeleteBranch: action.DeleteBranch) { Remote = status.Remote }, failureTitle);
             return result is null ? null : new(result.Outcome, result.Message);
         }
 
@@ -41,6 +42,7 @@ public sealed partial class WorkbenchWindow
         {
             var at = window.Target();
             drafted = at;
+            draftedRemote = window.branchStatus?.Remote ?? "";
             var draft = await Task.Run(async () => await at.Host.PreviewPrAsync(cancellationToken), cancellationToken);
             return new(draft.Title, draft.Body);
         }
@@ -48,7 +50,9 @@ public sealed partial class WorkbenchWindow
         public async Task<RepoPrResult> OpenPrAsync(RepoPrRequest request, CancellationToken cancellationToken)
         {
             var at = drafted ?? window.Target();
-            var result = await Task.Run(async () => await at.Host.OpenPrAsync(new(request.Title, request.TitleEdited, request.Body, request.Draft), cancellationToken), cancellationToken);
+            // The remote the user saw when the dialog opened; the host refuses when the branch belongs to another one by now.
+            var remote = drafted is null ? window.branchStatus?.Remote ?? "" : draftedRemote;
+            var result = await Task.Run(async () => await at.Host.OpenPrAsync(new(request.Title, request.TitleEdited, request.Body, request.Draft) { Remote = remote }, cancellationToken), cancellationToken);
             return new(result.Action, result.Url, result.Number, result.DirtyFiles, result.Problem);
         }
 
@@ -77,7 +81,8 @@ public sealed partial class WorkbenchWindow
 
         private static RepoBranchStatus Map(BranchStatus status) => new(status.Branch, status.Head, status.Provider, status.Published, status.OnBase, status.Ahead, status.Behind,
             status.Review is { } review ? new(review.Number, review.Title, review.Url, review.State, review.Draft, review.Checks, review.Review, review.Mergeability, review.MergeMethods,
-                review.SameRepository, review.Unpushed, review.Behind) : null);
+                review.SameRepository, review.Unpushed, review.Behind) : null)
+        { Remote = status.RemoteName };
     }
 
     /// <summary>Asks for a fresh branch status, past the host's cache with a fetch; checks use it after changing the remote.</summary>

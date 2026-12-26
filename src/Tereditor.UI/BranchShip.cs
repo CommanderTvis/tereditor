@@ -166,6 +166,7 @@ public sealed partial class WorkbenchWindow
         EnsureRemoteParts();
         repoSurface?.Raise();
         var status = branchStatus;
+        ForgePaneControl?.Refresh();
         if (shownShip is { } shown && shown.Status == status && shown.Busy == shipBusy) return;
         shownShip = (status, shipBusy); ShipApplies++;
         // Without a status the block keeps its size and shows nothing; a refresh edits what changed in place.
@@ -184,7 +185,7 @@ public sealed partial class WorkbenchWindow
         var inSync = status.HasOrigin && status.Published && status.Ahead <= 0 && status.Behind <= 0;
         var plain = !status.HasOrigin || !status.Published || inSync;
         // The caption names the branch it pushes to, so the value row keeps its room for the state, the counts and the action.
-        var upstream = status.HasOrigin && status.Branch.Length > 0 ? "origin/" + status.Branch : null;
+        var upstream = status.HasOrigin && status.Branch.Length > 0 ? status.RemoteName + "/" + status.Branch : null;
         Put(remoteCaption!, TextBlock.TextProperty, upstream ?? "Remote");
         Put(remoteCaption!, ToolTip.TipProperty, upstream is null ? null : (status.Published ? "Pushes to " : "Publishing creates ") + upstream);
         Text(remoteState!, plain, !status.HasOrigin ? "No remote" : !status.Published ? "Not published" : "In sync", !status.HasOrigin ? Ui.Hint : Ui.Muted);
@@ -213,9 +214,10 @@ public sealed partial class WorkbenchWindow
     {
         var host = new ContentControl { Name = "ReviewPullRequestHost" };
         PluginRow<RepoHostUIRegistration>? shown = null;
+        // The section belongs to the forge that owns the branch, so with several forges it follows the branch's remote.
         void Sync()
         {
-            var row = workbench.PluginRegistry.ActiveRepoHostUi();
+            var row = workbench.PluginRegistry.ActiveRepoHostUi(branchStatus?.Provider ?? "");
             if (ReferenceEquals(row, shown)) return;
             shown = row;
             host.Content = row is null ? null : Mount(row.PluginId, () => row.Value.ReviewSection(RepoHostSurface));
@@ -225,8 +227,8 @@ public sealed partial class WorkbenchWindow
             if ((tables & (PluginTables.RepoHostUis | PluginTables.Active | PluginTables.Roster)) == 0) return;
             if (Dispatcher.UIThread.CheckAccess()) Sync(); else Dispatcher.UIThread.Post(Sync);
         }
-        host.AttachedToVisualTree += (_, _) => { workbench.PluginRegistry.Changed += Changed; Sync(); };
-        host.DetachedFromVisualTree += (_, _) => { workbench.PluginRegistry.Changed -= Changed; host.Content = null; shown = null; };
+        host.AttachedToVisualTree += (_, _) => { workbench.PluginRegistry.Changed += Changed; RepoHostSurface.Changed += Sync; Sync(); };
+        host.DetachedFromVisualTree += (_, _) => { workbench.PluginRegistry.Changed -= Changed; RepoHostSurface.Changed -= Sync; host.Content = null; shown = null; };
         return host;
     }
 
@@ -294,23 +296,24 @@ public sealed partial class WorkbenchWindow
     private async Task PushBranchAsync(BranchStatus status)
     {
         var at = Target();
-        var result = await BranchActionAsync(at, new("push", status.Branch, status.Head), "Push failed");
+        var result = await BranchActionAsync(at, new("push", status.Branch, status.Head) { Remote = status.Remote }, "Push failed");
         if (result?.Outcome != "confirmBase") return;
         // A branch that is its own base is shared: pushing it is asked first and names the branch.
-        if (!await Dialogs.Confirm(this, $"Push {status.Branch}?", result.Message + " Push it to origin anyway?", "Push", "RemotePushConfirm", at.Removed)) return;
-        await BranchActionAsync(at, new("push", status.Branch, status.Head, ConfirmBase: true), "Push failed");
+        if (!await Dialogs.Confirm(this, $"Push {status.Branch}?", result.Message + $" Push it to {status.RemoteName} anyway?", "Push", "RemotePushConfirm", at.Removed)) return;
+        await BranchActionAsync(at, new("push", status.Branch, status.Head, ConfirmBase: true) { Remote = status.Remote }, "Push failed");
     }
 
     /// <summary>Sync shows the shell-inert integration command to copy; it never force-pushes.</summary>
     private async Task SyncBranchAsync(BranchStatus status)
     {
-        if (!ShellInert(status.Branch))
+        var remoteName = status.RemoteName;
+        if (!ShellInert(status.Branch) || !ShellInert(remoteName))
         {
-            await Dialogs.Notice(this, "Integrate origin", $"Integrate origin/{status.Branch} in a terminal before pushing. Its name has shell-special characters, so no command is offered.");
+            await Dialogs.Notice(this, "Integrate " + remoteName, $"Integrate {remoteName}/{status.Branch} in a terminal before pushing. Its name has shell-special characters, so no command is offered.");
             return;
         }
-        var command = "git pull --rebase origin " + status.Branch;
-        if (await Dialogs.Confirm(this, "Integrate origin", $"origin/{status.Branch} has {status.Behind} commit{(status.Behind == 1 ? "" : "s")} you don't have. " +
+        var command = $"git pull --rebase {remoteName} {status.Branch}";
+        if (await Dialogs.Confirm(this, "Integrate " + remoteName, $"{remoteName}/{status.Branch} has {status.Behind} commit{(status.Behind == 1 ? "" : "s")} you don't have. " +
             $"Run this in a terminal, then push:\n{command}", "Copy command", "RemoteSyncCopy"))
             await CopyIntegrateAsync(command);
     }

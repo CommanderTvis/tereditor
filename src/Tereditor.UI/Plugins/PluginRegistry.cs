@@ -248,8 +248,19 @@ public sealed class PluginRegistry
     public IReadOnlyList<PluginRow<SlotSectionRegistration>> SlotSectionsFor(string slot) =>
         [.. SlotSections.Where(row => row.Value.Slot == slot && active.Contains(row.PluginId))];
 
+    /// <summary>The active repo hosting contribution of the plugin that owns the branch's remote, else the first active one.</summary>
+    public PluginRow<RepoHostUIRegistration>? ActiveRepoHostUi(string provider = "") =>
+        RepoHostUis.FirstOrDefault(row => row.PluginId == provider && active.Contains(row.PluginId)) ?? RepoHostUis.FirstOrDefault(row => active.Contains(row.PluginId));
+
+    /// <summary>Offers a link to every active repo hosting contribution until one opens it; false when it is nobody's.</summary>
+    public async ValueTask<bool> OpenRepoHostLinkAsync(string workspaceId, string url)
+    {
+        foreach (var row in RepoHostUis.Where(row => active.Contains(row.PluginId)).ToArray())
+            if (row.Value.OpenLink is { } open && await open(workspaceId, url)) return true;
+        return false;
+    }
+
     /// <summary>The header items of active plugins, in registration order.</summary>
-    public PluginRow<RepoHostUIRegistration>? ActiveRepoHostUi() => RepoHostUis.FirstOrDefault(row => active.Contains(row.PluginId));
     public IReadOnlyList<PluginRow<HeaderItemRegistration>> ActiveHeaderItems() => [.. HeaderItems.Where(row => active.Contains(row.PluginId))];
 
     /// <summary>The file actions offered for a target, in registration order, each with the label it gave.</summary>

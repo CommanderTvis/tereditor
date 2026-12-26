@@ -228,6 +228,7 @@ public sealed partial class WorkbenchWindow
             ApplyTerminalTitles(next);
             PlaceWorkspaceTabs();
         }
+        if (!ReferenceEquals(next.ForgeChoices, previous.ForgeChoices)) ForgePaneControl?.Refresh();
         var registry = !next.Workspaces.SequenceEqual(previous.Workspaces);
         var rail = RailSignature() != railSignature || !next.Projects.SequenceEqual(previous.Projects) || !next.RecentProjects.SequenceEqual(previous.RecentProjects) ||
             next.WorkspaceLabels.Count != previous.WorkspaceLabels.Count || !ReferenceEquals(next.ProjectLabels, previous.ProjectLabels) || !ReferenceEquals(next.UnreadWorkspaces, previous.UnreadWorkspaces) || !ReferenceEquals(next.WorkspaceCreators, previous.WorkspaceCreators) ||

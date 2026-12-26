@@ -91,7 +91,7 @@ public sealed partial class WorkbenchWindow
                                 .SelectMany(items => items).Where(tab => tab.Kind is "file" or "markdown" or "viewer").Select(tab => tab.Path) ?? []).Distinct().ToArray();
                         // History and ref views read again at once; the rest of the refresh still coalesces below.
                         var repository = changes.GitChanged || ready || restored || changes.Rescan;
-                        if (repository) workbench.BumpGitRevision(directory);
+                        if (repository) { workbench.BumpGitRevision(directory); ForgePaneControl?.Nudge(); }
                         if (paths.Count > 0 || changes.GitChanged || changes.Rescan || restored)
                             ScheduleWatchRefresh(paths, changes.GitChanged || changes.Paths.Count > 0 || restored || changes.Rescan, urgent: changes.GitChanged);
                     });
