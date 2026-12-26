@@ -347,7 +347,9 @@ internal static class ForgeChecks
             }, (workspace, remote) => new TextBlock { Name = "OtherForge_" + remote, Text = "Other forge for " + remote })
         });
         var current = "w";
-        var pane = new ForgePane(registry, () => current, (_, create) => create());
+        var saved = "";
+        ForgePane pane = null!;
+        pane = new ForgePane(registry, () => current, (_, create) => create(), new(() => saved, choice => { saved = choice; pane.Refresh(); }, () => ""));
         var window = Show(pane, 320, 500);
         Pump(() => pane.Found.Count == 3, "the remotes of every forge");
         Require(pane.Found.Select(choice => choice.Remote.Name + "@" + choice.PluginId).SequenceEqual(["origin@tanuki", "mirror@tanuki", "upstream@other"]), "Origin comes first, then the other remotes: " + string.Join(", ", pane.Found.Select(choice => choice.Key)));
@@ -415,7 +417,7 @@ internal static class ForgeChecks
                 var registry = new Tereditor.UI.Plugins.PluginRegistry();
                 registry.SetActive(name, true);
                 registry.AddRepoHostUi(name, fake.RepoHost!);
-                var pane = new ForgePane(registry, () => "w", (_, create) => create()) { Width = 260 };
+                var pane = new ForgePane(registry, () => "w", (_, create) => create(), new(() => "", _ => { }, () => "")) { Width = 260 };
                 var document = Document(fake, id);
                 var root = new DockPanel { Background = Ui.Terminal };
                 DockPanel.SetDock(pane, Avalonia.Controls.Dock.Left);

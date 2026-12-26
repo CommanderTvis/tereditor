@@ -884,6 +884,7 @@ internal static class Program
         if (args.SequenceEqual(["--branch-status"]))
         {
             BranchStatusChecks.Run(root).GetAwaiter().GetResult();
+            TwoForgesChecks.RunHost(root).GetAwaiter().GetResult();
             return;
         }
         if (args.SequenceEqual(["--github"]))
@@ -901,6 +902,14 @@ internal static class Program
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
             ForgeChecks.Run(root);
+            TwoForgesChecks.RunUi();
+            return;
+        }
+        if (args.SequenceEqual(["--two-forges"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            Task.Run(() => TwoForgesChecks.RunHost(root)).GetAwaiter().GetResult();
+            TwoForgesChecks.RunUi();
             return;
         }
         if (args.SequenceEqual(["--gitea"]))
@@ -2442,6 +2451,7 @@ internal static class Program
         Gate.Case("antigravity-ui", () => AntigravityChecks.RunUi(Path.Combine(root, "antigravity-ui")));
         Gate.Case("companion-layout", CompanionLayoutChecks.Run);
         Gate.Case("visualize-choice", VisualizeChoiceChecks.Run);
+        Gate.Case("two-forges", () => { Task.Run(() => TwoForgesChecks.RunHost(root)).GetAwaiter().GetResult(); TwoForgesChecks.RunUi(); });
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

@@ -299,6 +299,7 @@ internal static partial class CiCoverageChecks
         ["--threading-races"] = Cases("threading-races"),
         ["--tree-fixture"] = new Exempt("Fixture, not a check: the process tree that the runner case starts"),
         ["--tree-fixture-leaf"] = new Exempt("Fixture, not a check: the leaf of the runner case process tree"),
+        ["--two-forges"] = Cases("two-forges"),
         ["--ui"] = Cases("workbench"),
         ["--ui-errors"] = Cases("ui-errors"),
         ["--ui-smoke"] = Cases("workbench"),

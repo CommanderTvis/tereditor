@@ -30,6 +30,7 @@ internal static class StatusRefreshChecks
             ("ahead", real with { HasOrigin = true, Published = true, Ahead = 12, Behind = 0 }),
             ("behind", real with { HasOrigin = true, Published = true, Ahead = 0, Behind = 3 }),
             ("diverged", real with { HasOrigin = true, Published = true, Ahead = 123, Behind = 456 }),
+            ("on another remote", real with { HasOrigin = true, Published = true, Ahead = 2, Behind = 0, Remote = "backup" }),
             ("not published", real with { HasOrigin = true, Published = false, Ahead = 0, Behind = 0 }),
             ("no remote", real with { HasOrigin = false, Published = false, Ahead = 0, Behind = 0 })
         };
@@ -101,7 +102,7 @@ internal static class StatusRefreshChecks
     {
         static bool Whole(TextBlock text) => text.IsEffectivelyVisible && text.Bounds.Width > 0 && !text.TextLayout.TextLines.Any(line => line.HasCollapsed);
         var caption = app.Find<TextBlock>("RemoteCaption");
-        var upstream = "origin/" + status.Branch;
+        var upstream = status.RemoteName + "/" + status.Branch;
         Require(caption.Text == (status.HasOrigin ? upstream : "Remote") && (!status.HasOrigin || (ToolTip.GetTip(caption) as string)?.EndsWith(upstream, StringComparison.Ordinal) == true),
             $"With '{variant}' the Remote caption names where it pushes: '{caption.Text}', tip '{ToolTip.GetTip(caption)}'.");
         Require(app.Window.HasUnifiedChrome ? caption.IsEffectivelyVisible && caption.Bounds.Width > 0 : Whole(caption),

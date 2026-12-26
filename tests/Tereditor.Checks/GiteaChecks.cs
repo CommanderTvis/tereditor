@@ -53,7 +53,7 @@ internal sealed class FakeTea
         if (tool == "git")
             return ValueTask.FromResult(args switch
             {
-                ["remote", "get-url", "origin"] => new RepoHostToolResult(0, Origin + "\n", ""),
+                ["remote", "get-url", "origin"] or ["remote", "get-url", "--push", "--all", "origin"] => new RepoHostToolResult(0, Origin + "\n", ""),
                 ["remote", "get-url", _] => new RepoHostToolResult(2, "", "error: No such remote"),
                 ["rev-parse", ..] => new RepoHostToolResult(0, "fix\n", ""),
                 ["cat-file", ..] => new RepoHostToolResult(0, "", ""),
