@@ -127,6 +127,7 @@ internal static partial class CiCoverageChecks
         ["--github-browser"] = Cases("github-browser"),
         ["--forge"] = Cases("forge"),
         ["--forge-sign-in"] = Cases("forge-sign-in"),
+        ["--agent-sign-in"] = Cases("agent-sign-in"),
         ["--gitea"] = Cases("gitea"),
         ["--chat-commands"] = Cases("chat-commands"),
         ["--chat-find"] = Cases("chat-find"),

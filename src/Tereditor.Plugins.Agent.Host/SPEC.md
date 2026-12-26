@@ -49,6 +49,10 @@ Every type is internal and opened to the three host halves and the checks.
   plugins need: working directory, command line and the UI launch marker the plugin passes. A zombie is not a running
   process. The descendant search stops at depth 4 and never descends through another tereditor app (`Tereditor.UI` or
   `tereditor`), so an agent in a nested tereditor's terminal does not mark the outer tab.
+- `AgentSignInFlows` runs a program's own sign-in without a terminal, one at a time, from the user's home folder. It reads the https page,
+  the one-time code and the prompt for a code from the output, and writes the user's code to stdin only: never an argument, never logged,
+  removed from failure text. It ends the program on Cancel, after 5 minutes without a question and after 15 minutes, with the helpers it
+  started under its own names, so an opened browser stays. The program keeps the login; tereditor stores none.
 - `AgentWatch` polls it every 2.5 s while a terminal exists and reports when a tab's shell gains, replaces or loses a
   descendant with the agent's name. Sweeps never overlap and arming never sweeps inline. A plugin that runs a downloaded
   copy on Bun also passes a test that says whether a `bun` process is that copy.

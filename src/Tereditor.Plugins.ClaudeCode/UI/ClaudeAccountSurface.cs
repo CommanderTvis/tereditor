@@ -29,6 +29,8 @@ internal sealed class ClaudeAccountSurface(IPluginUIContext context) : StackPane
     private int generation;
     private IDisposable? changes;
     private DispatcherTimer? minute;
+    // One for the surface's life: the surface draws itself again every minute, and a half typed code must stay.
+    private AgentSignInView? signIn;
 
     // The host reads the numbers in the background and says so; the age line is redrawn each minute so it keeps counting.
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -153,9 +155,12 @@ internal sealed class ClaudeAccountSurface(IPluginUIContext context) : StackPane
         }
         else
         {
-            var signedOut = ClaudeParts.Wrapped("Not signed in. Run claude auth login in a terminal.", Ui.Muted, 13);
+            var signedOut = ClaudeParts.Wrapped("Not signed in.", Ui.Muted, 13);
             signedOut.Name = "ClaudeAccountSignedOut";
             identity.Children.Add(signedOut);
+            signIn ??= new AgentSignInView(context, () => Read(refresh: true), new("console", "Use an Anthropic Console account"));
+            (signIn.Parent as Panel)?.Children.Remove(signIn);
+            identity.Children.Add(signIn);
         }
         Children.Add(identity);
 

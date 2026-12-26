@@ -33,6 +33,8 @@ public static class CodexAccountSurface
     {
         var host = new ContentControl { Content = new RefreshSlot(Line("CodexAccountReading", "Reading account…", Ui.Muted)), Margin = new Thickness(8) };
         var running = false;
+        // One for the surface's life: a reload draws the account again, and a sign-in that runs stays.
+        AgentSignInView? signIn = null;
         Reload();
         return (host, Reload);
 
@@ -51,7 +53,7 @@ public static class CodexAccountSurface
             try
             {
                 var account = await context.RequestAsync(CodexContract.Account, new CodexNoParams());
-                next = () => Account.WithProvider(account.Provider, "Codex", Render(account));
+                next = () => Account.WithProvider(account.Provider, "Codex", Render(account, signIn ??= new AgentSignInView(context, Reload)));
             }
             // A canceled read leaves what is shown.
             catch (Exception error) when (error is not OperationCanceledException)
@@ -70,7 +72,7 @@ public static class CodexAccountSurface
         }
     }
 
-    private static Control Render(CodexAccount account)
+    private static Control Render(CodexAccount account, AgentSignInView signIn)
     {
         if (account.Governed is { } governed)
         {
@@ -86,9 +88,15 @@ public static class CodexAccountSurface
             if (account.Email is { } email) identity.Children.Add(Account.Row("Email", email));
             identity.Children.Add(Account.Row(account.Plan is not null ? "Plan" : "Authentication", account.Plan ?? account.AuthMethod ?? "Unknown"));
         }
-        else identity.Children.Add(Line("CodexAccountSignedOut", account.RequiresOpenaiAuth
-            ? "Not signed in. Run codex login in a terminal."
-            : "This provider does not require an OpenAI account.", Ui.Muted));
+        else
+        {
+            identity.Children.Add(Line("CodexAccountSignedOut", account.RequiresOpenaiAuth ? "Not signed in." : "This provider does not require an OpenAI account.", Ui.Muted));
+            if (account.RequiresOpenaiAuth)
+            {
+                (signIn.Parent as Panel)?.Children.Remove(signIn);
+                identity.Children.Add(signIn);
+            }
+        }
         panel.Children.Add(identity);
 
         var usage = new StackPanel { Name = "CodexUsageSection", Spacing = 8 };

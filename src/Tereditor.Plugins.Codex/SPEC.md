@@ -23,7 +23,7 @@ Disabled by default. Host and UI communicate only through plugin contracts. Code
   `-c model_reasoning_effort="…"` override. Generic launcher selections, model presets and custom
   arguments take precedence without editing Codex's saved configuration or a running session.
   Unset defaults persist as empty strings so merged settings updates clear earlier overrides.
-  tereditor wire version 8 covers this (with the `toolsChanged` channel, on which the tools row reads again), the shared `tools` call for the Capabilities row, the daemon extension and the writable-roots read below: mismatched host/UI halves stay dormant
+  tereditor wire version 9 (9 added `signIn`) covers this (with the `toolsChanged` channel, on which the tools row reads again), the shared `tools` call for the Capabilities row, the daemon extension and the writable-roots read below: mismatched host/UI halves stay dormant
   rather than having the older strict schema silently fall back to defaults.
 - Settings › Codex has "Use the shared Codex daemon" (`SharedDaemon`, host state, default on). Off, every
   UI launch and revival adds `--no-daemon` (standalone). On, a launch attaches with `--remote unix://` only
@@ -144,6 +144,10 @@ Disabled by default. Host and UI communicate only through plugin contracts. Code
   The disposer cannot tell disabling from host shutdown, so the files may also go when the app quits and
   return on the next start; a second running host is not considered.
 - The Account tab starts with a Provider row (`Account.Provider`, shared with Claude Code and Pi): the chosen Model source's name, or "OpenAI sign-in (built in)" when none is chosen. Air Gateway's launches read "JetBrains (Air Gateway)". `--codex` (and `--claude-code`) runs `AccountProviderChecks`.
+- Signed out (and only where the provider needs an OpenAI account), the Account tab has **Sign in** (`signIn`; see Agent.UI `AgentSignInView`).
+  The host runs `codex login`, which serves the browser's return on the host's own computer and prints the page. For a user on another
+  computer it runs `codex login --device-auth`, and the tab shows the page and the one-time code (seen with 0.180.0). When it ends, the
+  account reader starts again, so the new login is read. Checked by `--agent-sign-in` with a fake `codex`; a real account was never signed in.
 - While another plugin governs Codex launches (an `Account` on its launch contribution, Plugin API H18; Air Gateway, with Codex's Model source set to JetBrains (Air Gateway)), the Account method returns that source's account instead and never starts the OpenAI account read or `codex app-server`; the tab shows the source's identity, credits and refill time, or its actionable problem. Ungoverned launches are unchanged. The terminal fact chips show session token totals and the plan, not vendor quota, so they are unchanged.
 - App-server and IDE bridge messages are built as JSON nodes, and the configuration, rollouts and skills stamp file
   use the plugin's own source-generated metadata, never reflection; the bytes are those the reflection serializer

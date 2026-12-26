@@ -289,7 +289,7 @@ internal static class CodexE2E
         E2eWorkspace.Until(() => Has(panel, "CodexUsageEmpty") && One<TextBlock>(panel, "CodexUsageEmpty").Text!.Contains("ChatGPT accounts", StringComparison.Ordinal));
         Set(new() { Account = JsonSerializer.SerializeToElement(new { account = (object?)null, requiresOpenaiAuth = true }) });
         AgentPaneChecks.PressRefresh(codex.App, One<Button>(panel, "CodexConfigRefresh"));
-        E2eWorkspace.Until(() => Has(panel, "CodexAccountSignedOut") && One<TextBlock>(panel, "CodexAccountSignedOut").Text!.Contains("codex login", StringComparison.Ordinal));
+        E2eWorkspace.Until(() => Has(panel, "CodexAccountSignedOut") && Has(panel, "AgentSignInStart") && One<TextBlock>(panel, "CodexAccountSignedOut").Text == "Not signed in.");
 
         // A changed command closes the old server and starts a new one; disabling closes it too.
         codex.Settings(new { command = executable + " --model changed" });

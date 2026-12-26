@@ -46,6 +46,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
     private ContextUsageRunner? contextUsage;
     private FileSystemWatcher? claudeHomeWatch;
     private ClaudeUsagePoller? usagePoller;
+    private AgentSignInFlows? signIn;
     private Teams.AgentTeams? teams;
     private string? tmuxShimDirectory;
 
@@ -104,6 +105,14 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
         return ProcessTree.Capture() is { } snapshot && ProcessTree.RunsInsideAgent(snapshot, pid, "claude", record.Kind);
     }
 
+    /// <summary><c>claude auth login</c> for the launch command: a Claude subscription, or with <c>Kind</c> "console" an Anthropic Console account.</summary>
+    internal static AgentSignInCommand SignInCommand(string command, AgentSignInParams request)
+    {
+        var environment = new Dictionary<string, string>(ClaudeCommands.ClaudeEnvironment(command), StringComparer.Ordinal);
+        if (request.Remote) environment["BROWSER"] = "true";
+        return new(ClaudeCommands.ClaudeBinary(command), ["auth", "login", request.Kind == "console" ? "--console" : "--claudeai"], environment) { CodePrompt = "Paste code here" };
+    }
+
     private static ValueTask<T> Done<T>(T value) => ValueTask.FromResult(value);
 
     // Whether the user's own launch command, environment or Claude settings already say what code mode is.
@@ -139,6 +148,11 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
             else usagePoller!.Opened();
             return (await ClaudeAccountReader.ReadAsync(Command(), false)) with { Provider = provider, ProviderInternal = chosen is null };
         });
+        // Claude Code's own sign-in. It opens a browser itself on the host, which a user on another computer must not get.
+        signIn = new AgentSignInFlows(
+            request => SignInCommand(Command(), request),
+            () => { context.Publish(ClaudeCodeContract.AccountUsage, new AccountUsageChanged(false)); return Task.CompletedTask; });
+        context.Method(ClaudeCodeContract.SignIn, async (p, _, _) => await signIn.HandleAsync(p));
         // The usage numbers are read in the background (at start, every 15 minutes, when the Account tab opens): a launch another
         // plugin governs has no Claude account to read, so that read is skipped.
         usagePoller = new ClaudeUsagePoller(() => DateTimeOffset.UtcNow,
@@ -633,6 +647,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
         claudeHomeWatch?.Dispose();
         contextUsage?.Dispose();
         usagePoller?.Dispose();
+        signIn?.Dispose();
         interrupts.StopAll();
         bridge?.Stop();
         clientForWorkspace.Clear();

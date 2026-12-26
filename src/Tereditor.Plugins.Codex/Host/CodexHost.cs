@@ -37,6 +37,11 @@ public sealed class CodexHost : PluginHostModule
         return pid is { } shell && ProcessSnapshot.Capture() is { } snapshot && snapshot.RunsInsideAgent(shell, CodexManifest.Id, record.Kind);
     }
 
+    /// <summary><c>codex login</c> for the launch command; a user on another computer gets <c>--device-auth</c>.</summary>
+    internal static AgentSignInCommand SignInCommand(string command, AgentSignInParams request) => request.Remote
+        ? new(CodexAppServer.Executable(command), ["login", "--device-auth"], new Dictionary<string, string>()) { ShowsPageCode = true }
+        : new(CodexAppServer.Executable(command), ["login"], new Dictionary<string, string>());
+
     public override async ValueTask<PluginDisposer?> ActivateAsync(IPluginHostContext context)
     {
         var ide = new CodexIdeProvider(context);
@@ -78,6 +83,20 @@ public sealed class CodexHost : PluginHostModule
                 return new CodexAccount(false, false, []) { Governed = await governing.Read(cancellationToken), Provider = provider };
             return (await account.ReadAsync()) with { Provider = provider };
         });
+        // Codex's own sign-in. Its browser sign-in comes back to the host's computer, so a user elsewhere gets its one-time code instead.
+        var signIn = new AgentSignInFlows(
+            request => SignInCommand(CommandOf(context), request),
+            () =>
+            {
+                // A running app server holds the login it started with.
+                lock (gate)
+                {
+                    _ = account.StopAsync();
+                    account = new CodexAccountReader(() => CommandOf(context));
+                }
+                return Task.CompletedTask;
+            });
+        context.Method(AgentSignInContract.SignIn, async (p, _, _) => await signIn.HandleAsync(p));
         AgentToolsReader.Serve(context);
         context.Method(CodexContract.Installed, async (_, _, token) =>
         {
@@ -308,6 +327,7 @@ public sealed class CodexHost : PluginHostModule
         return async () =>
         {
             ide.Dispose();
+            signIn.Dispose();
             watch.Dispose();
             try { CodexSkills.Remove(); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { context.Log.Warn("Codex skills were not removed: " + error.Message); }

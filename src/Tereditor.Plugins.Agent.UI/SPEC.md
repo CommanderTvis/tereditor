@@ -68,6 +68,10 @@ the module owns no session, account or terminal state.
 - `Account.Surface` and `Account.Section` lay out every agent's Account tab: small capital headings, 16 between sections, 4 between rows, in the order
   ACCOUNT, USAGE, then the program ("PI CLI") with its Version row. `Account.UsageWindow` shows "42%" beside its label. `Account.Reading` is the age of a
   usage reading ("Codex read this 5m ago.") with the exact time as its tip.
+- `AgentSignInView` is the Account tab's **Sign in** for a program with its own browser sign-in (Claude Code, Codex): the button, then the
+  progress, the page's link with Open page and Copy link, the one-time code to type there or a field for the code the program asks for,
+  Cancel, and the reason for a failure. It opens no page without a click (the program itself may, after the click on Sign in). It asks the
+  host while it is shown; a view that comes back, or a new one, takes up the sign-in that runs. A redraw keeps a half typed code.
 - `AgentContextList.Intro` is the first line of a Context tab without a session to name: "Showing what a new Pi session here would load".
 - `Account.Version`, `Account.Missing` and `Account.MissingNote` are the Account tab words omp and Pi share: "1.2.3", with "(pinned, managed by
   tereditor)" for the copy tereditor downloads; while the program is missing, the download's progress or error, that the pinned copy is not

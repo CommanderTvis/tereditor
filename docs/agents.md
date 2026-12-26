@@ -37,6 +37,10 @@ the setting; if that is wrong, Claude Code tells you and you can start it again 
 
 The Codex pane shows its instructions and settings, shares editor context through `/ide`, and shows its status.
 
+When Claude Code or Codex is not signed in, press **Sign in** on the pane's Account tab. The program opens its own page
+in your browser. You can also copy the link. Paste the page's code into the tab if Claude Code asks for one. On a remote
+host, Codex shows a one-time code that you enter on its page. tereditor stores no credentials.
+
 ## Worktrees
 
 You can create a worktree yourself. Start work offers a new worktree on its own branch from a base you pick, or the

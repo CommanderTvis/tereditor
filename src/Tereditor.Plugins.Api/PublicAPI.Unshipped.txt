@@ -834,3 +834,59 @@ static readonly Tereditor.Plugins.Api.AgentIdeContract.Changed -> Tereditor.Plug
 static readonly Tereditor.Plugins.Api.AgentIdeContract.Context -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentIdeToggle!, Tereditor.Plugins.Api.AgentIdeState!>!
 static readonly Tereditor.Plugins.Api.AgentIdeContract.Reply -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentIdeReply!, bool>!
 static readonly Tereditor.Plugins.Api.AgentIdeContract.Request -> Tereditor.Plugins.Api.PluginChannel<Tereditor.Plugins.Api.AgentIdeRequest!>!
+Tereditor.Plugins.Api.AgentSignIn
+Tereditor.Plugins.Api.AgentSignIn.<Clone>$() -> Tereditor.Plugins.Api.AgentSignIn!
+Tereditor.Plugins.Api.AgentSignIn.AgentSignIn(string! Id, string! State, string! Message = "") -> void
+Tereditor.Plugins.Api.AgentSignIn.AsksCode.get -> bool
+Tereditor.Plugins.Api.AgentSignIn.AsksCode.init -> void
+Tereditor.Plugins.Api.AgentSignIn.Deconstruct(out string! Id, out string! State, out string! Message) -> void
+Tereditor.Plugins.Api.AgentSignIn.Ended.get -> bool
+Tereditor.Plugins.Api.AgentSignIn.Equals(Tereditor.Plugins.Api.AgentSignIn? other) -> bool
+Tereditor.Plugins.Api.AgentSignIn.Id.get -> string!
+Tereditor.Plugins.Api.AgentSignIn.Id.init -> void
+Tereditor.Plugins.Api.AgentSignIn.Message.get -> string!
+Tereditor.Plugins.Api.AgentSignIn.Message.init -> void
+Tereditor.Plugins.Api.AgentSignIn.Page.get -> string!
+Tereditor.Plugins.Api.AgentSignIn.Page.init -> void
+Tereditor.Plugins.Api.AgentSignIn.PageCode.get -> string!
+Tereditor.Plugins.Api.AgentSignIn.PageCode.init -> void
+Tereditor.Plugins.Api.AgentSignIn.State.get -> string!
+Tereditor.Plugins.Api.AgentSignIn.State.init -> void
+Tereditor.Plugins.Api.AgentSignInContract
+Tereditor.Plugins.Api.AgentSignInParams
+Tereditor.Plugins.Api.AgentSignInParams.<Clone>$() -> Tereditor.Plugins.Api.AgentSignInParams!
+Tereditor.Plugins.Api.AgentSignInParams.Action.get -> string!
+Tereditor.Plugins.Api.AgentSignInParams.Action.init -> void
+Tereditor.Plugins.Api.AgentSignInParams.AgentSignInParams(string! Action, string! Id = "") -> void
+Tereditor.Plugins.Api.AgentSignInParams.Code.get -> string!
+Tereditor.Plugins.Api.AgentSignInParams.Code.init -> void
+Tereditor.Plugins.Api.AgentSignInParams.Deconstruct(out string! Action, out string! Id) -> void
+Tereditor.Plugins.Api.AgentSignInParams.Equals(Tereditor.Plugins.Api.AgentSignInParams? other) -> bool
+Tereditor.Plugins.Api.AgentSignInParams.Id.get -> string!
+Tereditor.Plugins.Api.AgentSignInParams.Id.init -> void
+Tereditor.Plugins.Api.AgentSignInParams.Kind.get -> string!
+Tereditor.Plugins.Api.AgentSignInParams.Kind.init -> void
+Tereditor.Plugins.Api.AgentSignInParams.Remote.get -> bool
+Tereditor.Plugins.Api.AgentSignInParams.Remote.init -> void
+const Tereditor.Plugins.Api.AgentSignIn.Canceled = "canceled" -> string!
+const Tereditor.Plugins.Api.AgentSignIn.Done = "done" -> string!
+const Tereditor.Plugins.Api.AgentSignIn.Failed = "failed" -> string!
+const Tereditor.Plugins.Api.AgentSignIn.None = "" -> string!
+const Tereditor.Plugins.Api.AgentSignIn.Waiting = "waiting" -> string!
+const Tereditor.Plugins.Api.AgentSignIn.Working = "working" -> string!
+const Tereditor.Plugins.Api.AgentSignInParams.Cancel = "cancel" -> string!
+const Tereditor.Plugins.Api.AgentSignInParams.Read = "read" -> string!
+const Tereditor.Plugins.Api.AgentSignInParams.SendCode = "code" -> string!
+const Tereditor.Plugins.Api.AgentSignInParams.Start = "start" -> string!
+override Tereditor.Plugins.Api.AgentSignIn.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSignIn.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSignIn.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSignInParams.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSignInParams.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSignInParams.ToString() -> string!
+static Tereditor.Plugins.Api.AgentSignIn.operator !=(Tereditor.Plugins.Api.AgentSignIn? left, Tereditor.Plugins.Api.AgentSignIn? right) -> bool
+static Tereditor.Plugins.Api.AgentSignIn.operator ==(Tereditor.Plugins.Api.AgentSignIn? left, Tereditor.Plugins.Api.AgentSignIn? right) -> bool
+static Tereditor.Plugins.Api.AgentSignInContract.Json.get -> System.Text.Json.Serialization.Metadata.IJsonTypeInfoResolver!
+static Tereditor.Plugins.Api.AgentSignInParams.operator !=(Tereditor.Plugins.Api.AgentSignInParams? left, Tereditor.Plugins.Api.AgentSignInParams? right) -> bool
+static Tereditor.Plugins.Api.AgentSignInParams.operator ==(Tereditor.Plugins.Api.AgentSignInParams? left, Tereditor.Plugins.Api.AgentSignInParams? right) -> bool
+static readonly Tereditor.Plugins.Api.AgentSignInContract.SignIn -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentSignInParams!, Tereditor.Plugins.Api.AgentSignIn!>!

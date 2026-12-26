@@ -920,6 +920,14 @@ internal static class Program
             ForgeSignInChecks.RunUi();
             return;
         }
+        if (args.SequenceEqual(["--agent-sign-in"]))
+        {
+            // Off the UI thread: no dispatcher is pumped while this waits.
+            Task.Run(AgentSignInChecks.RunHost).GetAwaiter().GetResult();
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            AgentSignInChecks.RunUi();
+            return;
+        }
         if (args.SequenceEqual(["--gitea"]))
         {
             // Off the UI thread: no dispatcher is pumped while this waits.
@@ -2476,6 +2484,7 @@ internal static class Program
         Gate.Case("forge-sign-in", () => { RunPumped(ForgeSignInChecks.RunHost); ForgeSignInChecks.RunUi(); });
         Gate.Case("submodules", () => Task.Run(() => SubmoduleChecks.Run(root)).GetAwaiter().GetResult());
         Gate.Case("submodules-ui", () => E2E.SubmodulesE2E.Run(root));
+        Gate.Case("agent-sign-in", () => { RunPumped(AgentSignInChecks.RunHost); AgentSignInChecks.RunUi(); });
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
