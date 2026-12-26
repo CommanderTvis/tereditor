@@ -16,7 +16,9 @@ using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.ClaudeCode;
 using Tereditor.Plugins.ClaudeCode.Host;
 using Tereditor.Plugins.ClaudeCode.UI;
+using Tereditor.Plugins.Codex;
 using Tereditor.Plugins.Codex.Host;
+using Tereditor.Plugins.Codex.UI;
 using Tereditor.Plugins.UI.Kit;
 
 /// <summary>Signing Claude Code and Codex in from their Account tabs, with fake programs that behave as the real ones did without a terminal.</summary>
@@ -183,6 +185,7 @@ internal static class AgentSignInChecks
             {
                 AgentSignInParams request => Flows.HandleAsync(request),
                 AccountParams => new ValueTask<ClaudeAccount>(new ClaudeAccount(SignedIn, []) { Email = SignedIn ? "ann@example.com" : null, Version = "2.1.358", ProviderInternal = true, Provider = "Claude sign-in (built in)" }),
+                CodexNoParams => new ValueTask<CodexAccount>(new CodexAccount(SignedIn, true, []) { Version = "0.180.0", Provider = "OpenAI sign-in (built in)" }),
                 var other => throw new InvalidOperationException("Unexpected request " + other)
             },
             _ => throw new NotSupportedException(method.Name)
@@ -233,7 +236,11 @@ internal static class AgentSignInChecks
         AgentSignInView.OpenPage = pages.Add; AgentSignInView.Ask = TimeSpan.FromMilliseconds(20);
         try
         {
-            foreach (var width in new[] { 300, 700 }) Screens(width, pages);
+            foreach (var width in new[] { 300, 700 })
+            {
+                Screens(width, pages);
+                CodexScreens(width, pages);
+            }
         }
         finally { AgentSignInView.OpenPage = open; AgentSignInView.Ask = ask; }
         Console.WriteLine("PASS agent sign-in, Account tab: a Sign in button, the link with Copy, a code field that keeps its text, Cancel, a reason, and the account read again");
@@ -286,6 +293,30 @@ internal static class AgentSignInChecks
         Find<TextBox>(window, "AgentSignInCode").Text = Good;
         Click(window, "AgentSignInSend");
         ForgeChecks.Pump(() => ForgeChecks.Words(surface).Contains("ann@example.com") && !Shown(window, "AgentSignInStart"), "the signed-in account");
+        window.Close();
+    }
+
+    // A user on another computer than the host: Codex gives a one-time code to enter on its page.
+    private static void CodexScreens(int width, List<string> pages)
+    {
+        using var tools = new Tools();
+        pages.Clear();
+        var context = DispatchProxy.Create<IPluginUIContext, Context>();
+        var fake = (Context)context;
+        fake.Local = false;
+        fake.Flows = new(request => CodexHost.SignInCommand(tools.Codex, request), () => { fake.SignedIn = true; return Task.CompletedTask; });
+        using var flows = fake.Flows;
+        var window = ForgeChecks.Show(new ScrollViewer { Content = CodexAccountSurface.Create(context), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }, width, 520);
+        ForgeChecks.Pump(() => Shown(window, "AgentSignInStart"), "Codex's Sign in button");
+        Require(!ForgeChecks.Words((Control)window.Content!).Any(word => word.Contains("codex login", StringComparison.Ordinal)), "Codex names no command to type");
+        Click(window, "AgentSignInStart");
+        ForgeChecks.Pump(() => { ForgeChecks.Frame(window); return Shown(window, "AgentSignInPageCode"); }, "the one-time code");
+        Require(Find<SelectableTextBlock>(window, "AgentSignInPageCode").Text == "O097-8IP83" && !Shown(window, "AgentSignInCode") && pages.Count == 0, "The code to enter shows, with no field and no page opened");
+        Click(window, "AgentSignInCopyCode");
+        Require(fake.Copied.SequenceEqual(["O097-8IP83"]), "Copy code copies it");
+        Save(window, "codex-waiting-" + width);
+        File.WriteAllText(Path.Combine(tools.Root, "finish"), "");
+        ForgeChecks.Pump(() => { ForgeChecks.Frame(window); return !Shown(window, "AgentSignInStart") && !Shown(window, "AgentSignInCancel"); }, "the signed-in Codex account");
         window.Close();
     }
 }
