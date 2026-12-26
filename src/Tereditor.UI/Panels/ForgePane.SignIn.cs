@@ -23,8 +23,9 @@ internal sealed partial class ForgePane
 
     private RepoHostForgeSignIn? SignInOf(string plugin) => Providers().FirstOrDefault(row => row.PluginId == plugin)?.Value.Forge?.SignIn;
 
+    // A forge that failed has its own line, which comes first.
     private (string Plugin, string Address)[] SignedOut() =>
-        [.. answers.OrderBy(entry => entry.Key, StringComparer.Ordinal).SelectMany(entry => entry.Value.Servers.Select(address => (entry.Key, address)))];
+        [.. answers.Where(entry => entry.Value.Problem is null).OrderBy(entry => entry.Key, StringComparer.Ordinal).SelectMany(entry => entry.Value.Servers.Select(address => (entry.Key, address)))];
 
     /// <summary>The forge's own button against the problem it gave, beside Retry; null when it has none.</summary>
     private Control? Help(string plugin)

@@ -12,6 +12,7 @@ using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.Forge.Host;
+using Tereditor.Plugins.Gitea.Host;
 
 namespace Tereditor.Checks;
 
@@ -119,7 +120,7 @@ internal sealed class FakeSignInTools : IDisposable
 
     public FakeSignInTools()
     {
-        foreach (var folder in new[] { "bin", "tea/logins", "tea/refresh", "tea/refused", "gh/accounts", "gh/bad" }) Directory.CreateDirectory(Path.Combine(Root, folder));
+        foreach (var folder in new[] { "bin", "tea-home", "tea/logins", "tea/refresh", "tea/refused", "gh/accounts", "gh/bad" }) Directory.CreateDirectory(Path.Combine(Root, folder));
         foreach (var (name, text) in new[] { ("tea", Tea), ("gh", Gh) })
         {
             File.WriteAllText(Path.Combine(Root, "bin", name), text.Replace("@ROOT@", Root, StringComparison.Ordinal) + "\n");
@@ -129,6 +130,14 @@ internal sealed class FakeSignInTools : IDisposable
         // A token of the person who runs the check must neither be used nor printed.
         foreach (var name in new[] { "GH_TOKEN", "GITHUB_TOKEN", "GITEA_TOKEN", "GITEA_SERVER_TOKEN", "TEREDITOR_GH_OFFLINE" }) Set(name, null);
         Install();
+        // The folder where tea would keep its file, so the one of the person who runs the check is not looked at.
+        TeaConfig.FoldersOverride = [Path.Combine(Root, "tea-home")];
+    }
+
+    /// <summary>Whether tea was ever set up on this computer.</summary>
+    public bool TeaWasUsed
+    {
+        set { var file = Path.Combine(Root, "tea-home", "config.yml"); if (value) File.WriteAllText(file, "logins: []\n"); else File.Delete(file); }
     }
 
     private void Set(string name, string? value)
@@ -146,6 +155,7 @@ internal sealed class FakeSignInTools : IDisposable
 
     public void Dispose()
     {
+        TeaConfig.FoldersOverride = null;
         Environment.SetEnvironmentVariable("PATH", path);
         foreach (var (name, value) in held) Environment.SetEnvironmentVariable(name, value);
         foreach (var tool in new[] { "tea", "gh" }) File.WriteAllText(Path.Combine(Root, tool, "deny"), "");
@@ -256,6 +266,7 @@ public class SignInHostContext : DispatchProxy
     internal event Action<string, object>? Published;
     internal IReadOnlyList<(string Name, string Url)> Remotes = [];
     internal RepoHostProvider? Provider;
+    internal readonly Dictionary<string, string> Others = [];
     internal string PluginId = "";
 
     protected override object? Invoke(MethodInfo? method, object?[]? args)
@@ -273,7 +284,7 @@ public class SignInHostContext : DispatchProxy
             case "RepoHost": Provider = (RepoHostProvider)args![0]!; return null;
             case "WorkspaceAsync": return ValueTask.FromResult<HostWorkspace?>(new HostWorkspace((string)args![0]!, "p", "w", "main", Path.GetTempPath(), false));
             case "RepoHostRemotesAsync":
-                return ValueTask.FromResult<IReadOnlyList<RepoHostRemote>>([.. Remotes.Select(r => new RepoHostRemote(r.Name, r.Url, Provider?.Recognizes(r.Url) == true ? PluginId : ""))]);
+                return ValueTask.FromResult<IReadOnlyList<RepoHostRemote>>([.. Remotes.Select(r => new RepoHostRemote(r.Name, r.Url, Provider?.Recognizes(r.Url) == true ? PluginId : Others.GetValueOrDefault(r.Url, "")))]);
             case "RunToolAsync": return RunAsync((string)args![0]!, (IReadOnlyList<string>)args[2]!, (IReadOnlyDictionary<string, string?>?)args[4], (CancellationToken)args[5]!);
         }
         return method is { ReturnType.IsValueType: true } && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null;
@@ -282,7 +293,7 @@ public class SignInHostContext : DispatchProxy
     private async ValueTask<RepoHostToolResult> RunAsync(string tool, IReadOnlyList<string> args, IReadOnlyDictionary<string, string?>? environment, CancellationToken ct)
     {
         if (tool == "git")
-            return args is ["remote", "get-url", var name] && Remotes.FirstOrDefault(r => r.Name == name) is { Url: { } url } ? new(0, url + "\n", "") : new(2, "", "error: No such remote");
+            return (args is ["remote", "get-url", var name] || args is ["remote", "get-url", "--push", "--all", _] && (name = args[^1]).Length > 0) && Remotes.FirstOrDefault(r => r.Name == name) is { Url: { } url } ? new(0, url + "\n", "") : new(2, "", "error: No such remote");
         if (tool == "ssh") return new(0, "hostname " + args[^1] + "\n", "");
         return await ForgeSignInTool.RunAsync(tool, args, environment ?? new Dictionary<string, string?>(), _ => { }, ct);
     }

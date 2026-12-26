@@ -300,9 +300,11 @@ internal static partial class ForgeSignInChecks
         Tea.OfflineOverride = false;
         var open = ForgeSignInForm.OpenPage; var ask = ForgeSignInForm.Ask;
         List<string> pages = [];
+        var quiet = ForgePane.Quiet;
+        ForgePane.Quiet = TimeSpan.Zero;
         ForgeSignInForm.OpenPage = pages.Add; ForgeSignInForm.Ask = TimeSpan.FromMilliseconds(30);
         try { GiteaScreens(pages); GitHubScreens(pages); }
-        finally { ForgeSignInForm.OpenPage = open; ForgeSignInForm.Ask = ask; Tea.OfflineOverride = null; }
+        finally { ForgeSignInForm.OpenPage = open; ForgeSignInForm.Ask = ask; ForgePane.Quiet = quiet; Tea.OfflineOverride = null; }
         Console.WriteLine("PASS Forge sign-in, screens: one form for both forges, a masked field that empties when sent, the browser only on a click, rows and the Forge pane that follow a change, and Sign in or Allow access… beside a problem");
     }
 
@@ -346,10 +348,13 @@ internal static partial class ForgeSignInChecks
         var registry = new Tereditor.UI.Plugins.PluginRegistry();
         registry.SetActive(GiteaContract.Id, true);
         registry.AddRepoHostUi(GiteaContract.Id, rig.Ui.RepoHost!);
-        var pane = new ForgePane(registry, () => "w", (_, create) => create());
+        PaneBeside(rig, tools);
+        var pane = new ForgePane(registry, () => "w", (_, create) => create(), new(() => "", _ => { }, () => ""));
+        // The window passes a forge's notice on to the pane; there is no other way it hears of a login.
+        rig.Ui.RepoHost!.Forge!.Changed += pane.Nudge;
         var paneWindow = ForgeChecks.Show(pane, 300, 400);
         ForgeChecks.Pump(() => Shown(pane, "ForgeSignInOffer"), "the pane's Sign in button");
-        Require(Says(pane, "Sign in to 127.0.0.1:") && !Says(pane, "pw@"), "The button names the server without the remote's user info");
+        Require(Says(pane, ": You are not signed in to 127.0.0.1:") && !Says(pane, "pw@"), "The button names the server without the remote's user info");
         Save(paneWindow, "pane-offer");
         Click(paneWindow, pane, "ForgeSignInOffer");
         ForgeChecks.Frame(window);
@@ -434,6 +439,38 @@ internal static partial class ForgeSignInChecks
         Clean(rig, tools);
         foreach (var w in new[] { paneWindow, tabWindow, againWindow, bareWindow }) w.Close();
         Task.Run(async () => await rig.DisposeAsync()).GetAwaiter().GetResult();
+    }
+
+    /// <summary>The pane beside a forge that works: a server without a login and a forge that failed each have one line with the button that helps.</summary>
+    private static void PaneBeside(Rig rig, FakeSignInTools tools)
+    {
+        var registry = new Tereditor.UI.Plugins.PluginRegistry();
+        registry.SetActive(GiteaContract.Id, true); registry.SetActive("github", true);
+        registry.AddRepoHostUi(GiteaContract.Id, rig.Ui.RepoHost!);
+        registry.AddRepoHostUi("github", new(_ => new Border()) { Forge = new((_, _) => ValueTask.FromResult<IReadOnlyList<RepoHostForgeRemote>>([new("upstream", "o/r") { Forge = "GitHub" }]), (_, _) => new TextBlock { Name = "WorkingForge", Text = "Issues" }) });
+        var remotes = rig.Host.Remotes;
+        // The remote GitHub serves, as the host routes it.
+        rig.Host.Remotes = [.. remotes, ("upstream", "https://github.com/o/r.git")];
+        rig.Host.Others["https://github.com/o/r.git"] = "github";
+        var pane = new ForgePane(registry, () => "w", (_, create) => create(), new(() => "", _ => { }, () => ""));
+        var window = ForgeChecks.Show(pane, 420, 260);
+        ForgeChecks.Pump(() => Shown(pane, "WorkingForge") && ForgeChecks.Named(pane, "ForgeWaiting_gitea") is null, "the forge that works");
+        Require(!Shown(pane, "ForgeSignInOffer"), "A person who never used tea is not told of a server that may not be Gitea's");
+        tools.TeaWasUsed = true;
+        pane.Sync(force: true);
+        ForgeChecks.Pump(() => Shown(pane, "ForgeSignInOffer"), "Sign in on the line of the server without a login");
+        Require(Shown(pane, "WorkingForge") && ForgeChecks.Named(pane, "ForgeSignedOut_gitea") is TextBlock { Text: { } line } && line.Contains("You are not signed in to 127.0.0.1:", StringComparison.Ordinal), "The line stands beside the working forge");
+        Save(window, "pane-beside");
+        tools.Uninstall();
+        Task.Run(async () => await rig.Ask(ForgeSignInMethods.Logins, new ForgeLoginsQuery())).GetAwaiter().GetResult();
+        pane.Sync(force: true);
+        ForgeChecks.Pump(() => Shown(pane, "ForgeProblem_gitea") && Shown(pane, "ForgeRetry") && Shown(pane, "ForgeInstallTool"), "Retry and what helps on the line of the forge that failed");
+        Require(Shown(pane, "WorkingForge") && Says(pane, Tea.Missing) && !Shown(pane, "ForgeSignInOffer"), "The failure gives its reason beside the working forge, in one line");
+        Save(window, "pane-problem");
+        NoCommand(pane, "The pane beside a working forge");
+        window.Close();
+        tools.Install(); tools.TeaWasUsed = false; rig.Host.Remotes = remotes;
+        Task.Run(async () => await rig.Ask(ForgeSignInMethods.Logins, new ForgeLoginsQuery())).GetAwaiter().GetResult();
     }
 
     private static Control Page(Rig rig, out Window window)
