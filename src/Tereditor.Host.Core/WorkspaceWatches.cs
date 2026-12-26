@@ -258,7 +258,7 @@ internal static partial class WorkspaceWatches
         var root = entry.Root;
         entry.Identity = Identity(root);
         entry.Generation++;
-        void Watch(string path, bool recursive, Func<string, bool> relevant, bool workspace, bool appears = false)
+        void Watch(string path, bool recursive, Func<string, bool> relevant, bool workspace, bool appears = false, bool optional = false)
         {
             // A browser tab's runtime has no file system events: without a watcher the stream only rescans on request.
             if (OperatingSystem.IsBrowser() || entry.Failed || !Directory.Exists(path)) return;
@@ -269,12 +269,16 @@ internal static partial class WorkspaceWatches
             WatcherTelemetry.Log.Watcher("allocate", root, watcher.Path, entry.Generation, id);
             void Raise(string fullPath)
             {
-                if (!relevant(fullPath)) return;
+                if (!relevant(fullPath))
+                {
+                    if (workspace && Embedded(fullPath)) NotifyGit(entry);
+                    return;
+                }
                 if (workspace) Notify(entry, Path.GetRelativePath(root, fullPath).Replace('\\', '/'));
                 else
                 {
                     NotifyGit(entry);
-                    if (appears && Path.GetFileName(fullPath) is "worktrees" or "reftable") Rewatch(entry);
+                    if (appears && Path.GetFileName(fullPath) is "worktrees" or "reftable" or "modules") Rewatch(entry);
                 }
             }
             watcher.Created += (_, e) => Raise(e.FullPath);
@@ -291,6 +295,12 @@ internal static partial class WorkspaceWatches
                         if (!workspace && !Directory.Exists(path))
                         {
                             if (entry.Retry is null) Schedule(entry, TimeSpan.Zero);
+                            return;
+                        }
+                        // The verified digest still finds what this one misses, so it must not stop the others.
+                        if (optional)
+                        {
+                            Console.Error.WriteLine($"Submodule watcher error for {root}: {error.Message}");
                             return;
                         }
                         Failed(entry, error);
@@ -319,8 +329,16 @@ internal static partial class WorkspaceWatches
             foreach (var target in GitMetadata.Targets(gitDirectory, commonDirectory!))
             {
                 entry.GitFolders[target.Directory] = Directory.Exists(target.Directory);
-                Watch(target.Directory, target.Recursive, target.Relevant, false, appears: target.Directory == commonDirectory);
+                Watch(target.Directory, target.Recursive, target.Relevant, false, appears: target.Directory == commonDirectory || target.Directory == gitDirectory, optional: target.Optional);
             }
+        // A submodule that keeps its Git directory in its own folder is seen by the watcher of the workspace.
+        bool Embedded(string path)
+        {
+            var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
+            var at = relative.IndexOf("/.git/", StringComparison.Ordinal);
+            return at > 0 && GitMetadata.InRepositoryState(relative[(at + 6)..]) &&
+                GitIndex.Gitlinks(root) is { Count: > 0 } links && links.Any(link => relative.StartsWith(link.Path + "/", StringComparison.Ordinal));
+        }
         // The project's .tereditor is reported like any directory: its config is edited in Files and its appearance refreshes Git.
         Watch(root, true, path =>
             !Path.GetRelativePath(root, path).Replace('\\', '/').Split('/').Any(part => part is ".git" or ".tools" or "node_modules" or ".DS_Store" || part.StartsWith(ProjectServices.FileTransferPrefix, StringComparison.Ordinal)), true);
