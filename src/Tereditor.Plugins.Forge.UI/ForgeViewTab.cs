@@ -94,10 +94,10 @@ internal sealed class ForgeViewTab : Border
         ForgeView view;
         try { view = await Task.Run(async () => await context.RequestAsync(ForgeMethods.View, request, token).AsTask(), token); }
         catch (OperationCanceledException) { return; }
-        catch (Exception error) { if (mine == generation) page.Show(null, Message(error.Message)); return; }
+        catch (Exception error) { if (mine == generation) { revision = null; page.Show(null, Message(error.Message)); } return; }
         if (mine != generation || token.IsCancellationRequested) return;
         freshness.Apply(view.Cached);
-        if (view.Problem is not null) { page.Show(null, ForgeFixButton.Under(Message(view.Problem), view.Problem, context, site, workspace, () => { revision = null; Refresh(); })); return; }
+        if (view.Problem is not null) { revision = null; page.Show(null, ForgeFixButton.Under(Message(view.Problem), view.Problem, context, site, workspace, () => { revision = null; Refresh(); })); return; }
         if (view.Unchanged) { composer?.SetViewer(ForgeListTab.Viewer(shown?.Viewer, view.Cached), AvatarSource); return; }
         revision = view.Revision;
         shown = view;

@@ -36,9 +36,16 @@ public sealed record ForgeRemote(string Name, string Repo, string WebHost)
 
     /// <summary>The remote only pushes to this forge (a <c>pushurl</c> or a second URL) and fetches from another one.</summary>
     public bool PushOnly { get; init; }
+
+    /// <summary>The submodule the remote belongs to, as its path below the workspace; empty for a remote of the project itself.</summary>
+    public string Submodule { get; init; } = "";
+
+    /// <summary>What every request's <c>Remote</c> and a document id carry for this repository (<see cref="RepoHostRemoteId"/>).</summary>
+    [JsonIgnore]
+    public string Id => RepoHostRemoteId.Format(Submodule, Name);
 }
 
-/// <summary>The remotes this forge serves, in git's order.</summary>
+/// <summary>The remotes this forge serves, in git's order: the project's own first, then those of its checked-out submodules.</summary>
 public sealed record ForgeRemotes(IReadOnlyList<ForgeRemote> Remotes);
 
 /// <summary>The forge may serve other remotes than it last said: its sign-ins changed.</summary>
@@ -86,7 +93,7 @@ public sealed record ForgeItem(int Number, string Title, string State, bool Draf
 /// <summary>Kind is issues or changes. Remote names the git remote (origin when empty). Query is the shared query text (<see cref="ForgeQuery"/>) without the repository and kind qualifiers. Revision is what the caller holds; the host answers Unchanged when it still matches.</summary>
 public sealed record ForgeListParams(string WorkspaceId, string Kind, string Query, int Limit = 25, string? Revision = null)
 {
-    /// <summary>The git remote whose repository is meant; empty means <c>origin</c>.</summary>
+    /// <summary>The git remote whose repository is meant (<see cref="ForgeRemote.Id"/>); empty means the project's <c>origin</c>.</summary>
     public string Remote { get; init; } = "";
 }
 
@@ -139,7 +146,7 @@ public sealed record ForgeViewParams(string WorkspaceId, string Kind, string Id,
     /// <summary>The 1-based page of Limit rows to read; a list view answers only that page.</summary>
     public int Page { get; set; } = 1;
 
-    /// <summary>The git remote whose repository is meant; empty means <c>origin</c>.</summary>
+    /// <summary>The git remote whose repository is meant (<see cref="ForgeRemote.Id"/>); empty means the project's <c>origin</c>.</summary>
     public string Remote { get; init; } = "";
 }
 
@@ -216,7 +223,7 @@ public sealed record ForgeEvent(string Kind, string Author, string At, string Bo
 /// <summary>Action: comment, close or reopen (the last two take an optional comment first). Kind is issues, changes or a kind of the forge's own (a discussion).</summary>
 public sealed record ForgePostParams(string WorkspaceId, string Kind, int Number, string Action, string Body)
 {
-    /// <summary>The git remote whose repository is meant; empty means <c>origin</c>.</summary>
+    /// <summary>The git remote whose repository is meant (<see cref="ForgeRemote.Id"/>); empty means the project's <c>origin</c>.</summary>
     public string Remote { get; init; } = "";
 }
 
@@ -226,7 +233,7 @@ public sealed record ForgePostResult(bool Ok, string? Problem, ForgeEvent? Event
 /// <summary>A new issue: a title and a description (Markdown, may be empty). Sent only by a click on Create.</summary>
 public sealed record ForgeCreateIssueParams(string WorkspaceId, string Title, string Body, IReadOnlyList<string>? Labels = null, IReadOnlyList<string>? Assignees = null)
 {
-    /// <summary>The git remote whose repository is meant; empty means <c>origin</c>.</summary>
+    /// <summary>The git remote whose repository is meant (<see cref="ForgeRemote.Id"/>); empty means the project's <c>origin</c>.</summary>
     public string Remote { get; init; } = "";
 }
 
@@ -240,7 +247,7 @@ public sealed record ForgeCreateIssueResult(bool Ok, string? Problem, ForgeItem?
 /// <summary>Asks who can be assigned to an issue of this workspace's repository.</summary>
 public sealed record ForgeAssigneesParams(string WorkspaceId)
 {
-    /// <summary>The git remote whose repository is meant; empty means <c>origin</c>.</summary>
+    /// <summary>The git remote whose repository is meant (<see cref="ForgeRemote.Id"/>); empty means the project's <c>origin</c>.</summary>
     public string Remote { get; init; } = "";
 }
 
@@ -249,7 +256,7 @@ public sealed record ForgeAssignees(IReadOnlyList<ForgePerson> People, string? P
 
 public sealed record ForgeLogParams(string WorkspaceId, string JobId)
 {
-    /// <summary>The git remote whose repository is meant; empty means <c>origin</c>.</summary>
+    /// <summary>The git remote whose repository is meant (<see cref="ForgeRemote.Id"/>); empty means the project's <c>origin</c>.</summary>
     public string Remote { get; init; } = "";
 }
 
@@ -304,7 +311,7 @@ public sealed record ForgeChangeFacts(string BaseRef, string HeadRef, int Additi
 
 public sealed record ForgeDetailParams(string WorkspaceId, string Kind, int Number, string? Revision = null)
 {
-    /// <summary>The git remote whose repository is meant; empty means <c>origin</c>.</summary>
+    /// <summary>The git remote whose repository is meant (<see cref="ForgeRemote.Id"/>); empty means the project's <c>origin</c>.</summary>
     public string Remote { get; init; } = "";
 }
 
@@ -329,7 +336,7 @@ public sealed record ForgeDetail(bool Unchanged, string Revision, string Repo, s
 
 public sealed record ForgeInfoParams(string WorkspaceId)
 {
-    /// <summary>The git remote whose repository is meant; empty means <c>origin</c>.</summary>
+    /// <summary>The git remote whose repository is meant (<see cref="ForgeRemote.Id"/>); empty means the project's <c>origin</c>.</summary>
     public string Remote { get; init; } = "";
 }
 
@@ -339,7 +346,7 @@ public sealed record ForgeInfo(bool SignedIn, string Account, string Repo, strin
 /// <summary>Asks whether the workspace's clone holds a commit, named by its full id.</summary>
 public sealed record ForgeCommitQuery(string WorkspaceId, string Sha)
 {
-    /// <summary>The git remote whose repository is meant; empty means <c>origin</c>.</summary>
+    /// <summary>The git remote whose repository is meant (<see cref="ForgeRemote.Id"/>); empty means the project's <c>origin</c>.</summary>
     public string Remote { get; init; } = "";
 }
 

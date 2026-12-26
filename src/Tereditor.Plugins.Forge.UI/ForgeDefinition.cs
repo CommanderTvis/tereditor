@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 
+using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
 
 namespace Tereditor.Plugins.Forge.UI;
@@ -173,7 +174,7 @@ public sealed record ForgeListChip(string Qualifier, string Label);
 /// and a way to make the screen ask again.</summary>
 public sealed record ForgeChangeContext(IPluginUIContext Context, ForgeSite Site, string Workspace, ForgeDetail? Detail, Action Refresh);
 
-/// <summary>One forge serving one remote of a workspace: the definition, the remote's name and the web host its pages may open on.</summary>
+/// <summary>One forge serving one remote of a workspace: the definition, the remote (<see cref="ForgeRemote.Id"/>) and the web host its pages may open on.</summary>
 public sealed record ForgeSite(ForgeDefinition Forge, string Remote, string WebHost)
 {
     /// <summary>
@@ -184,6 +185,9 @@ public sealed record ForgeSite(ForgeDefinition Forge, string Remote, string WebH
 
     /// <summary>The remote only pushes to this repository and fetches from another forge, which then has tabs for the same remote.</summary>
     public bool PushOnly { get; init; }
+
+    /// <summary>Which repository <see cref="Remote"/> means: the project's or a submodule's; null for a text that names none (a damaged document id).</summary>
+    public RepoHostRemoteId? Repository => RepoHostRemoteId.Parse(Remote);
 
     /// <summary>The start of every page of this site, without a final slash.</summary>
     public string WebRoot => Root.Length > 0 ? Root.TrimEnd('/') : "https://" + WebHost;
@@ -238,7 +242,7 @@ public sealed record ForgeSite(ForgeDefinition Forge, string Remote, string WebH
         });
     }
 
-    /// <summary>The document id of a shared or own tab on this site: the id itself for origin, else <c>id@remote</c>.</summary>
+    /// <summary>The document id of a shared or own tab on this site: the id itself for the project's origin, else <c>id@remote</c>, for a submodule <c>id@path:remote</c>.</summary>
     public string DocumentId(string id) => Remote.Length == 0 || Remote == "origin" ? id : id + "@" + Remote;
 
     /// <summary>Splits a document id into the tab id and the remote (empty for origin).</summary>

@@ -121,6 +121,12 @@ public sealed record RepoHostForgeRemote(string Name, string Repo)
 
     /// <summary>The remote only pushes to this repository and fetches from another one.</summary>
     public bool PushOnly { get; init; }
+
+    /// <summary>The submodule the remote belongs to, as its path below the workspace; empty for a remote of the project itself.</summary>
+    public string Submodule { get; init; } = "";
+
+    /// <summary>What names this remote in one text (<see cref="RepoHostRemoteId"/>): the pane hands it to <see cref="RepoHostForge.Create"/> and <see cref="RepoHostForge.Retarget"/>.</summary>
+    public string Id => RepoHostRemoteId.Format(Submodule, Name);
 }
 
 /// <summary>
@@ -128,8 +134,8 @@ public sealed record RepoHostForgeRemote(string Name, string Repo)
 /// <see cref="Remotes"/> (the host's H24 recognition decides which provider owns which remote), offers a choice when several remotes are served,
 /// says so plainly when none is, and shows the chosen provider's <see cref="Create"/> content.
 /// </summary>
-/// <param name="Remotes">The remotes of a workspace this provider serves; called off the UI thread and canceled when the workspace changes.</param>
-/// <param name="Create">Makes the pane content for a workspace id and a remote name; called on the UI thread, reads in-memory state only.</param>
+/// <param name="Remotes">The remotes of a workspace and of its checked-out submodules this provider serves; called off the UI thread and canceled when the workspace changes.</param>
+/// <param name="Create">Makes the pane content for a workspace id and a remote (<see cref="RepoHostForgeRemote.Id"/>); called on the UI thread, reads in-memory state only.</param>
 public sealed record RepoHostForge(
     [property: PluginCrossing(PluginCrossing.Live)] Func<string, CancellationToken, ValueTask<IReadOnlyList<RepoHostForgeRemote>>> Remotes,
     Func<string, string, Control> Create)

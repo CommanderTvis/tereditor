@@ -31,13 +31,17 @@ public static class ForgeUI
         [.. Known.Where(entry => entry.Key.StartsWith(forge.Scheme + "\n" + workspace + "\n", StringComparison.Ordinal)).Select(entry => entry.Value)];
 
     /// <summary>
-    /// A tab title on a site: the label, plus the remote's name when it is not origin, plus the forge's name when the remote only pushes there,
+    /// A tab title on a site: the label, plus the submodule's path, plus the remote's name when it is not origin, plus the forge's name when the remote only pushes there,
     /// since another forge then has tabs for the same remote.
     /// </summary>
     public static string Title(ForgeSite site, string label)
     {
         var parts = new List<string>();
-        if (site.Remote.Length > 0 && site.Remote != "origin") parts.Add(site.Remote);
+        if (site.Repository is { } at)
+        {
+            if (at.Submodule.Length > 0) parts.Add(at.ShownSubmodule);
+            if (at.Remote.Length > 0 && at.Remote != "origin") parts.Add(at.Remote);
+        }
         if (site.PushOnly) parts.Add(site.Forge.Words.Forge);
         return parts.Count == 0 ? label : label + " (" + string.Join(", ", parts) + ")";
     }
@@ -46,8 +50,8 @@ public static class ForgeUI
     private static async Task<IReadOnlyList<ForgeRemote>> AskAsync(IPluginUIContext context, ForgeDefinition forge, string workspace, CancellationToken cancellationToken)
     {
         var answer = await context.RequestAsync(ForgeMethods.Remotes, new ForgeRemotesParams(workspace), cancellationToken);
-        var keys = answer.Remotes.Select(remote => KnownKey(forge.Scheme, workspace, remote.Name)).ToHashSet();
-        foreach (var remote in answer.Remotes) Known[KnownKey(forge.Scheme, workspace, remote.Name)] = remote;
+        var keys = answer.Remotes.Select(remote => KnownKey(forge.Scheme, workspace, remote.Id)).ToHashSet();
+        foreach (var remote in answer.Remotes) Known[KnownKey(forge.Scheme, workspace, remote.Id)] = remote;
         foreach (var key in Known.Keys.Where(key => key.StartsWith(forge.Scheme + "\n" + workspace + "\n", StringComparison.Ordinal) && !keys.Contains(key))) Known.TryRemove(key, out _);
         return answer.Remotes;
     }
@@ -56,7 +60,7 @@ public static class ForgeUI
     public static RepoHostForge Pane(IPluginUIContext context, ForgeDefinition forge)
     {
         var pane = new RepoHostForge(async (workspace, cancellationToken) => [.. (await AskAsync(context, forge, workspace, cancellationToken))
-            .Select(remote => new RepoHostForgeRemote(remote.Name, remote.Repo) { Forge = forge.Words.Forge, Host = remote.WebRoot.Length > 0 ? remote.WebRoot : remote.WebHost, PushOnly = remote.PushOnly })],
+            .Select(remote => new RepoHostForgeRemote(remote.Name, remote.Repo) { Forge = forge.Words.Forge, Host = remote.WebRoot.Length > 0 ? remote.WebRoot : remote.WebHost, PushOnly = remote.PushOnly, Submodule = remote.Submodule })],
         (workspace, remote) => new ForgePaneContent(context, Site(forge, workspace, remote), workspace))
         {
             Retarget = (control, workspace, remote) => control is ForgePaneContent content && content.Retarget(workspace, Site(forge, workspace, remote)),
@@ -71,7 +75,7 @@ public static class ForgeUI
 
     /// <summary>
     /// Builds the tab of a document of the forge's scheme: the shared list, conversation, runs, run and settings screens, the forge's own tabs,
-    /// or the generic view. The document id may end with <c>@remote</c> for a remote other than origin.
+    /// or the generic view. The document id may end with <c>@remote</c> for a remote other than origin, or <c>@path:remote</c> for a submodule's.
     /// </summary>
     public static Control Document(IPluginUIContext context, ForgeDefinition forge, PluginDocumentProps props)
     {
@@ -151,9 +155,9 @@ public static class ForgeUI
         async ValueTask<bool> TryAsync()
         {
             // A remote the host half reported knows its repository and web root, which a server under a path prefix needs.
-            foreach (var remote in Remotes(forge, workspace).OrderBy(r => r.Name == "origin" ? 0 : 1))
+            foreach (var remote in Remotes(forge, workspace).OrderBy(r => r.Submodule.Length).ThenBy(r => r.Name == "origin" ? 0 : 1))
             {
-                var site = Site(forge, workspace, remote.Name);
+                var site = Site(forge, workspace, remote.Id);
                 if (site.LinkTarget(url, remote.Repo) is not { } known) continue;
                 await context.OpenDocumentAsync(workspace, forge.Scheme, site.DocumentId(known.Id), Title(site, known.Title));
                 return true;

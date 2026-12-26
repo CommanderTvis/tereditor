@@ -104,10 +104,10 @@ internal sealed class ForgeRunTab : Border
         ForgeView view;
         try { view = await Task.Run(() => loadView(new ForgeViewParams(workspace, ForgeMethods.Runs, runId, [], 30, revision) { Remote = site.Remote }, token), token); }
         catch (OperationCanceledException) { return; }
-        catch (Exception error) { if (mine == generation) Show(error.Message); return; }
+        catch (Exception error) { if (mine == generation) { revision = null; Show(error.Message); } return; }
         if (mine != generation || token.IsCancellationRequested) return;
         freshness.Apply(view.Cached);
-        if (view.Problem is not null) { Show(view.Problem); stepsPanel.Children.Add(new ForgeFixButton(context, site, workspace, Refresh) { Problem = view.Problem }); return; }
+        if (view.Problem is not null) { revision = null; Show(view.Problem); stepsPanel.Children.Add(new ForgeFixButton(context, site, workspace, Refresh) { Problem = view.Problem }); return; }
         if (view.Unchanged) return;
         revision = view.Revision;
         Apply(view);

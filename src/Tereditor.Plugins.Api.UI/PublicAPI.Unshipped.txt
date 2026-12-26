@@ -1,4 +1,7 @@
 #nullable enable
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Id.get -> string!
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Submodule.get -> string!
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Submodule.init -> void
 abstract Tereditor.Plugins.Api.UI.EditorEvent.<Clone>$() -> Tereditor.Plugins.Api.UI.EditorEvent!
 abstract Tereditor.Plugins.Api.UI.GitDiffScope.<Clone>$() -> Tereditor.Plugins.Api.UI.GitDiffScope!
 abstract Tereditor.Plugins.Api.UI.PluginUIModule.Activate(Tereditor.Plugins.Api.UI.IPluginUIContext! context) -> Tereditor.Plugins.Api.UI.PluginDisposer?

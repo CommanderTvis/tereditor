@@ -138,7 +138,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, ForgeCache? cache = nu
 
     /// <summary>
     /// The repository of a remote. For an origin that fetches from GitHub (empty), gh's own choice for the folder; for another remote, and for an origin that
-    /// fetches from another forge and only pushes to GitHub, the github.com repository its URL names, so gh never falls back to its default repository.
+    /// fetches from another forge and only pushes to GitHub, the github.com repository its URL names (a submodule's origin is always named), so gh never falls back to its default repository.
     /// </summary>
     private async Task<RepoFacts> RepoAsync(string directory, string remote, CancellationToken ct)
     {
@@ -147,7 +147,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, ForgeCache? cache = nu
         var key = directory + "\0" + remote + "\0" + slug;
         if (repos.TryGetValue(key, out var cached) && Environment.TickCount64 - cached.At < RepoTtl.TotalMilliseconds) return cached.Facts;
         List<string> args = ["repo", "view"];
-        if (remote.Length > 0 && remote != "origin" || await PushOnlyAsync(directory, ct))
+        if (remote.Length > 0 || await PushOnlyAsync(directory, ct))
             args.Add(slug ?? throw new IOException("The remote " + remote + " is not a GitHub repository."));
         args.AddRange(["--json", "owner,name,url,hasDiscussionsEnabled,hasIssuesEnabled,isArchived,viewerPermission"]);
         var result = await run("gh", directory, args, Query, GhEnvironment, ct);

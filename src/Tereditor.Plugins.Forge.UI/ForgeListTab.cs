@@ -195,7 +195,7 @@ internal sealed class ForgeListTab : Border
             return mine == generation && !token.IsCancellationRequested ? result : null;
         }
         catch (OperationCanceledException) { return null; }
-        catch (Exception error) when (mine == generation) { Show(Message(error.Message)); return null; }
+        catch (Exception error) when (mine == generation) { revision = null; Show(Message(error.Message)); return null; }
     }
 
     private async Task LoadChoicesAsync()
@@ -218,7 +218,7 @@ internal sealed class ForgeListTab : Border
         var list = await CallAsync(async ct => await context.RequestAsync(ForgeMethods.List, new(workspace, kind, query, limit, current) { Remote = site.Remote }, ct).AsTask(), mine, token);
         if (list is null) return;
         freshness.Apply(list.Cached);
-        if (list.Problem is not null) { Show(Message(list.Problem)); return; }
+        if (list.Problem is not null) { revision = null; Show(Message(list.Problem)); return; }
         if (list.Unchanged) return;
         list = WithCreated(list);
         repoSlug = list.Repo;
@@ -390,7 +390,7 @@ internal sealed class ForgeListTab : Border
         var detail = await CallAsync(async ct => await context.RequestAsync(ForgeMethods.Detail, new(workspace, kind, n, current) { Remote = site.Remote }, ct).AsTask(), mine, token);
         if (detail is null) return;
         freshness.Apply(detail.Cached);
-        if (detail.Problem is not null) { Show(Message(detail.Problem, back: !standalone)); return; }
+        if (detail.Problem is not null) { revision = null; Show(Message(detail.Problem, back: !standalone)); return; }
         if (detail.Unchanged) { composer?.SetViewer(Viewer(shown?.Viewer, detail.Cached), AvatarSource); return; }
         revision = detail.Revision;
         repoSlug = detail.Repo;
@@ -555,7 +555,8 @@ internal sealed class ForgeListTab : Border
         try
         {
             var local = false;
-            if (commit.Sha.Length > 0)
+            // The app's page of a commit is the project's own history; a submodule's commit opens on its forge.
+            if (commit.Sha.Length > 0 && site.Repository is { Submodule.Length: 0 })
                 try { local = (await Task.Run(async () => await context.RequestAsync(ForgeMethods.HasCommit, new(workspace, commit.Sha) { Remote = site.Remote }, lifetime?.Token ?? default).AsTask())).Found; }
                 // A host that cannot answer leaves the forge's page of the commit.
                 catch (Exception error) when (error is not OperationCanceledException) { }
