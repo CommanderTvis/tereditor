@@ -25,9 +25,12 @@ public sealed class GitHubHost : PluginHostModule
         // The remotes the host routed to this plugin (H24 recognition), each with its repository and web host.
         context.Method(ForgeMethods.Remotes, async (p, _, ct) =>
         {
-            var routed = await context.RepoHostRemotesAsync(await Directory(p.WorkspaceId, ct), ct);
-            return new ForgeRemotes([.. routed.Where(r => r.Provider == GitHubContract.Id && GitHubBrowser.Slug(r.Url) is not null && GitHubBrowser.RemoteName(r.Name) is not null)
-                .Select(r => new ForgeRemote(r.Name, GitHubBrowser.Slug(r.Url)!, "github.com"))]);
+            var directory = await Directory(p.WorkspaceId, ct);
+            var routed = await context.RepoHostRemotesAsync(directory, ct);
+            var served = new ForgeRemotes([.. routed.Where(r => r.Provider == GitHubContract.Id && GitHubBrowser.Slug(r.Url) is not null && GitHubBrowser.RemoteName(r.Name) is not null)
+                .Select(r => new ForgeRemote(r.Name, GitHubProvider.Repository(r.Url) ?? GitHubBrowser.Slug(r.Url)!, "github.com") { PushOnly = r.PushOnly })]);
+            browser.RemotesListed(directory, served.Remotes);
+            return served;
         });
         context.Method(ForgeMethods.List, async (p, _, ct) => await browser.ListAsync(await Directory(p.WorkspaceId, ct), p, ct));
         context.Method(ForgeMethods.Detail, async (p, _, ct) => await browser.DetailAsync(await Directory(p.WorkspaceId, ct), p, ct));

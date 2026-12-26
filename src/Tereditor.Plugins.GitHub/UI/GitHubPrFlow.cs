@@ -26,7 +26,7 @@ internal static class GitHubPrFlow
         if (request.State is not ("open" or "merged" or "closed")) return "";
         if (request.State == "merged") return status.Published ? "delete-remote" : "";
         if (request.State == "closed") return "reopen";
-        // While the branch and origin differ, the next step stays with Remote's Push or Sync.
+        // While the branch and its remote differ, the next step stays with Remote's Push or Sync.
         if (remote.Length > 0) return "";
         if (request.Draft) return "ready";
         return request.Checks != "failing" && request.Mergeability == "clean" && request.MergeMethods.Count > 0 ? "merge" : "";
@@ -108,7 +108,7 @@ internal static class GitHubPrFlow
         {
             var result = await surface.OpenPrAsync(request, CancellationToken.None);
             if (key != surface.Status?.Branch) return (Outcome.Done, null);
-            // Nothing is unpushed right after the push; how far origin is ahead is only known to a fetch.
+            // Nothing is unpushed right after the push; how far the remote is ahead is only known to a fetch.
             if (result.Number > 0) { state.Optimistic = new(result.Number, "", result.Url, "open", false, "none", "none", "unknown", [], true, 0, -1); }
             surface.RefreshStatus();
             if (result.DirtyFiles > 0)
@@ -123,7 +123,7 @@ internal static class GitHubPrFlow
                 "created" => ("PR opened", (pr ?? "The PR") + " is open."),
                 "updated" => ("PR updated", $"Pushed new commits to {pr ?? "the open PR"} and refreshed its description."),
                 "compare" => ("Branch pushed", "GitHub's compare page opened with your description prefilled — finish creating the PR there."),
-                _ => ("Branch pushed", "The branch is on origin.")
+                _ => ("Branch pushed", $"The branch is on {surface.Status?.Remote ?? "its remote"}.")
             };
             surface.Toast("success", title, message);
             return (Outcome.Done, null);
@@ -149,8 +149,8 @@ internal static class GitHubPrFlow
 
     internal static async Task DeleteRemoteBranchAsync(IRepoHostSurface surface, RepoBranchStatus status)
     {
-        if (!await surface.ConfirmAsync($"Delete origin/{status.Branch}?",
-            "The pull request merged. This deletes the branch on origin only; your local branch and workspace stay.", "Delete remote branch", "PullRequestDeleteConfirm")) return;
+        if (!await surface.ConfirmAsync($"Delete {status.Remote}/{status.Branch}?",
+            $"The pull request merged. This deletes the branch on {status.Remote} only; your local branch and workspace stay.", "Delete remote branch", "PullRequestDeleteConfirm")) return;
         await surface.ApplyAsync(new("delete-remote", status.Branch, status.Head), "Delete failed");
     }
 }

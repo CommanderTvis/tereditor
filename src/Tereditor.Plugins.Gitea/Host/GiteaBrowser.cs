@@ -73,17 +73,33 @@ public sealed partial class GiteaBrowser(ToolRunner run, GiteaRemotes remotes, F
         var key = directory + "\0" + name;
         if (targets.TryGetValue(key, out var known) && Environment.TickCount64 - known.At < TargetTtl.TotalMilliseconds) return known.Target;
         await remotes.RefreshAsync(ct);
-        RepoHostToolResult result;
-        try { result = await run("git", directory, ["remote", "get-url", name], TimeSpan.FromSeconds(5), null, ct); }
-        catch (Win32Exception) { throw new TeaException("git was not found on PATH."); }
-        if (result.ExitCode != 0) throw new TeaException("This folder has no git remote named " + name + ".");
-        var url = result.Output.Trim();
-        await remotes.ResolveAliasesAsync(directory, [url], ct);
-        var target = remotes.Match(url) ?? throw new TeaException(remotes.Problem ?? (remotes.Logins.Count == 0
+        // The address it fetches from decides, else the first of ours it pushes to (a second URL or a pushurl).
+        TeaTarget? target = null;
+        foreach (var args in new[] { new[] { "remote", "get-url", name }, ["remote", "get-url", "--push", "--all", name] })
+        {
+            RepoHostToolResult result;
+            try { result = await run("git", directory, args, TimeSpan.FromSeconds(5), null, ct); }
+            catch (Win32Exception) { throw new TeaException("git was not found on PATH."); }
+            if (result.ExitCode != 0) throw new TeaException("This folder has no git remote named " + name + ".");
+            var urls = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            await remotes.ResolveAliasesAsync(directory, urls, ct);
+            target = urls.Select(remotes.Match).FirstOrDefault(found => found is not null);
+            if (target is not null) break;
+        }
+        if (target is null) throw new TeaException(remotes.Problem ?? (remotes.Logins.Count == 0
             ? "tea has no login. Run: tea login add --url <your server>"
             : "The remote " + name + " is not on a server tea has a login for. Run: tea login add --url <its server>"));
         targets[key] = (target, Environment.TickCount64);
         return target;
+    }
+
+    /// <summary>Drops what is remembered of a workspace's remotes that were renamed, removed or pointed at another repository, so open tabs follow at once.</summary>
+    internal void RemotesListed(string directory, IReadOnlyList<ForgeRemote> listed)
+    {
+        foreach (var (key, known) in targets)
+            if (key.StartsWith(directory + "\0", StringComparison.Ordinal)
+                && !listed.Any(remote => key == directory + "\0" + remote.Name && remote.Repo == known.Target.Slug && remote.WebRoot == known.Target.WebRoot))
+                targets.TryRemove(key, out _);
     }
 
     /// <summary>The remote's name as git takes it, origin for an empty one; null for a name that could read as an option or a path trick.</summary>

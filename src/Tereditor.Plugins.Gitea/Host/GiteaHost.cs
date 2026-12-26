@@ -18,8 +18,14 @@ public sealed class GiteaHost : PluginHostModule
             : null;
         var browser = new GiteaBrowser(run, remotes, cache, avatars);
         var provider = new GiteaProvider(run, remotes, browser) { Log = message => context.Log.Warn(message) };
-        // Read tea's logins once now, off the activation path, so the host's first recognition already knows them.
-        _ = remotes.RefreshAsync(CancellationToken.None);
+        // Read tea's logins once now, off the activation path, so the host's first recognition already knows them, and again when tea's own file changes.
+        var config = new TeaConfig(() => _ = remotes.RefreshAsync(CancellationToken.None, force: true));
+        remotes.Changed += () => context.Publish(ForgeMethods.RemotesChanged, new ForgeRemotesChanged());
+        _ = Task.Run(() =>
+        {
+            config.Watch();
+            return remotes.RefreshAsync(CancellationToken.None);
+        });
         context.RepoHost(provider);
         async ValueTask<string> Directory(string workspaceId, CancellationToken cancellationToken) =>
             (await context.WorkspaceAsync(workspaceId, cancellationToken))?.Path ?? throw new InvalidOperationException("Unknown workspace: " + workspaceId);
@@ -34,13 +40,17 @@ public sealed class GiteaHost : PluginHostModule
         {
             var directory = await Directory(p.WorkspaceId, ct);
             await remotes.RefreshAsync(ct);
+            config.Watch();
             var all = await context.RepoHostRemotesAsync(directory, ct);
             await remotes.ResolveAliasesAsync(directory, all.Where(r => r.Provider.Length == 0).Select(r => r.Url), ct);
             if (all.Any(r => r.Provider.Length == 0 && remotes.Match(r.Url) is not null)) all = await context.RepoHostRemotesAsync(directory, ct);
             var served = new List<ForgeRemote>();
             foreach (var remote in all)
                 if (remote.Provider == GiteaContract.Id && GiteaBrowser.RemoteName(remote.Name) is not null && remotes.Match(remote.Url) is { } target)
-                    served.Add(new(remote.Name, target.Slug, target.WebHost) { WebRoot = target.WebRoot });
+                    served.Add(new(remote.Name, target.Slug, target.WebHost) { WebRoot = target.WebRoot, PushOnly = remote.PushOnly });
+            // Logins that could not be read are not the same as no remote of ours: say so instead of answering with nothing.
+            if (served.Count == 0 && remotes.Unanswered(all.Where(r => r.Provider.Length == 0).Select(r => r.Url)) is { } problem) throw new TeaException(problem);
+            browser.RemotesListed(directory, served);
             return new ForgeRemotes(served);
         });
         context.Method(ForgeMethods.List, async (p, _, ct) => await browser.ListAsync(await Directory(p.WorkspaceId, ct), p, ct));
@@ -64,6 +74,6 @@ public sealed class GiteaHost : PluginHostModule
         context.Method(GiteaContract.Review, async (p, _, ct) => await browser.ReviewAsync(await Directory(p.WorkspaceId, ct), p, ct));
         context.Method(GiteaContract.Branches, async (p, _, ct) => await browser.BranchesAsync(await Directory(p.WorkspaceId, ct), p, ct));
         context.Method(GiteaContract.CreatePull, async (p, _, ct) => await browser.CreatePullAsync(await Directory(p.WorkspaceId, ct), p, ct));
-        return ValueTask.FromResult<PluginDisposer?>(null);
+        return ValueTask.FromResult<PluginDisposer?>(() => { config.Dispose(); return ValueTask.CompletedTask; });
     }
 }

@@ -112,7 +112,7 @@ public sealed class GiteaProvider(ToolRunner run, GiteaRemotes remotes, GiteaBro
     public override async ValueTask MergeAsync(RepoHostBranch branch, PullRequest request, string method, string head, CancellationToken cancellationToken)
     {
         if (method is not ("merge" or "squash" or "rebase")) throw new ArgumentException("Not a merge method: " + method);
-        var result = await browser.MergeAsync(branch.Directory, new GiteaMergeParams("", request.Number, method, head, false) { Remote = "" }, cancellationToken);
+        var result = await browser.MergeAsync(branch.Directory, new GiteaMergeParams("", request.Number, method, head, false) { Remote = branch.Remote }, cancellationToken);
         if (!result.Ok) throw new IOException(result.Problem ?? "Gitea did not merge the pull request.");
     }
 
@@ -133,7 +133,7 @@ public sealed class GiteaProvider(ToolRunner run, GiteaRemotes remotes, GiteaBro
         var missing = new List<string>();
         foreach (var sha in shas.Take(50))
         {
-            if (checks.TryGetValue(target.Slug + sha, out var known) && known.Until > now) { if (known.Checks is not null) result.Add(known.Checks); }
+            if (checks.TryGetValue(target.Url + "\0" + sha, out var known) && known.Until > now) { if (known.Checks is not null) result.Add(known.Checks); }
             else missing.Add(sha);
         }
         if (missing.Count == 0 || now < Interlocked.Read(ref quietUntil)) return result;
@@ -162,7 +162,7 @@ public sealed class GiteaProvider(ToolRunner run, GiteaRemotes remotes, GiteaBro
         {
             if (!ok) continue;
             var ttl = found is null ? 120_000 : found.State == "pending" ? 30_000 : 600_000;
-            checks[target.Slug + sha] = (found, Environment.TickCount64 + ttl);
+            checks[target.Url + "\0" + sha] = (found, Environment.TickCount64 + ttl);
             if (found is not null) result.Add(found);
         }
         return result;

@@ -33,10 +33,16 @@ public sealed record ForgeRemote(string Name, string Repo, string WebHost)
     /// <summary>Where the forge's pages start when that is more than https on WebHost (a port or a path prefix), such as
     /// <c>https://git.example.com:8443/code</c>; empty otherwise.</summary>
     public string WebRoot { get; init; } = "";
+
+    /// <summary>The remote only pushes to this forge (a <c>pushurl</c> or a second URL) and fetches from another one.</summary>
+    public bool PushOnly { get; init; }
 }
 
 /// <summary>The remotes this forge serves, in git's order.</summary>
 public sealed record ForgeRemotes(IReadOnlyList<ForgeRemote> Remotes);
+
+/// <summary>The forge may serve other remotes than it last said: its sign-ins changed.</summary>
+public sealed record ForgeRemotesChanged;
 
 /// <summary>Set on an answer that came from the local copy. Refreshing: the forge is being asked now. Reason: why the forge could not be reached (the copy is all there is).</summary>
 public sealed record ForgeCacheNote(bool Refreshing, string FetchedAt, string? Reason = null);
@@ -398,6 +404,12 @@ public static class ForgeMethods
     /// <summary>Every shared method, for a forge's <see cref="PluginContract"/>.</summary>
     public static IReadOnlyList<PluginMethodSpec> All { get; } = [Remotes, SignIn, List, Detail, Info, View, Post, CreateIssue, Assignees, Log, Cache, Avatar, HasCommit];
 
+    /// <summary>Published by a forge's host half when it may serve other remotes than before, so the Forge pane asks again.</summary>
+    public static readonly PluginChannel<ForgeRemotesChanged> RemotesChanged = PluginChannel<ForgeRemotesChanged>.Event("remotesChanged");
+
+    /// <summary>Every shared channel, for a forge's <see cref="PluginContract"/>.</summary>
+    public static IReadOnlyList<PluginChannelSpec> Channels { get; } = [RemotesChanged];
+
     /// <summary>The serializer of every shared type, for a forge's <see cref="PluginContract"/>.</summary>
     public static IJsonTypeInfoResolver Json => ForgeJson.Default;
 }
@@ -405,6 +417,7 @@ public static class ForgeMethods
 [JsonSerializable(typeof(ForgeSettings))]
 [JsonSerializable(typeof(ForgeRemotesParams))]
 [JsonSerializable(typeof(ForgeRemotes))]
+[JsonSerializable(typeof(ForgeRemotesChanged))]
 [JsonSerializable(typeof(ForgeSignInQuery))]
 [JsonSerializable(typeof(ForgeSignIn))]
 [JsonSerializable(typeof(ForgeListParams))]

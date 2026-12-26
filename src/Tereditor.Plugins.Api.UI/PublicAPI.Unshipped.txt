@@ -558,6 +558,8 @@ Tereditor.Plugins.Api.UI.RepoHostForge.Remotes.init -> void
 Tereditor.Plugins.Api.UI.RepoHostForge.RepoHostForge(System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.UI.RepoHostForgeRemote!>!>>! Remotes, System.Func<string!, string!, Avalonia.Controls.Control!>! Create) -> void
 Tereditor.Plugins.Api.UI.RepoHostForge.Retarget.get -> System.Func<Avalonia.Controls.Control!, string!, string!, bool>?
 Tereditor.Plugins.Api.UI.RepoHostForge.Retarget.init -> void
+Tereditor.Plugins.Api.UI.RepoHostForge.Changed -> System.Action?
+Tereditor.Plugins.Api.UI.RepoHostForge.NotifyChanged() -> void
 Tereditor.Plugins.Api.UI.RepoHostForgeRemote
 Tereditor.Plugins.Api.UI.RepoHostForgeRemote.<Clone>$() -> Tereditor.Plugins.Api.UI.RepoHostForgeRemote!
 Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Deconstruct(out string! Name, out string! Repo) -> void
@@ -567,6 +569,12 @@ Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Name.init -> void
 Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Repo.get -> string!
 Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Repo.init -> void
 Tereditor.Plugins.Api.UI.RepoHostForgeRemote.RepoHostForgeRemote(string! Name, string! Repo) -> void
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Forge.get -> string!
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Forge.init -> void
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Host.get -> string!
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Host.init -> void
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.PushOnly.get -> bool
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.PushOnly.init -> void
 Tereditor.Plugins.Api.UI.RepoHostUIRegistration.Forge.get -> Tereditor.Plugins.Api.UI.RepoHostForge?
 Tereditor.Plugins.Api.UI.RepoHostUIRegistration.Forge.init -> void
 Tereditor.Plugins.Api.UI.SettingsSectionRegistration
@@ -1059,6 +1067,8 @@ static Tereditor.Plugins.Api.UI.RepoPrResult.operator ==(Tereditor.Plugins.Api.U
 Tereditor.Plugins.Api.UI.RepoBranchStatus.Deconstruct(out string! Branch, out string! Head, out string! Provider, out bool Published, out bool OnBase, out int Ahead, out int Behind, out Tereditor.Plugins.Api.UI.RepoPullRequest? Review) -> void
 Tereditor.Plugins.Api.UI.RepoBranchStatus.RepoBranchStatus(string! Branch, string! Head, string! Provider, bool Published, bool OnBase, int Ahead, int Behind, Tereditor.Plugins.Api.UI.RepoPullRequest? Review) -> void
 Tereditor.Plugins.Api.UI.RepoBranchStatus.Review.get -> Tereditor.Plugins.Api.UI.RepoPullRequest?
+Tereditor.Plugins.Api.UI.RepoBranchStatus.Remote.get -> string!
+Tereditor.Plugins.Api.UI.RepoBranchStatus.Remote.init -> void
 Tereditor.Plugins.Api.UI.RepoPullRequest
 Tereditor.Plugins.Api.UI.RepoPullRequest.<Clone>$() -> Tereditor.Plugins.Api.UI.RepoPullRequest!
 Tereditor.Plugins.Api.UI.RepoPullRequest.Behind.get -> int

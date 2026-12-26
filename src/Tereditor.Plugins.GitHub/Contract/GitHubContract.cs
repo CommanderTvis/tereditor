@@ -43,7 +43,7 @@ public static class GitHubContract
     public static readonly PluginMethod<GitHubContributorsParams, GitHubContributors> ContributorStats = new("contributors");
 
     /// <summary>The shared Forge methods (lists, conversations, runs, logs and the rest) plus GitHub's own contributor statistics.</summary>
-    public static readonly PluginContract Contract = PluginContract.Create<ForgeSettings>(Id, 2, [.. ForgeMethods.All, ContributorStats], [], ForgeMethods.Json, GitHubJson.Default);
+    public static readonly PluginContract Contract = PluginContract.Create<ForgeSettings>(Id, 2, [.. ForgeMethods.All, ContributorStats], ForgeMethods.Channels, ForgeMethods.Json, GitHubJson.Default);
 
     public const string Scheme = "github";
     public static readonly PluginManifest Manifest = new(Id, "GitHub", "asset:github.svg", "0.1.0", PluginApi.Generation, 2)

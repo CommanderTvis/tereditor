@@ -4,6 +4,7 @@ using Avalonia.Controls;
 
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.Forge.UI;
 
@@ -22,28 +23,47 @@ public static class ForgeUI
     /// <summary>The site of a remote of a workspace: the web host the forge's host half reported, else the forge's default host.</summary>
     public static ForgeSite Site(ForgeDefinition forge, string workspace, string remote) =>
         Known.TryGetValue(KnownKey(forge.Scheme, workspace, remote), out var known) && known.WebHost.Length > 0
-            ? new(forge, remote == "origin" ? "" : remote, known.WebHost) { Root = known.WebRoot }
+            ? new(forge, remote == "origin" ? "" : remote, known.WebHost) { Root = known.WebRoot, PushOnly = known.PushOnly }
             : new(forge, remote == "origin" ? "" : remote, forge.DefaultWebHost);
 
     /// <summary>The remotes of a workspace the forge's host half last reported, so a link can be matched to its repository.</summary>
     public static IReadOnlyList<ForgeRemote> Remotes(ForgeDefinition forge, string workspace) =>
         [.. Known.Where(entry => entry.Key.StartsWith(forge.Scheme + "\n" + workspace + "\n", StringComparison.Ordinal)).Select(entry => entry.Value)];
 
-    /// <summary>A tab title on a site: the label, plus the remote's name when it is not origin.</summary>
-    public static string Title(ForgeSite site, string label) => site.Remote.Length == 0 || site.Remote == "origin" ? label : label + " (" + site.Remote + ")";
+    /// <summary>
+    /// A tab title on a site: the label, plus the remote's name when it is not origin, plus the forge's name when the remote only pushes there,
+    /// since another forge then has tabs for the same remote.
+    /// </summary>
+    public static string Title(ForgeSite site, string label)
+    {
+        var parts = new List<string>();
+        if (site.Remote.Length > 0 && site.Remote != "origin") parts.Add(site.Remote);
+        if (site.PushOnly) parts.Add(site.Forge.Words.Forge);
+        return parts.Count == 0 ? label : label + " (" + string.Join(", ", parts) + ")";
+    }
+
+    // Asks a forge's host half for the remotes it serves and remembers exactly those: one that was renamed or removed is forgotten.
+    private static async Task<IReadOnlyList<ForgeRemote>> AskAsync(IPluginUIContext context, ForgeDefinition forge, string workspace, CancellationToken cancellationToken)
+    {
+        var answer = await context.RequestAsync(ForgeMethods.Remotes, new ForgeRemotesParams(workspace), cancellationToken);
+        var keys = answer.Remotes.Select(remote => KnownKey(forge.Scheme, workspace, remote.Name)).ToHashSet();
+        foreach (var remote in answer.Remotes) Known[KnownKey(forge.Scheme, workspace, remote.Name)] = remote;
+        foreach (var key in Known.Keys.Where(key => key.StartsWith(forge.Scheme + "\n" + workspace + "\n", StringComparison.Ordinal) && !keys.Contains(key))) Known.TryRemove(key, out _);
+        return answer.Remotes;
+    }
 
     /// <summary>The forge's part of the Forge pane, for <see cref="RepoHostUIRegistration.Forge"/>.</summary>
-    public static RepoHostForge Pane(IPluginUIContext context, ForgeDefinition forge) =>
-        new(async (workspace, cancellationToken) =>
-        {
-            var answer = await context.RequestAsync(ForgeMethods.Remotes, new ForgeRemotesParams(workspace), cancellationToken);
-            foreach (var remote in answer.Remotes) Known[KnownKey(forge.Scheme, workspace, remote.Name)] = remote;
-            return [.. answer.Remotes.Select(remote => new RepoHostForgeRemote(remote.Name, remote.Repo))];
-        },
+    public static RepoHostForge Pane(IPluginUIContext context, ForgeDefinition forge)
+    {
+        var pane = new RepoHostForge(async (workspace, cancellationToken) => [.. (await AskAsync(context, forge, workspace, cancellationToken))
+            .Select(remote => new RepoHostForgeRemote(remote.Name, remote.Repo) { Forge = forge.Words.Forge, Host = remote.WebRoot.Length > 0 ? remote.WebRoot : remote.WebHost, PushOnly = remote.PushOnly })],
         (workspace, remote) => new ForgePaneContent(context, Site(forge, workspace, remote), workspace))
         {
             Retarget = (control, workspace, remote) => control is ForgePaneContent content && content.Retarget(workspace, Site(forge, workspace, remote))
         };
+        context.Subscribe(ForgeMethods.RemotesChanged, _ => pane.NotifyChanged());
+        return pane;
+    }
 
     /// <summary>
     /// Builds the tab of a document of the forge's scheme: the shared list, conversation, runs, run and settings screens, the forge's own tabs,
@@ -52,6 +72,37 @@ public static class ForgeUI
     public static Control Document(IPluginUIContext context, ForgeDefinition forge, PluginDocumentProps props)
     {
         var (id, remote) = ForgeSite.Parse(props.Id);
+        // A forge without a host of its own learns the server from the remote. A tab restored before anything asked waits for that, or its links would lead nowhere.
+        if (forge.DefaultWebHost.Length == 0 && !Known.ContainsKey(KnownKey(forge.Scheme, props.WorkspaceId, remote))) return Later(context, forge, props, id, remote);
+        return Build(context, forge, props, id, remote);
+    }
+
+    private static ContentControl Later(IPluginUIContext context, ForgeDefinition forge, PluginDocumentProps props, string id, string remote)
+    {
+        var line = Ui.Text("Loading…", Ui.Muted, 13);
+        line.Margin = new Avalonia.Thickness(24);
+        var host = new ContentControl
+        {
+            Name = "ForgeDocument",
+            Content = line,
+            HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Stretch
+        };
+        _ = FillAsync();
+        return host;
+
+        async Task FillAsync()
+        {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            // The tab tells what is wrong itself when the forge does not answer.
+            try { await Task.Run(() => AskAsync(context, forge, props.WorkspaceId, deadline.Token), deadline.Token); }
+            catch (Exception error) when (error is not OutOfMemoryException) { }
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => host.Content = Build(context, forge, props, id, remote));
+        }
+    }
+
+    private static Control Build(IPluginUIContext context, ForgeDefinition forge, PluginDocumentProps props, string id, string remote)
+    {
         var site = Site(forge, props.WorkspaceId, remote);
         var head = id.Split(':', 2)[0];
         if (forge.Tabs.FirstOrDefault(tab => tab.Id == head || tab.ItemPrefix.Length > 0 && tab.ItemPrefix == head) is { Create: { } create }) return create(context, site, props.WorkspaceId, id);
@@ -81,18 +132,30 @@ public static class ForgeUI
     public static async ValueTask<bool> OpenLinkAsync(IPluginUIContext context, ForgeDefinition forge, string workspace, string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
-        // A remote the host half reported knows its repository and web root, which a server under a path prefix needs.
-        foreach (var remote in Remotes(forge, workspace).OrderBy(r => r.Name == "origin" ? 0 : 1))
+        // Only a link into a repository of this workspace is ours: the same number in another repository, or on another server, is another page.
+        if (await TryAsync()) return true;
+        // The remotes may be unknown yet, or have changed since the pane asked. A link on a host that is not this forge's asks nothing.
+        if (forge.DefaultWebHost.Length > 0 && !uri.Host.Equals(forge.DefaultWebHost, StringComparison.OrdinalIgnoreCase)
+            && !Remotes(forge, workspace).Any(remote => uri.Host.Equals(remote.WebHost, StringComparison.OrdinalIgnoreCase))) return false;
+        using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
         {
-            var site = Site(forge, workspace, remote.Name);
-            if (site.LinkTarget(url, remote.Repo) is not { } known) continue;
-            await context.OpenDocumentAsync(workspace, forge.Scheme, site.DocumentId(known.Id), Title(site, known.Title));
-            return true;
+            try { await AskAsync(context, forge, workspace, deadline.Token); }
+            catch (Exception error) when (error is not OutOfMemoryException) { return false; }
         }
-        if (uri.Segments.Length < 3) return false;
-        if (ForgeSite.Origin(forge).LinkTarget(url, uri.Segments[1].Trim('/') + "/" + uri.Segments[2].Trim('/')) is not { } target) return false;
-        await context.OpenDocumentAsync(workspace, forge.Scheme, target.Id, target.Title);
-        return true;
+        return await TryAsync();
+
+        async ValueTask<bool> TryAsync()
+        {
+            // A remote the host half reported knows its repository and web root, which a server under a path prefix needs.
+            foreach (var remote in Remotes(forge, workspace).OrderBy(r => r.Name == "origin" ? 0 : 1))
+            {
+                var site = Site(forge, workspace, remote.Name);
+                if (site.LinkTarget(url, remote.Repo) is not { } known) continue;
+                await context.OpenDocumentAsync(workspace, forge.Scheme, site.DocumentId(known.Id), Title(site, known.Title));
+                return true;
+            }
+            return false;
+        }
     }
 
     /// <summary>The cache switch and Clear cache button, for a forge's settings page.</summary>

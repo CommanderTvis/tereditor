@@ -77,7 +77,7 @@ internal sealed class ForgeViewTab : Border
 
     private async Task OpenLinkedAsync(string id, string title)
     {
-        try { await context.OpenDocumentAsync(workspace, site.Forge.Scheme, site.DocumentId(id), title); }
+        try { await context.OpenDocumentAsync(workspace, site.Forge.Scheme, site.DocumentId(id), ForgeUI.Title(site, title)); }
         catch (Exception error) when (error is not OperationCanceledException) { context.Notify(PluginNotificationKind.Error, "Couldn't open " + site.Forge.Words.Forge, error.Message); }
     }
 
@@ -259,7 +259,7 @@ internal sealed class ForgeViewTab : Border
         var run = kind == ForgeMethods.Runs;
         var prefix = run ? "run" : own?.ItemPrefix ?? "";
         if (prefix.Length == 0) return;
-        try { await context.OpenDocumentAsync(workspace, site.Forge.Scheme, site.DocumentId(prefix + ":" + row.Id), run ? "Run " + row.Title : (own?.ItemTitle ?? "") + row.Id); }
+        try { await context.OpenDocumentAsync(workspace, site.Forge.Scheme, site.DocumentId(prefix + ":" + row.Id), ForgeUI.Title(site, run ? "Run " + row.Title : (own?.ItemTitle ?? "") + row.Id)); }
         catch (Exception error) when (error is not OperationCanceledException) { context.Notify(PluginNotificationKind.Error, "Couldn't open " + site.Forge.Words.Forge, error.Message); }
     }
 

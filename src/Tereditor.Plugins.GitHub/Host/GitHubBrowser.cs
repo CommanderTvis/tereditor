@@ -19,6 +19,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, ForgeCache? cache = nu
 
     private static readonly TimeSpan Query = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan RepoTtl = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan RemoteTtl = TimeSpan.FromMinutes(1);
     private const int TimelinePages = 5;
     private static readonly Dictionary<string, string?> GhEnvironment = new() { ["GH_PROMPT_DISABLED"] = "1", ["GIT_TERMINAL_PROMPT"] = "0", ["NO_COLOR"] = "1" };
 
@@ -136,16 +137,18 @@ public sealed partial class GitHubBrowser(ToolRunner run, ForgeCache? cache = nu
     }
 
     /// <summary>
-    /// The repository of a remote. For origin (empty), gh's own choice for the folder, as before; for another remote, the github.com repository
-    /// its URL names, so gh never falls back to its default repository.
+    /// The repository of a remote. For an origin that fetches from GitHub (empty), gh's own choice for the folder; for another remote, and for an origin that
+    /// fetches from another forge and only pushes to GitHub, the github.com repository its URL names, so gh never falls back to its default repository.
     /// </summary>
     private async Task<RepoFacts> RepoAsync(string directory, string remote, CancellationToken ct)
     {
-        var key = directory + "\0" + remote;
+        // The key carries the repository the remote names, so a remote pointed elsewhere never answers with the old one's facts.
+        var slug = await RemoteSlugAsync(directory, remote, ct);
+        var key = directory + "\0" + remote + "\0" + slug;
         if (repos.TryGetValue(key, out var cached) && Environment.TickCount64 - cached.At < RepoTtl.TotalMilliseconds) return cached.Facts;
         List<string> args = ["repo", "view"];
-        if (remote.Length > 0 && remote != "origin")
-            args.Add(await RemoteSlugAsync(directory, remote, ct) ?? throw new IOException("The remote " + remote + " is not a GitHub repository."));
+        if (remote.Length > 0 && remote != "origin" || await PushOnlyAsync(directory, ct))
+            args.Add(slug ?? throw new IOException("The remote " + remote + " is not a GitHub repository."));
         args.AddRange(["--json", "owner,name,url,hasDiscussionsEnabled,hasIssuesEnabled,isArchived,viewerPermission"]);
         var result = await run("gh", directory, args, Query, GhEnvironment, ct);
         if (result.ExitCode != 0) throw new IOException(Trim(result.Error, "This folder has no GitHub repository, or gh is not signed in."));

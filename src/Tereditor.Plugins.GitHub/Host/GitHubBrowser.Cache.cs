@@ -90,12 +90,32 @@ public sealed partial class GitHubBrowser
         var name = RemoteName(remote);
         if (name is null) return null;
         var cacheKey = directory + "\0" + name;
-        if (remotes.TryGetValue(cacheKey, out var known) && Environment.TickCount64 - known.At < RepoTtl.TotalMilliseconds) return known.Slug;
-        var result = await run("git", directory, ["remote", "get-url", name], TimeSpan.FromSeconds(5), GhEnvironment, ct);
-        var slug = result.ExitCode == 0 ? Slug(result.Output.Trim()) : null;
+        if (remotes.TryGetValue(cacheKey, out var known) && Environment.TickCount64 - known.At < RemoteTtl.TotalMilliseconds) return known.Slug;
+        // The address it fetches from decides, else the first GitHub one it pushes to (a second URL or a pushurl).
+        var urls = await UrlsAsync(directory, name, push: false, ct);
+        var slug = urls.Select(Slug).FirstOrDefault(found => found is not null) ?? (await UrlsAsync(directory, name, push: true, ct)).Select(Slug).FirstOrDefault(found => found is not null);
         remotes[cacheKey] = (slug, Environment.TickCount64);
         return slug;
     }
+
+    /// <summary>Forgets where a workspace's remotes point, when the Forge pane read them anew, so open tabs follow a changed remote at once.</summary>
+    internal void RemotesListed(string directory, IReadOnlyList<ForgeRemote> listed)
+    {
+        foreach (var (key, known) in remotes)
+            if (key.StartsWith(directory + "\0", StringComparison.Ordinal)
+                && !listed.Any(remote => key == directory + "\0" + remote.Name && string.Equals(remote.Repo, known.Slug, StringComparison.OrdinalIgnoreCase)))
+                remotes.TryRemove(key, out _);
+    }
+
+    private async Task<IReadOnlyList<string>> UrlsAsync(string directory, string name, bool push, CancellationToken ct)
+    {
+        var result = await run("git", directory, push ? ["remote", "get-url", "--push", "--all", name] : ["remote", "get-url", name], TimeSpan.FromSeconds(5), GhEnvironment, ct);
+        return result.ExitCode == 0 ? result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
+    }
+
+    /// <summary>Whether origin fetches from somewhere else and only pushes to GitHub, so gh would look at another repository.</summary>
+    private async Task<bool> PushOnlyAsync(string directory, CancellationToken ct) =>
+        await UrlsAsync(directory, "origin", push: false, ct) is [var fetch, ..] && Slug(fetch) is null && await RemoteSlugAsync(directory, "", ct) is not null;
 
     /// <summary>The owner/name of a github.com remote URL, lower case; null for any other URL.</summary>
     internal static string? Slug(string url) => RemoteUrl().Match(url) is { Success: true } m ? (m.Groups[1].Value + "/" + m.Groups[2].Value).ToLowerInvariant() : null;
@@ -110,6 +130,6 @@ public sealed partial class GitHubBrowser
     [GeneratedRegex(@"account (\S+)")]
     private static partial Regex AccountLine();
 
-    [GeneratedRegex(@"github\.com[:/]+([^/\s]+)/([^/\s]+?)(?:\.git)?/?$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(?:[a-z+]+://)?(?:[^@/\s]*@)?(?:www\.|ssh\.)?github\.com(?::\d+(?=/))?[:/]+([^/\s]+)/([^/\s]+?)(?:\.git)?/?$", RegexOptions.IgnoreCase)]
     private static partial Regex RemoteUrl();
 }

@@ -19,6 +19,7 @@ public sealed class GitHubProvider(ToolRunner run) : RepoHostProvider
     private static readonly TimeSpan MergeMethodsTtl = TimeSpan.FromMinutes(10);
     private const int CompareBodyLimit = 4000;
     private static readonly ConcurrentDictionary<string, (IReadOnlyList<string> Methods, long At)> MergeMethodCache = new();
+    private static readonly string[] MergeFields = ["--json", "mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed"];
     private static readonly Dictionary<string, string?> GhEnvironment = new() { ["GH_PROMPT_DISABLED"] = "1", ["GIT_TERMINAL_PROMPT"] = "0", ["NO_COLOR"] = "1" };
 
     private static bool Offline => Environment.GetEnvironmentVariable("TEREDITOR_GH_OFFLINE") == "1";
@@ -46,12 +47,32 @@ public sealed class GitHubProvider(ToolRunner run) : RepoHostProvider
         catch (TimeoutException) { return new(false, "gh did not respond."); }
     }
 
+    /// <summary>
+    /// The repository to name to gh, or null to let gh choose. For origin gh's own choice stays, so a fork's requests open upstream. Any other
+    /// remote, and one that only pushes to GitHub, must be named: gh would take the folder's default repository instead.
+    /// </summary>
+    private static string? Named(RepoHostBranch branch) => branch.Remote == "origin" && !branch.PushOnly ? null : Repository(branch.RemoteUrl);
+
+    private static IReadOnlyList<string> In(string? repository, params IReadOnlyList<string> args) => repository is null ? args : [.. args, "--repo", "github.com/" + repository];
+
+    // gh takes a request's address in place of its number, which also says which repository it is in.
+    private static string Reference(RepoHostBranch branch, int number, string url) => Named(branch) is null ? number.ToString(System.Globalization.CultureInfo.InvariantCulture) : url;
+
     public override async ValueTask<PullRequest?> FindAsync(RepoHostBranch branch, CancellationToken cancellationToken)
     {
         if (Offline) return null;
+        var named = Named(branch);
+        var found = await FindInAsync(branch, named, cancellationToken);
+        if (found is not null || named is null) return found;
+        // The branch may live in a fork whose request is in the folder's own repository; only a request from this very repository counts.
+        return await FindInAsync(branch, null, cancellationToken) is { SameRepository: true } elsewhere ? elsewhere : null;
+    }
+
+    private async ValueTask<PullRequest?> FindInAsync(RepoHostBranch branch, string? repository, CancellationToken cancellationToken)
+    {
         // The open request first, else the newest in any state.
-        var result = await run("gh", branch.Directory, ["pr", "list", "--head", branch.Branch, "--state", "all", "--limit", "20", "--json",
-            "number,title,url,state,isDraft,statusCheckRollup,reviewDecision,mergeStateStatus,headRepositoryOwner,headRepository"], Query, GhEnvironment, cancellationToken);
+        var result = await run("gh", branch.Directory, In(repository, "pr", "list", "--head", branch.Branch, "--state", "all", "--limit", "20", "--json",
+            "number,title,url,state,isDraft,statusCheckRollup,reviewDecision,mergeStateStatus,headRepositoryOwner,headRepository"), Query, GhEnvironment, cancellationToken);
         if (result.ExitCode != 0) throw new IOException("gh pr list failed.");
         // No output at all is no request, the same as an empty list.
         if (string.IsNullOrWhiteSpace(result.Output)) return null;
@@ -81,7 +102,7 @@ public sealed class GitHubProvider(ToolRunner run) : RepoHostProvider
         {
             if (await FindOpenAsync(branch, cancellationToken) is { } existing)
             {
-                var edit = new List<string> { "pr", "edit", existing.Number.ToString(), "--body", request.Body };
+                var edit = new List<string> { "pr", "edit", Reference(branch, existing.Number, existing.Url), "--body", request.Body };
                 if (request.TitleEdited) edit.AddRange(["--title", request.Title]);
                 await MutateAsync(branch.Directory, edit, cancellationToken);
                 return new("updated", existing.Url, existing.Number);
@@ -89,7 +110,7 @@ public sealed class GitHubProvider(ToolRunner run) : RepoHostProvider
             var create = new List<string> { "pr", "create", "--base", branch.BaseName, "--head", branch.Branch, "--title", request.Title, "--body", request.Body };
             if (request.Draft) create.Add("--draft");
             string? created = null;
-            try { created = (await MutateAsync(branch.Directory, create, cancellationToken)).Output.Trim().Split('\n').LastOrDefault()?.Trim(); }
+            try { created = (await MutateAsync(branch.Directory, In(Named(branch), create), cancellationToken)).Output.Trim().Split('\n').LastOrDefault()?.Trim(); }
             catch (Exception error) when (error is IOException or TimeoutException)
             {
                 // A create that failed after the server accepted it still counts, so look again.
@@ -106,13 +127,13 @@ public sealed class GitHubProvider(ToolRunner run) : RepoHostProvider
     }
 
     public override async ValueTask ReadyAsync(RepoHostBranch branch, PullRequest request, CancellationToken cancellationToken) =>
-        await MutateAsync(branch.Directory, ["pr", "ready", request.Number.ToString(System.Globalization.CultureInfo.InvariantCulture)], cancellationToken);
+        await MutateAsync(branch.Directory, ["pr", "ready", Reference(branch, request.Number, request.Url)], cancellationToken);
 
     public override async ValueTask ReopenAsync(RepoHostBranch branch, PullRequest request, CancellationToken cancellationToken) =>
-        await MutateAsync(branch.Directory, ["pr", "reopen", request.Number.ToString(System.Globalization.CultureInfo.InvariantCulture)], cancellationToken);
+        await MutateAsync(branch.Directory, ["pr", "reopen", Reference(branch, request.Number, request.Url)], cancellationToken);
 
     public override async ValueTask MergeAsync(RepoHostBranch branch, PullRequest request, string method, string head, CancellationToken cancellationToken) =>
-        await MutateAsync(branch.Directory, ["pr", "merge", request.Number.ToString(System.Globalization.CultureInfo.InvariantCulture), "--" + method, "--match-head-commit", head], cancellationToken);
+        await MutateAsync(branch.Directory, ["pr", "merge", Reference(branch, request.Number, request.Url), "--" + method, "--match-head-commit", head], cancellationToken);
 
     public override string CompareUrl(RepoHostBranch branch, RepoHostRequest request)
     {
@@ -124,7 +145,7 @@ public sealed class GitHubProvider(ToolRunner run) : RepoHostProvider
     private async Task<(int Number, string Url)?> FindOpenAsync(RepoHostBranch branch, CancellationToken ct)
     {
         var args = new List<string> { "pr", "list", "--head", branch.Branch, "--state", "open", "--json", "number,url", "--limit", "1", "--base", branch.BaseName };
-        var result = await run("gh", branch.Directory, args, Query, GhEnvironment, ct);
+        var result = await run("gh", branch.Directory, In(Named(branch), args), Query, GhEnvironment, ct);
         if (result.ExitCode != 0) throw new IOException("gh pr list failed.");
         if (string.IsNullOrWhiteSpace(result.Output)) return null;
         using var json = JsonDocument.Parse(result.Output);
@@ -157,15 +178,15 @@ public sealed class GitHubProvider(ToolRunner run) : RepoHostProvider
 
     private async Task<IReadOnlyList<string>> ReadMergeMethodsAsync(RepoHostBranch branch, CancellationToken ct)
     {
-        var origin = branch.RemoteUrl;
-        if (MergeMethodCache.TryGetValue(origin, out var cached) && Environment.TickCount64 - cached.At < MergeMethodsTtl.TotalMilliseconds) return cached.Methods;
-        var result = await run("gh", branch.Directory, ["repo", "view", "--json", "mergeCommitAllowed,squashMergeAllowed,rebaseMergeAllowed"], Query, GhEnvironment, ct);
+        var url = branch.RemoteUrl;
+        if (MergeMethodCache.TryGetValue(url, out var cached) && Environment.TickCount64 - cached.At < MergeMethodsTtl.TotalMilliseconds) return cached.Methods;
+        var result = await run("gh", branch.Directory, Named(branch) is { } slug ? ["repo", "view", slug, .. MergeFields] : ["repo", "view", .. MergeFields], Query, GhEnvironment, ct);
         if (result.ExitCode != 0 || string.IsNullOrWhiteSpace(result.Output)) return [];
         using var json = JsonDocument.Parse(result.Output);
         bool Allowed(string name) => json.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
         IReadOnlyList<string> methods = [.. new[] { ("merge", "mergeCommitAllowed"), ("squash", "squashMergeAllowed"), ("rebase", "rebaseMergeAllowed") }
             .Where(pair => Allowed(pair.Item2)).Select(pair => pair.Item1)];
-        MergeMethodCache[origin] = (methods, Environment.TickCount64);
+        MergeMethodCache[url] = (methods, Environment.TickCount64);
         return methods;
     }
 
@@ -189,11 +210,11 @@ public sealed class GitHubProvider(ToolRunner run) : RepoHostProvider
     }
 
     /// <summary>The owner/name of a github.com remote in https, scp or ssh form.</summary>
-    internal static string? Repository(string origin)
+    internal static string? Repository(string url)
     {
         string path;
-        if (origin.StartsWith("git@github.com:", StringComparison.Ordinal)) path = origin["git@github.com:".Length..];
-        else if (Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) && uri.Scheme is "https" or "ssh")
+        if (url.StartsWith("git@github.com:", StringComparison.Ordinal)) path = url["git@github.com:".Length..];
+        else if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) && uri.Scheme is "https" or "ssh")
             path = uri.AbsolutePath.TrimStart('/');
         else return null;
         if (path.EndsWith(".git", StringComparison.Ordinal)) path = path[..^4];

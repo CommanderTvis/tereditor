@@ -503,7 +503,7 @@ internal sealed class ForgeRunsTab : Border
 
     private async Task OpenAsync(ForgeRun run)
     {
-        try { await context!.OpenDocumentAsync(workspace, site.Forge.Scheme, site.DocumentId("run:" + run.Id), "Run " + run.Title); }
+        try { await context!.OpenDocumentAsync(workspace, site.Forge.Scheme, site.DocumentId("run:" + run.Id), ForgeUI.Title(site, "Run " + run.Title)); }
         catch (Exception error) when (error is not OperationCanceledException) { context!.Notify(PluginNotificationKind.Error, "Couldn't open " + site.Forge.Words.Forge, error.Message); }
     }
 }

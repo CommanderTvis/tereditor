@@ -37,12 +37,18 @@ public sealed partial class GiteaRemotes(ToolRunner run, Tea tea)
 {
     private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(60);
 
+    // An answer that failed is not an answer: whoever waits for the logins next reads them again, but a tea that keeps failing is not run in a loop.
+    private static readonly TimeSpan Failed = TimeSpan.FromSeconds(2);
+
     private volatile Snapshot current = new([], 0, null);
     private readonly ConcurrentDictionary<string, string?> aliases = new(StringComparer.OrdinalIgnoreCase);
     private Task? refreshing;
     private readonly object gate = new();
 
     private sealed record Snapshot(IReadOnlyList<TeaLogin> Logins, long At, string? Problem);
+
+    /// <summary>Raised on a pool thread when tea lists other logins than before.</summary>
+    public event Action? Changed;
 
     /// <summary>The logins tea listed last.</summary>
     public IReadOnlyList<TeaLogin> Logins => current.Logins;
@@ -63,20 +69,32 @@ public sealed partial class GiteaRemotes(ToolRunner run, Tea tea)
         return Match(remoteUrl, current.Logins, alias => aliases.TryGetValue(alias, out var host) ? host : null);
     }
 
+    /// <summary>
+    /// Why these remotes, which no login serves, may still be Gitea's: tea's logins could not be read. Null when they were read, when tea is switched
+    /// off or was never set up here, and for remotes on hosts that are known to run something else, so a person without tea is told nothing.
+    /// </summary>
+    public string? Unanswered(IEnumerable<string> urls) =>
+        current.Problem is { } problem && !Tea.Offline && (problem != Tea.Missing || TeaConfig.Exists())
+        && urls.Any(url => Parse(url) is { } address && !OtherForges.Contains(address.Host.ToLowerInvariant())) ? problem : null;
+
+    private static readonly HashSet<string> OtherForges = ["github.com", "ssh.github.com", "gitlab.com", "altssh.gitlab.com", "bitbucket.org", "altssh.bitbucket.org", "ssh.dev.azure.com", "dev.azure.com"];
+
     /// <summary>Reads tea's logins again unless they are fresh; callers share one run.</summary>
     public Task RefreshAsync(CancellationToken ct, bool force = false)
     {
         lock (gate)
         {
-            if (!force && Environment.TickCount64 - current.At <= Fresh.TotalMilliseconds && current.At != 0) return Task.CompletedTask;
+            if (!force && Environment.TickCount64 - current.At <= (current.Problem is null ? Fresh : Failed).TotalMilliseconds && current.At != 0) return Task.CompletedTask;
             if (refreshing is { IsCompleted: false } running) return running.WaitAsync(ct);
             refreshing = Task.Run(async () =>
             {
+                var before = current.Logins;
                 try { current = new(await tea.LoginsAsync(Path.GetTempPath(), CancellationToken.None), Environment.TickCount64, null); }
                 catch (Exception error) when (error is IOException or TimeoutException or System.Text.Json.JsonException or InvalidOperationException)
                 {
                     current = new(current.Logins, Environment.TickCount64, error.Message);
                 }
+                if (!before.SequenceEqual(current.Logins)) Changed?.Invoke();
             });
             return refreshing.WaitAsync(ct);
         }

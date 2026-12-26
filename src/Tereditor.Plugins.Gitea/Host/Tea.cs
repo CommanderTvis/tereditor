@@ -64,7 +64,7 @@ public sealed partial class Tea(ToolRunner run)
         RepoHostToolResult result;
         try { result = await run("tea", directory, ["login", "list", "--output", "json"], TimeSpan.FromSeconds(10), Environment, ct); }
         catch (Win32Exception) { throw new TeaException(Missing); }
-        if (result.ExitCode != 0) throw new TeaException(FirstLine(result.Error, "tea could not list its logins."));
+        if (result.ExitCode != 0) throw new TeaException(Scrub(FirstLine(result.Error, "tea could not list its logins.")));
         var text = result.Output.Trim();
         if (text.Length == 0 || text == "null") return [];
         using var json = JsonDocument.Parse(text);

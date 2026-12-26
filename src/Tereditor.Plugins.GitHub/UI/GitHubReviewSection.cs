@@ -93,7 +93,8 @@ internal sealed class GitHubReviewSection : StackPanel
         var review = GitHubPrFlow.ReviewOf(surface);
         var diverged = review is { Behind: > 0 };
         var unpushed = review is { Unpushed: > 0 } ? review.Unpushed : 0;
-        var integrate = Inert(status.Branch) ? "git pull --rebase origin " + status.Branch : null;
+        var remote = status.Remote;
+        var integrate = Inert(status.Branch) && Inert(remote) ? $"git pull --rebase {remote} {status.Branch}" : null;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         if (review is not null)
         {
@@ -120,10 +121,10 @@ internal sealed class GitHubReviewSection : StackPanel
         }, "gitBranch");
         primary.Name = "ReviewOpenPr";
         primary.IsEnabled = !busy && (!diverged || integrate is not null);
-        ToolTip.SetTip(primary, review is null ? "Push the branch and open a pull request"
+        ToolTip.SetTip(primary, review is null ? $"Push the branch to {remote} and open a pull request"
             : !diverged ? "Push new commits to the open pull request"
-            : integrate is not null ? "The branch and origin diverged — integrate the remote changes first. Copy: " + integrate
-            : $"The branch and origin diverged — integrate origin/{status.Branch} in a terminal first.");
+            : integrate is not null ? $"The branch and {remote} diverged — integrate the remote changes first. Copy: " + integrate
+            : $"The branch and {remote} diverged — integrate {remote}/{status.Branch} in a terminal first.");
         if (unpushed > 0 || diverged)
         {
             primary.Background = Ui.PrimaryFill; primary.BorderThickness = new Thickness(0);
@@ -147,9 +148,9 @@ internal sealed class GitHubReviewSection : StackPanel
         Children.Add(row);
         if (diverged)
         {
-            var notice = Ui.Text($"PR #{review!.Number}'s branch and origin diverged — origin has commits you don't have. Integrate them before pushing " +
+            var notice = Ui.Text($"PR #{review!.Number}'s branch and {remote} diverged — {remote} has commits you don't have. Integrate them before pushing " +
                 "(a plain push can't land; force-pushing would drop them). " + (integrate is not null ? "Run in a terminal:"
-                    : $"Integrate origin/{status.Branch} in a terminal — its name has shell-special characters, so no command is offered."), Ui.Warning, 12);
+                    : $"Integrate {remote}/{status.Branch} in a terminal — its name has shell-special characters, so no command is offered."), Ui.Warning, 12);
             notice.Name = "ReviewPrNotice"; notice.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
             Children.Add(notice);
             if (integrate is not null)

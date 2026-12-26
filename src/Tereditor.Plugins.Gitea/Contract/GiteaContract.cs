@@ -178,7 +178,7 @@ public static class GiteaContract
 
     /// <summary>The shared Forge methods plus Gitea's own: logins, a pull request's files and commits, merging, editing, reviews and new pull requests.</summary>
     public static readonly PluginContract Contract = PluginContract.Create<ForgeSettings>(Id, 1,
-        [.. ForgeMethods.All, Logins, Files, Commits, MergeInfo, Merge, Edit, Review, Branches, CreatePull], [], ForgeMethods.Json, GiteaJson.Default);
+        [.. ForgeMethods.All, Logins, Files, Commits, MergeInfo, Merge, Edit, Review, Branches, CreatePull], ForgeMethods.Channels, ForgeMethods.Json, GiteaJson.Default);
 
     public static readonly PluginManifest Manifest = new(Id, "Gitea and Forgejo", "asset:gitea.svg", "0.1.0", PluginApi.Generation, 1)
     {

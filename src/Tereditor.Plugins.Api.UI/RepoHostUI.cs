@@ -15,7 +15,11 @@ public sealed record RepoPullRequest(int Number, string Title, string Url, strin
     IReadOnlyList<string> MergeMethods, bool SameRepository, int Unpushed, int Behind);
 
 /// <summary>The branch's remote state as the host reported it (W28); <c>Provider</c> is the owning plugin's id, empty for a plain remote.</summary>
-public sealed record RepoBranchStatus(string Branch, string Head, string Provider, bool Published, bool OnBase, int Ahead, int Behind, RepoPullRequest? Review);
+public sealed record RepoBranchStatus(string Branch, string Head, string Provider, bool Published, bool OnBase, int Ahead, int Behind, RepoPullRequest? Review)
+{
+    /// <summary>The git remote the branch belongs to, which every push, pull request and deletion uses, such as <c>origin</c>.</summary>
+    public string Remote { get; init; } = "origin";
+}
 
 /// <summary>A mutation bound to the branch and commit the caller saw: <c>ready</c>, <c>merge</c>, <c>reopen</c> or <c>delete-remote</c>.</summary>
 public sealed record RepoAction(string Kind, string Branch, string Head, string Method = "", bool DeleteBranch = false);
@@ -63,7 +67,7 @@ public interface IRepoHostSurface
     /// <summary>Pushes the branch and opens or updates its request.</summary>
     Task<RepoPrResult> OpenPrAsync(RepoPrRequest request, CancellationToken cancellationToken);
 
-    /// <summary>Asks for a branch status; <paramref name="fresh"/> fetches origin first.</summary>
+    /// <summary>Asks for a branch status; <paramref name="fresh"/> fetches the branch from its remote first.</summary>
     void RefreshStatus(bool fresh = true);
 
     /// <summary>Shows a toast; <paramref name="kind"/> is <c>info</c>, <c>success</c> or <c>error</c>.</summary>
@@ -107,7 +111,17 @@ public sealed record RepoHostUIRegistration(Func<IRepoHostSurface, Control> Revi
 }
 
 /// <summary>One remote a forge serves in the Forge pane: the git remote's name and the forge's name for the repository (owner/name).</summary>
-public sealed record RepoHostForgeRemote(string Name, string Repo);
+public sealed record RepoHostForgeRemote(string Name, string Repo)
+{
+    /// <summary>The forge's short name for the pane, such as <c>GitHub</c>; the plugin's label when empty.</summary>
+    public string Forge { get; init; } = "";
+
+    /// <summary>The server the repository is on, as a host or the address its pages start with. Two remotes with one repository name on one server are one repository; empty when the forge has a single server.</summary>
+    public string Host { get; init; } = "";
+
+    /// <summary>The remote only pushes to this repository and fetches from another one.</summary>
+    public bool PushOnly { get; init; }
+}
 
 /// <summary>
 /// A provider's part of the Forge pane (W28). The workbench owns the pane: it routes the workspace's remotes through every provider's
@@ -123,4 +137,10 @@ public sealed record RepoHostForge(
     /// <summary>Points the content at another workspace or remote; false asks for a new control.</summary>
     [PluginCrossing(PluginCrossing.Live, IsolatedShape = "called with the control the factory returned; the plugin process passes its own control")]
     public Func<Control, string, string, bool>? Retarget { get; init; }
+
+    /// <summary>Raised when the provider may serve other remotes than it last said (a sign-in changed), so the workbench asks again.</summary>
+    public event Action? Changed;
+
+    /// <summary>Raises <see cref="Changed"/>; call it on the UI thread.</summary>
+    public void NotifyChanged() => Changed?.Invoke();
 }

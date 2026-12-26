@@ -179,6 +179,9 @@ public sealed record ForgeSite(ForgeDefinition Forge, string Remote, string WebH
     /// </summary>
     public string Root { get; init; } = "";
 
+    /// <summary>The remote only pushes to this repository and fetches from another forge, which then has tabs for the same remote.</summary>
+    public bool PushOnly { get; init; }
+
     /// <summary>The start of every page of this site, without a final slash.</summary>
     public string WebRoot => Root.Length > 0 ? Root.TrimEnd('/') : "https://" + WebHost;
 
