@@ -8,16 +8,22 @@ namespace Tereditor.Host.Core;
 /// </summary>
 internal static class WorktreeRemoval
 {
-    /// <summary>Plain removal keeps Git's refusal of uncommitted work (checked before anything on disk changes); forced removal discards it.</summary>
+    /// <summary>
+    /// Plain removal keeps Git's refusal of uncommitted work (checked before anything on disk changes); forced removal discards it.
+    /// Git never removes a worktree with checked-out submodules without force, and force would also discard what only they hold,
+    /// so for those the whole check is made here and Git is forced only after it passed.
+    /// </summary>
     internal static async Task RemoveAsync(string projectRoot, string path, bool force, CancellationToken cancellationToken)
     {
-        if (!force && Directory.Exists(path)
-            && (await GitRepository.RunAsync(path, cancellationToken, "status", "--porcelain", "--ignore-submodules=none")).Trim().Length > 0)
-            throw new IOException($"'{path}' contains modified or untracked files, use --force to delete it");
+        var submodules = !force && Directory.Exists(path) && await HasSubmodulesAsync(path, cancellationToken);
+        if (!force && Directory.Exists(path)) await RequireSavedAsync(projectRoot, path, submodules, cancellationToken);
         await Task.Run(() => MakeWritable(path), cancellationToken);
+        // Git's own last look is skipped by the force below, so it is made again here, right before.
+        if (submodules) await RequireSavedAsync(projectRoot, path, true, cancellationToken);
         try
         {
-            await GitRepository.RunAsync(projectRoot, cancellationToken, force
+            // One --force still refuses a locked worktree.
+            await GitRepository.RunAsync(projectRoot, cancellationToken, force || submodules
                 ? ["worktree", "remove", "--force", "--", path]
                 : ["worktree", "remove", "--", path]);
         }
@@ -26,6 +32,19 @@ internal static class WorktreeRemoval
             // Git removed what it could and kept the registration; finish the deletion here and report what stayed.
             await DeleteAndPruneAsync(projectRoot, path, cancellationToken);
         }
+    }
+
+    private static async Task<bool> HasSubmodulesAsync(string path, CancellationToken cancellationToken) =>
+        (await Submodules.LinksAsync(path, cancellationToken)).Count > 0 ||
+        ProjectServices.ResolveGitDirectories(path).GitDirectory is { } git && Directory.Exists(Path.Combine(git, "modules"));
+
+    // Both refusals end in the words a client offers "Delete anyway" for.
+    private static async Task RequireSavedAsync(string projectRoot, string path, bool submodules, CancellationToken cancellationToken)
+    {
+        if (submodules && await Submodules.UnsavedAsync(projectRoot, path, cancellationToken) is { Count: > 0 } losses)
+            throw new IOException($"'{path}' holds work in submodules that would be lost: {string.Join("; ", losses.Take(8))}{(losses.Count > 8 ? $"; and {losses.Count - 8} more" : "")}. Push or commit it first, or use --force to delete it");
+        if ((await GitRepository.RunAsync(path, cancellationToken, "status", "--porcelain", "--ignore-submodules=none")).Trim().Length > 0)
+            throw new IOException($"'{path}' contains modified or untracked files, use --force to delete it");
     }
 
     /// <summary>Reclaim discards the checkout whatever it holds, falling back to deleting the directory and pruning.</summary>

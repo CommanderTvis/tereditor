@@ -2423,3 +2423,53 @@ Tereditor.Host.Abstractions.HostToolPath.Shell.get -> string!
 Tereditor.Host.Abstractions.HostToolPath.Shell.init -> void
 Tereditor.Host.Abstractions.HostToolPath.Source.get -> string!
 Tereditor.Host.Abstractions.HostToolPath.Source.init -> void
+Tereditor.Host.Abstractions.Submodule
+Tereditor.Host.Abstractions.Submodule.<Clone>$() -> Tereditor.Host.Abstractions.Submodule!
+Tereditor.Host.Abstractions.Submodule.Branch.get -> string!
+Tereditor.Host.Abstractions.Submodule.Branch.init -> void
+Tereditor.Host.Abstractions.Submodule.Changes.get -> int
+Tereditor.Host.Abstractions.Submodule.Changes.init -> void
+Tereditor.Host.Abstractions.Submodule.CheckedOutCommit.get -> string!
+Tereditor.Host.Abstractions.Submodule.CheckedOutCommit.init -> void
+Tereditor.Host.Abstractions.Submodule.Deconstruct(out string! Name, out string! Path, out string! RecordedCommit, out string! CheckedOutCommit, out string! Branch, out Tereditor.Host.Abstractions.SubmoduleState State) -> void
+Tereditor.Host.Abstractions.Submodule.Detail.get -> string!
+Tereditor.Host.Abstractions.Submodule.Detail.init -> void
+Tereditor.Host.Abstractions.Submodule.Equals(Tereditor.Host.Abstractions.Submodule? other) -> bool
+Tereditor.Host.Abstractions.Submodule.Name.get -> string!
+Tereditor.Host.Abstractions.Submodule.Name.init -> void
+Tereditor.Host.Abstractions.Submodule.Parent.get -> string!
+Tereditor.Host.Abstractions.Submodule.Parent.init -> void
+Tereditor.Host.Abstractions.Submodule.Path.get -> string!
+Tereditor.Host.Abstractions.Submodule.Path.init -> void
+Tereditor.Host.Abstractions.Submodule.RecordedCommit.get -> string!
+Tereditor.Host.Abstractions.Submodule.RecordedCommit.init -> void
+Tereditor.Host.Abstractions.Submodule.Remotes.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.SubmoduleRemote!>!
+Tereditor.Host.Abstractions.Submodule.Remotes.init -> void
+Tereditor.Host.Abstractions.Submodule.State.get -> Tereditor.Host.Abstractions.SubmoduleState
+Tereditor.Host.Abstractions.Submodule.State.init -> void
+Tereditor.Host.Abstractions.Submodule.Submodule(string! Name, string! Path, string! RecordedCommit, string! CheckedOutCommit, string! Branch, Tereditor.Host.Abstractions.SubmoduleState State) -> void
+Tereditor.Host.Abstractions.SubmoduleRemote
+Tereditor.Host.Abstractions.SubmoduleRemote.<Clone>$() -> Tereditor.Host.Abstractions.SubmoduleRemote!
+Tereditor.Host.Abstractions.SubmoduleRemote.Deconstruct(out string! Name, out string! Url) -> void
+Tereditor.Host.Abstractions.SubmoduleRemote.Equals(Tereditor.Host.Abstractions.SubmoduleRemote? other) -> bool
+Tereditor.Host.Abstractions.SubmoduleRemote.Name.get -> string!
+Tereditor.Host.Abstractions.SubmoduleRemote.Name.init -> void
+Tereditor.Host.Abstractions.SubmoduleRemote.SubmoduleRemote(string! Name, string! Url) -> void
+Tereditor.Host.Abstractions.SubmoduleRemote.Url.get -> string!
+Tereditor.Host.Abstractions.SubmoduleRemote.Url.init -> void
+Tereditor.Host.Abstractions.SubmoduleState
+Tereditor.Host.Abstractions.SubmoduleState.Conflict = 3 -> Tereditor.Host.Abstractions.SubmoduleState
+Tereditor.Host.Abstractions.SubmoduleState.Current = 1 -> Tereditor.Host.Abstractions.SubmoduleState
+Tereditor.Host.Abstractions.SubmoduleState.Different = 2 -> Tereditor.Host.Abstractions.SubmoduleState
+Tereditor.Host.Abstractions.SubmoduleState.NotCheckedOut = 0 -> Tereditor.Host.Abstractions.SubmoduleState
+Tereditor.Host.Abstractions.SubmoduleState.Unreadable = 4 -> Tereditor.Host.Abstractions.SubmoduleState
+override Tereditor.Host.Abstractions.Submodule.Equals(object? obj) -> bool
+override Tereditor.Host.Abstractions.Submodule.GetHashCode() -> int
+override Tereditor.Host.Abstractions.Submodule.ToString() -> string!
+override Tereditor.Host.Abstractions.SubmoduleRemote.Equals(object? obj) -> bool
+override Tereditor.Host.Abstractions.SubmoduleRemote.GetHashCode() -> int
+override Tereditor.Host.Abstractions.SubmoduleRemote.ToString() -> string!
+static Tereditor.Host.Abstractions.Submodule.operator !=(Tereditor.Host.Abstractions.Submodule? left, Tereditor.Host.Abstractions.Submodule? right) -> bool
+static Tereditor.Host.Abstractions.Submodule.operator ==(Tereditor.Host.Abstractions.Submodule? left, Tereditor.Host.Abstractions.Submodule? right) -> bool
+static Tereditor.Host.Abstractions.SubmoduleRemote.operator !=(Tereditor.Host.Abstractions.SubmoduleRemote? left, Tereditor.Host.Abstractions.SubmoduleRemote? right) -> bool
+static Tereditor.Host.Abstractions.SubmoduleRemote.operator ==(Tereditor.Host.Abstractions.SubmoduleRemote? left, Tereditor.Host.Abstractions.SubmoduleRemote? right) -> bool

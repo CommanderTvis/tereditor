@@ -235,7 +235,9 @@ forgetting removes its row while leaving the checkout in place. The Default work
   `worktree remove`. When Git fails only to delete files, the host deletes the rest bottom-up (unlinking
   links) and prunes. Anything left is reported as a partial deletion naming the first entry. All of this
   runs off the UI thread and outside the registry gate (`--workspace-clone`).
-- `remove-worktree` additionally refuses the main, the active and a locked worktree, and an external
+- A workspace with checked-out submodules goes only when nothing in them would be lost ([Submodules](Submodules.SPEC.md), Never lose work);
+  the refusal names them and the UI offers Delete anyway for it too.
+- `remove-worktree` goes the same way (`WorktreeRemoval`) and additionally refuses the main, the active and a locked worktree, and an external
   record. The UI asks for explicit confirmation first; removing the active workspace in a window returns
   it to the previously selected one.
 - `GetWorkspaceSizeAsync` measures what removing a managed or external workspace would free, off the UI thread and

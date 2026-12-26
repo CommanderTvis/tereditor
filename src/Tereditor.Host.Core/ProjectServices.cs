@@ -356,7 +356,7 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
                     if (registry.Current.Workspaces.Any(workspace => workspace.Path == target.Path && workspace.Kind == WorkspaceKinds.External))
                         throw new InvalidOperationException("An existing worktree stays on disk; remove it from tereditor instead.");
                     // Git deletes the checkout outside the registry gate, as a workspace removal does; only the record change is serialised.
-                    await GitRepository.RunAsync(currentRoot, cancellationToken, ["worktree", "remove", .. (action.Kind == "force-remove-worktree" ? new[] { "--force" } : []), "--", target.Path]);
+                    await WorktreeRemoval.RemoveAsync(currentRoot, target.Path, action.Kind == "force-remove-worktree", cancellationToken);
                     using (await registry.LockWorkspacesAsync(CancellationToken.None))
                         registry.ChangeWorkspaces(current => current.Where(workspace => workspace.Path != target.Path));
                     DropIndexes(target.Path);

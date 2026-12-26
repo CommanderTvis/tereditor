@@ -986,6 +986,11 @@ internal static class Program
             WorkspaceCloneChecks.Run(root).GetAwaiter().GetResult();
             return;
         }
+        if (args.SequenceEqual(["--submodules"]))
+        {
+            SubmoduleChecks.Run(root).GetAwaiter().GetResult();
+            return;
+        }
         if (args.SequenceEqual(["--process"]))
         {
             ProcessChecks.Run(root).GetAwaiter().GetResult();
@@ -2461,6 +2466,7 @@ internal static class Program
         Gate.Case("visualize-choice", VisualizeChoiceChecks.Run);
         Gate.Case("two-forges", () => { Task.Run(() => TwoForgesChecks.RunHost(root)).GetAwaiter().GetResult(); TwoForgesChecks.RunUi(); });
         Gate.Case("forge-sign-in", () => { RunPumped(ForgeSignInChecks.RunHost); ForgeSignInChecks.RunUi(); });
+        Gate.Case("submodules", () => Task.Run(() => SubmoduleChecks.Run(root)).GetAwaiter().GetResult());
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

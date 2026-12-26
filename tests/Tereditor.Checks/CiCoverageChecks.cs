@@ -274,6 +274,7 @@ internal static partial class CiCoverageChecks
         ["--stage-packaged"] = new Exempt("Helper, not a check: copies the check files next to a packaged app (scripts/tasks/check-packaged.cs)"),
         ["--startup"] = Cases("StartupChecks"),
         ["--state"] = Cases("state"),
+        ["--submodules"] = Cases("submodules"),
         ["--switch"] = Cases("plugin-ui"),
         ["--switch-latency"] = new Exempt("Wall-clock p90 budget (100 ms, TEREDITOR_SWITCH_BUDGET_MS) that a shared CI runner stretches; --workspace-switch counts host calls instead and is in the gate"),
         ["--sync"] = new Matrix("sync"),

@@ -428,7 +428,7 @@ internal static class GitRepository
         return commits;
     }
 
-    private static string DisplayText(string text) => new(text.Where(value =>
+    internal static string DisplayText(string text) => new(text.Where(value =>
         value is not (< '\u0020' or >= '\u007f' and <= '\u009f' or >= '\u200b' and <= '\u200f' or
             >= '\u202a' and <= '\u202e' or >= '\u2066' and <= '\u2069' or '\u061c' or '\ufeff' or '\u00ad')).ToArray());
 

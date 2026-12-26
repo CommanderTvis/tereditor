@@ -39,6 +39,7 @@ public sealed partial class ProjectServices
                     if ((File.Exists(target) || Directory.Exists(target)) && !string.Equals(target, path, StringComparison.OrdinalIgnoreCase))
                         throw new IOException($"{action.To} already exists");
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    if (Directory.Exists(path) && await MoveWithSubmodulesAsync(currentRoot, action.Path, action.To, cancellationToken)) break;
                     if (Directory.Exists(path)) Directory.Move(path, target);
                     else File.Move(path, target);
                     break;
@@ -55,6 +56,21 @@ public sealed partial class ProjectServices
             }
         }
         finally { mutations.Release(); }
+    }
+
+    /// <summary>
+    /// Moves a folder that is or holds a submodule with <c>git mv</c>, which keeps the links between the folder, its Git directory and
+    /// <c>.gitmodules</c>; a plain move breaks all three. False when no submodule is involved and an ordinary move is right.
+    /// </summary>
+    private static async Task<bool> MoveWithSubmodulesAsync(string currentRoot, string from, string to, CancellationToken cancellationToken)
+    {
+        var source = await Submodules.OwnerAsync(currentRoot, from, cancellationToken);
+        var moved = (Path.DirectorySeparatorChar == '\\' ? source.Path.Replace('\\', '/') : source.Path).TrimEnd('/');
+        if (source.Pointer is null && !(await Submodules.LinksAsync(source.Root, cancellationToken)).Any(link => link.Path.StartsWith(moved + "/", StringComparison.Ordinal))) return false;
+        var target = await Submodules.OwnerAsync(currentRoot, to, cancellationToken);
+        if (target.Root != source.Root) throw new IOException($"{from} holds a submodule. It cannot move into or out of another submodule.");
+        await GitRepository.RunAsync(source.Root, cancellationToken, "mv", "--", moved, target.Path);
+        return true;
     }
 
     // Selects the entry in its folder rather than opening it; Linux asks the FileManager1 service, then opens the folder.

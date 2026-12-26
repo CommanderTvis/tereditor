@@ -544,11 +544,13 @@ public sealed partial class WorkbenchWindow
             {
                 await host.ApplyWorkspaceActionAsync(external ? WorkspaceAction.Forget(id) : WorkspaceAction.Remove(id), lifetime.Token);
             }
-            catch (Exception error) when (!external && error.Message.Contains("contains modified or untracked files", StringComparison.Ordinal) &&
+            catch (Exception error) when (!external && (error.Message.Contains("contains modified or untracked files", StringComparison.Ordinal) || SubmoduleLosses(error.Message) is not null) &&
                 error.Message.Contains("use --force to delete it", StringComparison.Ordinal))
             {
-                if (!await Dialogs.Confirm(this, "Delete uncommitted changes?",
-                    $"{worktree.Path} contains modified or untracked files. Deleting this worktree permanently loses those uncommitted changes. The branch will be retained.",
+                var losses = SubmoduleLosses(error.Message);
+                if (!await Dialogs.Confirm(this, losses is null ? "Delete uncommitted changes?" : "Delete work in submodules?",
+                    losses is null ? $"{worktree.Path} contains modified or untracked files. Deleting this worktree permanently loses those uncommitted changes. The branch will be retained."
+                        : $"These submodules in {worktree.Path} hold work that is nowhere else:\n\n{losses.Replace("; ", "\n", StringComparison.Ordinal)}\n\nDeleting this worktree loses it for good.",
                     "Delete anyway", "WorkspaceForceRemove", lifetime.Token)) return;
                 await host.ApplyWorkspaceActionAsync(WorkspaceAction.ForceRemove(id), lifetime.Token);
             }
@@ -561,6 +563,15 @@ public sealed partial class WorkbenchWindow
             if (!removed || !state.Current.Workspaces.Any(workspace => workspace.Path == worktree.Path)) removingWorkspaces.Remove(worktree.Path);
             UpdateRailSelection();
         }
+    }
+
+    // The host names each submodule and what would be lost in it (WorktreeRemoval).
+    internal static string? SubmoduleLosses(string message)
+    {
+        const string start = "holds work in submodules that would be lost: ", end = ". Push or commit it first";
+        var from = message.IndexOf(start, StringComparison.Ordinal);
+        var to = message.LastIndexOf(end, StringComparison.Ordinal);
+        return from >= 0 && to > from ? message[(from + start.Length)..to] : null;
     }
 
     private async Task RevealWorkspaceAsync(string path)

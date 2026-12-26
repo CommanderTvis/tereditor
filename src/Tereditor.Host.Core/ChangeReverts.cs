@@ -46,7 +46,11 @@ public sealed partial class ProjectServices
             if (scope is "commit" or "staged")
                 throw new ChangeException(ChangeFailure.ScopeImmutable, "This diff's modified side is not the worktree, so there is nothing to revert.");
             var full = ResolveForWrite(Existing(currentRoot), path);
-            var original = await OriginalSideAsync(currentRoot, path, scope, comparisonBranch, cancellationToken);
+            // A file of a submodule is reverted against the submodule's own repository: the project's Git knows nothing of it and
+            // would call it new, which a revert answers by removing it.
+            var owner = await Submodules.OwnerAsync(currentRoot, path, cancellationToken);
+            if (owner.Pointer is not null) throw Unsupported(path, "is a submodule. Go back to the recorded commit instead.");
+            var original = await OriginalSideAsync(owner.Root, owner.Path, owner.IsInner ? Submodules.InnerScope(scope) : scope, comparisonBranch, cancellationToken);
             var modified = WorktreeState(full, path);
             if (original.Hash != expect.OriginalHash || modified.Hash != expect.ModifiedHash)
                 throw new ChangeException(ChangeFailure.StaleView,
