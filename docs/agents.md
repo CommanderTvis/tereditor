@@ -44,6 +44,8 @@ project folder itself. Agents can create them too.
 
 - Agents work in the workspace you prepared. When a task needs isolation or parallel work, they create another one and
   give it a description that becomes its label in Projects.
+- In a project with submodules the new workspace gets them from the copies on your computer. The agent is told which ones
+  are not checked out.
 - An agent's terminal stays where it is. The first title an agent sets also names an unnamed generated workspace and
   its branch.
 - Agents tell tereditor about long-running programs they start, such as dev servers and watchers. tereditor stops those

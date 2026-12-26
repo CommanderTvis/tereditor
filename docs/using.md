@@ -56,6 +56,16 @@
 - Stage and unstage files.
 - Open a pull request or push updates to one from the Review panel (the Review plugin, off by default: turn it on in Settings › Plugins).
 
+## Submodules
+
+- Files marks a submodule with a box. Point at it to see its branch and commit, and the commit the project records when they differ.
+- Opening a project never downloads anything. A submodule that is missing says "not checked out". Right-click it and choose **Check out submodules**.
+- A new workspace gets its submodules from the copies on your computer. If a commit is not there yet, one button fetches it. **Clone repository** checks out submodules for you.
+- Changes shows a moved submodule as one row with the old and new commit. Click it to see the commits between. Files you changed inside a submodule are listed under its name, and you can stage or revert them there.
+- **Go back to recorded commit** checks out the commit the project expects. It refuses when that would lose work.
+- Push and Publish warn you when the project uses submodule commits that you have not pushed yet. tereditor never pushes a submodule for you: open it as its own project to do that.
+- tereditor does not delete a workspace silently when a submodule in it has work that exists nowhere else.
+
 ## Terminals
 
 - Each new workspace opens a terminal in the bottom panel. Add more from a pane's + menu.
