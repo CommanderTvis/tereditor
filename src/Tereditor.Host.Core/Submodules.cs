@@ -145,11 +145,17 @@ internal static class Submodules
         {
             if (row.StartsWith("# branch.oid ", StringComparison.Ordinal)) commit = row[13..] is { } id && id != "(initial)" ? id : "";
             else if (row.StartsWith("# branch.head ", StringComparison.Ordinal)) branch = row[14..] is { } head && head != "(detached)" ? head : "";
-            else if (row.StartsWith("? ", StringComparison.Ordinal)) changes.Add(new(row[2..], "?", "?", null, 0, 0));
+            else if (row.StartsWith("? ", StringComparison.Ordinal)) changes.Add(new(row[2..].TrimEnd('/'), "?", "?", null, 0, 0));
             else if (row[0] is '1' or 'u' && row.Split(' ', row[0] == '1' ? 9 : 11) is { } fields && fields.Length == (row[0] == '1' ? 9 : 11))
-                changes.Add(new(fields[^1], fields[1][..1].Replace('.', ' '), fields[1][1..2].Replace('.', ' '), null, 0, 0));
+                changes.Add(new(fields[^1], fields[1][..1].Replace('.', ' '), fields[1][1..2].Replace('.', ' '), null, 0, 0)
+                {
+                    // Ordinary: hH hI. Conflicted: the ids of base, ours and theirs.
+                    Pointer = fields[2][0] != 'S' ? null : row[0] == '1' ? new(Known(fields[6]), Known(fields[7])) : new(Known(fields[8]), Known(fields[9]), true)
+                });
         }
         return (commit, branch, changes);
+
+        static string Known(string id) => id.All(value => value == '0') ? "" : id;
     }
 
     /// <summary>What <c>.gitmodules</c> says about one path; <see cref="Skipped"/> is <c>update = none</c>: the project does not want it checked out unasked.</summary>
@@ -227,6 +233,57 @@ internal static class Submodules
         GitRepository.ProbeAsync(gitDirectory, ct, ["--git-dir=.", "--work-tree=.", .. args]);
 
     /// <summary>The Git directories of submodules kept below <paramref name="gitDirectory"/>, also those whose folder is gone. Links are not followed.</summary>
+    /// <summary>
+    /// The working tree of a submodule whose Git directory is <paramref name="gitDirectory"/>. Git names the Git directory itself as the main
+    /// worktree of such a repository, because the way back is only in its configuration. Null for every other folder. Reads files, runs nothing.
+    /// </summary>
+    internal static string? WorkingTree(string gitDirectory)
+    {
+        if (Path.Exists(Path.Combine(gitDirectory, ".git")) || !File.Exists(Path.Combine(gitDirectory, "HEAD"))) return null;
+        try
+        {
+            foreach (var name in new[] { "config.worktree", "config" })
+            {
+                var file = new FileInfo(Path.Combine(gitDirectory, name));
+                if (!file.Exists || file.Length > 1024 * 1024) continue;
+                var core = false;
+                foreach (var line in File.ReadLines(file.FullName).Select(line => line.Trim()))
+                {
+                    if (line.StartsWith('[')) { core = line.StartsWith("[core]", StringComparison.OrdinalIgnoreCase); continue; }
+                    var equals = line.IndexOf('=');
+                    if (!core || equals < 0 || !line[..equals].Trim().Equals("worktree", StringComparison.OrdinalIgnoreCase)) continue;
+                    var value = line[(equals + 1)..].Trim();
+                    if (value is ['"', .., '"']) value = value[1..^1];
+                    var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(value.Replace("\\\"", "\"", StringComparison.Ordinal).Replace("\\\\", "\\", StringComparison.Ordinal), gitDirectory));
+                    // The folder has to point back, or it is not this repository's.
+                    return GitDirectory(folder) is { } back && (Posix.RealPath(back) ?? back) == (Posix.RealPath(gitDirectory) ?? gitDirectory) ? Posix.RealPath(folder) ?? folder : null;
+                }
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { }
+        return null;
+    }
+
+    /// <summary>The checked-out submodules, those of submodules included, as path in the project and folder on disk. Runs no Git.</summary>
+    internal static async Task<IReadOnlyList<(string Path, string Folder)>> CheckedOutAsync(string root, CancellationToken ct)
+    {
+        var found = new List<(string Path, string Folder)>();
+        await Level(root, "", 0);
+        return found;
+
+        async Task Level(string repository, string prefix, int depth)
+        {
+            if (depth >= DepthLimit) return;
+            foreach (var link in await LinksAsync(repository, ct))
+            {
+                if (found.Count >= CountLimit) return;
+                if (Folder(repository, link.Path) is not { } folder || GitDirectory(folder) is null) continue;
+                found.Add((prefix + link.Path, folder));
+                await Level(folder, prefix + link.Path + "/", depth + 1);
+            }
+        }
+    }
+
     internal static IReadOnlyList<string> StoredGitDirectories(string gitDirectory)
     {
         var found = new List<string>();

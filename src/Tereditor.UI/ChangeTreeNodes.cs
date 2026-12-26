@@ -26,7 +26,13 @@ internal static class ChangeTreeNodes
     /// <param name="iconsHidden">Whether folder rows leave out their icon.</param>
     internal static IEnumerable<TreeViewItem> Build(IEnumerable<GitChange> changes, bool iconsHidden,
         Func<GitChange, string, Control> fileRow, Action<TreeViewItem, string> trackFolder) =>
-        Nodes([.. changes.Select(change => (Change: change, Parts: change.Path.Split('/')))], 0, iconsHidden, fileRow, trackFolder);
+        changes.GroupBy(change => change.Submodule).OrderBy(group => group.Key, StringComparer.CurrentCulture).SelectMany(group =>
+        {
+            var rows = group.Select(change => (Change: change, Parts: change.Path.Split('/'))).ToArray();
+            // The files of a submodule sit under its name, after the project's own.
+            return group.Key.Length == 0 ? Nodes(rows, 0, iconsHidden, fileRow, trackFolder)
+                : [FolderNode(group.Key, group.Key, rows, group.Key.Count(value => value == '/') + 1, "box", iconsHidden, fileRow, trackFolder)];
+        });
 
     /// <summary>The paths of the files in a built tree, top to bottom as the tree lists them.</summary>
     internal static IEnumerable<string> Paths(IEnumerable<TreeViewItem> nodes) =>
@@ -44,40 +50,46 @@ internal static class ChangeTreeNodes
             var end = depth + 1;
             while (descendants.All(change => change.Parts.Length > end + 1 && change.Parts[end] == parts[end])) end++;
             var label = string.Join('/', parts.Skip(depth).Take(end - depth));
-            var node = new TreeViewItem { Tag = string.Join('/', parts.Take(end)) };
-            trackFolder(node, (string)node.Tag);
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,Auto"), Height = 28 };
-            var folderLabel = new Grid { ColumnDefinitions = new ColumnDefinitions(iconsHidden ? "*" : "Auto,6,*"), ClipToBounds = true };
-            if (iconsHidden) Ui.Place(folderLabel, Ui.Text(label));
-            else
-            {
-                Ui.Place(folderLabel, Ui.Icon("folder"));
-                Ui.Place(folderLabel, Ui.Text(label), 0, 2);
-            }
-            Ui.Place(row, folderLabel);
-            var stats = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-            stats.Children.Add(Ui.Text("+" + descendants.Sum(change => change.Change.Added), Ui.Success, 12));
-            stats.Children.Add(Ui.Text("−" + descendants.Sum(change => change.Change.Removed), Ui.Danger, 12));
-            Ui.Place(row, stats, 0, 2);
-            var button = new Button
-            {
-                Content = row,
-                Padding = new Thickness(4, 0),
-                Margin = new Thickness(0, 0, 24, 0),
-                Background = Brushes.Transparent,
-                BorderThickness = new(0),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch
-            };
-            AutomationProperties.SetName(button, label);
-            button.Click += (_, _) => node.IsExpanded = !node.IsExpanded;
-            node.Header = button;
-            foreach (var child in Nodes(descendants, end, iconsHidden, fileRow, trackFolder)) node.Items.Add(child);
-            yield return node;
+            yield return FolderNode(label, string.Join('/', parts.Take(end)), descendants, end, "folder", iconsHidden, fileRow, trackFolder);
         }
         foreach (var change in changes.Where(change => change.Parts.Length == depth + 1)
             .OrderBy(change => change.Parts[^1], StringComparer.CurrentCulture))
             yield return new TreeViewItem { Header = fileRow(change.Change, change.Parts[^1]), Tag = change.Change };
+    }
+
+    private static TreeViewItem FolderNode(string label, string path, (GitChange Change, string[] Parts)[] descendants, int end, string icon, bool iconsHidden,
+        Func<GitChange, string, Control> fileRow, Action<TreeViewItem, string> trackFolder)
+    {
+        var node = new TreeViewItem { Tag = path };
+        trackFolder(node, path);
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,Auto"), Height = 28 };
+        var folderLabel = new Grid { ColumnDefinitions = new ColumnDefinitions(iconsHidden ? "*" : "Auto,6,*"), ClipToBounds = true };
+        if (iconsHidden) Ui.Place(folderLabel, Ui.Text(label));
+        else
+        {
+            Ui.Place(folderLabel, Ui.Icon(icon));
+            Ui.Place(folderLabel, Ui.Text(label), 0, 2);
+        }
+        Ui.Place(row, folderLabel);
+        var stats = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        stats.Children.Add(Ui.Text("+" + descendants.Sum(change => change.Change.Added), Ui.Success, 12));
+        stats.Children.Add(Ui.Text("−" + descendants.Sum(change => change.Change.Removed), Ui.Danger, 12));
+        Ui.Place(row, stats, 0, 2);
+        var button = new Button
+        {
+            Content = row,
+            Padding = new Thickness(4, 0),
+            Margin = new Thickness(0, 0, 24, 0),
+            Background = Brushes.Transparent,
+            BorderThickness = new(0),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
+        AutomationProperties.SetName(button, label);
+        button.Click += (_, _) => node.IsExpanded = !node.IsExpanded;
+        node.Header = button;
+        foreach (var child in Nodes(descendants, end, iconsHidden, fileRow, trackFolder)) node.Items.Add(child);
+        return node;
     }
 
     /// <summary>Caps how far nested rows indent: a node deeper than <see cref="IndentCap"/> levels sits at the cap's indent.</summary>

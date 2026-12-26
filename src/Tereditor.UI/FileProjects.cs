@@ -30,8 +30,21 @@ public sealed partial class WorkbenchWindow
         var projects = file.IsDirectory ? ProjectsAt(file.Path) : [];
         var text = string.Join("\n\n", projects.Select(project =>
             $"{project.Kind}\n{(project.Manifest.Length > 0 ? "Build file: " + project.Manifest : "Folder: " + (project.Root.Length > 0 ? project.Root : "workspace"))}\nLanguage service: {LanguageServerNameConverter.Display(project.Server)}"));
-        if (file.IsSubmodule) text = file.NotCheckedOut ? "Submodule, not checked out" : "Submodule" + (text.Length > 0 ? "\n\n" + text : "");
+        if (file.IsSubmodule) text = file.NotCheckedOut ? "Submodule, not checked out" : (fileSubmodules.TryGetValue(file.Path, out var submodule) ? SubmoduleTip(submodule) : "Submodule") + (text.Length > 0 ? "\n\n" + text : "");
         return text.Length > 0 ? (file.GitIgnored ? "Ignored by git\n" : "") + text : file.GitIgnored ? "Ignored by git" : null;
+    }
+
+    internal static string SubmoduleTip(Submodule submodule)
+    {
+        var at = submodule.Branch.Length > 0 ? $"on {submodule.Branch} at {Rendering.SubmoduleDiffCard.Short(submodule.CheckedOutCommit)}" : "at " + Rendering.SubmoduleDiffCard.Short(submodule.CheckedOutCommit);
+        return submodule.State switch
+        {
+            SubmoduleState.NotCheckedOut => "Submodule, not checked out",
+            SubmoduleState.Unreadable => "Submodule, could not be read" + (submodule.Detail.Length > 0 ? "\n" + submodule.Detail : ""),
+            SubmoduleState.Conflict => $"Submodule {at}\nConflict: both branches changed its commit",
+            SubmoduleState.Different => $"Submodule {at}\nDifferent commit: the project records {Rendering.SubmoduleDiffCard.Short(submodule.RecordedCommit)}",
+            _ => "Submodule " + at
+        } + (submodule.Changes > 0 ? "\n" + Units.Count(submodule.Changes, "changed file") : "");
     }
 
     private async Task RefreshFileProjectsAsync(long request, bool force)

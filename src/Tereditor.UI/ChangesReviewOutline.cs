@@ -32,12 +32,13 @@ internal sealed class ReviewOutlineItem : INotifyPropertyChanged
     public string Directory => System.IO.Path.GetDirectoryName(change.Path)?.Replace('\\', '/') ?? "";
     public string Status => Kind switch { "added" => "A", "deleted" => "D", "renamed" => "R", "untracked" => "U", _ => "M" };
     public IBrush StatusBrush => Kind switch { "added" or "untracked" => Ui.Success, "deleted" => Ui.Danger, "renamed" => Ui.Info, _ => Ui.Warning };
-    public string Added => "+" + change.Added;
-    public string Removed => "−" + change.Removed;
+    public string Added => change.Pointer is null ? "+" + change.Added : "";
+    public string Removed => change.Pointer is null ? "−" + change.Removed : "";
+    private string Size => change.Pointer is not { } pointer ? $"{Added} {Removed}" : pointer.Conflict ? "submodule conflict" : "submodule " + Rendering.SubmoduleDiffCard.Move(pointer.OldCommit, pointer.NewCommit);
     public bool Viewed => viewed;
     public double TextOpacity => viewed ? .6 : 1;
-    public string Tip => (change.OriginalPath is { } from ? $"{from} → {change.Path}" : change.Path) + $"\n{Describe()} · {Added} {Removed}" + (viewed ? " · Viewed" : "");
-    public string AccessibleName => $"{change.Path}, {Describe().ToLowerInvariant()}, {change.Added} added, {change.Removed} removed" + (viewed ? ", viewed" : "");
+    public string Tip => (change.OriginalPath is { } from ? $"{from} → {change.Path}" : change.Path) + $"\n{Describe()} · {Size}" + (viewed ? " · Viewed" : "");
+    public string AccessibleName => $"{change.Path}, {Describe().ToLowerInvariant()}, {(change.Pointer is null ? $"{change.Added} added, {change.Removed} removed" : Size)}" + (viewed ? ", viewed" : "");
 
     private string Kind =>
         change.IndexStatus == "?" || change.WorktreeStatus == "?" ? "untracked" :

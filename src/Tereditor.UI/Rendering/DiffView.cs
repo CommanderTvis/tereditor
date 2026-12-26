@@ -187,6 +187,10 @@ internal sealed partial class DiffView : Grid, IDisposable
     /// <summary>Whether a unified diff says Git saw bytes it will not show as lines.</summary>
     internal static bool IsBinaryDiff(string diff) => diff.Contains("Binary files ", StringComparison.Ordinal) && !diff.Contains("\n@@", StringComparison.Ordinal);
 
+    /// <summary>Whether a unified diff is about a submodule's commit, or a folder that is a repository of its own.</summary>
+    internal static bool IsSubmoduleDiff(string diff) => diff.Contains(" file mode 160000\n", StringComparison.Ordinal) ||
+        diff.Contains("\n-Subproject commit ", StringComparison.Ordinal) || diff.Contains("\n+Subproject commit ", StringComparison.Ordinal);
+
     /// <summary>
     /// A diff tab's pane. <paramref name="choices"/> are the resource renderers that match the file, in rank order,
     /// and become the view toggle; source views also offer one side-by-side toggle. A choice that
@@ -544,8 +548,8 @@ internal sealed partial class DiffView : Grid, IDisposable
             if (result is null) { RenderedUnavailable(); return; }
             if (merged is MarkdownPreview previous && result is MarkdownPreview next) next.Offset = previous.Offset;
             // A card in the review shows a picture on its own: the card header says what changed, so the switch has nothing to add.
-            var picture = result is ImageDiffView;
-            ShowBody(result is MarkdownPreview document ? WithOutline(document) : result, grows: result is MarkdownPreview or ImageDiffView);
+            var picture = result is ImageDiffView or SubmoduleDiffCard;
+            ShowBody(result is MarkdownPreview document ? WithOutline(document) : result, grows: result is MarkdownPreview or ImageDiffView or SubmoduleDiffCard);
             header.IsVisible = !(embedded && picture);
             RowDefinitions[0].Height = new GridLength(header.IsVisible ? 32 : 0);
             merged = result;

@@ -50,7 +50,7 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
                 {
                     var worktrees = await GitRepository.RunAsync(candidate, cancellationToken, "worktree", "list", "--porcelain", "-z");
                     var main = worktrees.Split('\0').FirstOrDefault(field => field.StartsWith("worktree ", StringComparison.Ordinal));
-                    if (main is not null) projectRoot = Path.GetFullPath(main[9..]);
+                    if (main is not null) projectRoot = Submodules.WorkingTree(main[9..]) ?? Path.GetFullPath(main[9..]);
                 }
                 catch (IOException) { }
             }
@@ -66,7 +66,9 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
     {
         if (Posix.RealPath(directory) is not { } physical) return null;
         var (git, common) = ResolveGitDirectories(physical);
-        if (git is null || common is null || Path.GetFileName(common) != ".git") return null;
+        if (git is null || common is null) return null;
+        // The shared Git directory of a submodule lies in its project's and names the submodule's folder.
+        if (Path.GetFileName(common) != ".git") return Submodules.WorkingTree(common) is { } submodule ? (physical, submodule) : null;
         return Path.GetDirectoryName(common) is { } main && Directory.Exists(main) ? (physical, main) : null;
     }
 
@@ -213,10 +215,18 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
         var currentRoot = root;
         Resolve(currentRoot, path);
         if (scope is not ("untracked" or "staged" or "working" or "all" or "uncommitted" or "branch" or "commit" or "pinned")) throw new ArgumentException("Unknown diff scope.");
-        if (scope == "untracked") return await AddedDiffAsync(currentRoot, path, cancellationToken);
+        var shown = path;
+        var owner = await DiffOwnerAsync(currentRoot, path, scope, cancellationToken);
+        if (scope != "commit" && (owner.Pointer is not null || IsRepository(currentRoot, path)) &&
+            await SubmoduleChanges.DiffAsync(owner.Root, owner.Path, owner.IsInner ? Submodules.InnerScope(scope) : scope, comparisonBranch, cancellationToken) is { } moved)
+            return SubmoduleChanges.Text(path, moved);
+        if (owner.IsInner) scope = Submodules.InnerScope(scope);
+        var project = currentRoot;
+        (currentRoot, path) = (owner.Root, owner.Path);
+        if (scope == "untracked") return await AddedDiffAsync(project, shown, cancellationToken);
         if (scope is "uncommitted" or "pinned" &&
             (await GitRepository.RunAsync(currentRoot, cancellationToken, "ls-files", "--others", "--exclude-standard", "-z", "--", path)).Length > 0)
-            return await AddedDiffAsync(currentRoot, path, cancellationToken);
+            return await AddedDiffAsync(project, shown, cancellationToken);
         if (scope == "commit")
         {
             var commit = await GitRepository.CommitDiffArgumentsAsync(currentRoot, comparisonBranch, cancellationToken);
@@ -224,6 +234,8 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
             return await GitRepository.RunAsync(currentRoot, cancellationToken, commit.ToArray());
         }
         var args = new List<string> { "diff", "--no-ext-diff", "--no-color", "--unified=5" };
+        // The names in the diff stay those of the project.
+        if (owner.IsInner) args.AddRange([$"--src-prefix=a/{owner.Prefix}/", $"--dst-prefix=b/{owner.Prefix}/"]);
         if (scope == "staged") args.Add("--cached");
         else if (scope == "uncommitted") args.Add("HEAD");
         else if (scope == "pinned") args.Add(await GitRepository.PinnedCommitAsync(currentRoot, comparisonBranch, cancellationToken));
@@ -235,12 +247,18 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
         {
             var baseline = await GitRepository.ComparisonBaseAsync(currentRoot, comparisonBranch, cancellationToken);
             if ((await GitRepository.RunAsync(currentRoot, cancellationToken, "ls-files", "--others", "--exclude-standard", "-z", "--", path)).Length > 0)
-                return await AddedDiffAsync(currentRoot, path, cancellationToken);
+                return await AddedDiffAsync(project, shown, cancellationToken);
             args.Add(baseline);
         }
         args.Add("--"); args.Add(path);
         return await GitRepository.RunAsync(currentRoot, cancellationToken, args.ToArray());
     }
+
+    /// <summary>The repository whose Git answers for a changed path. A commit's files are the project's own, whatever is a submodule today.</summary>
+    private static ValueTask<Submodules.Owned> DiffOwnerAsync(string currentRoot, string path, string scope, CancellationToken cancellationToken) =>
+        scope == "commit" ? ValueTask.FromResult(new Submodules.Owned(currentRoot, path, "", null)) : Submodules.OwnerAsync(currentRoot, path, cancellationToken);
+
+    private static bool IsRepository(string currentRoot, string path) => path.Length > 0 && Submodules.Folder(currentRoot, path) is { } folder && Directory.Exists(folder) && Submodules.GitDirectory(folder) is not null;
 
     private static async Task<string> AddedDiffAsync(string currentRoot, string path, CancellationToken cancellationToken)
     {
@@ -275,6 +293,13 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
         var currentRoot = root;
         Resolve(currentRoot, path);
         if (scope is not ("untracked" or "staged" or "working" or "all" or "uncommitted" or "branch" or "commit" or "pinned")) throw new ArgumentException("Unknown diff scope.");
+        var (project, shown) = (currentRoot, path);
+        var owner = await DiffOwnerAsync(currentRoot, path, scope, cancellationToken);
+        if (owner.IsInner) scope = Submodules.InnerScope(scope);
+        (currentRoot, path) = (owner.Root, owner.Path);
+        async Task<DiffSides?> Pointer() => await SubmoduleChanges.DiffAsync(currentRoot, path, scope, comparisonBranch, cancellationToken) is { } moved
+            ? new("", "") { Submodule = moved, OriginalInfo = ContentClassifier.Absent, ModifiedInfo = ContentClassifier.Absent } : null;
+        if (scope != "commit" && (owner.Pointer is not null || IsRepository(project, shown)) && await Pointer() is { } pointer) return pointer;
         var range = await GitRepository.ResolveDiffRangeAsync(currentRoot, path, scope, comparisonBranch, cancellationToken);
         static (string Text, ContentMetadata Info) Side(byte[]? bytes, string path)
         {
@@ -286,11 +311,17 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
             revision is null ? Side(null, path) : Side(await ReadBlobAsync(currentRoot, revision, path, cancellationToken), path);
         async Task<(string Text, ContentMetadata Info)> Working()
         {
-            try { return Side(await ReadWorkingBytesAsync(currentRoot, path, cancellationToken), path); }
+            try { return Side(await ReadWorkingBytesAsync(project, shown, cancellationToken), path); }
             catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return Side(null, path); }
         }
-        var original = await Blob(range.Original);
-        var modified = range.Modified is null ? await Working() : await Blob(range.Modified);
+        (string Text, ContentMetadata Info) original, modified;
+        try
+        {
+            original = await Blob(range.Original);
+            modified = range.Modified is null ? await Working() : await Blob(range.Modified);
+        }
+        // One side is a submodule that is none today, which Git cannot read as a file.
+        catch (IOException) when (!cancellationToken.IsCancellationRequested) { if (await Pointer() is { } former) return former; throw; }
         return new(original.Text, modified.Text)
         {
             OriginalHash = original.Info.Sha256,
@@ -315,6 +346,10 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
         if (revision is null) bytes = await ReadWorkingBytesAsync(currentRoot, path, cancellationToken);
         else
         {
+            // A diff's revision belongs to the repository that owns the file; a commit's diff names one of the project itself.
+            var owner = await Submodules.OwnerAsync(currentRoot, path, cancellationToken);
+            if (owner.IsInner && (revision.Length == 0 || (await GitRepository.ProbeAsync(owner.Root, cancellationToken, "cat-file", "-e", revision + "^{commit}")).Succeeded))
+                (currentRoot, path) = (owner.Root, owner.Path);
             if (revision.Length > 0)
                 try { await GitRepository.RunAsync(currentRoot, cancellationToken, "rev-parse", "--verify", "--quiet", "--end-of-options", revision + "^{commit}"); }
                 catch (IOException) when (!cancellationToken.IsCancellationRequested) { throw new HostException(HostErrorCode.UnknownCommit, $"Unknown commit: {revision}"); }
@@ -345,17 +380,23 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
             {
                 case "stage":
                     Resolve(currentRoot, action.Path);
-                    await GitRepository.RunAsync(currentRoot, cancellationToken, "add", "--", action.Path);
+                    var stage = await Submodules.OwnerAsync(currentRoot, action.Path, cancellationToken);
+                    await GitRepository.RunAsync(stage.Root, cancellationToken, "add", "--", stage.Path);
                     break;
                 case "unstage":
                     Resolve(currentRoot, action.Path);
-                    try { await GitRepository.RunAsync(currentRoot, cancellationToken, "rev-parse", "--verify", "HEAD"); }
+                    var unstage = await Submodules.OwnerAsync(currentRoot, action.Path, cancellationToken);
+                    try { await GitRepository.RunAsync(unstage.Root, cancellationToken, "rev-parse", "--verify", "HEAD"); }
                     catch (IOException)
                     {
-                        await GitRepository.RunAsync(currentRoot, cancellationToken, "rm", "--cached", "--", action.Path);
+                        await GitRepository.RunAsync(unstage.Root, cancellationToken, "rm", "--cached", "--", unstage.Path);
                         break;
                     }
-                    await GitRepository.RunAsync(currentRoot, cancellationToken, "restore", "--staged", "--", action.Path);
+                    await GitRepository.RunAsync(unstage.Root, cancellationToken, "restore", "--staged", "--", unstage.Path);
+                    break;
+                case "restore-submodule":
+                    Resolve(currentRoot, action.Path);
+                    await SubmoduleChanges.RestoreAsync(currentRoot, action.Path, cancellationToken);
                     break;
                 case "create-worktree":
                     await CreateWorkspaceAsync(await MainWorktreeAsync(currentRoot, cancellationToken), "", action.BaseBranch, action.Path, action.Branch, currentRoot, cancellationToken);

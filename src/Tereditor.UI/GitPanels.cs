@@ -11,6 +11,7 @@ using Avalonia.LogicalTree;
 
 using Tereditor.Host.Abstractions;
 using Tereditor.UI.Docking;
+using Tereditor.UI.Rendering;
 
 namespace Tereditor.UI;
 
@@ -139,7 +140,13 @@ public sealed partial class WorkbenchWindow
         {
             // A branch target can differ by thousands of files: rows are built, styled and measured only near the viewport.
             var canStage = selectedCommit is null && (comparison.Length == 0 || changeScope is "Uncommitted" or "Staged");
-            var items = new AvaloniaList<object>(changes.Select(change => new ChangeFrameKey(change, change.Path, canStage, FileIconAnswer(change.Path))));
+            var items = new AvaloniaList<object>();
+            foreach (var group in changes.GroupBy(change => change.Submodule).OrderBy(group => group.Key, StringComparer.CurrentCulture))
+            {
+                var prefix = group.Key.Length == 0 ? 0 : group.Key.Length + 1;
+                if (prefix > 0) items.Add(new ChangeGroupKey(group.Key, group.Sum(change => change.Added), group.Sum(change => change.Removed)));
+                items.AddRange(group.Select(change => new ChangeFrameKey(change, change.Path[prefix..], canStage, FileIconAnswer(change.Path))));
+            }
             if (changes.Length == 0) items.Add("Working tree clean");
             var rows = new ItemsControl
             {
@@ -147,7 +154,7 @@ public sealed partial class WorkbenchWindow
                 Margin = new Thickness(12, 12),
                 ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
                 ItemsSource = items,
-                ItemTemplate = new FuncDataTemplate<object>((item, _) => item is ChangeFrameKey key ? ListRow(key) : Ui.Text((string)item, Ui.Hint, 12))
+                ItemTemplate = new FuncDataTemplate<object>((item, _) => item is ChangeFrameKey key ? ListRow(key) : item is ChangeGroupKey group ? new Panels.ChangeGroupHeader(group.Submodule, group.Added, group.Removed) : Ui.Text((string)item, Ui.Hint, 12))
             };
             Ui.Place(panel, new ScrollViewer { Content = rows }, 1);
         }
@@ -316,19 +323,28 @@ public sealed partial class WorkbenchWindow
         filename.Classes.Add("change-path-base");
         Ui.Place(path, filename, 0, 1);
         Control? leadingIcon = null;
-        if (FileIconAnswer(change.Path) is not null)
+        if (FileIconAnswer(change.Path) is not null || change.Pointer is not null)
         {
             path.ColumnDefinitions.Insert(0, new ColumnDefinition(GridLength.Auto));
             Grid.SetColumn(directory, 1); Grid.SetColumn(filename, 2);
-            var icon = leadingIcon = FileIcon(change.Path, false, "fileText", color)!;
+            var icon = leadingIcon = change.Pointer is null ? FileIcon(change.Path, false, "fileText", color)! : Ui.Icon("box", color, 14);
             icon.Margin = new Thickness(0, 0, 4, 0);
             Ui.Place(path, icon);
         }
         Ui.Place(row, path);
         var numbers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         numbers.Children.Add(new TextBlock { Name = "ChangeViewed", Text = "✓", Foreground = Ui.Muted, IsVisible = IsChangeViewed(change) });
-        numbers.Children.Add(Ui.Text("+" + change.Added, Ui.Success, 12));
-        numbers.Children.Add(Ui.Text("−" + change.Removed, Ui.Danger, 12));
+        if (change.Pointer is { } pointer)
+        {
+            var move = pointer.Conflict ? Ui.Text("conflict", Ui.Danger, 12) : Ui.Text(SubmoduleDiffCard.Move(pointer.OldCommit, pointer.NewCommit), Ui.Muted, 12);
+            move.Name = "ChangeCommits";
+            numbers.Children.Add(move);
+        }
+        else
+        {
+            numbers.Children.Add(Ui.Text("+" + change.Added, Ui.Success, 12));
+            numbers.Children.Add(Ui.Text("−" + change.Removed, Ui.Danger, 12));
+        }
         Ui.Place(row, numbers, 0, 2);
         row.SizeChanged += (_, _) =>
         {
@@ -347,6 +363,7 @@ public sealed partial class WorkbenchWindow
         button.Classes.Add("quiet");
         AutomationProperties.SetName(button, change.Path);
         ToolTip.SetTip(button, change.OriginalPath is null ? $"{change.Path}  [{change.IndexStatus}{change.WorktreeStatus}]" : $"{change.OriginalPath} → {change.Path}");
+        if (change.Pointer is { } moved) ToolTip.SetTip(button, $"{change.Path}\n{(moved.Conflict ? "Submodule conflict: both branches changed its commit" : "Submodule commit " + SubmoduleDiffCard.Move(moved.OldCommit, moved.NewCommit))}");
         var skipClick = false;
         var claimReviewPreview = false;
         button.Click += (_, _) =>
@@ -376,11 +393,13 @@ public sealed partial class WorkbenchWindow
         button.ContextMenu.Opening += (_, _) => opened = Target();
         button.ContextMenu.Items.Add(Ui.Menu("View", () => OpenChanges(change)));
         button.ContextMenu.Items.Add(Ui.Menu("Open as tab", () => _ = OpenDiffAsync(change)));
-        button.ContextMenu.Items.Add(Ui.Menu("Jump to file", () => _ = BrowseDocumentAsync(change.Path, true)));
+        if (change.Pointer is null) button.ContextMenu.Items.Add(Ui.Menu("Jump to file", () => _ = BrowseDocumentAsync(change.Path, true)));
         button.ContextMenu.Items.Add(Ui.IconMenu("Copy relative path", () => _ = CopyChangePathAsync(change.Path), ActionIcon.CopyPath));
         var canStage = selectedCommit is null && (comparison.Length == 0 || changeScope is "Uncommitted" or "Staged");
-        button.ContextMenu.Items.Add(Ui.Menu("Stage file", () => _ = GitActionAsync(opened ?? Target(), new("stage", change.Path)), canStage && change.WorktreeStatus != " "));
-        button.ContextMenu.Items.Add(Ui.Menu("Unstage file", () => _ = GitActionAsync(opened ?? Target(), new("unstage", change.Path)), canStage && change.IndexStatus is not (" " or "?")));
+        button.ContextMenu.Items.Add(Ui.Menu(change.Pointer is null ? "Stage file" : "Stage submodule commit", () => _ = GitActionAsync(opened ?? Target(), new("stage", change.Path)), canStage && change.WorktreeStatus != " "));
+        button.ContextMenu.Items.Add(Ui.Menu(change.Pointer is null ? "Unstage file" : "Unstage submodule commit", () => _ = GitActionAsync(opened ?? Target(), new("unstage", change.Path)), canStage && change.IndexStatus is not (" " or "?")));
+        if (change.Pointer is { Conflict: false, OldCommit.Length: > 0, NewCommit.Length: > 0 } && canStage)
+            button.ContextMenu.Items.Add(Ui.Menu("Go back to recorded commit", () => _ = GitActionAsync(opened ?? Target(), new("restore-submodule", change.Path), "Couldn't go back to the recorded commit")));
         if (CanExcludeTereditor(change))
         {
             button.ContextMenu.Items.Add(new Separator());

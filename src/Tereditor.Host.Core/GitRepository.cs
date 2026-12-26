@@ -333,9 +333,11 @@ internal static class GitRepository
         var branch = head.Output.Trim();
         if (string.IsNullOrEmpty(branch)) branch = "detached HEAD";
         var status = "";
+        // Files inside submodules are read there, so Git need not look into them for the project's own rows.
+        string[] shallow = GitBackends.Current is null && await Submodules.LinksAsync(root, ct) is { Count: > 0 } ? ["--ignore-submodules=dirty"] : [];
         if (scope != "commit")
         {
-            var run = await ProbeAsync(root, ct, "status", "--porcelain=v1", "-z", "--untracked-files=all");
+            var run = await ProbeAsync(root, ct, ["status", "--porcelain=v1", "-z", "--untracked-files=all", .. shallow]);
             // A bare repository has no files to show: it reads as no repository, not as an error on every refresh.
             if (run.ExitCode == 128 && run.Error.Contains("work tree", StringComparison.Ordinal)) return new(false, "", [], [], []);
             if (!run.Succeeded) throw Failure(run);
@@ -354,25 +356,25 @@ internal static class GitRepository
             if (born.ExitCode is not (0 or 1)) throw Failure(born);
             diff.Add(born.Succeeded ? "HEAD" : "--cached");
         }
-        var names = await RunAsync(root, ct, diff.Concat(new[] { "--name-status", "-z", "--" }).ToArray());
+        diff.AddRange(shallow);
+        var names = await RunAsync(root, ct, [.. diff, .. GitBackends.Current is null ? new[] { "--raw", "--no-abbrev" } : ["--name-status"], "-z", "--"]);
         var statuses = workingChanges.ToDictionary(change => change.Path, StringComparer.Ordinal);
-        var changes = ParseNames(names).Select(change => statuses.GetValueOrDefault(change.Path, change)).ToList();
+        var changes = (GitBackends.Current is null ? SubmoduleChanges.ParseRaw(names) : ParseNames(names))
+            .Select(change => statuses.TryGetValue(change.Path, out var known) ? known with { Pointer = change.Pointer } : change).ToList();
         if (scope != "staged") changes.AddRange(workingChanges.Where(change => change.IndexStatus == "?"));
         var stats = new Dictionary<string, (int Added, int Removed)>(StringComparer.Ordinal);
         var stat = await RunAsync(root, ct, diff.Concat(new[] { "--numstat", "-z", "--" }).ToArray());
-        foreach (var row in stat.Split('\0', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var fields = row.Split('\t', 3);
-            if (fields.Length != 3) continue;
-            stats[fields[2]] = (int.TryParse(fields[0], out var add) ? add : 0,
-                int.TryParse(fields[1], out var remove) ? remove : 0);
-        }
-        changes = changes.Select(change => stats.TryGetValue(change.Path, out var value)
+        ParseNumstat(stat, stats);
+        // A changed submodule commit counts no lines: Git's one added and one removed are not lines of anything.
+        changes = changes.Select(change => change.Pointer is null && stats.TryGetValue(change.Path, out var value)
             ? change with { Added = value.Added, Removed = value.Removed } : change).ToList();
+        IReadOnlyList<Submodule> submodules = scope == "commit" ? [] : await SubmoduleChanges.AddAsync(root, changes, scope, ct);
         for (var index = 0; index < changes.Count; index++)
         {
             var change = changes[index];
             if (change.IndexStatus != "?") continue;
+            // Git ends the name of a folder that is a repository of its own with a slash.
+            if (change.Path.EndsWith('/')) { changes[index] = change with { Path = change.Path.TrimEnd('/') }; continue; }
             var path = Path.Combine(root, change.Path);
             try
             {
@@ -392,7 +394,7 @@ internal static class GitRepository
             .Split('\n', StringSplitOptions.RemoveEmptyEntries);
         // Commit and pinned scopes carry a commit id where the others carry the target the catalog is listed against.
         var commits = scope is "commit" or "pinned" ? [] : await ListCommitsAsync(root, comparison, ct);
-        return new(true, branch, changes, worktrees, branches) { Commits = commits };
+        return new(true, branch, changes, worktrees, branches) { Commits = commits, Submodules = submodules };
     }
 
     internal static async Task<GitCommit?> GetCommitAsync(string root, string sha, CancellationToken ct)
@@ -411,21 +413,38 @@ internal static class GitRepository
     internal static async Task<IReadOnlyList<GitCommit>> ListCommitsAsync(string root, string comparison, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var commits = new List<GitCommit>();
         if (comparison.Length > 0)
         {
             GitRefs.Require(comparison);
-            // Exit 128 is a branch with no commits yet or a comparison that does not exist: no commits to list.
-            var listed = await ProbeAsync(root, ct, "log", "--max-count=200", "--format=%H%x00%h%x00%cI%x00%an%x00%s", "--end-of-options", comparison + "..HEAD", "--");
-            if (listed.ExitCode is not (0 or 128)) throw Failure(listed);
-            var log = listed.Succeeded ? listed.Output : "";
-            foreach (var line in log.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-            {
-                var fields = line.Split('\0', 5);
-                if (fields.Length == 5) commits.Add(new(fields[0], fields[1], DisplayText(fields[4]), DisplayText(fields[3]), fields[2]));
-            }
+            return await LogAsync(root, comparison, "HEAD", 200, ct);
+        }
+        return [];
+    }
+
+    /// <summary>The newest commits <paramref name="to"/> has and <paramref name="from"/> has not.</summary>
+    internal static async Task<IReadOnlyList<GitCommit>> LogAsync(string root, string from, string to, int limit, CancellationToken ct)
+    {
+        var commits = new List<GitCommit>();
+        // Exit 128 is a branch with no commits yet or a comparison that does not exist: no commits to list.
+        var listed = await ProbeAsync(root, ct, "log", $"--max-count={limit}", "--format=%H%x00%h%x00%cI%x00%an%x00%s", "--end-of-options", from + ".." + to, "--");
+        if (listed.ExitCode is not (0 or 128)) throw Failure(listed);
+        var log = listed.Succeeded ? listed.Output : "";
+        foreach (var line in log.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var fields = line.Split('\0', 5);
+            if (fields.Length == 5) commits.Add(new(fields[0], fields[1], DisplayText(fields[4]), DisplayText(fields[3]), fields[2]));
         }
         return commits;
+    }
+
+    /// <summary>Reads <c>--numstat -z --no-renames</c>; a binary file counts no lines.</summary>
+    internal static void ParseNumstat(string stat, Dictionary<string, (int Added, int Removed)> stats)
+    {
+        foreach (var row in stat.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var fields = row.Split('\t', 3);
+            if (fields.Length == 3) stats[fields[2]] = (int.TryParse(fields[0], out var add) ? add : 0, int.TryParse(fields[1], out var remove) ? remove : 0);
+        }
     }
 
     internal static string DisplayText(string text) => new(text.Where(value =>
@@ -476,6 +495,8 @@ internal static class GitRepository
             else if (line.StartsWith("locked", StringComparison.Ordinal)) locked = true;
             else if (line.Length == 0 && path.Length > 0)
             {
+                // Git lists a submodule's main worktree by its Git directory.
+                if (result.Count == 0) path = Submodules.WorkingTree(path) ?? path;
                 result.Add(new(ProjectPaths.DirectoryIdentity(path), branch, result.Count == 0, locked));
                 path = ""; branch = ""; locked = false;
             }

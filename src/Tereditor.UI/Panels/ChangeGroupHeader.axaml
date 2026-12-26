@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:kit="using:Tereditor.Plugins.UI.Kit" x:Class="Tereditor.UI.Panels.ChangeGroupHeader" x:ClassModifier="internal" Name="ChangeGroup">
+  <Grid ColumnDefinitions="Auto,4,*,8,Auto" Height="28" Margin="4,8,4,0">
+    <ContentControl x:Name="GroupIcon" VerticalAlignment="Center" />
+    <TextBlock x:Name="GroupName" Grid.Column="2" FontSize="12" FontWeight="SemiBold" Foreground="{x:Static kit:Ui.TextBrush}"
+               TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center" />
+    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+      <TextBlock x:Name="GroupAdded" FontSize="12" Foreground="{x:Static kit:Ui.Success}" />
+      <TextBlock x:Name="GroupRemoved" FontSize="12" Foreground="{x:Static kit:Ui.Danger}" />
+    </StackPanel>
+  </Grid>
+</UserControl>

@@ -20,10 +20,13 @@ public sealed partial class WorkbenchWindow
         // Bytes, and text that may be a Git LFS pointer, are described by their sides' metadata, which only the host
         // knows; any other text diff is described by its path.
         var described = DiffView.IsBinaryDiff(document.Text) || document.Text.Contains("version https://git-lfs.github.com/spec/v1\n", StringComparison.Ordinal);
+        // A submodule's commit is drawn from its sides too, and has no lines to revert.
+        var submodule = DiffView.IsSubmoduleDiff(document.Text);
+        described |= submodule;
         var view = new DiffView(document.Text, tab.Path, LineWidths.File(Preferences.FileLineWidth, Preferences.FileLineWidthBounded),
             described ? null : DiffChoices(tab, key, new(workspaceRoot, tab.Path, ResourceRegistry.InferredMime(tab.Path), true, null), null),
             tabViews.GetValueOrDefault(key)?.RendererId, id => WriteTabView(key, new(id)), pending: described,
-            revert: DiffRevert(tab, key), canRevert: state.Supports(HostProtocol.ChangeWritePath), triage: triage, naturalHeight: naturalHeight, embedded: embedded,
+            revert: submodule ? null : DiffRevert(tab, key), canRevert: state.Supports(HostProtocol.ChangeWritePath), triage: triage, naturalHeight: naturalHeight, embedded: embedded,
             guard: DiffGuard(tab, key), softWrap: state.Current.Settings.DiffSoftWrap, language: DiffLanguage(tab));
         var workspace = workspaceRoot;
         view.SelectionChanged += (path, selection) => ReportDiffSelection(workspace, tab, path, selection);
@@ -95,7 +98,9 @@ public sealed partial class WorkbenchWindow
             : "Modified · " + (original.ByteLength == modified.ByteLength ? Size(modified) : Size(original) + " → " + Size(modified));
     }
 
-    private static string SidesIdentity(DiffSides sides) => sides.OriginalInfo?.Sha256 + ":" + sides.ModifiedInfo?.Sha256;
+    private static string SidesIdentity(DiffSides sides) => sides.Submodule is { } submodule
+        ? $"submodule:{submodule.Kind}:{submodule.OldCommit}:{submodule.NewCommit}:{submodule.Known}:{submodule.AddedCount}:{submodule.RemovedCount}"
+        : sides.OriginalInfo?.Sha256 + ":" + sides.ModifiedInfo?.Sha256;
 
     private async Task DescribeDiffAsync(DiffView view, DockTab tab, string key)
     {
@@ -141,6 +146,12 @@ public sealed partial class WorkbenchWindow
     private void ShowDiffSides(DiffView view, DockTab tab, string key, DiffSides sides)
     {
         if (view.Identity == SidesIdentity(sides)) return;
+        if (sides.Submodule is { } submodule)
+        {
+            view.SetChoices([new("submodule", "Submodule", _ => Task.FromResult<Control?>(new SubmoduleDiffCard(submodule)))], null, SidesIdentity(sides),
+                submodule.Kind switch { "conflict" => "conflict", "repository" => "repository", _ => SubmoduleDiffCard.Move(submodule.OldCommit, submodule.NewCommit) });
+            return;
+        }
         var original = sides.OriginalInfo ?? new(null, null, true, null);
         var modified = sides.ModifiedInfo ?? new(null, null, true, null);
         var named = modified.Sha256 is null ? original : modified;

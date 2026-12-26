@@ -10,6 +10,8 @@ namespace Tereditor.UI;
 public sealed partial class WorkbenchWindow
 {
     private sealed record ChangeFrameKey(GitChange Change, string Label, bool CanStage, (string PluginId, string Icon)? Icon);
+    /// <summary>The heading of one submodule's changed files in the list.</summary>
+    private sealed record ChangeGroupKey(string Submodule, int Added, int Removed);
     private sealed record GitPanelProjection(GitSnapshot Git, BranchCatalog Branches, IReadOnlyList<GitCommit> Commits,
         string Target, string Scope, GitCommit? Commit, bool Tree, bool Loading, string? Error, string Icons)
     {

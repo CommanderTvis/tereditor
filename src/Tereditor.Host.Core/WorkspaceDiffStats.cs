@@ -30,11 +30,14 @@ public sealed partial class ProjectServices
         var comparison = state?.Current.DiffBase(target) ?? "";
         var from = comparison.Length > 0 ? await GitRepository.ComparisonBaseAsync(target, comparison, cancellationToken) : "HEAD";
         // Exit 128 is a HEAD that does not exist yet: a repository with no commits has no totals.
-        var run = await GitRepository.ProbeAsync(target, cancellationToken, "diff", "--shortstat", "--end-of-options", from, "--");
+        // A submodule's changed commit is no line of the project; the lines changed inside it are read there.
+        var links = await Submodules.LinksAsync(target, cancellationToken);
+        var run = await GitRepository.ProbeAsync(target, cancellationToken, ["diff", "--shortstat", .. links.Count > 0 ? new[] { "--ignore-submodules=all" } : [], "--end-of-options", from, "--"]);
         if (run.ExitCode == 128) return null;
         if (!run.Succeeded) throw GitRepository.Failure(run);
         var summary = run.Output;
-        return new(Count(Insertions().Match(summary)), Count(Deletions().Match(summary)));
+        var inner = links.Count == 0 ? default : await SubmoduleChanges.LinesAsync(target, cancellationToken);
+        return new(Count(Insertions().Match(summary)) + inner.Added, Count(Deletions().Match(summary)) + inner.Removed);
 
         static int Count(Match match) => match.Success ? int.Parse(match.Groups[1].ValueSpan, CultureInfo.InvariantCulture) : 0;
     }

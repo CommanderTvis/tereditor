@@ -24,6 +24,8 @@ public sealed partial class WorkbenchWindow
     private Dictionary<string, (string Letter, IBrush Brush)> fileMarks = [];
     private HashSet<string> markedFolders = [];
     private string marksSignature = "";
+    // The submodules of the last working-tree read; a commit's scope has none and keeps them.
+    private Dictionary<string, Submodule> fileSubmodules = [];
 
     internal bool FilesShowChanged => filesChanged;
 
@@ -47,7 +49,7 @@ public sealed partial class WorkbenchWindow
     private void UpdateFileMarks()
     {
         // A switched workspace starts loading with no changes, so its predecessor's marks go; a failed refresh keeps the last.
-        if (gitLoading && git.Changes.Count == 0) { fileMarks = []; markedFolders = []; }
+        if (gitLoading && git.Changes.Count == 0) { fileMarks = []; markedFolders = []; fileSubmodules = []; }
         else if (!gitLoading && gitError is null)
         {
             var marks = new Dictionary<string, (string, IBrush)>(StringComparer.Ordinal);
@@ -60,8 +62,9 @@ public sealed partial class WorkbenchWindow
                 for (var slash = path.LastIndexOf('/'); slash > 0; slash = path.LastIndexOf('/', slash - 1)) folders.Add(path[..slash]);
             }
             fileMarks = marks; markedFolders = folders;
+            if (selectedCommit is null) fileSubmodules = git.Submodules.ToDictionary(submodule => submodule.Path, StringComparer.Ordinal);
         }
-        var signature = string.Join("\n", fileMarks.Select(pair => pair.Key + "\t" + pair.Value.Letter)) + "\0" + string.Join("\n", markedFolders);
+        var signature = string.Join("\n", fileMarks.Select(pair => pair.Key + "\t" + pair.Value.Letter)) + "\0" + string.Join("\n", markedFolders) + "\0" + string.Join("\n", fileSubmodules.Values.Select(SubmoduleTip));
         if (signature != marksSignature)
         {
             marksSignature = signature;
@@ -85,7 +88,10 @@ public sealed partial class WorkbenchWindow
             if (file.IsDirectory)
             {
                 var marked = markedFolders.Contains(key);
-                entry.Tint = marked ? Ui.Warning : null; entry.Dot = marked; entry.Badge = file.NotCheckedOut ? "not checked out" : null;
+                // The folder of a submodule on another commit is a changed entry itself.
+                var moved = file.IsSubmodule ? fileMarks.GetValueOrDefault(key) : default;
+                entry.Tint = moved.Brush ?? (marked ? Ui.Warning : null); entry.Dot = marked; entry.Badge = file.NotCheckedOut ? "not checked out" : moved.Letter;
+                if (file.IsSubmodule) entry.Tip = ProjectFileTip(file);
             }
             else if (fileMarks.TryGetValue(key, out var mark)) { entry.Tint = mark.Brush; entry.Badge = mark.Letter; entry.Dot = false; }
             else { entry.Tint = null; entry.Badge = null; entry.Dot = false; }

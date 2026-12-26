@@ -643,7 +643,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
 
     // A byte file has no line counts to show; its diff says what happened to it instead.
     private static string Heading(Section section) =>
-        section.Change.Path + "   " + (section.View?.Summary ?? $"+{section.Change.Added} −{section.Change.Removed}");
+        section.Change.Path + "   " + (section.View?.Summary ?? (section.Change.Pointer is not null ? "submodule" : null) ?? $"+{section.Change.Added} −{section.Change.Removed}");
 
     // Binds a pooled (or new) card to the section and puts it in the frame.
     private void Realize(Section section)
