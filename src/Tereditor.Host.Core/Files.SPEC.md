@@ -107,6 +107,7 @@ no longer exists, so a session left on a removed workspace cannot bring its fold
 
 - `create-file` / `create-folder` make an empty file or folder, plus any folders on the way, and refuse an
   existing path.
+- Search, go to file and the watchers also cover the files and Git folders of checked-out submodules ([Submodules](Submodules.SPEC.md)).
 - `copy` copies a file or directory inside the workspace, preserves Unix modes and empty directories,
   rejects links anywhere in the source and refuses an existing target or a descendant of the source.
   It stages beside the destination before installing the completed copy. Transfer staging entries

@@ -165,10 +165,11 @@ internal static class WorkspaceClone
     /// relative paths cloned; without that file nothing is. Discovery is one Git call that reports ignored paths without
     /// descending into them (so a <c>node_modules</c> is one entry, not a walk); only entries the rules select qualify, and
     /// Git lists a directory as a unit only when nothing in it is tracked, so tracked content is never cloned. Existing
-    /// targets are never replaced.
+    /// targets are never replaced. <paramref name="inside"/> names a submodule: Git lists its ignored paths only when asked there, and the
+    /// project's rules apply to them by their path in the project.
     /// </summary>
     internal static async Task<IReadOnlyList<string>> CloneConfiguredAsync(string source, string target, CancellationToken cancellationToken,
-        Func<string, string, bool>? clone = null, Action<string>? report = null)
+        Func<string, string, bool>? clone = null, Action<string>? report = null, string inside = "")
     {
         if (clone is null && !Supported) return [];
         clone ??= TryClone;
@@ -177,11 +178,12 @@ internal static class WorkspaceClone
         {
             var rules = await Task.Run(() => ReadRules(source, report), cancellationToken);
             if (rules.Include.Count == 0) return cloned;
-            var listing = await GitRepository.RunAsync(source, cancellationToken, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z");
+            var listing = await GitRepository.RunAsync(Path.Combine(source, inside), cancellationToken, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z");
             foreach (var entry in listing.Split('\0', StringSplitOptions.RemoveEmptyEntries))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var relative = entry.TrimEnd('/');
+                if (inside.Length > 0) relative = inside + "/" + relative;
                 if (relative == ".git" || relative.StartsWith(".git/", StringComparison.Ordinal) || !rules.Selects(relative)) continue;
                 var from = Path.Combine(source, relative);
                 var to = Path.Combine(target, relative);

@@ -107,7 +107,14 @@ internal static partial class SubmoduleCheckouts
     internal static void StartLocal(string source, string project, string target)
     {
         if (GitIndex.Gitlinks(target) is { Count: 0 }) return;
-        Start(target, false, (job, ct) => LocalLevel(job, [source, project], target, "", 0, ct));
+        Start(target, false, async (job, ct) =>
+        {
+            await LocalLevel(job, [source, project], target, "", 0, ct);
+            // What the project keeps warm inside its submodules can only follow once they are there.
+            foreach (var (path, _) in await Submodules.CheckedOutAsync(target, ct))
+                if (Submodules.Folder(project, path) is { } folder && Submodules.GitDirectory(folder) is not null)
+                    await WorkspaceClone.CloneConfiguredAsync(project, target, ct, inside: path);
+        });
     }
 
     /// <summary>Checks out over the network: <paramref name="paths"/>, or every submodule that is not checked out. <paramref name="automatic"/> leaves out those the project marks as not to be checked out.</summary>

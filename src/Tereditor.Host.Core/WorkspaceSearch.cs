@@ -68,7 +68,14 @@ public sealed partial class ProjectServices
         try
         {
             var listed = await GitRepository.RunAsync(currentRoot, cancellationToken, "ls-files", "--cached", "--others", "--exclude-standard", "-z");
-            return listed.Split('\0', StringSplitOptions.RemoveEmptyEntries).Distinct().Order(StringComparer.Ordinal);
+            var paths = listed.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+            // Git lists a submodule as one entry; its files are listed by its own repository, under its own ignore rules.
+            var submodules = await Submodules.CheckedOutAsync(currentRoot, cancellationToken);
+            foreach (var group in submodules.Chunk(Submodules.Parallel))
+                foreach (var (submodule, inner) in await Task.WhenAll(group.Select(async submodule =>
+                    (submodule.Path, await GitRepository.TryRunAsync(submodule.Folder, cancellationToken, "ls-files", "--cached", "--others", "--exclude-standard", "-z")))))
+                    foreach (var path in (inner ?? "").Split('\0', StringSplitOptions.RemoveEmptyEntries)) paths.Add(submodule + "/" + path);
+            return paths.Order(StringComparer.Ordinal);
         }
         catch (IOException)
         {
