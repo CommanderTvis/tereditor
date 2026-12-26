@@ -285,6 +285,8 @@ public class SignInHostContext : DispatchProxy
             case "WorkspaceAsync": return ValueTask.FromResult<HostWorkspace?>(new HostWorkspace((string)args![0]!, "p", "w", "main", Path.GetTempPath(), false));
             case "RepoHostRemotesAsync":
                 return ValueTask.FromResult<IReadOnlyList<RepoHostRemote>>([.. Remotes.Select(r => new RepoHostRemote(r.Name, r.Url, Provider?.Recognizes(r.Url) == true ? PluginId : Others.GetValueOrDefault(r.Url, "")))]);
+            case "RepoHostSubmoduleRemotesAsync": return ValueTask.FromResult<IReadOnlyList<RepoHostRemote>>([]);
+            case "RepoHostFolderAsync": return ValueTask.FromResult(new RepoHostFolder((string)args![0]!, (string)args[1]!, ""));
             case "RunToolAsync": return RunAsync((string)args![0]!, (IReadOnlyList<string>)args[2]!, (IReadOnlyDictionary<string, string?>?)args[4], (CancellationToken)args[5]!);
         }
         return method is { ReturnType.IsValueType: true } && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null;

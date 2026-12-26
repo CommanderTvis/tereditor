@@ -105,7 +105,19 @@ public sealed record RepoHostRemote(string Name, string Url, string Provider)
 {
     /// <summary>The remote only pushes to this URL (<c>pushurl</c> or a second URL) and fetches from another one.</summary>
     public bool PushOnly { get; init; }
+
+    /// <summary>The submodule the remote belongs to, as its path below the asked directory; empty for a remote of the directory's own repository.</summary>
+    public string Submodule { get; init; } = "";
+
+    /// <summary>The submodule's folder on disk; empty for a remote of the directory's own repository.</summary>
+    public string Directory { get; init; } = "";
 }
+
+/// <summary>Where a remote named by a <see cref="RepoHostRemoteId"/> lives (H24): the checkout to run in and git's own name of the remote.</summary>
+/// <param name="Directory">The project's folder, or the checked-out submodule's.</param>
+/// <param name="Remote">The remote's name in that repository, as given.</param>
+/// <param name="Submodule">The submodule's path below the project, empty for the project itself.</param>
+public sealed record RepoHostFolder(string Directory, string Remote, string Submodule);
 
 /// <summary>One commit's checks in the provider-neutral model, for the Git Graph.</summary>
 /// <param name="Sha">The full commit id the checks belong to.</param>

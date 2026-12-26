@@ -63,14 +63,14 @@ internal static class GitMetadata
     }
 
     /// <summary>
-    /// Whether a path below submodules' Git directories (<c>one/HEAD</c>, <c>libs/tool/refs/heads/main</c>) is a ref, a HEAD or an index.
+    /// Whether a path below submodules' Git directories (<c>one/HEAD</c>, <c>libs/tool/refs/heads/main</c>) is a ref, a HEAD, an index or the configuration with its remotes.
     /// Objects and logs, which every commit and fetch writes by the hundred, are not.
     /// </summary>
     internal static bool InRepositoryState(string relative)
     {
         var parts = relative.Split('/');
         if (parts[^1].EndsWith(".lock", StringComparison.Ordinal) || parts.Contains("logs") || parts.Contains("objects")) return false;
-        return parts[^1] is "HEAD" or "index" or "packed-refs" || parts[..^1].Any(part => part is "refs" or "reftable");
+        return parts[^1] is "HEAD" or "index" or "packed-refs" or "config" || parts[..^1].Any(part => part is "refs" or "reftable");
     }
 
     /// <summary>
@@ -118,7 +118,7 @@ internal static class GitMetadata
                 }
             foreach (var submodule in Submodules.StoredGitDirectories(gitDirectory).Order(StringComparer.Ordinal))
             {
-                foreach (var name in new[] { "HEAD", "index", "packed-refs" }) Add(Path.Combine(submodule, name));
+                foreach (var name in new[] { "HEAD", "index", "packed-refs", "config" }) Add(Path.Combine(submodule, name));
                 Tree(Path.Combine(submodule, "refs"));
                 Tree(Path.Combine(submodule, "reftable"));
             }

@@ -718,8 +718,9 @@ public sealed partial class HostStateStore : IHostStateService
 
     private static bool ValidText(string value) => !string.IsNullOrWhiteSpace(value) && !value.Contains('\0');
 
-    // A plugin id and a git remote's name, as the Forge pane names a choice; whether they still exist is the pane's business.
-    private static bool ValidForgeChoice(string value) => value.Length <= 200 && value.IndexOf('|') is > 0 and var at && PluginIdentity.IsPluginId(value[..at]) && GitRemotes.Named(value[(at + 1)..]);
+    // A plugin id and a git remote, of the project or of a submodule, as the Forge pane names a choice; whether they still exist is the pane's business.
+    private static bool ValidForgeChoice(string value) => value.IndexOf('|') is > 0 and var at && PluginIdentity.IsPluginId(value[..at])
+        && RepoHostRemoteId.Parse(value[(at + 1)..]) is { } remote && (remote.Submodule.Length > 0 || value.Length <= 200) && remote.Remote.Length <= 200 && GitRemotes.Named(remote.Remote);
 
     // Empty is the bundled font; otherwise a family name opaque to the host, as a client resolves it.
     private static bool ValidFontFamily(string value) => value.Trim().Length <= HostSettings.MaxEditorFontFamilyLength && !value.Any(char.IsControl);

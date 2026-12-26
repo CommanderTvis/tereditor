@@ -308,8 +308,13 @@ internal sealed partial class PluginHostContext(PluginRuntime runtime, PluginEnt
             if (GitMetadata.Find(Path.GetFullPath(directory)).GitDirectory is null) return [];
             throw new IOException(listed.Failure is null ? "Git could not list the project's remotes." : "Git did not answer when asked for the project's remotes.");
         }
+        return Routed(GitRemotes.Parse(listed.Out));
+    }
+
+    private List<RepoHostRemote> Routed(IReadOnlyList<GitRemote> parsed)
+    {
         var remotes = new List<RepoHostRemote>();
-        foreach (var remote in GitRemotes.Parse(listed.Out))
+        foreach (var remote in parsed)
         {
             // One remote can lead to several forges (more than one URL, a pushurl): one entry for each, in the order git uses them.
             var owners = remote.Urls.Select(url => (Url: url, Owner: runtime.RepoHostFor(url)?.PluginId ?? "")).Where(at => at.Owner.Length > 0).DistinctBy(at => at.Owner).ToArray();
@@ -317,6 +322,21 @@ internal sealed partial class PluginHostContext(PluginRuntime runtime, PluginEnt
             foreach (var (url, owner) in owners) remotes.Add(new(remote.Name, url, owner) { PushOnly = url != remote.Fetch });
         }
         return remotes;
+    }
+
+    public async ValueTask<IReadOnlyList<RepoHostRemote>> RepoHostSubmoduleRemotesAsync(string directory, CancellationToken cancellationToken = default)
+    {
+        var read = await SubmoduleRemotes.ReadAsync(directory, async (folder, token) => await GitAsync(folder, GitRemotes.ListArguments, cancellationToken: token) is { Ok: true } listed ? listed.Out : null, cancellationToken);
+        // Which forge owns an address can change at any time (a sign-in), so only git's answer is remembered, never the routing.
+        return [.. read.SelectMany(submodule => Routed(submodule.Remotes).Where(remote => RepoHostRemoteId.Parse(RepoHostRemoteId.Format(submodule.Path, remote.Name)) is not null)
+            .Select(remote => remote with { Submodule = submodule.Path, Directory = submodule.Folder }))];
+    }
+
+    public async ValueTask<RepoHostFolder> RepoHostFolderAsync(string directory, string remote, CancellationToken cancellationToken = default)
+    {
+        var id = RepoHostRemoteId.Parse(remote) ?? throw new InvalidOperationException("This names no repository of this project.");
+        if (id.Submodule.Length == 0) return new(directory, remote, "");
+        return new(await SubmoduleRemotes.FolderAsync(directory, id.Submodule, cancellationToken), id.Remote, id.Submodule);
     }
 
     public async ValueTask<string?> BunPathAsync(string workspace, CancellationToken cancellationToken = default) =>

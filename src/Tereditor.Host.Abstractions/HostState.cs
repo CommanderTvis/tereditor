@@ -202,7 +202,8 @@ public sealed record HostState
     /// <summary>A project's display name by root, when renamed; persisted, kept across close and reopen (ThinkRail #764).</summary>
     public IReadOnlyDictionary<string, string> ProjectLabels { get; init; } = new Dictionary<string, string>();
     /// <summary>
-    /// The remote the Forge pane shows for a project the user chose one for, by project root: <c>plugin id|remote name</c>. Absent while the pane
+    /// The remote the Forge pane shows for a project the user chose one for, by project root: <c>plugin id|remote name</c>, or
+    /// <c>plugin id|submodule path:remote name</c> for a submodule's repository (its path percent-encoded). Absent while the pane
     /// chooses itself. Persisted and shared by every client; a remote that is gone is ignored by the pane, not forgotten here.
     /// </summary>
     public IReadOnlyDictionary<string, string> ForgeChoices { get; init; } = new Dictionary<string, string>();

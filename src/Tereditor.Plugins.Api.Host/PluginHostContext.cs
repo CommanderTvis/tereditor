@@ -551,6 +551,31 @@ public interface IPluginHostContext
         ValueTask.FromResult<IReadOnlyList<RepoHostRemote>>([]);
 
     /// <summary>
+    /// Lists the git remotes of every checked-out submodule of the directory, those of submodules included, with the same routing as
+    /// <see cref="RepoHostRemotesAsync"/>. A directory without submodules answers an empty list and runs nothing. A submodule that is not
+    /// checked out, that git cannot read or whose path is too long for a <see cref="RepoHostRemoteId"/> is left out.
+    /// </summary>
+    /// <param name="directory">The project's or workspace's folder.</param>
+    /// <param name="cancellationToken">Cancels the lookup.</param>
+    /// <returns>The remotes by submodule path, then in git's order, with <see cref="RepoHostRemote.Submodule"/> set.</returns>
+    [PluginPermission("repo.host")]
+    ValueTask<IReadOnlyList<RepoHostRemote>> RepoHostSubmoduleRemotesAsync(string directory, CancellationToken cancellationToken = default) =>
+        ValueTask.FromResult<IReadOnlyList<RepoHostRemote>>([]);
+
+    /// <summary>
+    /// Finds the checkout a <see cref="RepoHostRemoteId"/> names. The text may come from a restored tab or a client, so for a submodule the
+    /// host looks at the repository now: the path must be a submodule of the directory (or of one of its submodules), inside it, without a
+    /// symbolic link on the way, and checked out. A remote of the project itself is returned as given. Runs no process unless git's index has a form the host does not read.
+    /// </summary>
+    /// <param name="directory">The project's or workspace's folder.</param>
+    /// <param name="remote">The text of a <see cref="RepoHostRemoteId"/>; empty means the project's origin.</param>
+    /// <param name="cancellationToken">Cancels the lookup.</param>
+    /// <exception cref="InvalidOperationException">No such submodule is checked out; the message is a sentence for the screen.</exception>
+    [PluginPermission("repo.host")]
+    ValueTask<RepoHostFolder> RepoHostFolderAsync(string directory, string remote, CancellationToken cancellationToken = default) =>
+        remote.Contains(':') ? throw new InvalidOperationException("This host does not know repositories of submodules.") : ValueTask.FromResult(new RepoHostFolder(directory, remote, ""));
+
+    /// <summary>
     /// Runs a provider's command-line tool with the host's bounded runner (H24): no console, prompts off, the process
     /// group killed on expiry. A non-zero exit is a result.
     /// </summary>

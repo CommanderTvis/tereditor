@@ -2,12 +2,30 @@
 Tereditor.Plugins.Api.AgentToolsChanged
 Tereditor.Plugins.Api.AgentToolsChanged.<Clone>$() -> Tereditor.Plugins.Api.AgentToolsChanged!
 Tereditor.Plugins.Api.AgentToolsChanged.AgentToolsChanged() -> void
+Tereditor.Plugins.Api.RepoHostRemoteId
+Tereditor.Plugins.Api.RepoHostRemoteId.<Clone>$() -> Tereditor.Plugins.Api.RepoHostRemoteId!
+Tereditor.Plugins.Api.RepoHostRemoteId.Deconstruct(out string! Submodule, out string! Remote) -> void
+Tereditor.Plugins.Api.RepoHostRemoteId.Equals(Tereditor.Plugins.Api.RepoHostRemoteId? other) -> bool
+Tereditor.Plugins.Api.RepoHostRemoteId.Remote.get -> string!
+Tereditor.Plugins.Api.RepoHostRemoteId.Remote.init -> void
+Tereditor.Plugins.Api.RepoHostRemoteId.RepoHostRemoteId(string! Submodule, string! Remote) -> void
+Tereditor.Plugins.Api.RepoHostRemoteId.ShownSubmodule.get -> string!
+Tereditor.Plugins.Api.RepoHostRemoteId.Submodule.get -> string!
+Tereditor.Plugins.Api.RepoHostRemoteId.Submodule.init -> void
+const Tereditor.Plugins.Api.RepoHostRemoteId.MaxLength = 1000 -> int
 override Tereditor.Plugins.Api.AgentToolsChanged.Equals(object? obj) -> bool
 Tereditor.Plugins.Api.AgentToolsChanged.Equals(Tereditor.Plugins.Api.AgentToolsChanged? other) -> bool
 override Tereditor.Plugins.Api.AgentToolsChanged.GetHashCode() -> int
+override Tereditor.Plugins.Api.RepoHostRemoteId.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.RepoHostRemoteId.GetHashCode() -> int
+override Tereditor.Plugins.Api.RepoHostRemoteId.ToString() -> string!
 static Tereditor.Plugins.Api.AgentToolsChanged.operator !=(Tereditor.Plugins.Api.AgentToolsChanged? left, Tereditor.Plugins.Api.AgentToolsChanged? right) -> bool
 static Tereditor.Plugins.Api.AgentToolsChanged.operator ==(Tereditor.Plugins.Api.AgentToolsChanged? left, Tereditor.Plugins.Api.AgentToolsChanged? right) -> bool
 override Tereditor.Plugins.Api.AgentToolsChanged.ToString() -> string!
+static Tereditor.Plugins.Api.RepoHostRemoteId.Format(string! submodule, string! remote) -> string!
+static Tereditor.Plugins.Api.RepoHostRemoteId.Parse(string! value) -> Tereditor.Plugins.Api.RepoHostRemoteId?
+static Tereditor.Plugins.Api.RepoHostRemoteId.operator !=(Tereditor.Plugins.Api.RepoHostRemoteId? left, Tereditor.Plugins.Api.RepoHostRemoteId? right) -> bool
+static Tereditor.Plugins.Api.RepoHostRemoteId.operator ==(Tereditor.Plugins.Api.RepoHostRemoteId? left, Tereditor.Plugins.Api.RepoHostRemoteId? right) -> bool
 static readonly Tereditor.Plugins.Api.AgentToolsContract.Changed -> Tereditor.Plugins.Api.PluginChannel<Tereditor.Plugins.Api.AgentToolsChanged!>!
 Tereditor.Plugins.Api.PluginToolDefinition.CurrentDescription.get -> System.Func<string!>?
 Tereditor.Plugins.Api.PluginToolDefinition.CurrentDescription.init -> void

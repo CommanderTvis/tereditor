@@ -1,12 +1,32 @@
 #nullable enable
 Tereditor.Plugins.Api.Host.IPluginHostContext.OnToolsChanged(System.Action! handler) -> void
+Tereditor.Plugins.Api.Host.IPluginHostContext.RepoHostFolderAsync(string! directory, string! remote, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Tereditor.Plugins.Api.Host.RepoHostFolder!>
+Tereditor.Plugins.Api.Host.IPluginHostContext.RepoHostSubmoduleRemotesAsync(string! directory, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.Host.RepoHostRemote!>!>
 Tereditor.Plugins.Api.Host.IPluginHostContext.ToolsChanged() -> void
+Tereditor.Plugins.Api.Host.RepoHostFolder
+Tereditor.Plugins.Api.Host.RepoHostFolder.<Clone>$() -> Tereditor.Plugins.Api.Host.RepoHostFolder!
+Tereditor.Plugins.Api.Host.RepoHostFolder.Deconstruct(out string! Directory, out string! Remote, out string! Submodule) -> void
+Tereditor.Plugins.Api.Host.RepoHostFolder.Directory.get -> string!
+Tereditor.Plugins.Api.Host.RepoHostFolder.Directory.init -> void
+Tereditor.Plugins.Api.Host.RepoHostFolder.Equals(Tereditor.Plugins.Api.Host.RepoHostFolder? other) -> bool
+Tereditor.Plugins.Api.Host.RepoHostFolder.Remote.get -> string!
+Tereditor.Plugins.Api.Host.RepoHostFolder.Remote.init -> void
+Tereditor.Plugins.Api.Host.RepoHostFolder.RepoHostFolder(string! Directory, string! Remote, string! Submodule) -> void
+Tereditor.Plugins.Api.Host.RepoHostFolder.Submodule.get -> string!
+Tereditor.Plugins.Api.Host.RepoHostFolder.Submodule.init -> void
+Tereditor.Plugins.Api.Host.RepoHostRemote.Directory.get -> string!
+Tereditor.Plugins.Api.Host.RepoHostRemote.Directory.init -> void
+Tereditor.Plugins.Api.Host.RepoHostRemote.Submodule.get -> string!
+Tereditor.Plugins.Api.Host.RepoHostRemote.Submodule.init -> void
 abstract Tereditor.Plugins.Api.Host.PluginHostModule.ActivateAsync(Tereditor.Plugins.Api.Host.IPluginHostContext! context) -> System.Threading.Tasks.ValueTask<Tereditor.Plugins.Api.Host.PluginDisposer?>
 abstract Tereditor.Plugins.Api.Host.PluginHostModule.Contract.get -> Tereditor.Plugins.Api.PluginContract!
 Tereditor.Plugins.Api.Host.PromptContribution.CurrentText.get -> System.Func<string!>?
 Tereditor.Plugins.Api.Host.PromptContribution.CurrentText.init -> void
 abstract Tereditor.Plugins.Api.Host.TerminalEvent.<Clone>$() -> Tereditor.Plugins.Api.Host.TerminalEvent!
 abstract Tereditor.Plugins.Api.Host.WorkspaceEvent.<Clone>$() -> Tereditor.Plugins.Api.Host.WorkspaceEvent!
+override Tereditor.Plugins.Api.Host.RepoHostFolder.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.Host.RepoHostFolder.GetHashCode() -> int
+override Tereditor.Plugins.Api.Host.RepoHostFolder.ToString() -> string!
 override sealed Tereditor.Plugins.Api.Host.TerminalAgentChanged.Equals(Tereditor.Plugins.Api.Host.TerminalEvent? other) -> bool
 override sealed Tereditor.Plugins.Api.Host.TerminalClosed.Equals(Tereditor.Plugins.Api.Host.TerminalEvent? other) -> bool
 override sealed Tereditor.Plugins.Api.Host.TerminalExited.Equals(Tereditor.Plugins.Api.Host.TerminalEvent? other) -> bool
@@ -80,6 +100,8 @@ override Tereditor.Plugins.Api.Host.WorkspaceUpdated.GetHashCode() -> int
 override Tereditor.Plugins.Api.Host.WorkspaceUpdated.ToString() -> string!
 static Tereditor.Plugins.Api.Host.CommitChecks.operator !=(Tereditor.Plugins.Api.Host.CommitChecks? left, Tereditor.Plugins.Api.Host.CommitChecks? right) -> bool
 static Tereditor.Plugins.Api.Host.CommitChecks.operator ==(Tereditor.Plugins.Api.Host.CommitChecks? left, Tereditor.Plugins.Api.Host.CommitChecks? right) -> bool
+static Tereditor.Plugins.Api.Host.RepoHostFolder.operator !=(Tereditor.Plugins.Api.Host.RepoHostFolder? left, Tereditor.Plugins.Api.Host.RepoHostFolder? right) -> bool
+static Tereditor.Plugins.Api.Host.RepoHostFolder.operator ==(Tereditor.Plugins.Api.Host.RepoHostFolder? left, Tereditor.Plugins.Api.Host.RepoHostFolder? right) -> bool
 static Tereditor.Plugins.Api.Host.RepoHostRemote.operator !=(Tereditor.Plugins.Api.Host.RepoHostRemote? left, Tereditor.Plugins.Api.Host.RepoHostRemote? right) -> bool
 static Tereditor.Plugins.Api.Host.RepoHostRemote.operator ==(Tereditor.Plugins.Api.Host.RepoHostRemote? left, Tereditor.Plugins.Api.Host.RepoHostRemote? right) -> bool
 Tereditor.Plugins.Api.Host.CommitChecks
