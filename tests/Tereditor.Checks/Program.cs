@@ -986,9 +986,9 @@ internal static class Program
             WorkspaceCloneChecks.Run(root).GetAwaiter().GetResult();
             return;
         }
-        if (args.SequenceEqual(["--submodules"]))
+        if (args is ["--submodules", ..] and { Length: <= 2 })
         {
-            SubmoduleChecks.Run(root).GetAwaiter().GetResult();
+            SubmoduleChecks.Run(root, args.ElementAtOrDefault(1)).GetAwaiter().GetResult();
             return;
         }
         if (args.SequenceEqual(["--process"]))

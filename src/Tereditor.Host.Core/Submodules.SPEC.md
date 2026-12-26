@@ -66,6 +66,46 @@ finished job is remembered for a few minutes, for a window that opens late. A pr
 A folder listing reads the submodule entries of the repository that owns the folder. It marks submodule folders and those not checked
 out, asks that repository which entries are ignored, and never joins a chain of folders past a submodule.
 
+In the client a submodule's folder has a box icon. Its tooltip names the branch and commit, the commit the project records when that is
+another one, and how many files in it changed. A folder on another commit is marked M; one with changes inside has the dot of any folder.
+
+## Changes and diffs
+
+- A changed commit is one row (`GitChange.Pointer`): both commits, no lines. Its diff (`DiffSides.Submodule`) is a page with both commits and
+  the commits between them, at most 100 a side, when both are on this computer. A conflict names base, ours and theirs. A folder that is a
+  repository but no submodule says so.
+- Files changed inside are rows of their own, with `Submodule` naming the owner. Changes groups them under it, nested ones too. Their range
+  is always what is not committed in the submodule: what is committed there shows through the changed commit. A commit's range shows
+  changed commits only. `ignore` in `.gitmodules` is not followed, so nothing changed is hidden.
+- Stage, unstage, revert and the diff run in the repository that owns the file. Totals count each line once and a changed commit as none.
+- "Go back to recorded commit" (`restore-submodule`) refuses in a conflict, for a new submodule, with uncommitted changes, when the recorded
+  commit is not on this computer, and when the current commit is on no branch and would be lost.
+- The Review plugin's summary counts the rows of plain `git status`, where a submodule with changes is one.
+- A submodule whose Git configuration is damaged stops every Git command in the project, as in Git itself. Other damage affects only that one.
+
+## Push
+
+Push and Publish ask first (`confirmSubmodules`) when the commits that the branch's own remote does not have yet record a commit that no remote of the submodule has:
+the rule of `git push --recurse-submodules=check`. As there, a submodule that is not checked out or has no remote branches is not judged, and
+one inside another is judged when that one is pushed. The push itself always runs with `--recurse-submodules=no`, whatever the user's Git says.
+
+## A submodule as a project
+
+Git names the Git directory (`.git/modules/<name>`) as the main worktree of a submodule. `Submodules.WorkingTree` reads the folder from its
+configuration and accepts it only when the folder points back. Opening it, its worktrees and its workspaces then work as for any project.
+
+## Watching
+
+One recursive watcher covers `modules` in the worktree's Git directory, however many submodules there are. Only HEAD, index, packed-refs and
+refs count; objects, logs and lock files do not. If the system refuses it, the other watchers stay, and the metadata digest still covers the
+submodules. A Git directory kept inside a submodule's folder is seen by the watcher of the workspace, not by the digest.
+
+## Search and the rest
+
+Search, go to file and workspace diagnostics list each checked-out submodule with its own ignore rules, so a file is found once. The project's
+`.tereditor/workspace.toml` also applies to ignored paths inside submodules, once they are checked out. The file lists of the agents' chats
+(`@` mentions) still ask Git for the project alone and miss files inside submodules; a typed path works.
+
 ## Before this support (audit, 2026-12-26, git 2.43)
 
 | Place | What happened |
@@ -91,3 +131,4 @@ out, asks that repository which entries are ignored, and never joins a chain of 
 
 `--submodules` runs on real repositories (`SubmoduleFixture`): one, nested, relative URL, not checked out, spaces and non-ASCII path,
 detached and on a branch, conflict, and a plain nested repository. Fixtures alone allow the file transport, in their own Git configuration.
+`--submodules <word>` runs the steps with that word in their name. `--submodules-ui` renders Files, Changes, the page of each kind and the notices.

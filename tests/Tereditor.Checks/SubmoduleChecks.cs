@@ -25,22 +25,31 @@ internal static partial class SubmoduleChecks
 
     private static string Hash(string path) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
 
-    internal static async Task Run(string root)
+    /// <summary>All steps, or only those whose name contains <paramref name="only"/>.</summary>
+    internal static async Task Run(string root, string? only = null)
     {
+        async Task Step(string name, Func<Task> check)
+        {
+            if (only is not null && !name.Contains(only, StringComparison.Ordinal)) return;
+            try { await check(); }
+            catch (Exception error) { throw new InvalidOperationException($"Submodules, {name}: {error.Message}", error); }
+            Console.WriteLine("Submodules: " + name);
+        }
+
         var area = Path.Combine(root, "submodules");
         await Step("index", () => Index(Path.Combine(area, "index")));
         await Step("removal", () => Removal(Path.Combine(area, "removal")));
         await Step("new workspaces", () => NewWorkspaces(Path.Combine(area, "workspaces")));
         await Step("clones and files", () => ClonesAndFiles(Path.Combine(area, "clones")));
+        await Step("changes and diffs", () => ChangesAndDiffs(Path.Combine(area, "changes")));
+        await Step("conflicts and commits", () => ConflictsAndCommits(Path.Combine(area, "conflicts")));
         await Step("reverts and moves", () => RevertsAndMoves(Path.Combine(area, "moves")));
+        await Step("push", () => Push(Path.Combine(area, "push")));
+        await Step("a project of its own", () => OwnProject(Path.Combine(area, "own")));
+        await Step("watching", () => Watching(Path.Combine(area, "watching")));
+        await Step("search and build output", () => SearchAndOutput(Path.Combine(area, "search")));
+        await Step("untrusted .gitmodules", () => Untrusted(Path.Combine(area, "untrusted")));
         Console.WriteLine("Submodule checks passed.");
-    }
-
-    private static async Task Step(string name, Func<Task> check)
-    {
-        try { await check(); }
-        catch (Exception error) { throw new InvalidOperationException($"Submodules, {name}: {error.Message}", error); }
-        Console.WriteLine("Submodules: " + name);
     }
 
     /// <summary>The index is read without Git, in every version, and agrees with Git.</summary>
@@ -183,6 +192,123 @@ internal static partial class SubmoduleChecks
         var runs = Interlocked.Read(ref GitRepository.Invocations);
         await simple.ListFilesAsync("");
         Require(Interlocked.Read(ref GitRepository.Invocations) == runs + 1, "A list in a project without submodules must cost the one ignore check it did.");
+    }
+
+
+    /// <summary>A changed submodule commit is one row; files changed inside are rows of the submodule, and each action runs where the file belongs.</summary>
+    private static async Task ChangesAndDiffs(string root)
+    {
+        using var fixture = new SubmoduleFixture(root);
+        fixture.PlainNested();
+        var host = new ProjectServices(fixture.Super, new HostStateStore(Path.Combine(root, "state.json")));
+        await host.OpenProjectAsync(fixture.Super);
+        var recorded = Git(fixture.In("libs/one"), "rev-parse", "HEAD");
+        var ahead = fixture.CommitIn("libs/one", message: "Local work");
+        File.AppendAllText(Path.Combine(fixture.In("libs/tool"), "src", "a.txt"), "three\nfour\n");
+        File.WriteAllText(Path.Combine(fixture.In("libs/tool/vendor/inner"), "new.txt"), "a\nb\n");
+        File.WriteAllText(Path.Combine(fixture.In(SubmoduleFixture.Spaces), "ü new.txt"), "x\n");
+        File.AppendAllText(fixture.In("top.txt"), "more\n");
+
+        var git = await host.GetGitAsync();
+        GitChange Row(GitSnapshot from, string path) => from.Changes.SingleOrDefault(change => change.Path == path) ?? throw new InvalidOperationException($"No row {path}: " + string.Join("; ", from.Changes));
+        Require(Row(git, "libs/one") is { Submodule: "", Added: 0, Removed: 0, Pointer: { Conflict: false } moved } && moved.OldCommit == recorded && moved.NewCommit == ahead, "A moved commit must be one row with both commits and no lines: " + Row(git, "libs/one"));
+        Require(Row(git, "libs/tool/src/a.txt") is { Submodule: "libs/tool", WorktreeStatus: "M", Added: 2, Removed: 0, Pointer: null }, "A file inside must be a row of its submodule: " + Row(git, "libs/tool/src/a.txt"));
+        Require(Row(git, "libs/tool/vendor/inner/new.txt") is { Submodule: "libs/tool/vendor/inner", IndexStatus: "?", Added: 2 }, "A nested submodule owns its files.");
+        Require(Row(git, SubmoduleFixture.Spaces + "/ü new.txt").Submodule == SubmoduleFixture.Spaces, "Spaces and non-ASCII letters must survive.");
+        Require(Row(git, "plain") is { IndexStatus: "?", Pointer: null }, "A repository that is no submodule is one new folder.");
+        Require(git.Changes.Count == 6, "Nothing may be listed twice: " + string.Join("; ", git.Changes));
+        Require(git.Submodules.Single(item => item.Path == "libs/one") is { State: SubmoduleState.Different } one && one.CheckedOutCommit == ahead, "The snapshot must carry the submodules.");
+        Require(await host.GetDiffStatsAsync(fixture.Super) is { Added: 3, Removed: 0 }, "Totals count each changed line once and no commit: " + await host.GetDiffStatsAsync(fixture.Super));
+
+        // Diffs come from the repository that owns the file, under the project's names.
+        var text = await host.GetDiffAsync("libs/tool/src/a.txt", "all");
+        Require(text.Contains("+++ b/libs/tool/src/a.txt\n", StringComparison.Ordinal) && text.Contains("+three\n", StringComparison.Ordinal) && !text.Contains("+one\n", StringComparison.Ordinal), "The diff of a file inside: " + text);
+        var sides = await host.GetDiffSidesAsync("libs/tool/src/a.txt", "all");
+        Require(sides.Original == "one\ntwo\n" && sides.Modified == "one\ntwo\nthree\nfour\n", "Both sides must be the submodule's.");
+        Require(System.Text.Encoding.UTF8.GetString((await host.ReadContentBytesAsync("libs/tool/src/a.txt", sides.OriginalRevision)).Data) == sides.Original, "The bytes of a side must be found at its revision.");
+        Require((await host.GetDiffAsync("libs/tool/vendor/inner/new.txt", "untracked")).Contains("+++ b/libs/tool/vendor/inner/new.txt", StringComparison.Ordinal), "A new file inside has an ordinary diff.");
+        var pointer = (await host.GetDiffSidesAsync("libs/one", "all")).Submodule!;
+        Require(pointer is { Kind: "changed", Known: true, AddedCount: 1, RemovedCount: 0, Added: [{ Subject: "Local work" }] } && pointer.OldCommit == recorded && pointer.NewCommit == ahead, "A moved commit must list what lies between: " + pointer);
+        Require((await host.GetDiffAsync("libs/one", "all")) == SubmoduleFixture.Raw(fixture.Super, "diff", "HEAD", "--", "libs/one").Replace($"index {recorded[..7]}..{ahead[..7]} 160000\n", "", StringComparison.Ordinal), "The text form is Git's: " + await host.GetDiffAsync("libs/one", "all"));
+        Require((await host.GetDiffSidesAsync("plain", "untracked")).Submodule is { Kind: "repository" }, "A plain repository has an explanation, not an error.");
+
+        // Staging acts where the file belongs.
+        await host.ApplyGitActionAsync(new("stage", "libs/tool/src/a.txt"));
+        Require(Git(fixture.In("libs/tool"), "diff", "--cached", "--name-only") == "src/a.txt" && Git(fixture.Super, "diff", "--cached", "--name-only").Length == 0, "A file inside must be staged in its submodule.");
+        var staged = await host.GetGitAsync(scope: "staged");
+        Require(staged.Changes is [{ Path: "libs/tool/src/a.txt", Added: 2 }], "Staged must list what is staged inside: " + string.Join("; ", staged.Changes));
+        await host.ApplyGitActionAsync(new("unstage", "libs/tool/src/a.txt"));
+        Require(Git(fixture.In("libs/tool"), "diff", "--cached", "--name-only").Length == 0, "Unstage must act there too.");
+        await host.ApplyGitActionAsync(new("stage", "libs/one"));
+        Require((await host.GetGitAsync(scope: "staged")).Changes is [{ Path: "libs/one", IndexStatus: "M", Pointer: { } stagedPointer }] && stagedPointer.NewCommit == ahead, "The commit itself is staged in the project.");
+
+        // Going back refuses to lose a commit no branch has, and uncommitted files.
+        Git(fixture.In("libs/one"), "checkout", "-q", "--detach");
+        Git(fixture.In("libs/one"), "branch", "-f", "main", recorded);
+        Require((await Refused(async () => await host.ApplyGitActionAsync(new("restore-submodule", "libs/one")), "Going back must refuse.")).Contains("on no branch", StringComparison.Ordinal), "The refusal must say on no branch.");
+        Git(fixture.In("libs/one"), "branch", "keep");
+        File.AppendAllText(Path.Combine(fixture.In("libs/one"), "src", "a.txt"), "dirty\n");
+        Require((await Refused(async () => await host.ApplyGitActionAsync(new("restore-submodule", "libs/one")), "Going back must refuse.")).Contains("uncommitted changes", StringComparison.Ordinal), "The refusal must say uncommitted changes.");
+        Git(fixture.In("libs/one"), "checkout", "-q", "--", ".");
+        await host.ApplyGitActionAsync(new("restore-submodule", "libs/one"));
+        Require(Git(fixture.In("libs/one"), "rev-parse", "HEAD") == recorded && Git(fixture.In("libs/one"), "rev-parse", "keep") == ahead && Git(fixture.Super, "diff", "HEAD", "--name-only", "--ignore-submodules=dirty") == "top.txt",
+            "Going back must restore the folder and the index and keep the branch.");
+
+        // One broken submodule leaves the rest readable.
+        File.WriteAllText(Path.Combine(Git(fixture.In("libs/relative"), "rev-parse", "--absolute-git-dir"), "index"), "broken");
+        git = await host.GetGitAsync();
+        Require(git.Submodules.Single(item => item.Path == "libs/relative").State == SubmoduleState.Unreadable && git.Changes.Any(change => change.Path == "libs/tool/src/a.txt"), "An unreadable submodule must not hide the others.");
+
+        var plain = IsolatedGit.Repository(Path.Combine(root, "simple"), ("b.txt", "b"));
+        var runs = Interlocked.Read(ref GitRepository.Invocations);
+        await GitRepository.SnapshotAsync(plain, "", default);
+        Require(Interlocked.Read(ref GitRepository.Invocations) == runs + 8, $"Status of a project without submodules must cost the eight runs it did, not {Interlocked.Read(ref GitRepository.Invocations) - runs}.");
+        runs = Interlocked.Read(ref GitRepository.Invocations);
+        await new ProjectServices(plain).GetDiffAsync("b.txt", "all");
+        Require(Interlocked.Read(ref GitRepository.Invocations) == runs + 2, "A diff there must cost the two runs it did.");
+    }
+
+    /// <summary>Conflicts, additions, removals, commits and a branch comparison say what happened to the submodule.</summary>
+    private static async Task ConflictsAndCommits(string root)
+    {
+        using var fixture = new SubmoduleFixture(root);
+        var host = new ProjectServices(fixture.Super, new HostStateStore(Path.Combine(root, "state.json")));
+        await host.OpenProjectAsync(fixture.Super);
+        var added = await host.GetGitAsync(Git(fixture.Super, "rev-parse", "HEAD"), scope: "commit");
+        Require(added.Changes.Count(change => change.Pointer is { OldCommit: "", NewCommit.Length: 40 }) == 4 && added.Submodules.Count == 0, "A commit that adds submodules must say so: " + string.Join("; ", added.Changes));
+        Require((await host.GetDiffSidesAsync("libs/one", "commit", Git(fixture.Super, "rev-parse", "HEAD"))).Submodule is { Kind: "added" }, "An added submodule has no two sides.");
+
+        var start = Git(fixture.In("libs/one"), "rev-parse", "HEAD");
+        Git(fixture.Super, "checkout", "-qb", "side");
+        var theirs = fixture.CommitIn("libs/one", "theirs\n", "Their work");
+        Git(fixture.Super, "commit", "-qam", "Side");
+        var compared = await host.GetGitAsync("main");
+        Require(compared.Changes is [{ Path: "libs/one", Pointer: { } between }] && between.OldCommit == start && between.NewCommit == theirs, "Branch comparison must show the commits: " + string.Join("; ", compared.Changes));
+        Require((await host.GetDiffSidesAsync("libs/one", "branch", "main")).Submodule is { Added: [{ Subject: "Their work" }] }, "Branch comparison must list the commits between.");
+        var commit = await host.GetGitAsync(Git(fixture.Super, "rev-parse", "HEAD"), scope: "commit");
+        Require(commit.Changes is [{ Pointer: { } inCommit }] && inCommit.NewCommit == theirs, "A commit's diff shows them too.");
+
+        Git(fixture.Super, "checkout", "-q", "main");
+        Git(fixture.In("libs/one"), "checkout", "-q", "--detach", start);
+        var ours = fixture.CommitIn("libs/one", "ours\n", "Our work");
+        Git(fixture.Super, "commit", "-qam", "Main");
+        try { Git(fixture.Super, "merge", "side"); } catch (Exception) { }
+        var git = await host.GetGitAsync();
+        Require(git.Changes.Where(change => change.Path == "libs/one").ToArray() is [{ IndexStatus: "U", Pointer: { Conflict: true } both }] && both.OldCommit == ours && both.NewCommit == theirs, "A conflict must be one row with both sides: " + string.Join("; ", git.Changes));
+        Require((await host.GetDiffSidesAsync("libs/one", "all")).Submodule is { Kind: "conflict", Known: true, AddedCount: 1, RemovedCount: 1 } conflict && conflict.BaseCommit == start, "A conflict must name base, ours and theirs.");
+        Require((await Refused(async () => await host.ApplyGitActionAsync(new("restore-submodule", "libs/one")), "Going back must refuse.")).Contains("conflict", StringComparison.Ordinal), "The refusal must say conflict.");
+        // Resolved the way Git means it: the wanted commit checked out, then staged.
+        Git(fixture.In("libs/one"), "checkout", "-q", theirs);
+        await host.ApplyGitActionAsync(new("stage", "libs/one"));
+        Require((await host.GetGitAsync()).Changes is [{ Pointer: { Conflict: false } settled }] && settled.NewCommit == theirs, "Staging must settle the conflict.");
+        Git(fixture.Super, "commit", "-qm", "Merge");
+
+        Git(fixture.Super, "rm", "-qf", "libs/relative");
+        git = await host.GetGitAsync();
+        Require(git.Changes.Single(change => change.Path == "libs/relative") is { Pointer: { NewCommit: "", OldCommit.Length: 40 } }, "A removed submodule must say so.");
+        Require((await host.GetDiffSidesAsync("libs/relative", "all")).Submodule is { Kind: "removed" }, "The diff of a removed submodule must not fail.");
+        // A submodule that became an ordinary folder: the files of the old commit are read from the project.
+        Require((await Refused(async () => await host.ApplyGitActionAsync(new("restore-submodule", "libs/relative")), "Going back must refuse.")).Contains("not a submodule", StringComparison.Ordinal), "The refusal must say not a submodule.");
     }
 
     /// <summary>A new workspace has the submodules of the one it comes from, from local copies, whole on their own.</summary>
