@@ -36,6 +36,7 @@ internal static partial class ClaudeChatUiChecks
     {
         T(nameof(ChipsPerAgent), ChipsPerAgent);
         T(nameof(PopupsAboveTheComposer), PopupsAboveTheComposer);
+        T(nameof(ChipMenuStaysPut), ChipMenuStaysPut);
         T(nameof(ChipStripsShareTheirSurface), () => ChipStripsShareTheirSurface(root));
         T(nameof(AcpChipsFollowLateAgent), AcpChipsFollowLateAgent);
         T(nameof(ChipChoiceWritesItsMemberAlone), ChipChoiceWritesItsMemberAlone);
@@ -222,6 +223,96 @@ internal static partial class ClaudeChatUiChecks
             Expect(seen == (expected.R, expected.G, expected.B), $"Terminal strip ({theme}): the pixels beside the chip at {at} are {seen}, the canvas {expected}.");
         }
         finally { window.Close(); }
+    }
+
+    // The gear's popup opens by its gear and inside the window, and stays where it opened while toggles add and remove chips and so move the
+    // gear: at 100% and 125% interface zoom, in a narrow and a wide chat, and with the chat's own zoom.
+    private static void ChipMenuStaysPut()
+    {
+        var header = new ChatHeader(ChatStatus.Idle)
+        {
+            Model = "m",
+            PermissionMode = "default",
+            Cwd = "/work/project",
+            Chrome = true,
+            PermissionModes = [new ChatMode("default", "Ask", "")],
+            Usage = new ChatUsage { Input = 1200, Output = 300, ContextTokens = 40_000, ContextWindow = 200_000 }
+        };
+        var moved = false;
+        try
+        {
+            foreach (var (zoom, chatZoom) in new[] { (1.0, 1.0), (1.25, 1.0), (1.0, 1.25) })
+                foreach (var width in new[] { 320, 900 })
+                    moved |= Place(zoom, chatZoom, width);
+        }
+        finally { InterfaceZoom.Apply(Application.Current!, 1); }
+        Require(moved, "At least one toggle moved the gear, so the popup had a reason to move.");
+        Console.WriteLine("PASS chat chip menu: opens by its gear and inside the window at 100% and 125% zoom, 320 and 900 px, and stays put while chips are toggled");
+
+        bool Place(double zoom, double chatZoom, int width)
+        {
+            var what = $"zoom {zoom}, chat zoom {chatZoom}, {width} px";
+            InterfaceZoom.Apply(Application.Current!, zoom);
+            var chat = new FakeChat { Header = header };
+            chat.Snapshot.Add(new ChatHeaderPush(Workspace, Chat, header));
+            var choices = ChatChipChoices.InMemory();
+            _ = choices.SaveAsync(Workspace, Chat, []);
+            var view = new ChatView(new ChatEnvironment(chat, TestAgent) { ChipChoices = choices }, Workspace, Chat);
+            var page = new LayoutTransformControl { Child = view, LayoutTransform = new Avalonia.Media.ScaleTransform(zoom, zoom) };
+            var window = new Window { Width = width, Height = 700, Content = page, Background = Ui.Surface };
+            window.Show();
+            try
+            {
+                Frame(window); Frame(window); Frame(window);
+                view.SetZoom(chatZoom);
+                Frame(window); Frame(window);
+                Rect InWindow(Visual control) => new(control.TranslatePoint(default, window)!.Value, control.TranslatePoint(new Point(control.Bounds.Width, control.Bounds.Height), window)!.Value);
+                var gear = view.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ChatChipSettings");
+                void Press() => gear.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Press();
+                Frame(window); Frame(window); Frame(window);
+                var flyout = view.ChipSettingsFlyout!;
+                var list = (Control)flyout.Content!;
+                var menu = InWindow(list);
+                var at = InWindow(gear);
+                var where = $"{what}: popup {menu}, gear {at}";
+                Require(menu.Left >= -1 && menu.Top >= -1 && menu.Right <= window.ClientSize.Width + 1 && menu.Bottom <= window.ClientSize.Height + 1, "The popup stays inside the window. " + where);
+                Require(at.Top - menu.Bottom is >= -0.5 and <= 8, "The popup opens over its gear. " + where);
+                var gearMoved = false;
+                foreach (var key in new[] { "ide", "cwd", "permission", "attach", "chrome", "usage" })
+                    foreach (var on in new[] { false, true })
+                    {
+                        var box = list.GetLogicalDescendants().OfType<CheckBox>().SingleOrDefault(item => item.Name == "ChatChipToggle_" + key);
+                        if (box is null) continue;
+                        box.IsChecked = on;
+                        Frame(window); Frame(window);
+                        gearMoved |= Point.Distance(InWindow(gear).TopLeft, at.TopLeft) > 2;
+                        var now = InWindow(list);
+                        Require(flyout.IsOpen && Point.Distance(now.TopLeft, menu.TopLeft) <= 1 && Point.Distance(now.BottomRight, menu.BottomRight) <= 1,
+                            $"The open popup stays put while chips are toggled. {what}, {key} {on}: {menu} against {now}");
+                    }
+                if (Environment.GetEnvironmentVariable("TEREDITOR_CHECKS_KEEP") == "1" && chatZoom == 1)
+                    foreach (var theme in new[] { "light", "dark" })
+                    {
+                        var (variant, original) = (Application.Current!.RequestedThemeVariant, Ui.Theme);
+                        Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
+                        Application.Current.RequestedThemeVariant = theme == "light" ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
+                        Frame(window);
+                        using (var frame = window.CaptureRenderedFrame())
+                        {
+                            var path = CheckRoot.Artifact("chat-chip-menu", $"menu-{width}-{zoom * 100}-{theme}.png");
+                            frame?.Save(path, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                            Console.WriteLine("RENDER " + path);
+                        }
+                        Ui.Apply(original); Application.Current.RequestedThemeVariant = variant;
+                    }
+                Press();
+                Frame(window);
+                Require(!flyout.IsOpen, "A second click on the gear closes its popup. " + what);
+                return gearMoved;
+            }
+            finally { window.Close(); }
+        }
     }
 
     private static (int R, int G, int B) Pixel(Avalonia.Media.Imaging.WriteableBitmap frame, int x, int y)

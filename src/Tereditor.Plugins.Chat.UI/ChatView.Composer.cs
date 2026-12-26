@@ -1419,11 +1419,14 @@ internal sealed partial class ChatView
 
     internal Flyout? ChipSettingsFlyout { get; private set; }
 
+    // It opens by the gear but is pinned to the view: a toggle reflows the chips and moves the gear, the popup stays under the pointer.
+    // A click on the gear while its popup shows closes it.
     private void ShowChipSettings()
     {
-        var flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedRight, Content = BuildChipSettings() };
+        if (ChipSettingsFlyout is { IsOpen: true } open) { open.Hide(); return; }
+        var flyout = new Flyout { Placement = PlacementMode.Custom, Content = BuildChipSettings() };
         ChipSettingsFlyout = flyout;
-        ChatPopup.Show(flyout, gear!);
+        ChatPopup.ShowPinned(flyout, gear!, this);
     }
 
     internal void SetEnterSends(bool value) => SaveComposer(Composer with { EnterSends = value });

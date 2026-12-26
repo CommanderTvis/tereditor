@@ -25,7 +25,7 @@ serves the wire contract from its host half and registers its own editor documen
   `PickersWhenOffered` (the model and mode chips show only once the agent has listed something; ACP sets it), and the permission modes it offers with their words (`Modes`, `DescribeMode`). `ChatMode.Dangerous` marks a mode offered only while the
   session already runs in it.
 - Chips under the input: an agent declares the chips its chats can show (`ChatAgent.Chips`, keys in `ChatChips`: environment,
-  working directory, IDE context, Chrome, attach file, permission mode, context usage, token spending). The gear's popup lists only those,
+  working directory, IDE context, Chrome, attach file, permission mode, context usage, token spending). The gear's popup opens by the gear and stays there while a toggle moves the gear (Kit `PinnedFlyout`); a second click on the gear closes it. It lists only those,
   and a chip the agent leaves out never shows, whatever the header says. A chip that is only sometimes there (ACP's mode picker before the
   agent lists modes) is declared and keeps its toggle. The view names no agent.
 

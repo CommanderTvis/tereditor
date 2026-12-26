@@ -1,8 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
+using Avalonia.VisualTree;
 
-namespace Tereditor.UI;
+namespace Tereditor.Plugins.UI.Kit;
 
 /// <summary>
 /// Shows a flyout by a button but holds it to a control around the button, so it stays put when the button moves while the flyout is
@@ -35,10 +36,12 @@ internal static class PinnedFlyout
             placement.Offset += new Point((leftInLine ? at.Left : at.Right) - origin.X, (above ? at.Top - Gap : at.Bottom + Gap) - origin.Y);
             placement.ConstraintAdjustment = PopupPositionerConstraintAdjustment.SlideX | PopupPositionerConstraintAdjustment.SlideY;
         };
-        // The presenter scrolls its content; it is inside the zoom, so its limit is in page units.
+        // The presenter scrolls its content. Its limit is in its own units: the popup's zoom, which need not be the button's (a zoomed chat
+        // opens its menus at the interface zoom).
         flyout.Opened += (_, _) =>
         {
-            if (flyout.Content is Control { Parent: FlyoutPresenter presenter }) presenter.MaxHeight = Math.Max(over, under) / toWindow.M22;
+            if (flyout.Content is Control { Parent: FlyoutPresenter presenter })
+                presenter.MaxHeight = Math.Max(over, under) / presenter.GetVisualAncestors().OfType<LayoutTransformControl>().Aggregate(1.0, (scale, zoom) => scale * (zoom.LayoutTransform?.Value.M22 ?? 1));
         };
         flyout.ShowAt(holder);
     }

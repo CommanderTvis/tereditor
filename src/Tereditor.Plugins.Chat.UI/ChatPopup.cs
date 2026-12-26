@@ -152,10 +152,22 @@ internal static class ChatPopup
     /// <summary>Shows a flyout whose content is a <see cref="Frame"/>: the presenter's own chrome is taken away once it opens.</summary>
     internal static void Show(Flyout flyout, Control target)
     {
+        Track(flyout);
+        flyout.ShowAt(target);
+    }
+
+    /// <summary>The same, for a popup that opens by <paramref name="button"/> and stays put when the button moves (<see cref="PinnedFlyout"/>).</summary>
+    internal static void ShowPinned(Flyout flyout, Control button, Control holder)
+    {
+        Track(flyout);
+        PinnedFlyout.Show(flyout, button, holder);
+    }
+
+    private static void Track(Flyout flyout)
+    {
         flyout.Opened += (_, _) => Bare(flyout);
         shown.Add(flyout);
         flyout.Closed += (_, _) => shown.Remove(flyout);
-        flyout.ShowAt(target);
     }
 
     private static readonly List<Flyout> shown = [];

@@ -9,6 +9,7 @@
     <PackageReference Include="TextMateSharp.Grammars" />
     <InternalsVisibleTo Include="Tereditor.Checks" />
     <InternalsVisibleTo Include="Tereditor.UI" />
+    <InternalsVisibleTo Include="Tereditor.Plugins.Chat.UI" />
     <InternalsVisibleTo Include="Tereditor.PluginRunner" />
     <EmbeddedResource Include="Editor/Grammars/*.json" />
     <PackageReference Include="Markdig" />
