@@ -174,7 +174,7 @@ internal static partial class SubmoduleChecks
             while (Volatile.Read(ref seen) == 0 && Environment.TickCount64 < deadline) await Task.Delay(20);
             Require(Volatile.Read(ref seen) > 0, "A commit in a submodule with its own Git directory was not seen.");
         }
-        foreach (var (path, relevant) in new[] { ("one/HEAD", true), ("libs/tool/modules/inner/index", true), ("one/refs/heads/main", true), ("one/packed-refs", true), ("one/logs/HEAD", false), ("one/logs/refs/heads/main", false), ("one/objects/ab/cdef", false), ("one/index.lock", false), ("one/FETCH_HEAD", false), ("one", false) })
+        foreach (var (path, relevant) in new[] { ("one/HEAD", true), ("libs/tool/modules/inner/index", true), ("one/refs/heads/main", true), ("one/packed-refs", true), ("one/config", true), ("one/config.lock", false), ("one/logs/HEAD", false), ("one/logs/refs/heads/main", false), ("one/objects/ab/cdef", false), ("one/index.lock", false), ("one/FETCH_HEAD", false), ("one", false) })
             Require(GitMetadata.InRepositoryState(path) == relevant, $"{path} judged wrongly.");
     }
 

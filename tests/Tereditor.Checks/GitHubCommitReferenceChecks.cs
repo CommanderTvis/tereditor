@@ -144,6 +144,15 @@ internal static partial class GitHubBrowserChecks
         Require(inApp.SequenceEqual(["w " + CommitSha(1)]) && web.SequenceEqual(["https://github.com/o/r/commit/" + CommitSha(2)]), "Each left click opens its own commit once: " + string.Join('|', inApp) + " " + string.Join('|', web));
         window.Close();
 
+        // The clone that holds a commit is the project's; a submodule's commit has its page on the forge only.
+        var submodule = new ForgeListTab(context, GitHubUI.Site with { Remote = "libs/foo:origin" }, "w", ForgeListTab.Issues) { AvatarSource = _ => Task.FromResult<byte[]?>(null), OpenWeb = url => { lock (web) web.Add(url); } };
+        submodule.RenderDetail(detail);
+        window = Show(Scroller(submodule), 900, 700);
+        Click(All(Groups()[0], "ForgeCommitLink")[0], RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
+        Until(() => Seen(web) == 2 || Seen(inApp) == 2, "A commit of a submodule opens");
+        Require(Seen(inApp) == 1 && web[^1] == "https://github.com/o/r/commit/" + CommitSha(1), "A commit of a submodule's repository opens on its forge, never in the project's history");
+        window.Close();
+
         var pull = new ForgeListTab(context, GitHubUI.Site, "w", ForgeListTab.Pulls) { AvatarSource = _ => Task.FromResult<byte[]?>(null) };
         pull.RenderDetail(ReferencingDetail(ForgeListTab.Pulls));
         window = Show(Scroller(pull), 900, 700);

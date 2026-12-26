@@ -28,10 +28,15 @@ public class ForgeFakeContext : DispatchProxy
     public string WebHost { get; set; } = TanukiUI.WebHost;
     public string Repo { get; set; } = "group/app";
     public string Separator { get; set; } = "/-/";
+    /// <summary>More remotes of the workspace, such as those of its submodules.</summary>
+    public IReadOnlyList<ForgeRemote> More { get; set; } = [];
+    /// <summary>What a list, conversation or view of a submodule's remote fails with; null while it answers.</summary>
+    public string? Gone { get; set; }
     public readonly ConcurrentQueue<(string Method, object Params)> Calls = new();
     public PluginDocumentRegistration? Documents;
     public RepoHostUIRegistration? RepoHost;
     public readonly ConcurrentQueue<string> Opened = new();
+    public readonly ConcurrentQueue<string> Titles = new();
 
     private string Url(string path) => $"https://{WebHost}/{Repo}{Separator}{path}";
 
@@ -43,7 +48,7 @@ public class ForgeFakeContext : DispatchProxy
             case "Settings": return Activator.CreateInstance(method.GetGenericArguments()[0]);
             case "Document": Documents = (PluginDocumentRegistration)args![0]!; return null;
             case "RepoHostUI": RepoHost = (RepoHostUIRegistration)args![0]!; return null;
-            case "OpenDocumentAsync": Opened.Enqueue(args![1] + ":" + args[2]); return ValueTask.CompletedTask;
+            case "OpenDocumentAsync": Opened.Enqueue(args![1] + ":" + args[2]); Titles.Enqueue((string)args[3]!); return ValueTask.CompletedTask;
             case "Subscribe": return new MemoryStream();
             case "RequestAsync":
                 Calls.Enqueue((((PluginMethodSpec)args![0]!).Name, args[1]!));
@@ -58,9 +63,21 @@ public class ForgeFakeContext : DispatchProxy
         new(number, title, state, false, "ann", [new("bug", "d73a4a")], 2, At, At, state == "open" ? null : At, Url(kind + "/" + number), kind == "issues" ? "none" : "passing", "none")
         { AuthorPerson = new("ann", "https://avatars." + WebHost + "/u/ann") };
 
-    private object Answer(object request) => request switch
+    // A submodule's remote answers an unchanged list or page as a real host half does: with nothing but the word that it is the same.
+    private object Answer(object request) => (request, Full(request)) switch
     {
-        ForgeRemotesParams { WorkspaceId: "w" } => new ForgeRemotes([new("origin", Repo, WebHost), new("mirror", Repo + "-mirror", WebHost)]),
+        (ForgeListParams { Revision: { } seen, Remote: var at }, ForgeList list) when at.Contains(':') && seen == list.Revision => list with { Unchanged = true, Items = [] },
+        (ForgeDetailParams { Revision: { } seen, Remote: var at }, ForgeDetail detail) when at.Contains(':') && seen == detail.Revision => detail with { Unchanged = true, Body = "", Timeline = [] },
+        (ForgeViewParams { Revision: { } seen, Remote: var at }, ForgeView view) when at.Contains(':') && seen == view.Revision => view with { Unchanged = true, Rows = [], Cards = [], Runs = [] },
+        (_, var full) => full
+    };
+
+    private object Full(object request) => request switch
+    {
+        ForgeRemotesParams { WorkspaceId: "w" } => new ForgeRemotes([new("origin", Repo, WebHost), new("mirror", Repo + "-mirror", WebHost), .. More]),
+        ForgeListParams { Remote: var at } when Gone is not null && at.Contains(':') => throw new InvalidOperationException(Gone),
+        ForgeDetailParams { Remote: var at } when Gone is not null && at.Contains(':') => throw new InvalidOperationException(Gone),
+        ForgeViewParams { Remote: var at } when Gone is not null && at.Contains(':') => throw new InvalidOperationException(Gone),
         ForgeRemotesParams => new ForgeRemotes([]),
         ForgeListParams { Kind: ForgeMethods.Changes } => new ForgeList(false, "c1", Repo, [Item(7, "Faster start", "open", "merge_requests")], 1, 0, false),
         ForgeListParams => new ForgeList(false, "i1", Repo, [Item(3, "Crash when saving", "open", "issues"), Item(4, "Slow start", "closed", "issues")], 1, 1, false) { RepoLabels = [new("bug", "d73a4a")] },

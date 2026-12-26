@@ -28,7 +28,7 @@ namespace Tereditor.Checks;
 /// <c>tea</c> programs: two remotes, one remote with two URLs, a pushurl on the other forge, a branch that tracks the second, a forge that
 /// fails, a sign-in and a remote that arrive later. The UI half drives the Forge pane with canned forges. Nothing reaches a network.
 /// </summary>
-internal static class TwoForgesChecks
+internal static partial class TwoForgesChecks
 {
     private const string Backup = "ssh://git@git.example.org:10022/owner/app-old-name.git";
     private const string Login = """[{"name":"mine","url":"https://git.example.org","ssh_host":"git.example.org","user":"owner","default":"true"}]""";
@@ -36,7 +36,11 @@ internal static class TwoForgesChecks
     private const string GhShim = """
         #!/bin/bash
         echo "$@" >> "$SHIM_DIR/gh.log"
+        echo "$PWD|gh $*" | tr '\n' ' ' >> "$SHIM_DIR/calls"; echo >> "$SHIM_DIR/calls"
         case "$1 $2" in
+          "repo view")
+            slug=o/r; [ "$3" = --json ] || slug=$3
+            echo '{"owner":{"login":"'"${slug%%/*}"'"},"name":"'"${slug#*/}"'","url":"https://github.com/'"$slug"'","hasDiscussionsEnabled":false,"hasIssuesEnabled":true,"isArchived":false,"viewerPermission":"WRITE"}' ;;
           "pr list") echo '[]' ;;
           "auth status") exit 0 ;;
           *) exit 1 ;;
@@ -47,12 +51,20 @@ internal static class TwoForgesChecks
     private const string TeaShim = """
         #!/bin/bash
         echo "$@" >> "$SHIM_DIR/tea.log"
+        echo "$PWD|tea $*" >> "$SHIM_DIR/calls"
         case "$1 $2" in
           "login list")
             [ -f "$SHIM_DIR/tea.fail" ] && { echo "could not reach https://owner:hunter2@git.example.org" >&2; exit 1; }
             cat "$SHIM_DIR/logins.json" ;;
           *) echo '{"message":"not found"}'; printf 'HTTP/1.1 404 Not Found\nContent-Type: application/json\n' >&2 ;;
         esac
+        """;
+
+    // Real git, with the folder and arguments of every call written down first.
+    private const string GitShim = """
+        #!/bin/bash
+        echo "$PWD|git $*" >> "$SHIM_DIR/calls"
+        PATH="${PATH#"$SHIM_DIR:"}" exec git "$@"
         """;
 
     private static void Require(bool condition, string message)
@@ -72,7 +84,8 @@ internal static class TwoForgesChecks
     {
         await Choices(Path.Combine(root, "two-forges-state"));
         if (OperatingSystem.IsWindows()) return;
-        await Shimmed(Path.Combine(root, "two-forges"));
+        await Shimmed(Path.Combine(root, "two-forges"), Plugins);
+        await Shimmed(Path.Combine(root, "submodule-forges"), Submodules);
     }
 
     /// <summary>The choice of a project is host state: stored, kept across a restart, cleared, and never taken from a hostile value.</summary>
@@ -84,30 +97,33 @@ internal static class TwoForgesChecks
         await store.ChangeAsync([HostStateChange.OpenProject(project), HostStateChange.ForgeChoice(project, "gitea|backup")]);
         var again = new HostStateStore(Path.Combine(directory, "state"));
         Require(again.Current.ForgeChoices.GetValueOrDefault(project) == "gitea|backup", "The chosen repository survives a restart of the host.");
-        foreach (var bad in new[] { "gitea|--upload-pack=x", "gitea|a b", "|origin", "gitea", "gitea|" })
+        foreach (var bad in new[] { "gitea|--upload-pack=x", "gitea|a b", "|origin", "gitea", "gitea|", "gitea|../other:origin", "gitea|/etc:origin", "gitea|libs//foo:origin", "gitea|libs/./foo:origin", "gitea|libs%2Ffoo:origin",
+            "gitea|libs/foo:", "gitea|libs/foo:--upload-pack=x", "gitea|:origin", "gitea|libs/a b:origin", "gitea|libs/%00:origin", "gitea|" + new string('a', 1000) + ":origin" })
         {
             var refused = false;
             try { await again.ChangeAsync([HostStateChange.ForgeChoice(project, bad)]); } catch (ArgumentException) { refused = true; }
             Require(refused, "A choice that names no plugin and remote is refused: " + bad);
         }
+        await again.ChangeAsync([HostStateChange.ForgeChoice(project, "github|libs/sp%C3%A4%20ce:origin")]);
+        Require(new HostStateStore(Path.Combine(directory, "state")).Current.ForgeChoices.GetValueOrDefault(project) == "github|libs/sp%C3%A4%20ce:origin", "The repository of a submodule is remembered the same way.");
         await again.ChangeAsync([HostStateChange.ForgeChoice(project, "")]);
         Require(!again.Current.ForgeChoices.ContainsKey(project), "An empty choice forgets the project's.");
         Console.WriteLine("PASS two forges: the chosen repository is kept per project in the host state across a restart");
     }
 
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    private static async Task Shimmed(string parent)
+    private static async Task Shimmed(string parent, Func<string, string, string, Task> run)
     {
         var shim = Path.Combine(parent, "shim");
         Directory.CreateDirectory(shim);
-        foreach (var (name, text) in new[] { ("gh", GhShim), ("tea", TeaShim) })
+        foreach (var (name, text) in new[] { ("gh", GhShim), ("tea", TeaShim), ("git", GitShim) })
         {
             var path = Path.Combine(shim, name);
             await File.WriteAllTextAsync(path, text.Replace("\n        ", "\n").TrimStart());
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
         var config = Path.Combine(parent, "gitconfig");
-        await File.WriteAllTextAsync(config, "[user]\n\tname = T\n\temail = t@example.com\n[commit]\n\tgpgsign = false\n[http]\n\tproxy = http://127.0.0.1:1\n");
+        await File.WriteAllTextAsync(config, "[user]\n\tname = T\n\temail = t@example.com\n[commit]\n\tgpgsign = false\n[protocol \"file\"]\n\tallow = always\n[http]\n\tproxy = http://127.0.0.1:1\n");
         var saved = new[] { "PATH", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "SHIM_DIR", "TEREDITOR_GH_OFFLINE", "GIT_SSH_COMMAND" }.ToDictionary(name => name, Environment.GetEnvironmentVariable);
         var teaHome = Path.Combine(parent, "tea-config");
         try
@@ -120,7 +136,7 @@ internal static class TwoForgesChecks
             Environment.SetEnvironmentVariable("PATH", shim + ":" + saved["PATH"]);
             Tea.OfflineOverride = false;
             TeaConfig.FoldersOverride = [teaHome];
-            await Plugins(parent, shim, teaHome);
+            await run(parent, shim, teaHome);
         }
         finally
         {
@@ -298,9 +314,13 @@ internal static class TwoForgesChecks
             PaneChoices();
             PaneTroubles();
             PaneChanges();
+            PaneSubmodules();
+            PaneManySubmodules();
+            SubmoduleTabs();
             Review();
             Links();
             Renders();
+            SubmoduleRenders();
         }
         finally { ForgePane.Quiet = quiet; }
     }
