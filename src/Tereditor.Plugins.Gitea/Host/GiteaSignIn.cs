@@ -42,7 +42,7 @@ public sealed class GiteaSignIn(ToolRunner run, GiteaRemotes remotes, GiteaBrows
         var logins = await browser.LoginsAsync(ct);
         if (logins.Problem == Tea.NoLogin) return new([]);
         return new([.. logins.Logins.Select(l => new ForgeLogin(l.Name, (l.User.Length > 0 ? l.User + " on " : "") + Host(l.Url), l.Url, l.SignedIn,
-            l.Detail + (l.Server.Length > 0 ? " · " + l.Server : "") + " · named " + l.Name + " in tea" + (l.Default ? ", the default" : ""))
+            !l.SignedIn ? l.Detail : l.Detail + (l.Server.Length > 0 ? " · " + l.Server : "") + " · named " + l.Name + " in tea" + (l.Default ? ", the default" : ""))
         { Refused = l.Refused })], logins.Problem, logins.Problem == Tea.Missing);
     }
 

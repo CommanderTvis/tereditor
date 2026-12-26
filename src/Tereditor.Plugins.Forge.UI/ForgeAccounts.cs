@@ -164,7 +164,7 @@ public sealed class ForgeAccounts : StackPanel
             }
             if (login.CanSignOut)
             {
-                var leave = Ui.Button("Sign out…", () => { confirming = login.Id; Render(); }); leave.Name = "ForgeSignOut";
+                var leave = Ui.Button("Sign out…", () => { confirming = login.Id; Say(""); Render(); }); leave.Name = "ForgeSignOut";
                 AutomationProperties.SetName(leave, "Sign out: " + login.Title);
                 actions.Children.Add(leave);
             }

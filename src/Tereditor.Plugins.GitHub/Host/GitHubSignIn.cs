@@ -41,7 +41,7 @@ public sealed partial class GitHubSignIn(ToolRunner run, GitHubBrowser browser)
         {
             if (Offline) return new([], "GitHub is switched off for this session.");
             return new([.. (await AccountsAsync(ct)).Select(a => new ForgeLogin(a.Name, a.Name + " on GitHub", "https://" + HostName, a.SignedIn,
-                (a.SignedIn ? "Signed in" : a.Refused ? GitHubAccess.Refused : "GitHub did not answer in time.") + (a.Active ? " · in use" : " · not in use")
+                a.Refused ? GitHubAccess.Refused : (a.SignedIn ? "Signed in" : "GitHub did not answer in time") + (a.Active ? " · in use" : " · not in use")
                 + (a.Stored ? "" : " · from the environment variable " + a.Source) + (a.Scopes.Length > 0 ? " · permissions: " + a.Scopes : ""))
             { Refused = a.Refused, CanSignOut = a.Stored })]);
         }

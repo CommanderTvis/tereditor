@@ -180,15 +180,16 @@ internal static class GitHubDialogs
         {
             if (missing) fields.Children.Add(ForgeAccounts.Install(GitHubUI.Definition.SignIn!));
             else fields.Children.Add(new ForgeSignInForm(context, GitHubUI.Definition, new(), _ => window.Close(GitHubSetupChoice.Retry), null));
-            if (setup.CompareUrl.Length > 0) Hint("You can also create this PR on GitHub's compare page now. Your description is filled in there.");
+            if (setup.CompareUrl.Length > 0)
+            {
+                Hint("You can also create this PR on GitHub's compare page now. Your description is filled in there.");
+                // Below its sentence, not beside "Try again": both do not fit side by side in a narrow window.
+                var compare = Ui.Button("Open compare page", () => window.Close(GitHubSetupChoice.Compare));
+                compare.Name = "PrSetupCompare"; compare.HorizontalAlignment = HorizontalAlignment.Left;
+                fields.Children.Add(compare);
+            }
         }
         var actions = window.FindControl<StackPanel>("DialogActions")!;
-        if (!pushAuth && setup.CompareUrl.Length > 0)
-        {
-            var compare = Ui.Button("Open compare page", () => window.Close(GitHubSetupChoice.Compare));
-            compare.Name = "PrSetupCompare";
-            actions.Children.Add(compare);
-        }
         var retry = Ui.Button("Try again", () => window.Close(GitHubSetupChoice.Retry));
         // While the form shows, signing in is the step to take.
         if (pushAuth || missing) Primary(retry);
