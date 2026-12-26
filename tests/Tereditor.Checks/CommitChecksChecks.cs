@@ -8,6 +8,7 @@ using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.BranchGraph;
 using Tereditor.Plugins.BranchGraph.UI;
+using Tereditor.Plugins.Forge;
 using Tereditor.Plugins.GitHub.Host;
 
 namespace Tereditor.Checks;
@@ -154,7 +155,9 @@ internal static partial class CommitChecksChecks
 
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
-            Calls.Add(method!.Name + "(" + string.Join(", ", args ?? []) + ")");
+            // The forge's host half: this workspace's only GitHub remote is o/r. It is a question, not an opening, so it is not recorded.
+            if (method!.Name == "RequestAsync") return Activator.CreateInstance(method.ReturnType, new ForgeRemotes([new("origin", "o/r", "github.com")]));
+            Calls.Add(method.Name + "(" + string.Join(", ", args ?? []) + ")");
             return method.ReturnType == typeof(ValueTask<bool>) ? new ValueTask<bool>(Handled) : method.ReturnType == typeof(ValueTask) ? default(ValueTask) : null;
         }
     }
@@ -189,6 +192,8 @@ internal static partial class CommitChecksChecks
         var opened = ForgeUI.OpenLinkAsync((IPluginUIContext)(object)github, Tereditor.Plugins.GitHub.UI.GitHubUI.Definition, "w", RunLink).AsTask().GetAwaiter().GetResult();
         Require(opened && github.Calls.SequenceEqual(["OpenDocumentAsync(w, github, run:202, Run 202)"]), "GitHub opens a run link in its own tab, on the run: " + string.Join('|', github.Calls));
         github.Calls.Clear();
+        Require(!ForgeUI.OpenLinkAsync((IPluginUIContext)(object)github, Tereditor.Plugins.GitHub.UI.GitHubUI.Definition, "w", "https://github.com/someone/else/actions/runs/202").AsTask().GetAwaiter().GetResult() && github.Calls.Count == 0,
+            "A run of a repository that is not this workspace's is left to the browser.");
         Require(!ForgeUI.OpenLinkAsync((IPluginUIContext)(object)github, Tereditor.Plugins.GitHub.UI.GitHubUI.Definition, "w", "https://github.com/o/r/commit/" + Sha(9) + "/checks").AsTask().GetAwaiter().GetResult() && github.Calls.Count == 0, "A checks page is not a GitHub tab, so the browser gets it.");
         Console.WriteLine("PASS commit checks click: the icon asks the repo host to open the run (not the browser), falls back to the browser, and GitHub opens its Actions run tab");
     }
