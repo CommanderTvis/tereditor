@@ -1,6 +1,7 @@
 using System.Reflection;
 
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -30,6 +31,7 @@ internal static class AgentPaneAgentsChecks
     internal static void Run()
     {
         Runtime();
+        WithoutAcp();
         Narrow();
         Acp();
         if (Environment.GetEnvironmentVariable("TEREDITOR_CHECKS_KEEP") == "1") Capture();
@@ -94,9 +96,9 @@ internal static class AgentPaneAgentsChecks
             registry.SetActive("claude-code", true);
             registry.AddAgentPane("claude-code", new("claude", "Claude Code", "robot", _ => new TextBlock()));
             pane.Sync();
-            Require(Chips(pane).SequenceEqual(["claude"]) && Named<Button>(pane, "AgentAdd_acp") is not null, "Beside another agent, the add button sits at the end of the chip row.");
-            Press(pane, "AgentAdd_acp");
-            Require(opened.Count == 2 && opened[1] == "plugin:acp:acp", "The add button in the chip row opens Settings › ACP too.");
+            Require(Chips(pane).SequenceEqual(["claude"]) && Named<Button>(pane, "AgentAdd_acp") is null && LastGear(pane), "Beside another agent, the chip row ends with the gear and has no add button.");
+            Press(pane, "AgentPlugins");
+            Require(opened.Count == 2 && opened[1] == UiPages.Plugins, "The gear in the chip row opens Settings › Plugins: " + string.Join(",", opened));
 
             list.AddRange([new("junie", "Junie"), new("copilot", "GitHub Copilot")]);
             registry.Invalidate("acp");
@@ -150,10 +152,45 @@ internal static class AgentPaneAgentsChecks
 
             registry.RemovePlugin("acp");
             pane.Sync();
-            Require(Chips(pane).SequenceEqual(["claude"]) && Named<Button>(pane, "AgentAdd_acp") is null, "Turning the plugin off removes every one of its chips and the add button.");
+            Require(Chips(pane).SequenceEqual(["claude"]) && Named<Button>(pane, "AgentAdd_acp") is null && LastGear(pane), "Turning the plugin off removes every one of its chips; the gear stays at the end of the row.");
         }
         finally { window.Close(); }
         Console.WriteLine("PASS agent pane agents: chips appear, rename and disappear at runtime, no duplicates, lazy content, focus selects the agent's chip, add opens settings");
+    }
+
+    // The gear is the one button at the end of the chip row, and it is the only button there.
+    private static bool LastGear(Control pane)
+    {
+        var row = Named<WrapPanel>(pane, "AgentChips")!;
+        // A chip is a ToggleButton, which is a Button too: only the plain buttons of the row count here.
+        var plain = row.Children.Where(child => child is Button and not ToggleButton).ToArray();
+        return plain.Length == 1 && ReferenceEquals(row.Children[^1], plain[0]) && plain[0] is Button gear && gear.Name == "AgentPlugins"
+            && gear.Width == 24 && gear.Height == 24 && AutomationProperties.GetName(gear) == "Open Plugins settings"
+            && ToolTip.GetTip(gear) as string == "Open Plugins settings";
+    }
+
+    // With no agent plugin on, the chip row still ends with the gear, and the gear opens Settings › Plugins.
+    private static void WithoutAcp()
+    {
+        var registry = new PluginRegistry();
+        var opened = new List<string>();
+        registry.SetActive("claude-code", true);
+        registry.AddAgentPane("claude-code", new("claude", "Claude Code", "robot", _ => new TextBlock()));
+        var pane = new AgentPane(registry, () => "/w", () => null, (_, create) => new ContentControl { Content = create() }, null, opened.Add);
+        var window = new Window { Content = pane, Width = 400, Height = 300 };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            Require(Chips(pane).SequenceEqual(["claude"]) && Named<Button>(pane, "AgentAdd_acp") is null && LastGear(pane), "With the ACP plugin off the chip row still ends with the gear.");
+            Press(pane, "AgentPlugins");
+            Require(opened.SequenceEqual([UiPages.Plugins]), "With the ACP plugin off the gear opens Settings › Plugins: " + string.Join(",", opened));
+            registry.RemovePlugin("claude-code");
+            pane.Sync();
+            Require(Chips(pane).Length == 0 && Named<Button>(pane, "AgentPlugins") is null, "With no chip there is no gear.");
+        }
+        finally { window.Close(); }
+        Console.WriteLine("PASS agent pane gear: one gear last in the chip row opens Settings › Plugins, with ACP on or off");
     }
 
     private static void Click(Control pane, string name)
@@ -252,7 +289,7 @@ internal static class AgentPaneAgentsChecks
         try
         {
             Dispatcher.UIThread.RunJobs();
-            Require(Chips(pane).SequenceEqual(["claude"]) && Named<Button>(pane, "AgentAdd_acp") is not null, "Before the list is read, ACP shows no chip, only the add button.");
+            Require(Chips(pane).SequenceEqual(["claude"]) && Named<Button>(pane, "AgentAdd_acp") is null && LastGear(pane), "Before the list is read, ACP shows no chip; the gear still ends the chip row.");
             agents.Take(context, new AcpAgentList([Entry("junie", "Junie"), Entry("copilot", "GitHub Copilot"), Entry("off", "Turned off", enabled: false)]));
             pane.Sync();
             Require(Chips(pane).SequenceEqual(["claude", "acp_copilot", "acp_junie"]), "Each enabled ACP agent is a chip, the ACP default first: " + string.Join(",", Chips(pane)));
@@ -329,6 +366,11 @@ internal static class AgentPaneAgentsChecks
                 Dispatcher.UIThread.RunJobs();
                 using (var frame = window.CaptureRenderedFrame()) frame?.Save(CheckRoot.Artifact("agent-pane", "agent-pane-narrow-" + theme + ".png"), PngBitmapEncoderOptions.Default);
                 window.Close();
+                var wide = new Window { Content = new AgentPane(registry, () => "/w", () => null, (_, create) => new ContentControl { Content = create() }), Width = 420, Height = 200, Background = Ui.Surface };
+                wide.Show();
+                Dispatcher.UIThread.RunJobs();
+                using (var frame = wide.CaptureRenderedFrame()) frame?.Save(CheckRoot.Artifact("agent-pane", "agent-pane-wide-" + theme + ".png"), PngBitmapEncoderOptions.Default);
+                wide.Close();
                 var empty = new PluginRegistry();
                 empty.SetActive("acp", true);
                 empty.AddAgentPane("acp", new("acp", "ACP", "robot", _ => new TextBlock()) { Agents = _ => [], AddLabel = "Add an ACP agent" });

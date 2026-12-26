@@ -77,8 +77,8 @@ public sealed record AgentPaneRegistration(string Id, string Label, string Icon,
     public Action<Control, string>? SelectAgent { get; init; }
 
     /// <summary>
-    /// For a registration with <see cref="Agents"/>: the text of a button at the end of the chip row that opens the plugin's settings section,
-    /// where the user adds agents (such as "Add an ACP agent"). Null shows no button.
+    /// For a registration with <see cref="Agents"/>: the text of the button the pane shows in place of the chips while no agent is set up yet
+    /// (such as "Add an ACP agent"), which opens the plugin's settings section, where the user adds agents. Null shows no button.
     /// </summary>
     public string? AddLabel { get; init; }
 }

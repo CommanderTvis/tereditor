@@ -87,8 +87,8 @@ public sealed class AcpUI : PluginUIModule
 
     /// <summary>
     /// The Agent pane's registration: each configured agent is its own chip beside the other agents, named and drawn as the agent, and a
-    /// focused ACP chat selects its agent's chip. Settings › ACP keeps what is not about one agent (adding agents, the registry); the add
-    /// button and every tab lead there. The chips read the list and the icons already in memory: nothing starts, downloads or signs in.
+    /// focused ACP chat selects its agent's chip. Settings › ACP keeps what is not about one agent (adding agents, the registry), and every
+    /// tab leads there; the pane's gear opens Settings, Plugins. The chips read the list and the icons already in memory: nothing starts, downloads or signs in.
     /// </summary>
     internal static AgentPaneRegistration PaneRegistration(IPluginUIContext context, AcpAgents agents, AcpTabIcons tabIcons) =>
         new("acp", "ACP", AcpManifest.Manifest.Icon, workspace => new AcpAgentPane(context, agents, workspace))

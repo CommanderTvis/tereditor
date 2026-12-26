@@ -91,7 +91,7 @@ internal sealed class AgentPane : DockPanel
     private readonly Func<string> defaultAgent;
 
     /// <param name="defaultAgent">The plugin id of the user's default agent (host setting <c>default-agent</c>); its chips come first.</param>
-    /// <param name="openSettings">Opens a settings page by id, for a registration's <see cref="AgentPaneRegistration.AddLabel"/> button.</param>
+    /// <param name="openSettings">Opens a settings page by id: the gear at the end of the chip row (Plugins) and a registration's <see cref="AgentPaneRegistration.AddLabel"/> button.</param>
     public AgentPane(PluginRegistry registry, Func<string> workspace, Func<(string Key, TabRef Tab)?> focused, Func<string, Func<Control>, Control> mount, Func<string>? defaultAgent = null,
         Action<string>? openSettings = null)
     {
@@ -218,8 +218,7 @@ internal sealed class AgentPane : DockPanel
         foreach (var gone in contents.Keys.Where(key => !keys.Contains(key)).ToArray()) { contents.Remove(gone); subjects.Remove(gone); }
         var adders = Registrations().Where(row => row.Value.Agents is not null && row.Value.AddLabel is { Length: > 0 })
             .DistinctBy(row => row.PluginId).ToArray();
-        var signature = string.Join('|', offered.Select(item => item.Key + "=" + item.Label + "=" + item.IconSvg?.GetHashCode()))
-            + "+" + string.Join('|', adders.Select(row => row.PluginId + "=" + row.Value.AddLabel));
+        var signature = string.Join('|', offered.Select(item => item.Key + "=" + item.Label + "=" + item.IconSvg?.GetHashCode()));
         if (signature != chipsKey)
         {
             chipsKey = signature;
@@ -233,7 +232,8 @@ internal sealed class AgentPane : DockPanel
                 chip.Click += (_, _) => { State.Choose(key); Render(); };
                 chips.Children.Add(chip);
             }
-            foreach (var adder in adders) chips.Children.Add(AddButton(adder, compact: true));
+            // The gear ends the row whenever there are chips, whichever plugins are on: it opens Settings, Plugins.
+            if (offered.Count > 0) chips.Children.Add(PluginsButton());
         }
         // A click toggles the button before this runs; the shown chip stays checked, so clicking it again changes nothing.
         foreach (var chip in chips.Children.OfType<ToggleButton>()) chip.IsChecked = Equals(chip.Tag, shownChip);
@@ -279,20 +279,30 @@ internal sealed class AgentPane : DockPanel
         var text = Ui.Text(adders.Count > 0 ? "No agent is set up yet." : "No agent is enabled. Turn one on in Settings, Plugins.", Ui.Muted, 13);
         text.TextWrapping = TextWrapping.Wrap;
         panel.Children.Add(text);
-        foreach (var row in adders) panel.Children.Add(AddButton(row, compact: false));
+        foreach (var row in adders) panel.Children.Add(AddButton(row));
         return panel;
     }
 
     // Opens the plugin's own settings section, where its agents are added and its shared options live. Nothing else happens on the click.
-    private Button AddButton(PluginRow<AgentPaneRegistration> row, bool compact)
+    private Button AddButton(PluginRow<AgentPaneRegistration> row)
     {
         var label = row.Value.AddLabel!;
         void Open() => openSettings(UiPages.PluginSection(row.PluginId));
-        var button = compact ? Ui.IconButton("add", label, Open) : Ui.Button(label, Open, "add");
-        button.Name = (compact ? "AgentAdd_" : "AgentNoneAdd_") + row.Value.Id;
+        var button = Ui.Button(label, Open, "add");
+        button.Name = "AgentNoneAdd_" + row.Value.Id;
         button.HorizontalAlignment = HorizontalAlignment.Left;
-        if (compact) { button.Width = 24; button.Height = 24; }
         Avalonia.Automation.AutomationProperties.SetName(button, label);
+        return button;
+    }
+
+    // The gear at the end of the chip row: Settings, Plugins, where plugins are turned on. One button, the same size as a chip's height.
+    private Button PluginsButton()
+    {
+        void Open() => openSettings(UiPages.Plugins);
+        var button = Ui.IconButton("settings", "Open Plugins settings", Open);
+        button.Name = "AgentPlugins";
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        button.Width = 24; button.Height = 24;
         return button;
     }
 
