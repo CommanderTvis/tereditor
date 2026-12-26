@@ -176,7 +176,14 @@ internal sealed class FakeSignInTools : IDisposable
         if (oauth) File.WriteAllText(Path.Combine(Root, "tea", "refresh", name), "");
     }
 
-    public string[] TeaLogins() => [.. Directory.GetFiles(Path.Combine(Root, "tea", "logins")).Order(StringComparer.Ordinal).Select(file => Path.GetFileName(file) + " " + File.ReadAllText(file).Trim())];
+    /// <summary>The logins there are. The fake tea may remove one between listing and reading; that login is gone, not an error.</summary>
+    public string[] TeaLogins() => [.. Directory.GetFiles(Path.Combine(Root, "tea", "logins")).Order(StringComparer.Ordinal).Select(Login).OfType<string>()];
+
+    private static string? Login(string file)
+    {
+        try { return Path.GetFileName(file) + " " + File.ReadAllText(file).Trim(); }
+        catch (FileNotFoundException) { return null; }
+    }
     public string TeaDefault() => File.Exists(Path.Combine(Root, "tea", "default")) ? File.ReadAllText(Path.Combine(Root, "tea", "default")).Trim() : "";
     public void TokenUser(string user) => File.WriteAllText(Path.Combine(Root, "tea", "token-user"), user);
 
