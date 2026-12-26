@@ -64,7 +64,7 @@ internal sealed class AcpAgents
     /// <summary>Takes a list the host returned, on the UI thread; when it differs, invalidates the plugin's contributions and raises <see cref="Changed"/>.</summary>
     public void Take(IPluginUIContext context, AcpAgentList read)
     {
-        var next = string.Join('\n', read.Terminals.Select(pair => $"{pair.Key}={pair.Value.Id}")) + "\n" + string.Join('\n', read.Agents.Concat(read.Terminals.Values).Select(agent => $"{agent.Id}|{agent.Name}|{agent.Enabled}|{agent.DefaultMode}|{agent.Command}|{agent.CommandOverride}|{agent.Cwd}|{agent.Version}|{agent.Description}|{agent.TereditorSupport}|{string.Join(',', agent.McpTransports)}|{(read.Children.TryGetValue(agent.Id, out var child) ? child : "")}|{read.ChildPlugins.GetValueOrDefault(agent.Id)}"));
+        var next = string.Join('\n', read.Terminals.Select(pair => $"{pair.Key}={pair.Value.Id}")) + "\n" + string.Join('\n', read.Agents.Concat(read.Terminals.Values).Select(agent => $"{agent.Id}|{agent.Name}|{agent.Enabled}|{agent.DefaultMode}|{agent.Command}|{agent.CommandOverride}|{agent.Origin}|{string.Join('\u001f', agent.Args)}|{agent.UseDefaultArgs}|{string.Join('\u001f', agent.ArgsOverride)}|{agent.Cwd}|{agent.Version}|{agent.Description}|{agent.TereditorSupport}|{string.Join(',', agent.McpTransports)}|{(read.Children.TryGetValue(agent.Id, out var child) ? child : "")}|{read.ChildPlugins.GetValueOrDefault(agent.Id)}"));
         if (list is not null && next == key) return;
         list = read; key = next;
         context.Invalidate();
@@ -116,7 +116,7 @@ internal sealed class AcpAgentPane : DockPanel
     {
         var entry = agents.Find(agentId);
         var childLabel = agents.ChildOf(entry?.Id);
-        var key = tab + "|" + entry?.Id + "|" + entry?.Name + "|" + entry?.Version + "|" + entry?.DefaultMode + "|" + entry?.Command + "|" + (entry is null ? "" : string.Join('\u001f', entry.Args)) + "|" + entry?.Cwd + "|" + entry?.Description + "|" + entry?.TereditorSupport + "|" + (entry is null ? "" : string.Join(',', entry.McpTransports)) + "|" + workspaceId + "|" + agents.Loaded + "|" + childLabel;
+        var key = tab + "|" + entry?.Id + "|" + entry?.Name + "|" + entry?.Version + "|" + entry?.DefaultMode + "|" + entry?.Command + "|" + (entry is null ? "" : string.Join('\u001f', entry.Args)) + "|" + (entry is null ? "" : AcpEntryText.CommandLine(entry)) + "|" + entry?.Cwd + "|" + entry?.Description + "|" + entry?.TereditorSupport + "|" + (entry is null ? "" : string.Join(',', entry.McpTransports)) + "|" + workspaceId + "|" + agents.Loaded + "|" + childLabel;
         if (key == rendered) return;
         rendered = key;
         shown?.Retire();

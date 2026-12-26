@@ -24,7 +24,8 @@ internal sealed class AcpSettingsTab : AcpTab
         list = new AgentSettingsList("AcpAgent", entry.Origin == "terminal" ? $"Change how {entry.Name} starts in its settings." : "Change the mode, the launch command and the folder in Settings › ACP. Adding agents and the registry are there too.",
             text => context.CopyText(text, "Copied"));
         var mode = entry.DefaultMode.Length > 0 ? entry.KnownModes.FirstOrDefault(known => known.Id == entry.DefaultMode)?.Name ?? entry.DefaultMode : "The agent's default";
-        var runs = entry.Origin == "terminal" ? entry.Command : string.Join(' ', new[] { entry.CommandOverride.Length > 0 ? entry.CommandOverride : entry.Command }.Concat(entry.Args));
+        // The line the launcher runs (AcpEntryText.CommandLine: a registry npx agent shows bunx). A terminal agent runs its own command.
+        var runs = entry.Origin == "terminal" ? entry.Command : AcpEntryText.CommandLine(entry);
         launch =
         [
             .. entry.Origin == "terminal" ? Array.Empty<SettingEntry>() : [AgentSettingsList.Entry("mode", "New chats start in", mode)],

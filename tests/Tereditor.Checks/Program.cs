@@ -2052,6 +2052,7 @@ internal static class Program
             ClaudeChatUiChecks.FailureDetails();
             Console.WriteLine("PASS ACP failure details: the banner's Details shows the whole text");
             AcpChecks.DetailPages();
+            AcpChecks.RunsLine();
             AcpChecks.RowMenus();
             AcpChecks.RegistryRefresh();
             AcpChecks.ServedAgents();
@@ -2252,6 +2253,7 @@ internal static class Program
         {
             AcpChecks.Run(Path.Combine(root, "acp")).GetAwaiter().GetResult();
             AcpChecks.DetailPages();
+            AcpChecks.RunsLine();
             AcpChecks.RowMenus();
             AcpChecks.RegistryRefresh();
             AcpChecks.ServedAgents();

@@ -932,6 +932,35 @@ internal static class AcpChecks
         Require(AcpEntryText.IdFor("My Agent!") == "custom-my-agent", "A custom agent gets a stable id from its name.");
     }
 
+    // The Runs line of the Settings tab is the command the launcher starts: a registry npx agent as bunx (no -y), the user's own arguments, and an executable the user chose as written.
+    // An edit of those reaches the open pane at once, so the line never goes stale.
+    internal static void RunsLine()
+    {
+        UiChecks.EnsureHeadlessApp();
+        var copilot = new AcpAgentEntry("github-copilot-cli", "GitHub Copilot", "npx") { Origin = "registry", Version = "1.0.121", Args = ["-y", "@github/copilot@1.0.121", "--acp"] };
+        var context = AcpChildrenChecks.UiContext(new List<string>(), new Dictionary<string, Func<object>>());
+        var window = new Window { Width = 320, Height = 700 };
+        window.Show();
+        try
+        {
+            var agents = new Tereditor.Plugins.Acp.UI.AcpAgents();
+            agents.Take(context, new AcpAgentList([copilot]));
+            var pane = new Tereditor.Plugins.Acp.UI.AcpAgentPane(context, agents, "/w");
+            window.Content = pane;
+            pane.Select(copilot.Id);
+            pane.ShowTab(AgentPaneTab.Settings);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            string Runs() => pane.GetVisualDescendants().OfType<Tereditor.Plugins.UI.Kit.PathText>().Single(text => text.Name == "AcpAgentRuns").Path;
+
+            Require(Runs() == "bunx @github/copilot@1.0.121 --acp", "A registry npx agent shows bunx without -y, the command the launcher runs: " + Runs());
+            agents.Take(context, new AcpAgentList([copilot with { UseDefaultArgs = false, ArgsOverride = ["-y", "@github/copilot@1.0.121", "--acp", "--name", "my agent"] }]));
+            Require(Runs() == "bunx @github/copilot@1.0.121 --acp --name \"my agent\"", "The user's own arguments are shown, and the open pane follows the edit: " + Runs());
+            agents.Take(context, new AcpAgentList([copilot with { CommandOverride = "/opt/bin/copilot" }]));
+            Require(Runs() == "/opt/bin/copilot -y @github/copilot@1.0.121 --acp", "An executable the user chose shows as the user wrote it, not as bunx: " + Runs());
+        }
+        finally { window.Close(); }
+    }
+
     // The settings lists mirror Code Intelligence: one row model per registry entry, a search over name, description and id, and an install status per row.
     internal static void Rows()
     {
