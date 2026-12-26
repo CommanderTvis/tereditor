@@ -168,7 +168,7 @@ GitHub remote is simply a remote.
 
 `GitHubProvider` runs every `gh` call through the host's bounded runner; the Review section is the W28 registration (`RepoHostUI`, over the
 window's `IRepoHostSurface`; the section is not a W23 slot because it needs the window surface); the Settings page is a W4
-section reading sign-in through the plugin's `signIn` method when shown and every 30 s; the wire is protocol 15 (neutral
+section: the shared account list (`ForgeAccounts`) reads the sign-in `logins` method when shown, after each change and every 30 s while visible; the wire is protocol 15 (neutral
 `PullRequest` in field 14, provider = plugin id). Category is Version Control. Checks: `--forge` (GitHub's pane and renders beside the fake forge), `--github-browser` (list, counts, query, conversation, unchanged polling, failures, over canned gh output), `--github` (provider, cache, failures, plugin off = plain remote), `--branch-status`, `--review`,
 `--settings`, `--shell`. Open: the Settings page does not follow a host broadcast; no `--plugins` case switches the
 plugin off through the registry.

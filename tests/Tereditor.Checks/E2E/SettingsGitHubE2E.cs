@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 
+using Tereditor.Plugins.GitHub.Host;
 using Tereditor.UI.Panels;
 
 using static Tereditor.Checks.E2E.E2eWorkspace;
@@ -32,20 +33,39 @@ internal static class SettingsGitHubE2E
             Until(() => app.Window.OpenSettingsViews.Any());
             var settings = app.Window.OpenSettingsViews.Single();
             app.Click(settings.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "Settings_plugin_github_github"));
-            Require(settings.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text?.StartsWith("tereditor uses the GitHub CLI", StringComparison.Ordinal) == true),
-                "Settings must show the GitHub block.");
-            var status = settings.GetLogicalDescendants().OfType<StackPanel>().Single(panel => panel.Name == "GitHubStatus");
-            var text = settings.GetLogicalDescendants().OfType<TextBlock>().Single(block => block.Name == "GitHubStatusText");
-            // There is no Refresh button: the page reads the status when shown.
-            Require(!settings.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "GitHubRefresh"), "The GitHub page must refresh by itself.");
-            Until(() => Equals(status.Tag, false) && text.Text == "Not connected");
+            Require(settings.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text?.StartsWith("tereditor works with GitHub through the GitHub command-line tool gh", StringComparison.Ordinal) == true),
+                "Settings must show the GitHub description.");
+            // There is no Refresh button: the page reads the accounts when shown and after each change.
+            Require(!settings.GetLogicalDescendants().OfType<Button>().Any(IsRefresh), "The GitHub page must have no Refresh button.");
+            // Without gh on the PATH the account list stops checking, shows no login and says why.
+            Until(() => AccountReason(settings) is not null, "the account list to say why there is no login");
+            var reason = AccountReason(settings)!;
+            Require(!AccountLines(settings).Contains("Checking…"), "The account list must stop saying Checking….");
+            Require(!settings.GetLogicalDescendants().OfType<StackPanel>().Any(panel => panel.Name == "ForgeLogin"), "The account list must show no login.");
+            if (reason == GitHubAccess.NotInstalled)
+                Require(settings.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "ForgeInstallTool" && control.IsEffectivelyVisible),
+                    "A missing gh must offer its install button.");
             settings.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null); Settle();
             Require(!settings.IsVisible, "Escape must close Settings.");
         }
         finally { Environment.SetEnvironmentVariable("PATH", path); }
-        Console.WriteLine("PASS upstream settings.spec.ts: settings shows the Local GitHub status block and degrades gh gracefully");
+        Console.WriteLine("PASS upstream settings.spec.ts: settings shows the GitHub accounts and degrades gh gracefully");
         PreferencesChord(app);
     }
+
+    private const string GitHubSwitchedOff = "GitHub is switched off for this session.";
+
+    // The texts of the account list (ForgeLogins) that are not rows: the checking note, the reason, the sign-in notes.
+    private static string[] AccountLines(Control settings) => settings.GetLogicalDescendants().OfType<StackPanel>()
+        .Where(panel => panel.Name == "ForgeLogins")
+        .SelectMany(panel => panel.Children.OfType<TextBlock>())
+        .Select(text => text.Text ?? "").ToArray();
+
+    // The plain reason the list gives in place of a login, or null while it still checks or shows nothing of the kind.
+    private static string? AccountReason(Control settings) => AccountLines(settings).FirstOrDefault(line => line is GitHubAccess.NotInstalled or GitHubSwitchedOff);
+
+    private static bool IsRefresh(Button button) =>
+        (button.Name ?? "").Contains("Refresh", StringComparison.OrdinalIgnoreCase) || button.Content is "Refresh" || button.Content is TextBlock { Text: "Refresh" };
 
     private static void PreferencesChord(E2eWorkspace app)
     {
