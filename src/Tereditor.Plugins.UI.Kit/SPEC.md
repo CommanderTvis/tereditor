@@ -85,7 +85,7 @@ control foreground. Disabled controls use the shared disabled colors.
 
 ## Where menus open
 
-A menu a button opens sits below the button with their left edges together, or their right edges when the button is at a panel's right edge. A button at the bottom of the window or of a panel (composer, status bar, a pane's footer) opens it above. A right-click menu opens at the pointer. The popup may flip or slide to stay in the window. Every `ContextMenu`, `MenuFlyout` and `Flyout` made in `src` states its `Placement` where it is made (`PlacementMode.Pointer` for right-click menus), because a flyout left to its default opens centered on its button. `--menu-placement` fails on one that does not.
+A menu a button opens sits below the button with their left edges together, or their right edges when the button is at a panel's right edge. A button at the bottom of the window or of a panel (composer, status bar, a pane's footer) opens it above. A right-click menu opens at the pointer. The popup may flip or slide to stay in the window. Every `ContextMenu`, `MenuFlyout` and `Flyout` made in `src` states its `Placement` where it is made (`PlacementMode.Pointer` for right-click menus), because a flyout left to its default opens centered on its button. `--menu-placement` fails on one that does not. Popup offsets and custom placements are in window units: a flyout placed by hand measures its anchor in the window, never inside the zoomed page. A flyout that must not move with its button uses `PinnedFlyout` (`Tereditor.UI`).
 
 ## Menus filled before opening
 

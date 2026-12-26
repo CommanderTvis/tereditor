@@ -39,7 +39,9 @@ own at the row's start; with every chip hidden it is the strip's only chip, wher
 one check per chip kind the terminal's rows can show, present now or not (each row declares its kinds and tags its chips with
 `TerminalChips`), then Show all and, below a separator, a quiet link of the same width to the Settings page of the terminal's agent ("Open Claude Code settings", "Open Codex settings"; the agent's row offers it through `TerminalChips.LinkProperty`, so a terminal with no such agent shows none). The link closes the popup and opens that Settings page through the plugin context. The popup stays open while the user toggles, so several chips change in one go; it closes on a
 click outside, Escape or the gear. Its checks update in place, also when the set changes from another client, and it stays
-where it opened when the gear moves. Unchecking a kind hides it at once in this terminal and, through the
+where it opened when the gear moves. It opens 4px over the gear with their left edges in line, inside the window at any interface
+zoom: under the gear when only that side has the room, with right edges in line when it would pass the window's right edge, and
+scrolling when neither side is tall enough (`PinnedFlyout`). Unchecking a kind hides it at once in this terminal and, through the
 `terminal-hidden-chips` host setting every client shares, in every terminal; Show all clears the set. A window skips the
 broadcast of its own earlier save while a later one is still on its way, so quick toggles are not undone by their echoes. A change of this setting only shows or hides chips: the window does not refresh its appearance, so the panes keep their controls, scroll, focus and selection (`--branches` counts the refreshes). The setting stores hidden
 ids, so a kind no one hid, a new one included, shows. Agent chips share ids across agents (`cwd`, `model`, `effort`, `ide`,
