@@ -20,27 +20,29 @@ public sealed partial class ProjectServices
     {
         internal Task<(ProviderPullRequest? Review, bool Ok)> Task { get; } = task;
         internal long CompletedAt;
+        /// <summary>The address the answer is about; a branch that moved to another remote is asked again.</summary>
+        internal string Url { get; init; } = "";
     }
 
     private static readonly ConcurrentDictionary<string, Lookup> Lookups = new();
 
-    /// <summary>The provider that owns a remote (H24): the seam's choice, else none (a plain remote).</summary>
-    private RepoHostRoute? RouteFor(string origin) => origin.Length == 0 ? null : repoHosts?.Invoke(origin);
+    /// <summary>The provider that owns a remote's address (H24): the seam's choice, else none (a plain remote).</summary>
+    private RepoHostRoute? RouteFor(string url) => url.Length == 0 ? null : repoHosts?.Invoke(url);
 
     /// <summary>The branch's request from the owning provider, cached and shared between concurrent callers; failures are never cached.</summary>
-    private async Task<ProviderPullRequest?> LookupAsync(string currentRoot, string branch, string origin, RepoHostRoute route, bool fresh, CancellationToken cancellationToken)
+    private async Task<ProviderPullRequest?> LookupAsync(string currentRoot, string branch, BranchRemote remote, RepoHostRoute route, bool fresh, CancellationToken cancellationToken)
     {
         var key = currentRoot + "\0" + branch;
         Lookup entry;
         lock (Lookups)
         {
             var now = Environment.TickCount64;
-            if (Lookups.TryGetValue(key, out var existing) &&
+            if (Lookups.TryGetValue(key, out var existing) && existing.Url == remote.Url &&
                 (!existing.Task.IsCompleted || !fresh && existing.CompletedAt != 0 && now - existing.CompletedAt < LookupTtl.TotalMilliseconds))
                 entry = existing;
             else
             {
-                entry = new Lookup(Task.Run(() => LookupFromProviderAsync(currentRoot, branch, origin, route, fresh)));
+                entry = new Lookup(Task.Run(() => LookupFromProviderAsync(currentRoot, branch, remote, route, fresh))) { Url = remote.Url };
                 Lookups[key] = entry;
                 var created = entry;
                 _ = created.Task.ContinueWith(task =>
@@ -59,23 +61,24 @@ public sealed partial class ProjectServices
 
     private static void DropLookups(string currentRoot, string branch) => Lookups.TryRemove(currentRoot + "\0" + branch, out _);
 
-    private static async Task<(ProviderPullRequest? Review, bool Ok)> LookupFromProviderAsync(string currentRoot, string branch, string origin, RepoHostRoute route, bool fresh)
+    private static async Task<(ProviderPullRequest? Review, bool Ok)> LookupFromProviderAsync(string currentRoot, string branch, BranchRemote remote, RepoHostRoute route, bool fresh)
     {
         try
         {
-            var found = await FindWithinBudgetAsync(route, new(currentRoot, origin, branch, ""), CancellationToken.None);
+            var found = await FindWithinBudgetAsync(route, remote.Target(currentRoot, branch, ""), CancellationToken.None);
             if (found is null) return (null, true);
             if (found.State != "open") return (found, true);
-            var unpushed = await CountAsync(currentRoot, $"origin/{branch}..HEAD");
+            var tracking = remote.Tracking(branch);
+            var unpushed = await CountAsync(currentRoot, $"{tracking}..HEAD");
             // Behind is only trustworthy against a ref that was just fetched.
             var behind = -1;
             if (fresh)
             {
                 try
                 {
-                    var fetch = await ChildProcess.RunAsync("git", currentRoot, ["fetch", "--quiet", "--no-tags", "--end-of-options", "origin", branch],
+                    var fetch = await ChildProcess.RunAsync("git", currentRoot, ["fetch", "--quiet", "--no-tags", "--end-of-options", remote.Name, branch],
                         TimeSpan.FromSeconds(20), CancellationToken.None, GitPromptFree);
-                    if (fetch.ExitCode == 0) behind = await CountAsync(currentRoot, $"HEAD..origin/{branch}");
+                    if (fetch.ExitCode == 0) behind = await CountAsync(currentRoot, $"HEAD..{tracking}");
                 }
                 catch (Exception error) when (error is TimeoutException or IOException or Win32Exception) { }
             }
@@ -113,7 +116,8 @@ public sealed partial class ProjectServices
         var body = "";
         try
         {
-            var baseRef = (await ListBranchesAsync(false, cancellationToken)).DefaultBase;
+            var remote = branch.Length > 0 && GitRefs.IsSafe(branch) ? (await BranchRemoteAsync(currentRoot, branch, cancellationToken))?.Name ?? "" : "";
+            var (baseRef, _) = await RemoteBaseAsync(currentRoot, remote, branch, cancellationToken);
             var subjects = (await GitRepository.RunAsync(currentRoot, cancellationToken, "log", "--format=- %s", "--max-count=20", "--end-of-options", $"{baseRef}..HEAD")).Trim();
             body = subjects;
         }
@@ -127,24 +131,23 @@ public sealed partial class ProjectServices
         var branch = await CurrentBranchAsync(currentRoot, cancellationToken) ?? throw new InvalidOperationException("A detached HEAD has no branch to open a pull request for.");
         if (branch.StartsWith('-')) throw new ArgumentException("Refusing a branch name shaped like an option.");
         if (!GitRefs.IsSafe(branch)) throw new ArgumentException("The current branch name is not a valid ref.");
-        if (!(await RemotesAsync(currentRoot, cancellationToken)).Contains("origin"))
-            throw new InvalidOperationException("Pull requests are opened against the origin remote.");
-        var baseRef = (await ListBranchesAsync(false, cancellationToken)).DefaultBase;
-        if (!baseRef.StartsWith("origin/", StringComparison.Ordinal))
-            throw new InvalidOperationException("The comparison base is not on origin; refusing to push for a pull request.");
-        var baseName = baseRef[7..];
+        var at = await BranchRemoteAsync(currentRoot, branch, cancellationToken) ?? throw new InvalidOperationException("A pull request needs a git remote. This repository has none.");
+        if (request.Remote.Length > 0 && request.Remote != at.Name)
+            throw new InvalidOperationException($"The branch belongs to {at.Name} now, not {request.Remote}. Look again before opening a pull request.");
+        var (baseRef, baseName) = await RemoteBaseAsync(currentRoot, at.Name, branch, cancellationToken);
+        if (baseRef == baseName || !baseRef.StartsWith(at.Name + "/", StringComparison.Ordinal))
+            throw new InvalidOperationException($"The comparison base is not on {at.Name}; refusing to push for a pull request.");
         if (branch == baseName) throw new InvalidOperationException("Refusing to push the default branch; create a branch first.");
         var dirty = (await GitRepository.RunAsync(currentRoot, cancellationToken, "status", "--porcelain=v1", "-z", "--untracked-files=all"))
             .Split('\0', StringSplitOptions.RemoveEmptyEntries).Count(entry => entry.Length > 3 && entry[2] == ' ');
         if (await CurrentBranchAsync(currentRoot, cancellationToken) != branch)
             throw new InvalidOperationException("The workspace switched branches while the pull request was being prepared.");
 
-        var pushed = await PushAsync(currentRoot, branch, cancellationToken);
+        var pushed = await PushAsync(currentRoot, at.Name, branch, cancellationToken);
         DropLookups(currentRoot, branch);
         if (pushed is not null) return new("authFailed", "", 0, dirty, "");
-        var origin = await OriginUrlAsync(currentRoot, cancellationToken);
-        if (RouteFor(origin) is not { } route) return new("pushed", "", 0, dirty, "");
-        var target = new RepoHostBranch(currentRoot, origin, branch, baseName);
+        if (at.Route is not { } route) return new("pushed", "", 0, dirty, "");
+        var target = at.Target(currentRoot, branch, baseName);
         var composed = new RepoHostRequest(request.Title, request.TitleEdited, request.Body, request.Draft);
         try
         {
@@ -161,8 +164,8 @@ public sealed partial class ProjectServices
         finally { DropLookups(currentRoot, branch); }
     }
 
-    /// <summary>Pushes the branch with prompts disabled; returns null on success and the stderr when authentication failed.</summary>
-    private static async Task<string?> PushAsync(string currentRoot, string branch, CancellationToken ct)
+    /// <summary>Pushes the branch to one remote with prompts disabled; returns null on success and the stderr when authentication failed.</summary>
+    private static async Task<string?> PushAsync(string currentRoot, string remote, string branch, CancellationToken ct)
     {
         var env = new Dictionary<string, string?> { ["GIT_TERMINAL_PROMPT"] = "0", ["LC_MESSAGES"] = "C" };
         // LC_ALL would override LC_MESSAGES, so its character-set meaning moves to LC_CTYPE.
@@ -175,7 +178,7 @@ public sealed partial class ProjectServices
             string.IsNullOrWhiteSpace(await ConfigAsync(currentRoot, "core.sshCommand", ct)))
             env["GIT_SSH_COMMAND"] = "ssh -oBatchMode=yes";
         ChildProcess.Result result;
-        try { result = await ChildProcess.RunAsync("git", currentRoot, ["push", "--set-upstream", "origin", "--end-of-options", branch], PushBudget, ct, env); }
+        try { result = await ChildProcess.RunAsync("git", currentRoot, ["push", "--set-upstream", remote, "--end-of-options", branch], PushBudget, ct, env); }
         catch (TimeoutException) { throw new IOException("git push timed out; check the network and that your SSH keys are loaded."); }
         if (result.ExitCode == 0) return null;
         var text = result.Error;
@@ -193,10 +196,5 @@ public sealed partial class ProjectServices
     {
         var branch = (await GitRepository.TryRunAsync(currentRoot, ct, "symbolic-ref", "--short", "-q", "HEAD"))?.Trim();
         return string.IsNullOrEmpty(branch) ? null : branch;
-    }
-
-    private static async Task<string> OriginUrlAsync(string currentRoot, CancellationToken ct)
-    {
-        return (await GitRepository.TryRunAsync(currentRoot, ct, "remote", "get-url", "origin"))?.Trim() ?? "";
     }
 }

@@ -147,6 +147,7 @@ public sealed class RemoteStateAdapter : IHostStateService, IDisposable
         WorkspaceLabels = reply.Labels.ToDictionary(label => label.Path, label => label.Label),
         UnreadWorkspaces = reply.UnreadWorkspaces.ToDictionary(entry => entry.Path, entry => entry.Reference),
         ProjectLabels = reply.ProjectLabels.ToDictionary(label => label.Path, label => label.Label),
+        ForgeChoices = reply.ForgeChoices.ToDictionary(label => label.Path, label => label.Label),
         TereditorExcludeDeclined = reply.TereditorExcludeDeclined.ToArray(),
         WorkspaceLanguages = reply.WorkspaceLanguages.ToDictionary(entry => entry.Path, entry => entry.Reference),
         ProjectLanguageAutostart = reply.ProjectLanguageAutostart.ToDictionary(entry => entry.Path, entry => entry.Reference),

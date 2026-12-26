@@ -3016,6 +3016,7 @@ internal static class RpcCodec
             WritePullRequestMessage(writer, field14);
             writer.EndMessage(start);
         }
+        if (value.Remote is { } field15) writer.String(15, field15);
     }
 
     private static BranchStatusReply ReadBranchStatusReply(ref ProtoReader reader, BranchStatusReply? value)
@@ -3043,6 +3044,7 @@ internal static class RpcCodec
                     reader.Leave(outer);
                     break;
                 }
+                case 15: value.Remote = reader.String(); break;
                 default: reader.Skip(); break;
             }
         }
@@ -3057,6 +3059,7 @@ internal static class RpcCodec
         if (value.ConfirmBase) writer.Bool(4, value.ConfirmBase);
         if (value.Method is { } field5) writer.String(5, field5);
         if (value.DeleteBranch) writer.Bool(6, value.DeleteBranch);
+        if (value.Remote is { } field7) writer.String(7, field7);
     }
 
     private static BranchActionRequest ReadBranchActionRequest(ref ProtoReader reader, BranchActionRequest? value)
@@ -3072,6 +3075,7 @@ internal static class RpcCodec
                 case 4: value.ConfirmBase = reader.Bool(); break;
                 case 5: value.Method = reader.String(); break;
                 case 6: value.DeleteBranch = reader.Bool(); break;
+                case 7: value.Remote = reader.String(); break;
                 default: reader.Skip(); break;
             }
         }
@@ -3105,6 +3109,7 @@ internal static class RpcCodec
         if (value.TitleEdited) writer.Bool(2, value.TitleEdited);
         if (value.Body is { } field3) writer.String(3, field3);
         if (value.Draft) writer.Bool(4, value.Draft);
+        if (value.Remote is { } field5) writer.String(5, field5);
     }
 
     private static OpenPrRequest ReadOpenPrRequest(ref ProtoReader reader, OpenPrRequest? value)
@@ -3118,6 +3123,7 @@ internal static class RpcCodec
                 case 2: value.TitleEdited = reader.Bool(); break;
                 case 3: value.Body = reader.String(); break;
                 case 4: value.Draft = reader.Bool(); break;
+                case 5: value.Remote = reader.String(); break;
                 default: reader.Skip(); break;
             }
         }
@@ -3730,6 +3736,13 @@ internal static class RpcCodec
             WriteToolPathMessage(writer, field36);
             writer.EndMessage(start);
         }
+        if (value.ForgeChoices is { } field37)
+            foreach (var item in field37)
+            {
+                var start = writer.BeginMessage(37);
+                if (item is not null) WriteLabelMessage(writer, item);
+                writer.EndMessage(start);
+            }
     }
 
     private static StateReply ReadStateReply(ref ProtoReader reader, StateReply? value)
@@ -3919,6 +3932,13 @@ internal static class RpcCodec
                 {
                     var outer = reader.Enter();
                     value.ToolPath = ReadToolPathMessage(ref reader, value.ToolPath);
+                    reader.Leave(outer);
+                    break;
+                }
+                case 37:
+                {
+                    var outer = reader.Enter();
+                    (value.ForgeChoices ??= new()).Add(ReadLabelMessage(ref reader, null));
                     reader.Leave(outer);
                     break;
                 }

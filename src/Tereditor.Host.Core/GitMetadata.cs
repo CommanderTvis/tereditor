@@ -2,7 +2,7 @@ namespace Tereditor.Host.Core;
 
 /// <summary>
 /// Where a workspace's repository keeps the state that history views read: refs (loose, packed or reftable), every
-/// worktree's <c>HEAD</c> and this worktree's index. Found from the <c>.git</c> entry of the workspace or the nearest
+/// worktree's <c>HEAD</c>, the configuration with its remotes, and this worktree's index. Found from the <c>.git</c> entry of the workspace or the nearest
 /// folder above it, never by running Git, so a watcher or a check can use it on any thread without a process.
 /// </summary>
 internal static class GitMetadata
@@ -34,16 +34,16 @@ internal static class GitMetadata
         var main = gitDirectory == commonDirectory;
         var targets = new List<Target>
         {
-            // HEAD here is the main worktree's; index only when this workspace is the main worktree. The two folders are
+            // config holds the remotes and what each branch tracks. HEAD here is the main worktree's; index only when this workspace is the main worktree. The two folders are
             // reported so a repository that gains its first linked worktree, or moves to reftable, is watched there too.
-            new(commonDirectory, false, path => Path.GetFileName(path) is "HEAD" or "packed-refs" or "worktrees" or "reftable" || main && Path.GetFileName(path) == "index"),
+            new(commonDirectory, false, path => Path.GetFileName(path) is "HEAD" or "packed-refs" or "config" or "worktrees" or "reftable" || main && Path.GetFileName(path) == "index"),
             new(Path.Combine(commonDirectory, "refs"), true, _ => true),
             new(Path.Combine(commonDirectory, "reftable"), true, _ => true),
             // Every linked worktree's HEAD, and worktrees appearing or going: a checkout elsewhere moves its mark here.
             // With reftable a linked worktree's HEAD is a table under its own reftable folder (its HEAD file never changes).
             new(Path.Combine(commonDirectory, "worktrees"), true, path => InWorktreeState(Path.Combine(commonDirectory, "worktrees"), path)),
         };
-        if (!main) targets.Add(new(gitDirectory, false, path => Path.GetFileName(path) is "HEAD" or "index"));
+        if (!main) targets.Add(new(gitDirectory, false, path => Path.GetFileName(path) is "HEAD" or "index" or "config.worktree"));
         return targets;
     }
 
@@ -57,7 +57,7 @@ internal static class GitMetadata
 
     /// <summary>
     /// A digest of the repository state the targets cover, from file sizes and modification times only: equal digests
-    /// mean no ref, HEAD or index moved. Null outside a repository. Costs one stat per loose ref; it reads no file content.
+    /// mean no ref, HEAD, index or configuration moved. Null outside a repository. Costs one stat per loose ref; it reads no file content.
     /// </summary>
     internal static long? Fingerprint(string? gitDirectory, string? commonDirectory)
     {
@@ -86,6 +86,8 @@ internal static class GitMetadata
             Add(Path.Combine(gitDirectory, "HEAD"));
             Add(Path.Combine(gitDirectory, "index"));
             Add(Path.Combine(commonDirectory, "HEAD"));
+            Add(Path.Combine(commonDirectory, "config"));
+            Add(Path.Combine(gitDirectory, "config.worktree"));
             Add(Path.Combine(commonDirectory, "packed-refs"));
             Tree(Path.Combine(commonDirectory, "refs"));
             Tree(Path.Combine(commonDirectory, "reftable"));

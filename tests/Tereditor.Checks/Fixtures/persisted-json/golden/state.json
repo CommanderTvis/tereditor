@@ -106,6 +106,7 @@
   "ProjectLabels": {
     "$ROOT/project": "Renamed project"
   },
+  "ForgeChoices": {},
   "UnreadWorkspaces": {
     "$ROOT/project-ws": "blocked"
   },

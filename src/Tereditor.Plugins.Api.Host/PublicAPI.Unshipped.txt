@@ -837,6 +837,10 @@ Tereditor.Plugins.Api.Host.RepoHostBranch.Equals(Tereditor.Plugins.Api.Host.Repo
 Tereditor.Plugins.Api.Host.RepoHostBranch.RemoteUrl.get -> string!
 Tereditor.Plugins.Api.Host.RepoHostBranch.RemoteUrl.init -> void
 Tereditor.Plugins.Api.Host.RepoHostBranch.RepoHostBranch(string! Directory, string! RemoteUrl, string! Branch, string! BaseName) -> void
+Tereditor.Plugins.Api.Host.RepoHostBranch.PushOnly.get -> bool
+Tereditor.Plugins.Api.Host.RepoHostBranch.PushOnly.init -> void
+Tereditor.Plugins.Api.Host.RepoHostBranch.Remote.get -> string!
+Tereditor.Plugins.Api.Host.RepoHostBranch.Remote.init -> void
 Tereditor.Plugins.Api.Host.RepoHostRequest.<Clone>$() -> Tereditor.Plugins.Api.Host.RepoHostRequest!
 override Tereditor.Plugins.Api.Host.PullRequest.Equals(object? obj) -> bool
 override Tereditor.Plugins.Api.Host.PullRequest.GetHashCode() -> int
@@ -874,6 +878,8 @@ Tereditor.Plugins.Api.Host.BranchStatusEvent.Review.get -> Tereditor.Plugins.Api
 Tereditor.Plugins.Api.Host.BranchStatusEvent.Review.init -> void
 Tereditor.Plugins.Api.Host.BranchStatusEvent.WorkspaceId.get -> string!
 Tereditor.Plugins.Api.Host.BranchStatusEvent.WorkspaceId.init -> void
+Tereditor.Plugins.Api.Host.BranchStatusEvent.Remote.get -> string!
+Tereditor.Plugins.Api.Host.BranchStatusEvent.Remote.init -> void
 Tereditor.Plugins.Api.Host.RepoHostOutcome
 Tereditor.Plugins.Api.Host.RepoHostOutcome.<Clone>$() -> Tereditor.Plugins.Api.Host.RepoHostOutcome!
 Tereditor.Plugins.Api.Host.RepoHostOutcome.Action.get -> string!
@@ -1172,6 +1178,8 @@ Tereditor.Plugins.Api.Host.RepoHostRemote.Provider.init -> void
 Tereditor.Plugins.Api.Host.RepoHostRemote.RepoHostRemote(string! Name, string! Url, string! Provider) -> void
 Tereditor.Plugins.Api.Host.RepoHostRemote.Url.get -> string!
 Tereditor.Plugins.Api.Host.RepoHostRemote.Url.init -> void
+Tereditor.Plugins.Api.Host.RepoHostRemote.PushOnly.get -> bool
+Tereditor.Plugins.Api.Host.RepoHostRemote.PushOnly.init -> void
 Tereditor.Plugins.Api.Host.IPluginHostContext.StartTerminalAsync(Tereditor.Plugins.Api.TerminalRef! terminal, string! program, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Tereditor.Plugins.Api.Host.IPluginHostContext.CloseTerminalAsync(Tereditor.Plugins.Api.TerminalRef! terminal, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Tereditor.Plugins.Api.Host.ExecutableSearch

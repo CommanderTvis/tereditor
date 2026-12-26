@@ -275,23 +275,46 @@ internal sealed partial class PluginHostContext(PluginRuntime runtime, PluginEnt
     public async ValueTask<IReadOnlyList<CommitChecks>> CommitChecksAsync(string directory, IReadOnlyList<string> shas, CancellationToken cancellationToken = default)
     {
         if (shas.Count == 0) return [];
-        var origin = await GitAsync(directory, ["remote", "get-url", "origin"], cancellationToken: cancellationToken);
-        if (!origin.Ok || origin.Out.Trim() is not { Length: > 0 } url || runtime.RepoHostFor(url) is not { } route) return [];
-        try { return await route.Provider.CommitChecksAsync(new(directory, url, "", ""), shas, cancellationToken); }
-        catch (Exception error) when (error is not OperationCanceledException) { Log.Warn("commit checks failed: " + error.Message); return []; }
+        var listed = await GitAsync(directory, GitRemotes.ListArguments, cancellationToken: cancellationToken);
+        if (!listed.Ok) return [];
+        // The checked out branch's forge answers first; a commit it knows nothing about may have run on another one.
+        var head = await GitAsync(directory, ["symbolic-ref", "--short", "-q", "HEAD"], cancellationToken: cancellationToken);
+        var branch = head.Ok ? head.Out.Trim() : "";
+        var tracked = branch.Length > 0 && GitRefs.IsSafe(branch) ? await GitRemotes.TrackedAsync(directory, branch, cancellationToken) : "";
+        var remotes = GitRemotes.Parse(listed.Out);
+        bool Served(string url) => runtime.RepoHostFor(url) is not null;
+        var first = GitRemotes.Choose(remotes, tracked, Served);
+        var addresses = remotes.OrderBy(remote => remote == first ? 0 : remote.Name == "origin" ? 1 : 2).ThenBy(remote => remote.Name, StringComparer.Ordinal)
+            .SelectMany(remote => remote.Urls.Where(Served).Select(url => (Remote: remote.Name, Url: url))).DistinctBy(at => at.Url).Take(4);
+        var found = new List<CommitChecks>();
+        IReadOnlyList<string> missing = shas;
+        foreach (var (remote, url) in addresses)
+        {
+            if (missing.Count == 0) break;
+            if (runtime.RepoHostFor(url) is not { } route) continue;
+            try { found.AddRange(await route.Provider.CommitChecksAsync(new(directory, url, "", "") { Remote = remote }, missing, cancellationToken)); }
+            catch (Exception error) when (error is not OperationCanceledException) { Log.Warn("commit checks failed: " + error.Message); }
+            missing = [.. missing.Where(sha => found.All(checks => checks.Sha != sha))];
+        }
+        return found;
     }
 
     public async ValueTask<IReadOnlyList<RepoHostRemote>> RepoHostRemotesAsync(string directory, CancellationToken cancellationToken = default)
     {
-        var names = await GitAsync(directory, ["remote"], cancellationToken: cancellationToken);
-        if (!names.Ok) return [];
-        var remotes = new List<RepoHostRemote>();
-        foreach (var name in names.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        var listed = await GitAsync(directory, GitRemotes.ListArguments, cancellationToken: cancellationToken);
+        if (!listed.Ok)
         {
-            if (name.StartsWith('-')) continue;
-            var url = await GitAsync(directory, ["remote", "get-url", name], cancellationToken: cancellationToken);
-            if (!url.Ok || url.Out.Trim() is not { Length: > 0 } address) continue;
-            remotes.Add(new(name, address, runtime.RepoHostFor(address)?.PluginId ?? ""));
+            // Outside a repository there are no remotes. Inside one, a git that failed is not an empty answer. Its text may hold an address with a password, so it is not repeated.
+            if (GitMetadata.Find(Path.GetFullPath(directory)).GitDirectory is null) return [];
+            throw new IOException(listed.Failure is null ? "Git could not list the project's remotes." : "Git did not answer when asked for the project's remotes.");
+        }
+        var remotes = new List<RepoHostRemote>();
+        foreach (var remote in GitRemotes.Parse(listed.Out))
+        {
+            // One remote can lead to several forges (more than one URL, a pushurl): one entry for each, in the order git uses them.
+            var owners = remote.Urls.Select(url => (Url: url, Owner: runtime.RepoHostFor(url)?.PluginId ?? "")).Where(at => at.Owner.Length > 0).DistinctBy(at => at.Owner).ToArray();
+            if (owners.Length == 0) { if (remote.Urls.Count > 0) remotes.Add(new(remote.Name, remote.Urls[0], "")); continue; }
+            foreach (var (url, owner) in owners) remotes.Add(new(remote.Name, url, owner) { PushOnly = url != remote.Fetch });
         }
         return remotes;
     }

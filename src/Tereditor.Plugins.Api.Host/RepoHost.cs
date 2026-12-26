@@ -21,10 +21,17 @@ public sealed record PullRequest(int Number, string Title, string Url, string St
 
 /// <summary>The branch a provider call concerns; the host has already checked it and pushed it when the call needs that.</summary>
 /// <param name="Directory">The workspace's checkout, the working directory for the provider's tools.</param>
-/// <param name="RemoteUrl"><c>origin</c>'s URL as git reports it.</param>
+/// <param name="RemoteUrl">The URL of the branch's remote that this provider recognized, as git reports it.</param>
 /// <param name="Branch">The workspace's branch.</param>
 /// <param name="BaseName">The review base branch's name on the remote, empty when unknown.</param>
-public sealed record RepoHostBranch(string Directory, string RemoteUrl, string Branch, string BaseName);
+public sealed record RepoHostBranch(string Directory, string RemoteUrl, string Branch, string BaseName)
+{
+    /// <summary>The git remote the branch belongs to, such as <c>origin</c>.</summary>
+    public string Remote { get; init; } = "origin";
+
+    /// <summary>The remote reaches this provider only when it pushes (<c>pushurl</c> or a second URL); it fetches from somewhere else, so a tool that looks at the fetch address finds another repository.</summary>
+    public bool PushOnly { get; init; }
+}
 
 /// <summary>The text of a pull request a user composed.</summary>
 /// <param name="Title">The title.</param>
@@ -52,7 +59,7 @@ public sealed record RepoHostToolResult(int ExitCode, string Output, string Erro
 
 /// <summary>
 /// What a plugin contributes for the remotes it recognizes (H24). One provider owns a workspace's branch when it is the
-/// first active one, by plugin id, whose <see cref="Recognizes"/> accepts <c>origin</c>'s URL. Methods run on pool
+/// first active one, by plugin id, whose <see cref="Recognizes"/> accepts the URL of the branch's remote. Methods run on pool
 /// threads with the host's budgets (queries 8 seconds, mutations 5 minutes); one that throws or times out reads as no
 /// review and is logged against its plugin. They never run git: pushes, fetches and ahead/behind stay in the host.
 /// </summary>
@@ -94,7 +101,11 @@ public abstract class RepoHostProvider
 /// <param name="Name">The remote's name, such as <c>origin</c>.</param>
 /// <param name="Url">The remote's URL as git reports it.</param>
 /// <param name="Provider">The owning provider's plugin id, empty when no active provider recognizes the URL.</param>
-public sealed record RepoHostRemote(string Name, string Url, string Provider);
+public sealed record RepoHostRemote(string Name, string Url, string Provider)
+{
+    /// <summary>The remote only pushes to this URL (<c>pushurl</c> or a second URL) and fetches from another one.</summary>
+    public bool PushOnly { get; init; }
+}
 
 /// <summary>One commit's checks in the provider-neutral model, for the Git Graph.</summary>
 /// <param name="Sha">The full commit id the checks belong to.</param>
@@ -110,10 +121,14 @@ public sealed record CommitChecks(string Sha, string State, int Passed, int Tota
 /// <param name="Directory">The workspace's checkout.</param>
 /// <param name="Provider">The owning provider's plugin id, empty for a plain remote.</param>
 /// <param name="Branch">The branch.</param>
-/// <param name="Published">Whether origin has the branch.</param>
-/// <param name="Ahead">Commits ahead of origin's branch, -1 when unknown.</param>
-/// <param name="Behind">Commits behind origin's branch, -1 when unknown.</param>
+/// <param name="Published">Whether the branch's remote has the branch.</param>
+/// <param name="Ahead">Commits ahead of the remote's branch, -1 when unknown.</param>
+/// <param name="Behind">Commits behind the remote's branch, -1 when unknown.</param>
 /// <param name="Head">The commit HEAD names.</param>
 /// <param name="Review">The owner's request, <see langword="null"/> for none.</param>
 public sealed record BranchStatusEvent(string WorkspaceId, string Directory, string Provider, string Branch, bool Published, int Ahead, int Behind,
-    string Head, PullRequest? Review);
+    string Head, PullRequest? Review)
+{
+    /// <summary>The git remote the branch belongs to, empty without one.</summary>
+    public string Remote { get; init; } = "";
+}

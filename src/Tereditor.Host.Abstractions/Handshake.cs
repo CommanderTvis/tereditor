@@ -9,7 +9,10 @@ namespace Tereditor.Host.Abstractions;
 /// </summary>
 public static class HostProtocol
 {
-    public const int Current = 33;
+    public const int Current = 34;
+
+    /// <summary>The <c>forge-choice</c> change and the state's forge choices: the remote the Forge pane shows for a project. A host below it rejects the change, so a client keeps the choice for the session only.</summary>
+    public const int ForgeChoices = 34;
 
     /// <summary>The <c>file-language:&lt;path&gt;</c> setting: the syntax the user picked for a file. A host below it rejects the key, so a client keeps the pick for the session only.</summary>
     public const int FileLanguages = 33;

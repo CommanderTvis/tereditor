@@ -175,6 +175,8 @@ public sealed class StateReply
     [ProtoMember(35)] public List<TerminalGuardNoticeMessage> GuardNotices { get; set; } = [];
     // Null from a host that predates it (protocol 32).
     [ProtoMember(36)] public ToolPathMessage? ToolPath { get; set; }
+    /// <summary>The Forge pane's remote per project, <see cref="LabelMessage.Label"/> carrying the choice.</summary>
+    [ProtoMember(37)] public List<LabelMessage> ForgeChoices { get; set; } = [];
 }
 
 [ProtoContract]

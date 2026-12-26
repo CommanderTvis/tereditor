@@ -123,17 +123,35 @@ public record PullRequest(int Number, string Title, string Url, string State, bo
 /// owner's pull request for the branch.
 /// </summary>
 public record BranchStatus(string Branch, bool HasOrigin, string Provider, bool Published, int Ahead, int Behind, int AheadOfBase,
-    bool OnBase, string BaseName, string Head, PullRequest? Review);
+    bool OnBase, string BaseName, string Head, PullRequest? Review)
+{
+    /// <summary>
+    /// The git remote the branch belongs to, which every push, pull request and deletion uses: the one it pushes to or tracks, else <c>origin</c>, else the
+    /// first by name. Empty without remotes, and from a host older than this field, which always meant <c>origin</c>.
+    /// </summary>
+    public string Remote { get; init; } = "";
+
+    /// <summary>The remote's name to show and to use in a command.</summary>
+    public string RemoteName => Remote.Length > 0 ? Remote : "origin";
+}
 /// <summary>
 /// A branch mutation bound to what the caller saw: Kind is push, ready, merge, reopen or delete-remote; Head is the commit
 /// the caller's status named (the host refuses when the branch moved); ConfirmBase allows pushing a branch that is its
 /// own base; Method and DeleteBranch apply to merge.
 /// </summary>
-public record BranchAction(string Kind, string Branch, string Head, bool ConfirmBase = false, string Method = "", bool DeleteBranch = false);
+public record BranchAction(string Kind, string Branch, string Head, bool ConfirmBase = false, string Method = "", bool DeleteBranch = false)
+{
+    /// <summary>The remote the caller's status named; the host refuses when the branch belongs to another one by now. Empty skips the check.</summary>
+    public string Remote { get; init; } = "";
+}
 /// <summary>Outcome is done, confirmBase or authFailed; Message says what happened or why not.</summary>
 public record BranchActionResult(string Outcome, string Message);
 public record PrDraft(string Title, string Body);
-public record PrRequest(string Title, bool TitleEdited, string Body, bool Draft);
+public record PrRequest(string Title, bool TitleEdited, string Body, bool Draft)
+{
+    /// <summary>The remote the caller's status named; the host refuses when the branch belongs to another one by now. Empty skips the check.</summary>
+    public string Remote { get; init; } = "";
+}
 /// <summary>Action is created, updated, pushed, compare or authFailed; Problem is missing or unauthenticated when the provider's tool could not be used.</summary>
 public record PrResult(string Action, string Url, int Number, int DirtyFiles, string Problem);
 public record SearchHit(string Path, int Line, string Text);

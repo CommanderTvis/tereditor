@@ -251,7 +251,7 @@ public sealed partial class RemoteProjectAdapter : IProjectServices, IDisposable
         var review = reply.Review is { } found
             ? new PullRequest(found.Number, found.Title, found.Url, found.State, found.Draft, found.Checks, found.Review, found.Mergeability, found.MergeMethods.ToArray(), found.SameRepository, found.Unpushed, found.Behind)
             : null;
-        return new(reply.Branch, reply.HasOrigin, reply.Provider, reply.Published, reply.Ahead, reply.Behind, reply.AheadOfBase, reply.OnBase, reply.BaseName, reply.Head, review);
+        return new(reply.Branch, reply.HasOrigin, reply.Provider, reply.Published, reply.Ahead, reply.Behind, reply.AheadOfBase, reply.OnBase, reply.BaseName, reply.Head, review) { Remote = reply.Remote };
     }
 
     // Pushing and gh together may run for minutes, so this call carries its own long deadline.
@@ -264,7 +264,8 @@ public sealed partial class RemoteProjectAdapter : IProjectServices, IDisposable
             Head = action.Head,
             ConfirmBase = action.ConfirmBase,
             Method = action.Method,
-            DeleteBranch = action.DeleteBranch
+            DeleteBranch = action.DeleteBranch,
+            Remote = action.Remote
         }, Context(cancellationToken, deadline: TimeSpan.FromMinutes(5)));
         return new(reply.Outcome, reply.Message);
     }
@@ -278,7 +279,7 @@ public sealed partial class RemoteProjectAdapter : IProjectServices, IDisposable
     // Pushing and gh together may run for minutes, so this call carries its own long deadline.
     public async ValueTask<PrResult> OpenPrAsync(PrRequest request, CancellationToken cancellationToken = default)
     {
-        var reply = await service.OpenPrAsync(new OpenPrRequest { Title = request.Title, TitleEdited = request.TitleEdited, Body = request.Body, Draft = request.Draft },
+        var reply = await service.OpenPrAsync(new OpenPrRequest { Title = request.Title, TitleEdited = request.TitleEdited, Body = request.Body, Draft = request.Draft, Remote = request.Remote },
             Context(cancellationToken, deadline: TimeSpan.FromMinutes(5)));
         return new(reply.Action, reply.Url, reply.Number, reply.DirtyFiles, reply.Problem);
     }

@@ -201,6 +201,11 @@ public sealed record HostState
     public IReadOnlyDictionary<string, string> UnreadWorkspaces { get; init; } = new Dictionary<string, string>();
     /// <summary>A project's display name by root, when renamed; persisted, kept across close and reopen (ThinkRail #764).</summary>
     public IReadOnlyDictionary<string, string> ProjectLabels { get; init; } = new Dictionary<string, string>();
+    /// <summary>
+    /// The remote the Forge pane shows for a project the user chose one for, by project root: <c>plugin id|remote name</c>. Absent while the pane
+    /// chooses itself. Persisted and shared by every client; a remote that is gone is ignored by the pane, not forgotten here.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> ForgeChoices { get; init; } = new Dictionary<string, string>();
     /// <summary>A project's display name: its renamed label, else its folder name.</summary>
     public string ProjectName(string projectRoot) => ProjectLabels.GetValueOrDefault(projectRoot) ??
         (Path.GetFileName(projectRoot.TrimEnd('/', '\\')) is { Length: > 0 } name ? name : projectRoot);
@@ -349,6 +354,8 @@ public sealed record HostStateChange(string Kind, string Key = "", string Value 
     public static HostStateChange MarkRead(string path, bool seen = false) => new("workspace-read", path, seen ? "seen" : "");
     /// <summary>Renames a project for display only; its path and identity stay. A name equal to the folder name clears the label.</summary>
     public static HostStateChange RenameProject(string projectRoot, string name) => new("project-label", projectRoot, name);
+    /// <summary>Remembers the remote the Forge pane shows for a project (<see cref="HostState.ForgeChoices"/>); an empty choice lets the pane choose again.</summary>
+    public static HostStateChange ForgeChoice(string projectRoot, string choice) => new("forge-choice", projectRoot, choice);
     public static HostStateChange OpenProject(string path) => new("project-open", path);
     /// <summary>Moves an open project to the front of the recents.</summary>
     public static HostStateChange CloseProject(string path) => new("project-close", path);

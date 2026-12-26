@@ -39,6 +39,7 @@ public sealed partial class HostStateStore : IHostStateService
         public Dictionary<string, string> ProjectLanguageHidden { get; set; } = [];
         public Dictionary<string, string> WorkspaceLabels { get; set; } = [];
         public Dictionary<string, string> ProjectLabels { get; set; } = [];
+        public Dictionary<string, string> ForgeChoices { get; set; } = [];
         public Dictionary<string, string> UnreadWorkspaces { get; set; } = [];
         public Dictionary<string, string> WorkspaceBases { get; set; } = [];
         public Dictionary<string, string> WorkspaceDiffBases { get; set; } = [];
@@ -235,6 +236,7 @@ public sealed partial class HostStateStore : IHostStateService
                     TereditorExcludeDeclined = stored.TereditorExcludeDeclined ?? [],
                     WorkspaceLabels = stored.WorkspaceLabels ?? [],
                     ProjectLabels = stored.ProjectLabels ?? [],
+                    ForgeChoices = stored.ForgeChoices ?? [],
                     UnreadWorkspaces = stored.UnreadWorkspaces ?? [],
                     WorkspaceBases = stored.WorkspaceBases ?? [],
                     WorkspaceDiffBases = stored.WorkspaceDiffBases ?? [],
@@ -644,6 +646,7 @@ public sealed partial class HostStateStore : IHostStateService
                 TereditorExcludeDeclined = snapshot.TereditorExcludeDeclined.ToList(),
                 WorkspaceLabels = snapshot.WorkspaceLabels.ToDictionary(),
                 ProjectLabels = snapshot.ProjectLabels.ToDictionary(),
+                ForgeChoices = snapshot.ForgeChoices.ToDictionary(),
                 UnreadWorkspaces = snapshot.UnreadWorkspaces.ToDictionary(),
                 WorkspaceBases = snapshot.WorkspaceBases.ToDictionary(),
                 WorkspaceDiffBases = snapshot.WorkspaceDiffBases.ToDictionary(),
@@ -715,6 +718,9 @@ public sealed partial class HostStateStore : IHostStateService
 
     private static bool ValidText(string value) => !string.IsNullOrWhiteSpace(value) && !value.Contains('\0');
 
+    // A plugin id and a git remote's name, as the Forge pane names a choice; whether they still exist is the pane's business.
+    private static bool ValidForgeChoice(string value) => value.Length <= 200 && value.IndexOf('|') is > 0 and var at && PluginIdentity.IsPluginId(value[..at]) && GitRemotes.Named(value[(at + 1)..]);
+
     // Empty is the bundled font; otherwise a family name opaque to the host, as a client resolves it.
     private static bool ValidFontFamily(string value) => value.Trim().Length <= HostSettings.MaxEditorFontFamilyLength && !value.Any(char.IsControl);
 
@@ -757,6 +763,7 @@ public sealed partial class HostStateStore : IHostStateService
             WorkspaceLabels = value.WorkspaceLabels.Where(entry => ValidPath(entry.Key) && entry.Value is not null && ValidText(entry.Value)).ToDictionary(),
             UnreadWorkspaces = value.UnreadWorkspaces.Where(entry => ValidPath(entry.Key) && UnreadRank(entry.Value) > 0).ToDictionary(),
             ProjectLabels = value.ProjectLabels.Where(entry => ValidPath(entry.Key) && entry.Value is not null && NormalizeProjectName(entry.Value) == entry.Value).ToDictionary(),
+            ForgeChoices = value.ForgeChoices.Where(entry => ValidPath(entry.Key) && entry.Value is not null && ValidForgeChoice(entry.Value)).ToDictionary(),
             WorkspaceBases = value.WorkspaceBases.Where(entry => ValidPath(entry.Key) && entry.Value is not null && GitRefs.IsSafe(entry.Value)).ToDictionary(),
             WorkspaceDiffBases = value.WorkspaceDiffBases.Where(entry => ValidPath(entry.Key) && entry.Value is not null && GitRefs.IsSafe(entry.Value) &&
                 value.WorkspaceBases.GetValueOrDefault(entry.Key) != entry.Value).ToDictionary(),
@@ -980,6 +987,11 @@ public sealed partial class HostStateStore : IHostStateService
                 else if (projectLabels.GetValueOrDefault(key) == projectName) return current;
                 else projectLabels[key] = projectName;
                 return current with { ProjectLabels = projectLabels };
+            case "forge-choice":
+                if (!ValidPath(key)) throw new ArgumentException("Invalid project path.");
+                if (value.Length > 0 && !ValidForgeChoice(value)) throw new ArgumentException("Invalid forge choice.");
+                if (current.ForgeChoices.GetValueOrDefault(key, "") == value) return current;
+                return current with { ForgeChoices = value.Length == 0 ? Without(current.ForgeChoices, key) : new Dictionary<string, string>(current.ForgeChoices) { [key] = value } };
             case "workspace-diff-base":
                 if (!ValidPath(key)) throw new ArgumentException("Invalid workspace path.");
                 var targets = current.WorkspaceDiffBases.ToDictionary();

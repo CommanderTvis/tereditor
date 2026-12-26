@@ -174,6 +174,7 @@ public sealed partial class ProjectRpc(ProjectSessions sessions, IHostApplicatio
             OnBase = status.OnBase,
             BaseName = status.BaseName,
             Head = status.Head,
+            Remote = status.Remote,
             Review = status.Review is { } review ? new PullRequestMessage
             {
                 Number = review.Number,
@@ -193,7 +194,7 @@ public sealed partial class ProjectRpc(ProjectSessions sessions, IHostApplicatio
 
     public ValueTask<BranchActionReply> ApplyBranchActionAsync(BranchActionRequest request, CallContext context = default) => Replayed(context, request, async (host, token) =>
     {
-        var result = await host.ApplyBranchActionAsync(new(request.Kind, request.Branch, request.Head, request.ConfirmBase, request.Method, request.DeleteBranch), token);
+        var result = await host.ApplyBranchActionAsync(new(request.Kind, request.Branch, request.Head, request.ConfirmBase, request.Method, request.DeleteBranch) { Remote = request.Remote }, token);
         return new BranchActionReply { Outcome = result.Outcome, Message = result.Message };
     });
 
@@ -205,7 +206,7 @@ public sealed partial class ProjectRpc(ProjectSessions sessions, IHostApplicatio
 
     public ValueTask<PrReply> OpenPrAsync(OpenPrRequest request, CallContext context = default) => Replayed(context, request, async (host, token) =>
     {
-        var result = await host.OpenPrAsync(new(request.Title, request.TitleEdited, request.Body, request.Draft), token);
+        var result = await host.OpenPrAsync(new(request.Title, request.TitleEdited, request.Body, request.Draft) { Remote = request.Remote }, token);
         return new PrReply { Action = result.Action, Url = result.Url, Number = result.Number, DirtyFiles = result.DirtyFiles, Problem = result.Problem };
     });
 

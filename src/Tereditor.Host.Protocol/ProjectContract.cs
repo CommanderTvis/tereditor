@@ -431,6 +431,8 @@ public sealed class BranchStatusReply
     [ProtoMember(11)] public string Head { get; set; } = "";
     // Fields 12 and 13 carried GitHub's own review spellings before protocol 15; a client below it reads none of field 14.
     [ProtoMember(14)] public PullRequestMessage? Review { get; set; }
+    // Empty from a host that only knew origin.
+    [ProtoMember(15)] public string Remote { get; set; } = "";
 }
 
 [ProtoContract]
@@ -442,6 +444,7 @@ public sealed class BranchActionRequest
     [ProtoMember(4)] public bool ConfirmBase { get; set; }
     [ProtoMember(5)] public string Method { get; set; } = "";
     [ProtoMember(6)] public bool DeleteBranch { get; set; }
+    [ProtoMember(7)] public string Remote { get; set; } = "";
 }
 
 [ProtoContract]
@@ -458,6 +461,7 @@ public sealed class OpenPrRequest
     [ProtoMember(2)] public bool TitleEdited { get; set; }
     [ProtoMember(3)] public string Body { get; set; } = "";
     [ProtoMember(4)] public bool Draft { get; set; }
+    [ProtoMember(5)] public string Remote { get; set; } = "";
 }
 
 [ProtoContract]

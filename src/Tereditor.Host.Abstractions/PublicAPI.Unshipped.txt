@@ -710,6 +710,8 @@ Tereditor.Host.Abstractions.PrRequest.Title.get -> string!
 Tereditor.Host.Abstractions.PrRequest.Title.init -> void
 Tereditor.Host.Abstractions.PrRequest.TitleEdited.get -> bool
 Tereditor.Host.Abstractions.PrRequest.TitleEdited.init -> void
+Tereditor.Host.Abstractions.PrRequest.Remote.get -> string!
+Tereditor.Host.Abstractions.PrRequest.Remote.init -> void
 Tereditor.Host.Abstractions.PrResult
 Tereditor.Host.Abstractions.PrResult.Action.get -> string!
 Tereditor.Host.Abstractions.PrResult.Action.init -> void
@@ -1568,6 +1570,8 @@ Tereditor.Host.Abstractions.BranchAction.Kind.get -> string!
 Tereditor.Host.Abstractions.BranchAction.Kind.init -> void
 Tereditor.Host.Abstractions.BranchAction.Method.get -> string!
 Tereditor.Host.Abstractions.BranchAction.Method.init -> void
+Tereditor.Host.Abstractions.BranchAction.Remote.get -> string!
+Tereditor.Host.Abstractions.BranchAction.Remote.init -> void
 Tereditor.Host.Abstractions.BranchActionResult
 Tereditor.Host.Abstractions.BranchActionResult.BranchActionResult(Tereditor.Host.Abstractions.BranchActionResult! original) -> void
 Tereditor.Host.Abstractions.BranchActionResult.BranchActionResult(string! Outcome, string! Message) -> void
@@ -1899,6 +1903,9 @@ Tereditor.Host.Abstractions.TerminalResumeOffer.TerminalResumeOffer(Tereditor.Pl
 Tereditor.Host.Abstractions.BranchStatus.BranchStatus(string! Branch, bool HasOrigin, string! Provider, bool Published, int Ahead, int Behind, int AheadOfBase, bool OnBase, string! BaseName, string! Head, Tereditor.Host.Abstractions.PullRequest? Review) -> void
 Tereditor.Host.Abstractions.BranchStatus.Deconstruct(out string! Branch, out bool HasOrigin, out string! Provider, out bool Published, out int Ahead, out int Behind, out int AheadOfBase, out bool OnBase, out string! BaseName, out string! Head, out Tereditor.Host.Abstractions.PullRequest? Review) -> void
 Tereditor.Host.Abstractions.BranchStatus.Review.get -> Tereditor.Host.Abstractions.PullRequest?
+Tereditor.Host.Abstractions.BranchStatus.Remote.get -> string!
+Tereditor.Host.Abstractions.BranchStatus.Remote.init -> void
+Tereditor.Host.Abstractions.BranchStatus.RemoteName.get -> string!
 Tereditor.Host.Abstractions.PrResult.Deconstruct(out string! Action, out string! Url, out int Number, out int DirtyFiles, out string! Problem) -> void
 Tereditor.Host.Abstractions.PrResult.PrResult(string! Action, string! Url, int Number, int DirtyFiles, string! Problem) -> void
 Tereditor.Host.Abstractions.PrResult.Problem.get -> string!
@@ -2102,7 +2109,6 @@ Tereditor.Host.Abstractions.HostSettings.ActiveKeymap.get -> string!
 Tereditor.Host.Abstractions.HostSettings.ActiveKeymap.set -> void
 Tereditor.Host.Abstractions.HostState.KeymapPresets.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.KeymapPreset!>!
 Tereditor.Host.Abstractions.HostState.KeymapPresets.init -> void
-const Tereditor.Host.Abstractions.HostProtocol.Current = 33 -> int
 const Tereditor.Host.Abstractions.HostProtocol.DeveloperMode = 31 -> int
 const Tereditor.Host.Abstractions.HostProtocol.FileLanguages = 33 -> int
 Tereditor.Host.Abstractions.HostSettings.FileLanguages.get -> string!
@@ -2389,16 +2395,21 @@ const Tereditor.Host.Abstractions.HostSettings.MinChangesOutlineWidth = 160 -> i
 const Tereditor.Host.Abstractions.HostSettings.MaxChangesOutlineWidth = 1200 -> int
 static Tereditor.Host.Abstractions.HostSettings.ValidChangesOutlineWidth(int value) -> bool
 const Tereditor.Host.Abstractions.HostProtocol.ToolPath = 32 -> int
+const Tereditor.Host.Abstractions.HostProtocol.Current = 34 -> int
+const Tereditor.Host.Abstractions.HostProtocol.ForgeChoices = 34 -> int
 override Tereditor.Host.Abstractions.HostToolPath.Equals(object? obj) -> bool
 override Tereditor.Host.Abstractions.HostToolPath.GetHashCode() -> int
 override Tereditor.Host.Abstractions.HostToolPath.ToString() -> string!
 static Tereditor.Host.Abstractions.HostStateChange.RefreshToolPath() -> Tereditor.Host.Abstractions.HostStateChange!
+static Tereditor.Host.Abstractions.HostStateChange.ForgeChoice(string! projectRoot, string! choice) -> Tereditor.Host.Abstractions.HostStateChange!
 static Tereditor.Host.Abstractions.HostToolPath.operator !=(Tereditor.Host.Abstractions.HostToolPath? left, Tereditor.Host.Abstractions.HostToolPath? right) -> bool
 static Tereditor.Host.Abstractions.HostToolPath.operator ==(Tereditor.Host.Abstractions.HostToolPath? left, Tereditor.Host.Abstractions.HostToolPath? right) -> bool
 Tereditor.Host.Abstractions.HostSettings.ExtraPath.get -> string!
 Tereditor.Host.Abstractions.HostSettings.ExtraPath.set -> void
 Tereditor.Host.Abstractions.HostState.ToolPath.get -> Tereditor.Host.Abstractions.HostToolPath?
 Tereditor.Host.Abstractions.HostState.ToolPath.init -> void
+Tereditor.Host.Abstractions.HostState.ForgeChoices.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Tereditor.Host.Abstractions.HostState.ForgeChoices.init -> void
 Tereditor.Host.Abstractions.HostToolPath
 Tereditor.Host.Abstractions.HostToolPath.<Clone>$() -> Tereditor.Host.Abstractions.HostToolPath!
 Tereditor.Host.Abstractions.HostToolPath.Deconstruct(out string! Path, out string! Source, out string! Shell, out string! Problem) -> void

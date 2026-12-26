@@ -501,7 +501,7 @@ public interface IPluginHostContext
 
     /// <summary>
     /// Provides this plugin's repo hosting provider (H24) for the remotes it recognizes. The host routes a workspace's
-    /// branch to the first active provider, by plugin id, that recognizes <c>origin</c>; none means a plain remote. A
+    /// branch to the first active provider, by plugin id, that recognizes its remote; none means a plain remote. A
     /// second registration by the same plugin is ignored.
     /// </summary>
     /// <param name="provider">The provider.</param>
@@ -517,7 +517,8 @@ public interface IPluginHostContext
     void OnBranchStatus(Action<BranchStatusEvent> handler);
 
     /// <summary>
-    /// Asks the repo hosting provider that owns the directory's <c>origin</c> (H24) for the checks of these commits, at most 50. It answers an
+    /// Asks the repo hosting providers that own the directory's remotes (H24) for the checks of these commits, at most 50: the checked out
+    /// branch's remote first, then the others for the commits still without checks. It answers an
     /// empty list when no provider recognizes the remote, the provider is off or signed out, or it has nothing; it never throws for those.
     /// </summary>
     /// <param name="directory">Any checkout of the repository.</param>
@@ -527,9 +528,10 @@ public interface IPluginHostContext
     ValueTask<IReadOnlyList<CommitChecks>> CommitChecksAsync(string directory, IReadOnlyList<string> shas, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Lists the checkout's git remotes, each with the repo hosting provider (H24) that owns it: the routing <c>origin</c> gets, applied to
+    /// Lists the checkout's git remotes, each with the repo hosting provider (H24) that owns it: the routing a branch gets, applied to
     /// every remote (the first active provider by plugin id whose <see cref="RepoHostProvider.Recognizes"/> accepts the URL). A remote no
-    /// provider recognizes has an empty provider. It runs git locally and asks no forge; it answers an empty list outside a repository.
+    /// provider recognizes has an empty provider. It runs git locally and asks no forge; it answers an empty list outside a repository
+    /// and throws when git fails inside one. A remote whose URLs lead to several providers is listed once for each.
     /// </summary>
     /// <param name="directory">Any checkout of the repository.</param>
     /// <param name="cancellationToken">Cancels the lookup.</param>
