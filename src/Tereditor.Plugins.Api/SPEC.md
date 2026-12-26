@@ -1633,7 +1633,9 @@ provider by the same routing; `RunToolAsync` is the host-bounded tool runner. Ty
 W28: a `RepoHostUIRegistration` carries a Review panel section built per window, which hides itself while it has
 nothing to show and on a workspace whose remote it does not own (with several providers, the one that owns the branch's remote is shown); an optional `OpenLink` that opens a link the
 provider gave out in its own tab, which any plugin reaches through `OpenRepoHostLinkAsync` (every active provider is offered the link until one takes it); and an optional `Forge`
-part of the workbench's Forge pane (`RepoHostForge`: the remotes it serves, the content, its retarget and `NotifyChanged` when a sign-in changes what it serves). It works
+part of the workbench's Forge pane (`RepoHostForge`: the remotes it serves, the content, its retarget, `NotifyChanged` when a sign-in changes what it serves, and an
+optional `SignIn` (`RepoHostForgeSignIn`): the servers of remotes nobody serves that it could sign in to, how to open that sign-in, and the button that helps
+against a problem it gave). It works
 over the window's `IRepoHostSurface` (branch status, apply/preview/open-PR, toasts, dialogs). The section follows the
 registry like a slot (W24): a disabled provider leaves no section. A provider's channel carries the status per
 `workspaceId` (snapshot `get`); the UI half never runs a tool itself. The header's status area carries no pull

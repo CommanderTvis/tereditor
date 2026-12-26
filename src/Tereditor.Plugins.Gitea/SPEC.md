@@ -52,14 +52,34 @@ say Gitea.
   The default login wins when several match; otherwise tea's order.
 - Every request names the login and an endpoint this plugin built from the matched owner and name. An address from a payload never
   reaches tea, so tea never sends a token to another host.
-- No tea: the screens say "The tea command-line tool was not found on PATH. Install tea from gitea.com/gitea/tea, then run: tea login
-  add". No login for the remote: "tea has no login for <host>. Run: tea login add --url <server>". Nothing is downloaded.
+- No tea: the screens say in one sentence that tea is not installed, with a button that opens its install page. No login for the
+  remote, or one the server refuses: a sentence with a "Sign in" button (below). No text names a command. Nothing is downloaded.
 - `TEREDITOR_TEA_OFFLINE=1` makes every call report that Gitea is switched off.
+
+## Signing in
+
+`GiteaSignIn` (host) and Settings › Gitea, over the shared flow and form in [Forge](../Tereditor.Plugins.Forge/SPEC.md#signing-in).
+tea owns the logins and tokens; tereditor stores none.
+
+- The address (`ForgeAddress`): https, or http to this computer; http elsewhere needs the user's tick. No user info, query or
+  options. Before anything else the host asks `/api/v1/version` there, without a token, so a typo gets a reason. That client follows
+  no redirect, so a token goes only to the typed server.
+- Token: checked with `/api/v1/user`, then `tea login add --name=N --url=U` with the token in `GITEA_SERVER_TOKEN` of that one
+  process. It is never an argument, a log line or part of an answer. The field is masked and emptied when sent. The token record
+  prints no token. .NET strings cannot be wiped, only dropped.
+- Browser: `tea login add --oauth`. tea opens the page itself on the host's computer and waits one minute (its own limit). It needs
+  Gitea 1.22 with OAuth on. On a host on another computer only the token is offered, with the reason.
+- Sign in again keeps the login's name and default mark and leaves no duplicate: `tea login oauth-refresh NAME` for a browser login;
+  otherwise a new login is made first and the old one deleted after it works. A token of another account replaces nothing. Adding an
+  account that is already there replaces its login. Other accounts on the server stay.
+- Sign out: `tea login delete NAME`. A token stays valid on the server until it is deleted there.
+- The pane offers the server of a remote that no login serves, never for hosts known to be another forge (GitHub, GitLab,
+  Bitbucket, Azure, SourceHut). Beside a forge that serves the project it does so only when tea was set up on the host (`TeaConfig`). The address comes from the remote without its user info; an ssh remote gives `https://host`.
 
 ## tea api
 
 `tea api` exits 0 on an HTTP error (checked with tea 0.16.0, the version this plugin was run with). With `--include` it writes the status line and headers to standard error,
-so the status comes from there: 401 and 403 say to sign in again with `tea login add`, 404 says the repository or item is not there or
+so the status comes from there: 401 says to sign in again and 403 says what the account or its token may not do, with a "Sign in" button where that helps, 404 says the repository or item is not there or
 not visible to the login. `X-Total-Count` gives list counts. User text travels only in a JSON body (`-d`, written with the JSON
 writer); `-f` and `-F` are never used (`-F` reads `@file`). Queries time out after 20 seconds, writes after 60. Error text is scrubbed
 of anything that looks like a token or user info before it is shown.
@@ -125,4 +145,5 @@ runs are not listed (no API).
 covers login matching (http, https under a path, ssh ports, scp, SSH aliases, user info, unknown hosts, default login), the status
 from tea's header lines, refusals, list, detail and timeline mapping, runs, jobs and log steps, releases, labels, milestones,
 notifications, the JSON bodies of every write, merge styles and blocks, the endpoint and login guard, and the screens in Gitea's
-words. `--forge` scans the shared projects for Gitea's and tea's names too.
+words. `--forge-sign-in` covers signing in, with a fake `tea` that runs as a real process and a server on this computer. No real
+sign-in was tried. `--forge` scans the shared projects for Gitea's and tea's names too.

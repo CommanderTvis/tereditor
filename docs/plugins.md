@@ -42,7 +42,7 @@ Plugins without restarting the app, where they are grouped by the categories bel
 | Plugin | Default | What it does |
 | --- | --- | --- |
 | Git Graph | On | Shows the project's branch graph, with its commits and worktrees, as a side tool. With GitHub or Gitea on, each commit shows its checks status. |
-| Gitea and Forgejo | On | Shows issues, pull requests, Actions, releases, milestones, labels and notifications of a Gitea or Forgejo server in the Forge pane. It works through the `tea` command-line tool, for servers you added with `tea login add`. |
+| Gitea and Forgejo | On | Shows issues, pull requests, Actions, releases, milestones, labels and notifications of a Gitea or Forgejo server in the Forge pane. It works through the `tea` command-line tool, for servers you are signed in to. Add a server under Settings › Gitea and Forgejo, with your browser or an access token. |
 | Tailscale | Off | Pairs clients on your tailnet. See [Pair over Tailscale](tailscale.md). |
 | Discord | Off | Shows what you're working on as Discord Rich Presence. |
 

@@ -91,6 +91,25 @@ What a forge supplies (`ForgeDefinition`, in `Forge.UI`):
 - Records carry optional facts a forge may fill: `ForgeItem.Milestone`, `ForgeLabel.Exclusive` (a scoped label, drawn as two
   parts) and `Description`, and `ForgeChangeFacts.Commits` (else the timeline's commit events are counted).
 
+## Signing in
+
+One flow and one form for every forge (`ForgeSignInContract`, `ForgeSignInHost`, `ForgeSignInFlows`, `ForgeAccounts`,
+`ForgeSignInForm`, `ForgeFixButton`). The forge's tool owns the logins; the shared parts store nothing.
+
+- A host half calls `ForgeSignInHost.Register` with functions that list the logins, run a sign-in, sign out, name the fix for a
+  problem and offer addresses. A UI half sets `ForgeDefinition.SignIn` (`ForgeSignInOptions`: words, ways, install and token page).
+- A sign-in is a flow with an id: `startSignIn` returns at once and `signInFlow` reports its state (working, waiting for the browser
+  with a page and maybe a code, done, failed with a reason, canceled) or cancels it. A new flow ends the one before it. Closing the
+  form or leaving the page cancels it, and so does a UI that stops asking. The tool's process ends with it.
+- After every change the host half reads the logins again and publishes `remotesChanged`, the one notice of changed logins: it also
+  comes when a login changed outside tereditor (Gitea). The settings rows, open tabs and the Forge pane follow it without a restart.
+- In the pane, a server without a login gets a line like a failed forge's, with "Sign in" in place of Retry. A failed forge's own
+  line gets the button that helps beside Retry. Both come from the pane's one question per forge.
+- Settings show one row per login: "Sign in again" when it is refused, "Sign out…" with a confirmation in the row otherwise.
+- `ForgeFixButton` stands beside every reported problem and asks `signInFix` what helps: "Sign in" (opens the form with the server
+  filled in), "Allow access…" (the same flow for one permission), the install page, or nothing.
+- No text names a command. A tool's output is never shown as is when it says to run something.
+
 ## Trust
 
 - A link opens in the browser only through `ForgeSite.Open`: https, the default port, no user info, and the host is the remote's web
@@ -155,7 +174,7 @@ word a person can read or hear is scanned for GitHub's words; undeclared capabil
 plain; the screens call only the shared methods; the workbench pane offers several remotes, keeps a choice, says when none serves
 and drops a late answer; no file of the shared projects names GitHub, Gitea or Forgejo or runs gh or tea. It saves PNGs of the pane beside an issue list and a
 runs list for GitHub and Tanuki (`forge-pane/*.png`). GitHub's own checks (`--github-browser`, `--github`) and Gitea's (`--gitea`) run
-against the shared screens.
+against the shared screens. `--forge-sign-in` covers signing in for both, host halves and screens.
 
 `--two-forges` (also part of `--branch-status` and `--forge`): one repository on GitHub and Forgejo over real git repositories with fake `gh` and `tea`:
 two remotes, one remote with two URLs, a pushurl, insteadOf, a branch on the second remote, a remote and a login added later, tea failing;
