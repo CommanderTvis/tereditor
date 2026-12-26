@@ -241,7 +241,7 @@ The keys:
   (`standard` or a server that replaces others), `language-server:<id>`, `language-tool:<program>`,
   `language-limits` (JSON) and `custom-highlighting` (a JSON array of at most 64 TextMate grammars with their file
   patterns) belong to the [Language SPEC](Language/SPEC.md).
-- Forge choices. `forge-choice` (protocol 34; `HostState.ForgeChoices`, project root to `plugin id|remote name`): the repository the Forge
+- Forge choices. `forge-choice` (protocol 34; `HostState.ForgeChoices`, project root to `plugin id|remote name`, or `plugin id|path:remote name` for a submodule, see `RepoHostRemoteId`): the repository the Forge
   pane shows for a project with several. Empty forgets it; a value whose parts are not a plugin id and a safe remote name is refused.
 - Syntax picks. `file-language:<absolute path>` (protocol 33; `HostSettings.FileLanguages`, a JSON object of path to grammar
   scope or `plain`) remembers the syntax the user chose for one file in the editor's strip; an empty value forgets it. At most 500 files:

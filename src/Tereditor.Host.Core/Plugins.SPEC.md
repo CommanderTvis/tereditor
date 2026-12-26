@@ -550,6 +550,9 @@ Git stays in the host; what a forge adds on top of a remote is contributed by pl
   `PushOnly` where git only pushes; an unrecognized remote has an empty provider. When git fails inside a repository the call fails. It runs only local git and
   asks no provider anything but `Recognizes`. The Forge pane reaches it through each forge's host half
   ([Forge](../Tereditor.Plugins.Forge/SPEC.md)).
+- Submodules' remotes. `RepoHostSubmoduleRemotesAsync(directory)` lists the same for every checked-out submodule, with its path and folder, by path.
+  `RepoHostFolderAsync(directory, remote)` turns a remote's text (`RepoHostRemoteId`) into the folder and plain remote name to work with, and throws
+  a sentence for the screen when the workspace has no such submodule checked out ([Submodules](Submodules.SPEC.md)).
 - Observer. `OnBranchStatus` hands each finished status (git facts plus the owner's `PullRequest`) to the plugins that
   asked, which publish it on their own state channel for their UI half.
 - Disabling a provider is the ordinary disable ([roster](#the-roster-state-machine)): its registration is

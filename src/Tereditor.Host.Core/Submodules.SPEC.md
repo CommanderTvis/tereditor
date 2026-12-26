@@ -96,9 +96,17 @@ configuration and accepts it only when the folder points back. Opening it, its w
 
 ## Watching
 
-One recursive watcher covers `modules` in the worktree's Git directory, however many submodules there are. Only HEAD, index, packed-refs and
-refs count; objects, logs and lock files do not. If the system refuses it, the other watchers stay, and the metadata digest still covers the
+One recursive watcher covers `modules` in the worktree's Git directory, however many submodules there are. Only HEAD, index, packed-refs,
+refs and `config` (a changed remote) count; objects, logs and lock files do not. If the system refuses it, the other watchers stay, and the metadata digest still covers the
 submodules. A Git directory kept inside a submodule's folder is seen by the watcher of the workspace, not by the digest.
+
+## Forges
+
+The Forge pane shows the repositories of checked-out submodules ([Forge](../Tereditor.Plugins.Forge/SPEC.md), Submodules). `SubmoduleRemotes` reads
+their remotes with `git remote -v` in each folder, four at a time, and keeps an answer while the submodule's `config` is unchanged, for at most a
+minute (the user's own `insteadOf` can change without it). Without submodules no Git runs. A client names a submodule by its path; the path only selects among
+the entries of the index, must match one exactly, and its folder must be checked out inside the project without passing a symbolic link.
+Changes stays as it is: a submodule's commit list has no web links or checks. Opened as its own project, a submodule has both.
 
 ## Search and the rest
 

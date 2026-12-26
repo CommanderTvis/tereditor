@@ -91,7 +91,7 @@ Forge methods; the screens are the shared ones (`Tereditor.Plugins.Forge.UI`), f
   `change:N`, `run:ID`, `discussion:N` and the own tabs' ids; `@remote` for a remote other than origin). The pane shows GitHub for every
   remote the host routes to it (`remotes`: `RepoHostRemotesAsync`, github.com URLs only, push addresses included); for a remote other than origin, every `gh repo
   view` names that repository, so gh never falls back to its default repository. A branch on such a remote passes `--repo` to every `gh pr`
-  call, and its pull request is opened in that remote's own repository.
+  call, and its pull request is opened in that remote's own repository. A submodule's remotes are served too, its origin named to gh like any other remote.
 - The list tabs show GitHub's layout: Open and Closed counts, a query box that takes GitHub's own search syntax (the host adds
   `repo:` and `is:issue|pr`), rows with state icon, labels, checks, author, age and comment count. A plain click opens the
   conversation in the same tab; right click or Command/Control click opens it in a tab of its own.

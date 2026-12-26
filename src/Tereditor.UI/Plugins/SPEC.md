@@ -271,8 +271,8 @@ and roster registration still precede reconciliation, preserving dormant tools a
 - The Forge pane (core tool `forge`, cloud icon, in the default right pane after Agent) is one control per window (`Panels/ForgePane.cs`) that composes the
   `Forge` parts of active repo hosting providers (W28; [Forge](../../Tereditor.Plugins.Forge/SPEC.md)). It asks each, off the UI
   thread with a deadline, which of the workspace's remotes it serves; a workspace or plugin change cancels the questions and drops late
-  answers. Several served remotes get a row of choice chips (`ForgeChoice_<plugin>_<remote>`, origin first); the choice is window state
-  per workspace and is not saved. None, or no forge plugin on, shows one plain line (`ForgeMessage`). It replaces the GitHub side tool.
+  answers. Several served remotes get a row of choice chips (`ForgeChoice_<plugin>_<remote>`, origin first), those of submodules a part of their own (`ForgeSubmodules`); the choice is kept
+  per project in the host state. None, or no forge plugin on, shows one plain line (`ForgeMessage`). It replaces the GitHub side tool.
 - Side-tool bodies and workspace actions are retained per window/workspace rather than recreated on
   navigation or unchanged host updates. Tools may opt into `Retarget` to serve every workspace with
   one control: repository history across worktrees of a project (Git Graph). The agents' content in the Agent pane

@@ -48,12 +48,35 @@ None of them is a plugin. Host projects stay free of UI code.
 - Which one shows: the project's remembered choice (`HostState.ForgeChoices`, changed through the host, so it survives a restart and every
   window follows), else the repository of the remote the current branch belongs to, else origin's, else the first by name. A remembered
   remote that is gone is skipped, not deleted, so it counts again when the remote comes back. On a host below protocol 34 a choice lasts for the session.
+- Submodules: see below.
 - The pane asks again behind what it shows (at most every 3 s, a burst counts once) when the repository changes (`config` is part of the Git
   change notification), when a forge publishes `ForgeMethods.RemotesChanged` (its sign-ins changed) and when the window comes to the front.
   Nothing polls. An equal answer replaces no control.
 - None: "No forge serves this project. None of its git remotes is on a host that a forge plugin knows." No forge plugin on: "No forge
   plugin is on. Turn one on in Settings, Plugins."
 - The shown content belongs to the provider (`Create`, `Retarget`), and a failure to render stays inside it.
+
+## Submodules
+
+A checked-out submodule ([Submodules](../Tereditor.Host.Core/Submodules.SPEC.md)), nested ones too, brings its own remotes. A project without
+submodules looks as before and runs no more Git than before.
+
+- Order: the project's repositories are first and stay the default. The submodules' stand under them in a part named "Submodules", by path. Up to
+  four are choices named by the path (plus the forge, then the remote, where one submodule has several). More are one button that opens a list
+  with a search field over path, forge and repository, 100 at a time, so the part never grows wider than the pane or higher than one line.
+  A project with no repository of its own on a forge shows its first submodule's. The same repository in the project and in a submodule stays two
+  choices, since the folders differ. A submodule's forge that answers first waits for the project's, unless it is the remembered choice.
+- Name: `RepoHostRemoteId`, one text for a remote of the project (`origin`) or of a submodule (`libs/foo:origin`, the path percent-encoded, at
+  most 1000 characters). It is the `Remote` of every request, the end of a document id (`issues@libs/foo:origin`), the key of drafts, and
+  part of the remembered choice, so nothing of a submodule mixes with the project's. Titles add the path: `Issues (libs/foo)`, `Issues (libs/foo, upstream)`.
+- Host: a forge's host half turns the name into a folder with `RepoHostFolderAsync` on every request, then runs its tool in that folder with
+  the plain remote name. The host accepts only the exact path of a submodule that is in the project's index and checked out now. Any other spelling, `..`, an
+  absolute path, a plain folder, a symbolic link or a remote that reads as an option is refused before a program starts. A document id can
+  therefore not name another folder. Saved answers are kept per folder, remote and repository.
+- Gone: a tab of a submodule that was removed or is not checked out says so in one sentence, and loads again when it is back.
+- Links: a link into a repository of the workspace opens in that repository's tab, the project's own first. A commit clicked in a submodule's tab opens
+  on the forge's web page, since the app's commit page shows the project's history.
+- Sign-in: a submodule on a server nobody is signed in to is offered like the project's own, after it.
 
 ## Screens
 
@@ -131,10 +154,11 @@ A forge is one plugin with a host half and a UI half. GitLab would look like thi
 2. Host half.
    - Register a `RepoHostProvider` (H24) whose `Recognizes` accepts your remotes. Its lookup and actions feed the branch status; the
      Review panel's section that draws them (`ReviewSection`) is still each provider's own control (GitHub's is not shared yet).
-   - Answer every `ForgeMethods` method. `remotes`: call `RepoHostRemotesAsync`, keep the remotes whose provider is your plugin id,
+   - Answer every `ForgeMethods` method. `remotes`: call `RepoHostRemotesAsync` and `RepoHostSubmoduleRemotesAsync`, copy `Submodule`, keep the remotes whose provider is your plugin id,
      and give each its repository name and web host. Throw with a plain reason when you cannot know (a sign-in list that could not be read);
      an empty answer means "none of mine". Publish `ForgeMethods.RemotesChanged` when a sign-in changes what you serve, and declare
-     `ForgeMethods.Channels` in your contract. The other methods take a workspace id and a remote (empty means origin): map
+     `ForgeMethods.Channels` in your contract. The other methods take a workspace id and a remote (empty means origin): pass both to
+     `RepoHostFolderAsync` and use only the folder and remote it returns. Map
      your service's answers onto the records. Use the shared kinds `issues`, `changes`, `runs` and the shared states.
    - Wrap your fetches in `ForgeAnswers` with a `ForgeCache` under your state folder, and keep avatars in a `ForgeAvatarStore` with
      your avatar host rule. You get the saved copy, single flight and Unchanged answers for free.
@@ -179,3 +203,5 @@ against the shared screens. `--forge-sign-in` covers signing in for both, host h
 `--two-forges` (also part of `--branch-status` and `--forge`): one repository on GitHub and Forgejo over real git repositories with fake `gh` and `tea`:
 two remotes, one remote with two URLs, a pushurl, insteadOf, a branch on the second remote, a remote and a login added later, tea failing;
 and the pane's line, choices, default, remembered choice, failure and late lines, with PNGs at 300 and 640 px, light and dark (`two-forges/*.png`).
+Submodules have their own part of it: a project on GitHub with submodules on Forgejo, on GitHub (one nested), on an unknown host and not checked out;
+the folder and repository of every request, hostile ids, submodules added, renamed and removed; then the pane with few and many, titles, restored tabs and links.
