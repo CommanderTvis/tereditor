@@ -20,7 +20,12 @@ public sealed partial class GitHubSignIn(ToolRunner run, GitHubBrowser browser)
     // BROWSER is dropped too: the user's click opens the page, on the computer they sit at.
     private static readonly Dictionary<string, string?> GhEnvironment = new()
     {
-        ["GH_PROMPT_DISABLED"] = "1", ["GIT_TERMINAL_PROMPT"] = "0", ["NO_COLOR"] = "1", ["GH_NO_UPDATE_NOTIFIER"] = "1", ["GH_BROWSER"] = null, ["BROWSER"] = null
+        ["GH_PROMPT_DISABLED"] = "1",
+        ["GIT_TERMINAL_PROMPT"] = "0",
+        ["NO_COLOR"] = "1",
+        ["GH_NO_UPDATE_NOTIFIER"] = "1",
+        ["GH_BROWSER"] = null,
+        ["BROWSER"] = null
     };
 
     private static bool Offline => Environment.GetEnvironmentVariable("TEREDITOR_GH_OFFLINE") == "1";
