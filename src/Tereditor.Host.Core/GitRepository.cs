@@ -5,6 +5,10 @@ using Tereditor.Plugins.Api.Host;
 
 namespace Tereditor.Host.Core;
 
+/// <summary>
+/// Runs Git and reads a repository through it. A failed read is an error here, never "no changes". A revision goes after
+/// <c>--end-of-options</c> and before a trailing <c>--</c>, so neither an option-shaped ref nor one that is also a path is misread.
+/// </summary>
 internal static class GitRepository
 {
     /// <summary>Upstream's budget for any Git call: long enough for a slow fetch, short enough to report one that stalled.</summary>
@@ -14,6 +18,7 @@ internal static class GitRepository
 
     private static readonly Dictionary<string, string?> Prompts = new()
     {
+        // Some callers read Git's messages, which are matched in English.
         ["LC_ALL"] = "C",
         // Background status refreshes must not take index.lock away from the user's own Git commands.
         ["GIT_OPTIONAL_LOCKS"] = "0",
@@ -85,9 +90,11 @@ internal static class GitRepository
     private static async Task<ChildProcess.Result> RunCoreAsync(string root, string[] args, TimeSpan budget, CancellationToken ct)
     {
         Interlocked.Increment(ref Invocations);
+        // Every path is literal, so a file named like a glob or pathspec magic matches only itself.
         string[] full = ["--literal-pathspecs", "-c", "core.quotepath=false", .. args];
         ChildProcess.Result result;
         try { result = await ChildProcess.RunAsync("git", root, full, budget, ct, Prompts); }
+        // -1 is no exit code of Git's, so no probe takes a timeout for an answer it expects.
         catch (ChildProcess.ExpiredException error) { throw Raise(-1, TimeoutMessage(error, args)); }
         if (result.ExitCode != 0) CountExit(args, result.ExitCode);
         return result;
@@ -274,6 +281,7 @@ internal static class GitRepository
         return result.ExitCode switch { 0 => true, 1 => false, _ => throw new GitException(result.ExitCode, Bounded(result.Error)) };
     }
 
+    /// <summary>The commit a comparison measures from: the merge base with HEAD, so commits only the target has never show as local deletions.</summary>
     internal static async Task<string> ComparisonBaseAsync(string root, string comparison, CancellationToken ct)
     {
         var target = (await RunAsync(root, ct, "rev-parse", "--verify", "--end-of-options", GitRefs.Require(comparison) + "^{commit}")).Trim();
@@ -299,6 +307,7 @@ internal static class GitRepository
         return probe.ExitCode switch
         {
             0 => probe.Output.Trim(),
+            // The code lets a client whose commit is gone reset its scope instead of showing an error.
             1 => throw new HostException(HostErrorCode.UnknownCommit, $"Unknown commit: {commit}"),
             _ => throw Failure(probe)
         };
@@ -333,7 +342,8 @@ internal static class GitRepository
         var branch = head.Output.Trim();
         if (string.IsNullOrEmpty(branch)) branch = "detached HEAD";
         var status = "";
-        // Files inside submodules are read there, so Git need not look into them for the project's own rows.
+        // Files inside submodules are read there, so Git need not look into them for the project's own rows. The option also
+        // overrides `ignore` in .gitmodules, so a changed commit is never hidden.
         string[] shallow = GitBackends.Current is null && await Submodules.LinksAsync(root, ct) is { Count: > 0 } ? ["--ignore-submodules=dirty"] : [];
         if (scope != "commit")
         {
@@ -426,6 +436,7 @@ internal static class GitRepository
     {
         var commits = new List<GitCommit>();
         // Exit 128 is a branch with no commits yet or a comparison that does not exist: no commits to list.
+        // NUL separates the fields and their number is fixed, so no author or subject can shift one.
         var listed = await ProbeAsync(root, ct, "log", $"--max-count={limit}", "--format=%H%x00%h%x00%cI%x00%an%x00%s", "--end-of-options", from + ".." + to, "--");
         if (listed.ExitCode is not (0 or 128)) throw Failure(listed);
         var log = listed.Succeeded ? listed.Output : "";
@@ -497,6 +508,7 @@ internal static class GitRepository
             {
                 // Git lists a submodule's main worktree by its Git directory.
                 if (result.Count == 0) path = Submodules.WorkingTree(path) ?? path;
+                // On Windows Git writes these paths with forward slashes; the one spelling makes them equal the registry's.
                 result.Add(new(ProjectPaths.DirectoryIdentity(path), branch, result.Count == 0, locked));
                 path = ""; branch = ""; locked = false;
             }

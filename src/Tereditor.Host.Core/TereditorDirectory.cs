@@ -20,6 +20,10 @@ public sealed partial class ProjectServices
         return new(true, tracked, !tracked && await GitRepository.IsIgnoredAsync(current, TereditorName, cancellationToken));
     }
 
+    /// <summary>
+    /// Excludes <c>.tereditor</c> in the common Git directory's <c>info/exclude</c>, which covers every workspace of the project.
+    /// The project's <c>.gitignore</c> is never touched.
+    /// </summary>
     public async ValueTask<TereditorDirectoryStatus> ExcludeTereditorDirectoryAsync(CancellationToken cancellationToken = default)
     {
         var current = root;

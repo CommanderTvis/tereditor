@@ -35,6 +35,10 @@ public sealed partial class ProjectServices
         return retained;
     }
 
+    /// <summary>
+    /// Puts one hunk or one whole file back to the original side of a diff. The caller sends the hashes of both sides it saw,
+    /// never content; both are read again under the gate, so a stale view writes nothing.
+    /// </summary>
     public async ValueTask<ChangeReceipt> RevertChangeAsync(string path, string scope, string comparisonBranch, RevertTarget target,
         ChangeExpectation expect, CancellationToken cancellationToken = default)
     {

@@ -166,7 +166,7 @@ public sealed partial class ProjectServices
         catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested) { return null; }
     }
 
-    /// <summary>Deletes the remote's branch through git, leased to the tip last fetched, so a newer push there is never lost.</summary>
+    /// <summary>Deletes the remote's branch through git, leased to the tip last fetched, so a newer push there is never lost. Never through the provider's own deletion.</summary>
     private static async Task DeleteRemoteBranchAsync(string currentRoot, string remote, string branch, CancellationToken ct)
     {
         var tip = (await GitRepository.RunAsync(currentRoot, ct, "rev-parse", "--verify", "-q", "--end-of-options", "refs/remotes/" + remote + "/" + branch)).Trim();

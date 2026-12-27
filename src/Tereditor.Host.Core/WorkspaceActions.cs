@@ -41,6 +41,7 @@ public sealed partial class ProjectServices
         var remote = new List<RemoteBranch>();
         foreach (var name in refs.Where(name => name.StartsWith("refs/remotes/", StringComparison.Ordinal)).Select(name => name[13..]))
         {
+            // Remote names may contain a slash, so the longest that matches owns the branch.
             var owner = remotes.Where(candidate => name.StartsWith(candidate + "/", StringComparison.Ordinal)).MaxBy(candidate => candidate.Length);
             if (owner is null || name.Length == owner.Length + 1) continue;
             var branch = name[(owner.Length + 1)..];
@@ -97,6 +98,7 @@ public sealed partial class ProjectServices
 
     private static string? Which(string bin) => Tereditor.Plugins.Api.Host.ExecutableSearch.Find(bin);
 
+    // Whether a ref is on a remote is decided against this list, never by the look of its name.
     private static async Task<string[]> RemotesAsync(string currentRoot, CancellationToken cancellationToken) =>
         (await GitRepository.RunAsync(currentRoot, cancellationToken, "remote")).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 

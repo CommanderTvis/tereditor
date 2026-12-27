@@ -347,6 +347,7 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
     {
         var currentRoot = root;
         Resolve(currentRoot, path);
+        // Only a full commit id never moves, so reading the same side again later returns the same bytes.
         if (revision is { Length: > 0 } && !ObjectId().IsMatch(revision)) throw new ArgumentException("A revision must be a full commit id.");
         byte[]? bytes;
         if (revision is null) bytes = await ReadWorkingBytesAsync(currentRoot, path, cancellationToken);
@@ -366,7 +367,10 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
         return new(bytes, ContentClassifier.Classify(bytes, path));
     }
 
-    /// <summary>A blob's bytes at a revision (empty for the index), or null when the path is not in it.</summary>
+    /// <summary>
+    /// A blob's bytes at a revision (empty for the index), or null when the path is not in it. Only Git's two messages for an
+    /// absent path mean null, so a broken read never looks like an added or deleted file; a tree, commit or submodule is an error.
+    /// </summary>
     internal static async Task<byte[]?> ReadBlobAsync(string currentRoot, string revision, string path, CancellationToken cancellationToken)
     {
         try { return await GitRepository.RunBytesAsync(currentRoot, cancellationToken, "cat-file", "blob", revision + ":./" + path); }

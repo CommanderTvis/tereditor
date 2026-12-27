@@ -15,7 +15,8 @@ public sealed partial class ProjectServices
 
     /// <summary>
     /// Line totals for a workspace row's badge, over the range its Changes panel opens on: the merge base of the
-    /// workspace's review target and its HEAD to the working tree, or HEAD itself without a target.
+    /// workspace's review target and its HEAD to the working tree, or HEAD itself without a target. The target comes from host state, not from
+    /// the client. Untracked files are not counted.
     /// </summary>
     public async ValueTask<DiffStats?> GetDiffStatsAsync(string workspacePath, CancellationToken cancellationToken = default)
     {

@@ -175,10 +175,12 @@ public sealed partial class ProjectServices
             env["LC_ALL"] = null;
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LC_CTYPE"))) env["LC_CTYPE"] = all;
         }
+        // Batch mode only when the user configured no SSH command of their own.
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GIT_SSH_COMMAND")) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GIT_SSH")) &&
             string.IsNullOrWhiteSpace(await ConfigAsync(currentRoot, "core.sshCommand", ct)))
             env["GIT_SSH_COMMAND"] = "ssh -oBatchMode=yes";
         ChildProcess.Result result;
+        // A push never pushes submodules, whatever the user's Git configuration says.
         try { result = await ChildProcess.RunAsync("git", currentRoot, ["push", "--recurse-submodules=no", "--set-upstream", remote, "--end-of-options", branch], PushBudget, ct, env); }
         catch (TimeoutException) { throw new IOException("git push timed out; check the network and that your SSH keys are loaded."); }
         if (result.ExitCode == 0) return null;
