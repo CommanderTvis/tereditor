@@ -7,7 +7,7 @@ namespace Tereditor.Plugins.UI.Kit.Editor;
 /// <summary>A single-line semantic token in zero-based UTF-16 coordinates.</summary>
 public sealed record SemanticToken(int Line, int Column, int Length, string Type)
 {
-    /// <summary>Uses an italic face without changing the token's semantic color role.</summary>
+    /// <summary>Uses an italic face without changing the token's semantic color role, as IntelliJ's default schemes do for static members.</summary>
     public bool Italic { get; init; }
 }
 

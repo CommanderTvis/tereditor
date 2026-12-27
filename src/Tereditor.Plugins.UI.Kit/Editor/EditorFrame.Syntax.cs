@@ -207,6 +207,7 @@ public sealed partial class EditorFrame
         if (syntaxStyles is not null && highlightedText != Editor.Text) syntaxStyles = null;
         if (semanticStyles is not null && semanticText != Editor.Text) RebaseSemanticStyles(Editor.Text);
         if (syntaxDisposed || (deferSyntaxColors && semanticStyles is null) || (syntaxStyles is null && semanticStyles is null)) return;
+        // Semantic roles wait for the syntax pass: painted first, they would leave the rest of the text plain.
         if (syntaxStyles is null && syntaxPath is not null && !deferSyntaxColors && !TooLargeToColor()) return;
         var palette = new List<ScintillaLineStyle>();
         for (var kind = -1; kind < (syntaxLineStyles is null ? 0 : Editor.LineStyles.Count); kind++)
