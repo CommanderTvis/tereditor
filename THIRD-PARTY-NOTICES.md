@@ -64,7 +64,11 @@ author in the fork's `apps/native` prototype (commit 8229ed8c6) and is licensed 
 The workflow skills in src/Tereditor.Plugins.Agent.Skills are adapted from Thinkrail's
 packages/pi-thinkrail-workflow/skills (Apache 2.0;
 licenses/Thinkrail-Apache-2.0.txt): the text was changed to name tereditor and the tools Claude Code and Codex
-sessions have, and large parts remain near-verbatim.
+sessions have, and large parts remain near-verbatim. The question skill comes from ThinkRail at commit be06fb019,
+`shipping-a-pr` from the former ThinkRail fork.
+
+The Discord plugin is ported from ThinkRail's `discord` module, itself a fork of
+https://github.com/Azn9/JetBrains-Discord-Integration.
 
 The Claude Code plugin's hook scripts and test (`src/Tereditor.Plugins.ClaudeCode/assets/marketplace/claude-plugin/`,
 `hooks.json`, `on-*.sh`, `report-status.sh`, `build-payload.sh` and the hook test) are adapted from the fork's
@@ -215,6 +219,7 @@ The optional IntelliJ language-service adapter uses published catalog metadata a
 conventions from [JetBrains/intellij-lsp.nvim](https://github.com/JetBrains/intellij-lsp.nvim),
 revision 77dc3e118a381e59f0d0b3e368e4b3a088280ab7, Copyright 2026 JetBrains s.r.o., Apache 2.0.
 tereditor independently implements these conventions in C#; no Neovim runtime is included.
+The first adaptation used revision 9cfad18005470e4187090013e08f92ec9e437219; the catalog was last checked at the one above.
 See `licenses/intellij-lsp.nvim.LICENSE.txt` and `licenses/intellij-lsp.nvim.NOTICE.md`.
 The proprietary JetBrains server is a separate product and is not bundled or licensed by this notice.
 
@@ -238,6 +243,12 @@ Provider-specific icons are unmodified assets from the publishers’ repositorie
 language server plugin's `Icon.png` or `Icon.svg`. Assets/LanguageIcons/SOURCES.json records pinned source revisions and SHA-256 digests;
 licenses/lsp-icon-* retain their applicable repository licenses. These identify integrations
 and do not imply publisher endorsement.
+
+The Pi plugin's `assets/pi.svg` is Pi's mark from https://pi.dev/press-kit. `assets/pi-color.svg` is the same drawing with
+colors measured from the logo on pi.dev. The mark identifies the integration only and remains its owners'.
+
+Freehand (https://github.com/microsoft/FreeHand, PyPI `freehand-ai`, MIT) is not bundled: the user installs or downloads it.
+The plugin's `assets/freehand.svg` is a generic pen, not Freehand's mark.
 
 The Discord mark (`Brands/discord.svg`, the Discord plugin's `assets/discord.svg`) is the Simple Icons Discord glyph
 (CC0-1.0, https://simpleicons.org); the GitHub and Gitea marks are Simple Icons too and the Tailscale icon is from Tailscale's

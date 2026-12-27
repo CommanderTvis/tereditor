@@ -2,7 +2,8 @@ using Tereditor.Host.Abstractions;
 
 namespace Tereditor.Host.Core;
 
-// Character scanner with existence-checked candidates, following IntelliJ's terminal filter approach.
+// Character scanner with existence-checked candidates, following IntelliJ's terminal filter approach
+// (JetBrains/intellij-community at bf3ace2df, plugins/terminal hyperlink filters) without its regular-expression path matcher.
 internal static class TerminalFileLinks
 {
     internal const int MaxLineLength = 16384;
