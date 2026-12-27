@@ -8,7 +8,7 @@ using Tereditor.Plugins.UI.Kit;
 namespace Tereditor.Plugins.Chat.UI;
 
 /// <summary>
-/// Code mode rows (spec 3.6): a script card's code as a highlighted block with its result read into parts (logs, the returned value, the
+/// Code mode rows: a script card's code as a highlighted block with its result read into parts (logs, the returned value, the
 /// error with its stack folded, notes), and the quiet one-line row of a call that only waits for events. A block longer than
 /// <see cref="ScriptLines"/> lines shows its head and opens in full on a click; the rest of the text is still copied whole.
 /// </summary>

@@ -342,7 +342,8 @@ internal sealed class RemoteSurface : Decorator
 
     private long lastPresent;
 
-    /// <summary>How long an ack waits for the renderer to draw the frame before anyway: a view the renderer skips (covered or off screen) still takes frames, slowly.</summary>
+    /// <summary>How long an ack waits for the renderer to draw the frame before anyway: a view the renderer skips (covered or off screen) still takes frames, slowly.
+    /// An ack without a draw can let a slow renderer draw a slot that is being rewritten: a torn frame, never unmapped memory.</summary>
     internal static readonly TimeSpan DrawnPatience = TimeSpan.FromMilliseconds(100);
 
     /// <summary>Frames acknowledged once the frame before was drawn, and those acknowledged after <see cref="DrawnPatience"/> without that draw, for the checks.</summary>

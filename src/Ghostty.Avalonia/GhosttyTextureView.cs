@@ -366,7 +366,7 @@ public sealed partial class GhosttyTextureView : Control, IDisposable
         {
             var visible = change.GetNewValue<bool>();
             if (visible) { shown = true; InvalidateVisual(); }
-            // Only this view's own flag is observed: an ancestor hidden while this view stays attached does not occlude it.
+            // This view's own flag; AncestorChanged follows the ancestors'.
             if (active) SetOccluded(!visible);
         }
     }

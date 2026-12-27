@@ -25,7 +25,8 @@ internal sealed record LanguagePreviewRow(LanguageItem Item, string Location, st
 
 /// <summary>
 /// The language results chooser anchored to a code editor: declarations, implementations, usages, symbols, problems and
-/// server status. The file editor and the diff view share it, so both read the same answers the same way.
+/// server status. The file editor and the diff view share it, so both read the same answers the same way. Declarations and usages
+/// follow the public patterns of IntelliJ's GotoTargetHandler and ShowUsagesAction: an independent implementation, no JetBrains assets.
 /// </summary>
 internal sealed partial class LanguageResultsPopup : Popup
 {

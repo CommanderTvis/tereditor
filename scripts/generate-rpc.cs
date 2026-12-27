@@ -74,8 +74,12 @@ server.Append("    };\n}\n");
 File.WriteAllText("src/Tereditor.Host.Protocol/RpcServices.Generated.cs", client.ToString().TrimEnd(), utf8);
 File.WriteAllText("src/Tereditor.Host.Remote/RpcDispatch.Generated.cs", server.ToString().TrimEnd(), utf8);
 
-// The payload codec: one Write and one Read per [ProtoContract] class, byte-compatible with the
-// protobuf-net 2.4 encoding the protocol started with (see the Host.Protocol SPEC's codec section). Each root is
+// The payload codec: one Write and one Read per [ProtoContract] class, byte-compatible with protobuf-net 2.4.8, because
+// hosts and apps ship independently. Its rules: fields go in ascending number. A null string, byte array or message is
+// omitted, an empty one is written. Integers, booleans, enums and doubles are omitted at zero, a DefaultValue member at
+// that default; IsRequired members and nullable scalars with a value are always written. A negative int takes ten bytes. A
+// null element of a message list is an empty message, and one of a string list is refused. A repeated long is unpacked. A
+// map entry omits an empty key or value. A missing field keeps its initializer. Each root is
 // (project directory, namespace, codec file); the codec class is named after the file. The services above stay
 // Protocol-only; the plugin isolation channel (Tereditor.Plugins.Isolation) has messages and no services.
 (string Directory, string Namespace, string Output)[] codecRoots =

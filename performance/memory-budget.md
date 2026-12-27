@@ -172,7 +172,7 @@ Ghostty (`GHOSTTY_VIEW_COMMIT`) with this repo's patches applied:
   BGRA atlas, a 1024x1024 BGRA Skia scratch layer (the approximate fit of any layer side from 513 to 1024 px) or a Skia
   A8 glyph atlas page.
 
-Two paths could still give a hidden surface GPU memory. Both are closed now (Terminal SPEC, texture views): the layer's
+Two paths could still give a hidden surface GPU memory. Both are closed now: the layer's
 display callback rebuilt a released swap chain on any bounds change whatever the visibility, and a view built for a tab
 never shown drew at its default 640x360 points. A display-callback rebuild draws one frame: one pane-sized target
 (11.3 MB at this window size) and one atlas pair (8 MB at 2048 grayscale and 1024 color), about 19 MB. A never-shown

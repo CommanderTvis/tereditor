@@ -11,6 +11,7 @@ namespace Tereditor.Host.Core;
 
 public sealed partial class ProjectServices
 {
+    // Successful answers, empty ones included, are kept this long per worktree and branch. A push or a change to the request drops them.
     private static readonly TimeSpan LookupTtl = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan GhQuery = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan ProviderMutation = TimeSpan.FromMinutes(5);

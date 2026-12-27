@@ -6,7 +6,7 @@ using Tereditor.Plugins.UI.Kit;
 namespace Tereditor.Plugins.Chat.UI;
 
 /// <summary>
-/// What a tool call's card says, by tool, after the extension's tool table (spec 3.4 and 3.5): the one-line header, the secondary line under it,
+/// What a tool call's card says, by tool, after the extension's tool table: the one-line header, the secondary line under it,
 /// the status dot, and the IN and OUT text. Pure functions of the item, so the drawing and the checks read the same words.
 /// </summary>
 internal static class ToolCards

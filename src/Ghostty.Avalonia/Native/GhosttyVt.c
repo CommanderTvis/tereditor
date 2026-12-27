@@ -7,6 +7,8 @@
 
 #ifdef __EMSCRIPTEN__
 #include <malloc.h>
+// libghostty-vt's default allocator grows WebAssembly memory itself, behind the back of Emscripten's heap. Every object
+// must be created with GAV_ALLOCATOR.
 static void *wasm_alloc(void *ctx, size_t len, uint8_t alignment, uintptr_t ra) {
     (void)ctx; (void)ra;
     return memalign((size_t)1 << alignment, len);

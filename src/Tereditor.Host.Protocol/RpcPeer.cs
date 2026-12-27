@@ -166,6 +166,8 @@ public sealed class RpcPeer : IAsyncDisposable
         }
         finally { socket.Abort(); }
     }
+    // A connection can stay open and carry nothing (a slept machine, a dropped route). Three silent intervals end it, so a terminal
+    // reconnects and resumes from its position.
     private async Task Pulse()
     {
         try

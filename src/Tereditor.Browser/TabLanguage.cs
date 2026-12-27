@@ -35,7 +35,8 @@ internal sealed partial class TabLanguageServer : ILanguageProcess
         Live[Id] = this;
     }
 
-    /// <summary>The usage the last <see cref="RefreshUsageAsync"/> read for a worker: the time it spent on messages and its JS heap (zero where the browser reports none).</summary>
+    /// <summary>The usage the last <see cref="RefreshUsageAsync"/> read for a worker: the time it spent on messages and its JS heap (zero where the browser reports none).
+    /// The time is an upper bound: each message counts a whole turn of the worker's event loop.</summary>
     public static (TimeSpan Cpu, long MemoryBytes)? UsageOf(int id) => Usages.TryGetValue(id, out var usage) ? usage : null;
 
     /// <summary>Asks every live worker for its usage, one at a time, on the page's thread; the Processes pane reads the answers with <see cref="UsageOf"/>.</summary>

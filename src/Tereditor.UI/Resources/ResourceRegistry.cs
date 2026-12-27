@@ -73,6 +73,7 @@ internal sealed class ResourceRegistry
         [".txt"] = "text/plain",
         [".md"] = "text/markdown",
         [".markdown"] = "text/markdown",
+        // HTML has no renderer on purpose: it shows as source, so a script in a repository never runs.
         [".html"] = "text/html",
         [".htm"] = "text/html",
         [".json"] = "application/json",

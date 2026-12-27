@@ -7,7 +7,9 @@ public sealed record LaunchOption(string Id, string Title, string Command, strin
 
 /// <summary>
 /// What the browser's connect screen offers for starting and uninstalling a host: one line per shell, which downloads and runs
-/// <c>scripts/host.sh</c> or <c>scripts/host.ps1</c>. The scripts live only in those files.
+/// <c>scripts/host.sh</c> or <c>scripts/host.ps1</c>. The scripts live only in those files. There is no container command: a host pairs
+/// only with a loopback peer, and a published container port reaches it from the container network's gateway. Relaxing that rule is a
+/// security decision.
 /// </summary>
 public static class HostLaunch
 {

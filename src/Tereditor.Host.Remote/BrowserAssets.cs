@@ -17,6 +17,7 @@ internal static partial class BrowserAssets
         foreach (var extension in new[] { ".dll", ".pdb", ".dat", ".blat", ".symbols" }) contentTypes.Mappings[extension] = "application/octet-stream";
         app.Use(async (context, next) =>
         {
+            // Cross-origin isolation. The client runs on one thread for now; threaded WebAssembly needs both headers again.
             context.Response.Headers["Cross-Origin-Opener-Policy"] = "same-origin";
             context.Response.Headers["Cross-Origin-Embedder-Policy"] = "require-corp";
             // Only files whose name carries a content hash (dotnet.<hash>.wasm) and the versioned /tailscale tree may be kept; the rest of

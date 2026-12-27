@@ -317,8 +317,8 @@ internal sealed partial class ChatView
     }
 
 
-    // The shared draft (see "Shared draft" in the Chat SPEC). baseText is the text this client last sent to the host or took from it; the
-    // box differs from it exactly when there are local edits the host has not seen.
+    // The shared draft (ChatDraft): unsent local text wins and goes out again as the next revision. baseText is the text this client last
+    // sent to the host or took from it; the box differs from it exactly when there are local edits the host has not seen.
     private readonly string clientId = Guid.NewGuid().ToString("N");
     private long hostRevision;
     private string baseText = "";

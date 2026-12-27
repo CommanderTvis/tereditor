@@ -79,7 +79,9 @@
     <Content Include="$(NotificationsLibrary)" Link="libTereditorNotifications.dylib" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Import Project="../Tereditor.Plugins.Runner/Stage.targets" />
-  <!-- Native libraries are MSBuild targets: they rebuild when an input is newer than the output, and only then. -->
+  <!-- Native libraries are MSBuild targets: they rebuild when an input is newer than the output, and only then.
+       They skip design-time builds (DesignTimeBuild=true, which Roslyn sets): a failing native build in a fresh workspace made Roslyn drop
+       the whole project. The native targets of Ghostty.Avalonia.csproj do the same. -->
   <Target Name="BuildMermaid" BeforeTargets="PrepareForBuild;GetCopyToOutputDirectoryItems;GetCopyToPublishDirectoryItems" Condition="'$(MermaidTarget)' != '' and '$(DesignTimeBuild)' != 'true'"
           Inputs="$(MSBuildProjectDirectory)/../../scripts/build-merman.cs;$(MSBuildProjectDirectory)/../../scripts/lib/Native.cs;$(MSBuildProjectDirectory)/../../scripts/lib/Tasks.cs;$(MSBuildProjectDirectory)/../../mise.toml;$(MSBuildProjectDirectory)/../../mise.lock" Outputs="$(MermaidLibrary)">
     <Exec Command="$(MiseRun) dotnet run --file &quot;$(MSBuildProjectDirectory)/../../scripts/build-merman.cs&quot; -- &quot;$(MermaidTarget)&quot; &quot;$(MSBuildProjectDirectory)/obj/native&quot;" />

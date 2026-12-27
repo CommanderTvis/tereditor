@@ -12,7 +12,8 @@ namespace Tereditor.UI.Panels;
 
 /// <summary>
 /// The host tools one language server declares, each with the user's ways to provide it: a host-wide path of their own, or the install hint.
-/// Shared by the Code Intelligence pane and Settings › Code Intelligence; paths change through host state, and both refresh on its broadcast.
+/// The Code Intelligence pane's; Settings › Code Intelligence has its own copy in <c>Tereditor.Plugins.CodeIntelligence.UI</c>. Paths change
+/// through host state, and both refresh on its broadcast.
 /// </summary>
 internal sealed partial class LanguageDependencyList : UserControl
 {

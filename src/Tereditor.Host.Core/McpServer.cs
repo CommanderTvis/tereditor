@@ -23,7 +23,8 @@ public static class McpServer
     {
         /// <summary>
         /// Why the tool is switched off right now, or null while it is offered; asked on every request. A tool that is off is not listed, has no
-        /// resource, and a call to it (from a session that still remembers it) answers with this sentence.
+        /// resource, and a call to it (from a session that still remembers it) answers with this sentence. The server sends no
+        /// <c>listChanged</c>, so an agent that kept its tool list sees the change only when it lists again.
         /// </summary>
         public Func<string?>? Off { get; init; }
 

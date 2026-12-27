@@ -260,7 +260,8 @@ internal sealed partial class LanguageServers
         ForgetProbes();
     }
 
-    /// <summary>Deletes everything a language server's plugin downloaded: its installation, its cache and its per-workspace caches.</summary>
+    /// <summary>Deletes everything a language server's plugin downloaded: its installation, its cache and its per-workspace caches.
+    /// The shared NuGet, Go, gem and Coursier caches are the languages' own, not this plugin's downloads, and stay.</summary>
     internal void RemoveServerDownloads(string serverId)
     {
         var paths = new List<string> { Path.Combine(directory, "servers", serverId), Path.Combine(directory, "cache", serverId) };

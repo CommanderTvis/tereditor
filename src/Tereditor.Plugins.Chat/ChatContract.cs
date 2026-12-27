@@ -66,7 +66,11 @@ public sealed record ChatAttachment(string Name, string Path)
     public const int MaxDataBytes = 8 * 1024 * 1024;
 }
 
-/// <summary>The <c>@path</c> mentions of a prompt, shared by the composer's chips and by hosts that turn them into file references.</summary>
+/// <summary>
+/// The <c>@path</c> mentions of a prompt, shared by the composer's chips and by hosts that turn them into file references. Claude Code
+/// reads <c>@path</c> and <c>@"…"</c> out of the prompt itself and expands <c>~</c> against the home of the computer it runs on (read
+/// from its bundle, not run in a stream-json session).
+/// </summary>
 public static class ChatMentions
 {
     /// <summary>A finished <c>@path</c>, <c>@"path with spaces"</c> or either followed by <c>#L10-20</c>.</summary>

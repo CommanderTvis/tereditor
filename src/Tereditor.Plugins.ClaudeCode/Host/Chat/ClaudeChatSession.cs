@@ -45,7 +45,8 @@ internal sealed record ChatDeps(
 /// <summary>
 /// One chat: the headless child, the folder that turns its messages into items, the control requests in flight and the
 /// pushes that tell the view what changed. Everything the child says is folded under one lock. Its <see cref="ChatLifecycle"/>
-/// holds the child and every task; pushes and status reports are posted under the lock and run outside it, in order.
+/// holds the child and every task; pushes and status reports are posted under the lock and run outside it, in order. The chat's record is
+/// saved under the lock, not with the pushes: a save queued behind them could miss a host that is stopping.
 /// </summary>
 internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
 {

@@ -14,6 +14,12 @@ namespace Tereditor.Host.Core;
 /// tolerant parse into JSON nodes (unknown keys stay, callers read only what they know), the shared size limit, helpers for
 /// editing the syntax tree so comments and layout survive, and an atomic replace.
 /// </summary>
+/// <remarks>
+/// <c>.tereditor</c> holds only configuration worth sharing with a team, never state: panes, caches, logs, host paths, consent and
+/// tokens belong to the client profile or the host state. A malformed file is reported and never blocks startup.
+/// Formats grow only by optional keys. An incompatible change needs a new file with a version suffix (<c>language_v2.toml</c>), written
+/// only on an explicit save, never by opening a project, and the old file stays untouched for teammates on an older tereditor.
+/// </remarks>
 internal static class ProjectToml
 {
     /// <summary>The largest project TOML file read or written.</summary>
