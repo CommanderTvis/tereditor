@@ -324,7 +324,8 @@ mise installs the pinned Android SDK from `mise.android.toml`, and `scripts/tool
 the SDK packages it needs into it on first use. It writes the pinned license hash from `scripts/tasks/android.cs`
 first, so sdkmanager never asks. A set `ANDROID_HOME` names another SDK, used as it is. The JDK is provisioned like the .NET SDK: mise installs the pinned Temurin 21
 from `mise.toml` on first use and `scripts/tool jdk` prints it (on macOS, at the bundle's `Contents/Home`; Windows has no pin, see `mise.toml`); Merman's per-ABI `libTereditorMermaid.so` is built from source by `scripts/build-merman.cs` with the pinned NDK and
-Rust (Merman 0.11's Android archive has no C ABI library). A
+Rust (Merman 0.11's Android archive has no C ABI library). The APK's `versionCode` is 1; set
+`TEREDITOR_ANDROID_VERSION_CODE` for another one, as the nightly does ([SPEC.md](SPEC.md)). A
 `JAVA_HOME` in the environment, when set, names another JDK 17 or 21 instead. The task installs the .NET
 Android workload when missing and the pinned NDK.
 

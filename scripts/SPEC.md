@@ -138,6 +138,12 @@ than by value); without them the package carries the machine's debug key. The ni
 the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`, so each
 night's package installs over the last. Replacing that key breaks updating from every earlier package.
 
+F-Droid clients offer an update only when `versionCode` goes up. The nightly `apk` job sets
+`TEREDITOR_ANDROID_VERSION_CODE` to the minutes since the Unix epoch at the time the job runs, and fails when the
+built APK does not carry it. So a new run or "Re-run all jobs" publishes a higher code, even on the same day or
+from an older commit. "Re-run failed jobs" that does not run `apk` again publishes that run's earlier APK with its
+earlier code, which is lower than a code published since.
+
 The benchmark refuses to run off AC power and measures process-tree memory and
 readiness markers, not synthetic timers; it is never part of the check gate.
 

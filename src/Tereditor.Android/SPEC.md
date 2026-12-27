@@ -294,6 +294,10 @@ and copies the signed package to `artifacts/android/tereditor.apk`. It signs wit
 `TEREDITOR_ANDROID_KEYSTORE`, `TEREDITOR_ANDROID_KEY_ALIAS` and `TEREDITOR_ANDROID_KEY_PASSWORD` name (the nightly's
 key, see [scripts/SPEC.md](../../scripts/SPEC.md)); without them the package carries the machine's debug key.
 
+`versionName` is `ApplicationDisplayVersion` in the project file. `versionCode` is 1 unless
+`TEREDITOR_ANDROID_VERSION_CODE` names another positive integer up to 2100000000; the nightly sets it
+(see [scripts/SPEC.md](../../scripts/SPEC.md)).
+
 ## Limits
 
 - Cleartext HTTP is allowed (`usesCleartextTraffic`), as desktop remote connections use; the network must
