@@ -30,7 +30,8 @@ export async function initialize(element, id, themeJson) {
   ime.setAttribute('aria-label', 'Terminal input');
   ime.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;resize:none';
   element.append(canvas, ime);
-  // Native pointer ownership is defined in SPEC.md.
+  // Restty owns the primary button (selection), so those events stop here. Moves and the other buttons go on to Avalonia, which
+  // takes offsetX and offsetY as relative to its container, not to this element.
   state.pointerListeners = [];
   for (const type of ['pointermove', 'pointerdown', 'pointerup', 'pointercancel']) {
     const translate = event => {
@@ -96,6 +97,7 @@ export async function initialize(element, id, themeJson) {
     element.addEventListener(type, activity);
     state.keyListeners.push([type, activity]);
   }
+  // Files dropped here belong to the shared terminal drop flow in Avalonia; restty's own input handlers must not see them.
   state.dropListeners = [];
   for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) {
     const forward = event => {

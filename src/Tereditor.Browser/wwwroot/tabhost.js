@@ -58,7 +58,7 @@ export async function save() {
   if (disk) await disk.save();
 }
 
-/** The version of the Pi bundled into the page. */
+/** The version of the Pi bundled into the page. Asked at every start, so it must not load tabpi.js, which is large. */
 export async function piVersion() {
   return (await import('./vendor/tabpi-version.js')).version;
 }

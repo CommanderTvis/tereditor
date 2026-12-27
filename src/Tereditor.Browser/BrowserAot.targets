@@ -1,4 +1,7 @@
 <Project>
+  <!-- The SDK compiles ahead of time only in a publish that runs the linker, so the linker runs but must change nothing: every
+       assembly is rooted, copied and compared byte for byte. JSON reflection, plugin loading and XAML depend on that. Keep these
+       guards through SDK upgrades. -->
   <Target Name="ValidateBrowserAotPolicy" BeforeTargets="PrepareForBuild" Condition="'$(TereditorBrowserAot)' == 'true'">
     <Error Condition="'$(RunAOTCompilation)' != 'true'" Text="Browser selective AOT needs AOT compilation." />
     <Error Condition="'$(PublishAot)' == 'true' or '$(AOTMode)' != 'LLVMOnlyInterp'" Text="Browser selective AOT requires the hybrid managed runtime." />
@@ -15,8 +18,13 @@
   <Target Name="VerifyBrowserManagedAssemblies" AfterTargets="ILLink" Condition="'$(TereditorBrowserAot)' == 'true'">
     <Exec Command="&quot;$(DOTNET_HOST_PATH)&quot; run --file &quot;$(MSBuildProjectDirectory)/../../scripts/verify-preserved-assemblies.cs&quot; -- &quot;$(IntermediateOutputPath)browser-preserved-assemblies.txt&quot;" />
   </Target>
-  <!-- The assemblies compiled to WebAssembly ahead of time; every other assembly stays interpreted. The rationale for
-       each is in SPEC.md ("Browser AOT assemblies"). Both targets below fail when the selected or compiled set drifts. -->
+  <!-- The assemblies compiled to WebAssembly ahead of time; every other assembly stays interpreted.
+       The list holds what runs on every frame, keystroke, document or RPC message: the core library, collections and LINQ under
+       it all, Avalonia's layout and input, Skia and HarfBuzz, the editor, the workbench and its kit, Markdown and highlighting,
+       the host protocol with JSON, and JavaScript interop. Plugins (many, cold, activated on demand), the host core, XAML
+       loading and TextMateSharp.Grammars (megabytes of data, little code) would grow the download for little speed.
+       Try another set with -p:BrowserAotAssemblies="..." and compare it with restty.mjs's perf mode.
+       Both targets below fail when the selected or compiled set drifts. -->
   <PropertyGroup>
     <BrowserAotAssemblies Condition="'$(BrowserAotAssemblies)' == ''">System.Private.CoreLib;Avalonia.Base;Tereditor.Scintilla;SkiaSharp;HarfBuzzSharp;Avalonia.Skia;Avalonia.HarfBuzz;Avalonia.Controls;Avalonia.Browser;Tereditor.UI;Tereditor.Plugins.UI.Kit;System.Text.Json;System.Linq;System.Collections;System.Text.RegularExpressions;TextMateSharp;Markdig;Tereditor.Host.Protocol;Tereditor.Host.Client;System.Runtime.InteropServices.JavaScript</BrowserAotAssemblies>
     <_BrowserAotList>;$(BrowserAotAssemblies);</_BrowserAotList>

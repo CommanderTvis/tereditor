@@ -26,6 +26,7 @@ public sealed partial class ConnectWindow : Window
     private bool abandoned;
     private bool closed;
     private bool completed;
+    // The credential the app or a pairing code gave this page. It is kept apart from the token field, which never shows it.
     private string? approvedToken;
     // A loopback page, or the published client: both may ask a host on this computer for a credential.
     private readonly bool localPage = HostEndpoint.IsLocal(HostEndpoint.Parse(BrowserInterop.Origin())) || LocalBrowserApprovalClient.IsPublishedOrigin(BrowserInterop.Origin());
@@ -49,7 +50,7 @@ public sealed partial class ConnectWindow : Window
         error = this.FindControl<TextBlock>("ConnectError")!;
         submit = this.FindControl<Button>("ConnectSubmit")!;
         this.FindControl<ContentControl>("ConnectBrand")!.Content = Ui.Icon("brand", Ui.Accent, 40);
-        // The Playground's "this tab" is no address to connect to.
+        // Only a remembered address fills the field, never the page's own origin. The Playground's "this tab" is no address either.
         address.Text = remembered is { Tab: false } ? remembered.Address : "";
         token.Text = remembered?.LocalApproval == true ? "" : remembered?.Token ?? "";
         approvedToken = remembered is { LocalApproval: true, Token.Length: > 0 } ? remembered.Token : null;

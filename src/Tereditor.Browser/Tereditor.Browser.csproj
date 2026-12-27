@@ -20,10 +20,13 @@
     <TereditorBrowserAot Condition="'$(TereditorBrowserAot)' == '' and '$(Configuration)' == 'Release'">true</TereditorBrowserAot>
     <TereditorBrowserAot Condition="'$(TereditorBrowserAot)' == ''">false</TereditorBrowserAot>
     <RunAOTCompilation>$(TereditorBrowserAot)</RunAOTCompilation>
-    <!-- Only a publish is servable, and it compiles ahead of time itself. -->
+    <!-- Only a publish is servable, and it compiles ahead of time itself. PublishTrimmed only turns the linker on, which that
+         needs; TrimMode copy keeps every assembly whole (BrowserAot.targets). Real trimming was rejected: only a browser run
+         could prove a trimmed set. So was InvariantGlobalization: it saves one ICU file and changes culture and normalization. -->
     <PublishTrimmed>$(TereditorBrowserAot)</PublishTrimmed>
     <TrimMode>copy</TrimMode>
     <IsTrimmable>false</IsTrimmable>
+    <!-- Copy mode still runs the trim analysis, whose warnings mean nothing when nothing is trimmed. -->
     <EnableTrimAnalyzer Condition="'$(TereditorBrowserAot)' == 'true' and '$(TrimMode)' == 'copy'">false</EnableTrimAnalyzer>
     <SuppressTrimAnalysisWarnings Condition="'$(TereditorBrowserAot)' == 'true' and '$(TrimMode)' == 'copy'">true</SuppressTrimAnalysisWarnings>
     <TrimmerRemoveSymbols>false</TrimmerRemoveSymbols>
@@ -33,7 +36,10 @@
     <WasmBuildNative>true</WasmBuildNative>
     <!-- Off while Mono's threaded browser runtime corrupts its heap when two threads allocate WeakReferences or
          finalizable objects, which SkiaSharp does on the UI and render threads (dotnet/runtime#137903). Turning
-         threads on again also needs the threaded native libraries and a larger worker pool (dotnet/runtime#136492). -->
+         threads on again also needs Onigwrap's mt library, atomics and -pthread in scripts/wasm-native.cs, the
+         Microsoft.NET.WebAssembly.Threading package, and a worker pool larger than all threads the app starts: a thread
+         that finds the pool full never runs (dotnet/runtime#136492). Delete obj after changing this: an incremental build
+         links old native objects and stops at "function signature mismatch". Until then nothing may block on a task. -->
     <WasmEnableThreads>false</WasmEnableThreads>
     <!-- scripts/browser-compress.cs writes the sidecars, from its cache. -->
     <CompressionEnabled>false</CompressionEnabled>

@@ -76,6 +76,7 @@ export function activateWindow(id) {
   element.style.zIndex = `${++nextZ}`;
   element.focus();
 }
+// The endpoint holds the session token, so it stays in session storage: never in local storage, never in a URL.
 export function load(key) { return (key === 'endpoint' ? sessionStorage : localStorage).getItem(`tereditor:${key}`); }
 export function save(key, value) { (key === 'endpoint' ? sessionStorage : localStorage).setItem(`tereditor:${key}`, value); }
 export function origin() { return location.origin; }

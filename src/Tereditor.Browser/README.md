@@ -1,12 +1,12 @@
 # tereditor browser client
 
 This project compiles the shared Avalonia workbench and native editor/terminal dependencies to WebAssembly.
-It connects exclusively to a tereditor host. See [SPEC.md](SPEC.md) for the parity contract.
+It connects to a tereditor host, or runs its own host in the tab (the Playground, `TabHost`). The contract is feature
+parity with the desktop app's remote client: there is no second workbench and no reduced feature set.
 
 The browser uses the pinned restty WebGL2 renderer by default, including shared-terminal
 watching. Skia is used only if restty fails to initialize. Query parameters do not select
-a renderer. This is a canvas embedding, not the desktop texture-sharing path; remaining
-parity limits are listed in the spec.
+a renderer. This is a canvas embedding, not the desktop texture-sharing path.
 Run `node tests/Tereditor.Browser.Checks/restty.mjs` after a browser build to check it.
 The optional `--profile` runs `term-bench --duration 15 --fps 120` and records browser
 draw cadence separately from the benchmark's output FPS under `artifacts/terminal-profile`.
@@ -74,7 +74,7 @@ checks Settings repaint stability, reopening, dismissal and terminal input recov
 The acceptance runner also supports `TEREDITOR_BROWSER_BUNDLE=/absolute/bundle/path node tests/Tereditor.Browser.Checks/check.mjs` for a normal deployment-bundle smoke check.
 
 A Release publish uses selective hybrid WASM AOT for the runtime, layout, drawing, editor,
-Markdown, highlighting and RPC hot paths (the list and its reasons are in [SPEC.md](SPEC.md)).
+Markdown, highlighting and RPC hot paths (the list and its reasons are in `BrowserAot.targets`).
 The first native compilation takes longer; later builds reuse its cache. Managed assemblies,
 reflection and dynamically loaded plugins are preserved. Debug remains interpreted. For an
 interpreted diagnostic build, use

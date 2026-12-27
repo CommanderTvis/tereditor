@@ -70,7 +70,7 @@ internal static partial class BrowserInterop
     [JSImport("platformInfo", "tereditor")]
     private static partial string PlatformInfo();
     internal static bool IsMac() => JsonSerializer.Deserialize(PlatformInfo(), BrowserJson.Default.StringArray) is [var hints, var platform, var agent] && ActiveKeymap.IsMacBrowser(hints, platform, agent);
-    // The page's three platform strings: userAgentData, navigator.platform, user agent.
+    // The page's three platform strings: userAgentData ("macOS"), navigator.platform ("MacIntel", on iPadOS too), user agent.
     internal static string[] PlatformStrings() => JsonSerializer.Deserialize(PlatformInfo(), BrowserJson.Default.StringArray) ?? ["", "", ""];
     [JSImport("copyText", "tereditor")]
     [return: JSMarshalAs<JSType.Promise<JSType.Boolean>>]

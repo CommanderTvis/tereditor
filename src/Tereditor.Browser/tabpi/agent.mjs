@@ -5,6 +5,7 @@ import { bashTool } from './shell.mjs';
 import { JETBRAINS, grazieFetch, jetbrainsModels, jwtLive, plainAnthropic } from './jetbrains.mjs';
 import { fauxAssistantMessage, fauxText, fauxToolCall } from '@earendil-works/pi-ai';
 // pi-ai's entry point for callers that pick a model by provider and id and stream it with a key of their own.
+// Upstream calls it temporary: an update may have to move to its `Models` collection.
 import { getModels, getProviders, registerFauxProvider, streamSimple } from '@earendil-works/pi-ai/compat';
 
 /** pi-ai's scripted provider, for checks that drive the agent without a key. */
@@ -166,6 +167,8 @@ export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
     return { source, rawKey, keyOf, routed, available, loadLive, modelsOf, pickModel };
   }
 
+  // Saved keys are files on the same disk, so these tools and the shell can read them, as a desktop Pi can. The shell has no
+  // network command, but Git pushes to any remote the user or the model names.
   function tools(cwd) {
     const inside = path => {
       const parts = [];

@@ -96,6 +96,7 @@ public sealed class BrowserSession() : IDisposable
     {
         try
         {
+            // The folders kept between visits. /home holds the saved provider keys and Pi's own files.
             await TabGit.StartAsync("/tereditor", "/workspace", "/home");
             await TabHost.EnsureProjectAsync();
             await stopping;
