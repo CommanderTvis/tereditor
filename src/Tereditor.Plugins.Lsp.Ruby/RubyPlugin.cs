@@ -37,6 +37,7 @@ public sealed class RubyPlugin() : LanguageServerPlugin(Id)
         Source = "RubyGems · ruby-lsp",
         Website = "https://shopify.github.io/ruby-lsp/",
         Repository = "https://github.com/Shopify/ruby-lsp",
+        // Only partly pinned: a Gemfile.lock with checksums needs Bundler 2.6 and Ruby 3 to make and verify.
         Pinning = LanguageServerPinning.Partial,
         Dependencies = [new("gem", "RubyGems", "Install Ruby, which includes gem, from https://www.ruby-lang.org or your package manager.", InstallOnly: true)],
         PinningDescription = "Managed, partially pinned: exact gem version; RubyGems does not verify a stored hash and dependencies are resolved at install.",
@@ -54,6 +55,7 @@ public sealed class RubyPlugin() : LanguageServerPlugin(Id)
         {
             Environment = new Dictionary<string, string?> { ["GEM_HOME"] = installation.Root, ["GEM_PATH"] = installation.Root }
         }),
+        // Ruby LSP sets up its bundle before it answers initialize.
         InitializeTimeout = TimeSpan.FromMinutes(15),
         ProjectKind = _ => "Ruby project"
     };

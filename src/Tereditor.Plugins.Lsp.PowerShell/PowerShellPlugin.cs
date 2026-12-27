@@ -51,6 +51,7 @@ public sealed class PowerShellPlugin() : LanguageServerPlugin(Id)
         new LanguageServerArtifact("any", "https://github.com/PowerShell/PowerShellEditorServices/releases/download/v4.7.0/PowerShellEditorServices.zip",
             "5084f0326cc88539e9d880b08f6c52ce5be4672bb8ecee8921e35f8895a6b9d7", "zip", "https://api.github.com/repos/PowerShell/PowerShellEditorServices/releases/tags/v4.7.0 (asset digest)", GitHub)
         ],
+        // -LogLevel is explicit because Editor Services 4.7.0 fails parameter validation on a null value without it.
         LaunchAsync = (installation, _) => Task.FromResult(new LanguageServerLaunch(installation.RequireTool("pwsh"), ["-NoLogo", "-NoProfile", "-File",
             Directory.GetFiles(installation.Root, "Start-EditorServices.ps1", SearchOption.AllDirectories).Single(), "-Stdio", "-HostName", "tereditor", "-HostProfileId", "tereditor", "-HostVersion", "1.0.0", "-LogLevel", "Normal", "-LogPath", Path.Combine(installation.WorkspaceState, "server.log"), "-SessionDetailsPath", Path.Combine(installation.WorkspaceState, "session.json")]))
     };

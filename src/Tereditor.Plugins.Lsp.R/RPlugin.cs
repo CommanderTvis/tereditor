@@ -49,6 +49,8 @@ public sealed class RPlugin() : LanguageServerPlugin(Id)
             return name == "DESCRIPTION" || extension == ".Rproj";
         },
         ProjectScope = _ => "R languageserver resolves packages and statically sourced dependencies; workspace symbol discovery does not guarantee semantic references across unrelated scripts.",
+        // R's installers can report success after a native dependency failed, so the package is loaded and its version checked
+        // before the installation counts as ready.
         InstallAsync = (installation, token) => installation.RunAsync(installation.RequireTool("Rscript"),
             ["--vanilla", "-e", $"install.packages('remotes', repos='https://cloud.r-project.org', lib=Sys.getenv('R_LIBS_USER')); remotes::install_version('languageserver', version='{PackageVersion}', repos='https://cloud.r-project.org', lib=Sys.getenv('R_LIBS_USER'), upgrade='never'); stopifnot(requireNamespace('languageserver', quietly=TRUE), as.character(packageVersion('languageserver')) == '{PackageVersion}')"],
             installation.Root, new Dictionary<string, string?> { ["R_LIBS_USER"] = installation.Root }, token),
