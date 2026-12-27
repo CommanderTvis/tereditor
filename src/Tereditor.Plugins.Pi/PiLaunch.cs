@@ -105,7 +105,8 @@ public static partial class PiLaunch
     public static string NewSessionId() => Guid.NewGuid().ToString("N");
 
     /// <summary>
-    /// The session a running Pi's command line names: the <c>--session-id</c> value, or the <c>--session</c> file; null when it names none.
+    /// The session a running Pi's command line names: the <c>--session-id</c> value, or the <c>--session</c> file; null when it names none,
+    /// as with <c>-c</c>, so reviving a continued tab starts a new session.
     /// </summary>
     public static string? SessionOf(string arguments) =>
         SessionIdArgument().Match(arguments) is { Success: true } id ? id.Groups[1].Value

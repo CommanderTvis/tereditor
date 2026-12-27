@@ -5,7 +5,8 @@ namespace Tereditor.Plugins.Pi.Host;
 /// <summary>
 /// `pi install` and `pi remove` for the Pi pane's Capabilities tab. They run the Pi a chat would run (the same command words, environment and
 /// working directory) through the agents' shared runner (<see cref="AgentChanges"/>): no shell, stdin closed, a time bound and cancel, which kill
-/// the whole process tree. Nothing is read from Pi's output but the last lines for a message.
+/// the whole process tree. Nothing is read from Pi's output but the last lines for a message. A change never writes <c>trust.json</c> (trust stays
+/// the user's decision in Pi) and never sends <c>/reload</c> to an open chat.
 /// </summary>
 internal static class PiPackages
 {

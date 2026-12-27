@@ -74,6 +74,7 @@ internal sealed class ProcessPiLink : IPiLink
         }
     }
 
+    // Pi's lines end with LF only: a reader that also splits at Unicode separators (U+2028, U+2029) would cut a JSON string in two.
     public async ValueTask<string?> ReadLineAsync(CancellationToken cancellationToken) => await process.StandardOutput.ReadLineAsync(cancellationToken);
 
     public async ValueTask WriteLineAsync(string line, CancellationToken cancellationToken)

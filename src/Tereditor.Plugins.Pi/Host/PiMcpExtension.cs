@@ -5,6 +5,7 @@ namespace Tereditor.Plugins.Pi.Host;
 /// <summary>
 /// The tiny Pi extension that gives a chat's Pi tereditor's MCP server for that run only. Pi loads it with <c>-e</c> and it registers
 /// the server named by <c>THINKRAIL_MCP_URL</c> (the host's address keyed to the chat), so neither <c>~/.pi</c> nor the project is written.
+/// A server the user named <c>tereditor</c> in their own <c>mcp.json</c> wins over it.
 /// </summary>
 internal static class PiMcpExtension
 {

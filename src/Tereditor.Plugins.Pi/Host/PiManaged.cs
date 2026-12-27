@@ -36,6 +36,7 @@ internal sealed class PiManaged(string root, Func<string, CancellationToken, Tas
     /// Returns <paramref name="spawn"/> as the command that runs the pinned Pi on Bun (<c>bun --bun cli.js --mode rpc …</c>). It never downloads Pi or Bun:
     /// a missing copy or a missing Bun fails with a sentence that points to Settings. A blocked spawn is returned as it is, so it fails with its reason.
     /// The run gets Pi's own switches against updates (<c>docs/environment-variables.md</c> in the package): no version check, and <see cref="SelfUpdateCommand"/>.
+    /// Not <c>PI_OFFLINE</c>, which would also stop the model catalog. A <c>pi</c> started by the chat's own tools inherits both; the system Pi gets neither.
     /// </summary>
     /// <param name="track">Told which process started from which Bun, so turning Runtimes for tooling off stops it.</param>
     public async Task<PiSpawn> PrepareAsync(PiSpawn spawn, Action<RuntimeResolution, int> track, CancellationToken cancellationToken = default)

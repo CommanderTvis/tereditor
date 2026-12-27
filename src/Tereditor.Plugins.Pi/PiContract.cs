@@ -144,7 +144,7 @@ public sealed record PiPackageParams(string WorkspaceId, string Source, bool Loc
 /// <summary>The rule and the words for a package change, shared by the pane's confirmation and the host's check.</summary>
 public static class PiPackageSources
 {
-    /// <summary>A source is one argument: at most 300 characters, no blanks, no control characters, and not a flag.</summary>
+    /// <summary>A source is one argument: at most 300 characters, no blanks (Pi keeps a source as one word in its settings file; omp allows them), no control characters, and not a flag.</summary>
     public static bool Valid(string source) => AgentArgument.Valid(source, 300, allowInnerBlanks: false);
 
     /// <summary>The command a change runs, as the confirmation shows it: <c>pi install &lt;source&gt;</c>, with <c>-l</c> for the project's settings.</summary>
