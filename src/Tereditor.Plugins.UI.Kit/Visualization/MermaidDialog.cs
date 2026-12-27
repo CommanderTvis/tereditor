@@ -24,9 +24,11 @@ public static class MermaidDialog
         window.CanResize = true;
         // A resizable viewer of its own, sized from its window: it stays one.
         window.InWindow = false;
-        var stage = new PanZoomView(diagram, capped: false, text, source) { Height = window.Height - 110 };
+        var stage = new PanZoomView(diagram, capped: false, text, source) { Height = 120 };
         window.FindControl<StackPanel>("DialogFields")!.Children.Add(stage);
-        window.SizeChanged += (_, _) => stage.Height = Math.Max(120, window.Bounds.Height - 110);
+        // Exactly the room the heading leaves: a taller viewer makes the dialog scroll under a drag.
+        var body = window.FindControl<ScrollViewer>("DialogFieldsScroll")!;
+        body.SizeChanged += (_, _) => stage.Height = Math.Max(120, body.Bounds.Height);
         _ = window.ShowDialog(owner);
     }
 
@@ -88,7 +90,9 @@ public static class MermaidDialog
         };
         box.PointerReleased += (_, e) => { drag = null; e.Pointer.Capture(null); };
         Apply();
-        var diagramView = new Grid();
+        // The tools have a row of their own, so they never cover the drawing.
+        var diagramView = new Grid { RowDefinitions = new("Auto,Auto") };
+        Grid.SetRow(box, 1);
         diagramView.Children.Add(box);
         diagramView.Children.Add(tools);
         return diagramView;

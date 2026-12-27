@@ -42,13 +42,13 @@ internal sealed partial class PanZoomView : Grid
         {
             viewer.HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden;
             viewer.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
-            MaxHeight = MermaidDialog.InlineCap;
+            viewer.MaxHeight = MermaidDialog.InlineCap;
         }
         Wire("MermaidZoomOut", "subtract", () => Zoom(scale / ZoomGesture.ScaleStep));
         Wire("MermaidZoomIn", "add", () => Zoom(scale * ZoomGesture.ScaleStep));
         Wire("MermaidZoomReset", "arrowGoBack", () => { scale = 1; viewer.Offset = default; Apply(); });
         var fullscreen = this.FindControl<Button>("MermaidFullscreen")!;
-        fullscreen.Content = Ui.Icon("fullscreen", size: 14);
+        fullscreen.Content = Ui.Icon("fullscreen", size: 16);
         fullscreen.IsVisible = capped;
         fullscreen.Click += (_, _) => { if (TopLevel.GetTopLevel(this) is Window window) MermaidDialog.Show(window, this.diagram, this.text, this.source); };
         viewer.SizeChanged += (_, _) => Apply();
@@ -204,7 +204,7 @@ internal sealed partial class PanZoomView : Grid
         if (capped)
         {
             var cap = TopLevel.GetTopLevel(this)?.Bounds.Height * 0.6 ?? MermaidDialog.InlineCap;
-            Height = Math.Min(width * ratio, Math.Min(MermaidDialog.InlineCap, cap));
+            viewer.Height = Math.Min(width * ratio, Math.Min(MermaidDialog.InlineCap, cap));
         }
         level.Text = $"{Math.Round(scale * 100)}%";
     }

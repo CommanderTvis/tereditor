@@ -389,6 +389,15 @@ internal static class VisualizeChoiceChecks
         items.Sweep();
         Require(!Listed(), "The short wait ends.");
 
+        // A new drawing replaces the old one by itself, so a cleared one is not waited for until a long turn ends.
+        agent.Compare("Pick");
+        status = AgentInputStatus.Busy;
+        agent.Drawings.Clear(Workspace, Terminal);
+        items.Choose(Host, "drawing");
+        time += VisualizeItems.WaitForReturn;
+        items.Sweep();
+        Require(!items.Keys(Host).Contains("drawing"), "A cleared drawing goes while the agent still works.");
+
         // The user's own close is no regeneration.
         agent.Form("b", 1);
         items.Choose(Host, "surface:b");

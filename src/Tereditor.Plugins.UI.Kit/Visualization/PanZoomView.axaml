@@ -1,21 +1,22 @@
 <Grid xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-      xmlns:kit="using:Tereditor.Plugins.UI.Kit" xmlns:visualization="using:Tereditor.Plugins.UI.Kit.Visualization" x:Class="Tereditor.Plugins.UI.Kit.Visualization.PanZoomView" x:ClassModifier="internal" ClipToBounds="True">
-  <ScrollViewer x:Name="MermaidPanZoom" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Cursor="SizeAll" Background="Transparent" Focusable="True">
+      xmlns:kit="using:Tereditor.Plugins.UI.Kit" xmlns:visualization="using:Tereditor.Plugins.UI.Kit.Visualization" x:Class="Tereditor.Plugins.UI.Kit.Visualization.PanZoomView" x:ClassModifier="internal" ClipToBounds="True" RowDefinitions="*,Auto">
+  <!-- The bars lie over the drawing, also in a dialog: beside it they would change the width it fits to. -->
+  <ScrollViewer x:Name="MermaidPanZoom" AllowAutoHide="True" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Cursor="SizeAll" Background="Transparent" Focusable="True">
     <Panel x:Name="DiagramSurface" HorizontalAlignment="Left" VerticalAlignment="Top">
       <Image x:Name="DiagramImage" Stretch="Fill" />
       <visualization:DiagramSelection x:Name="DiagramSelection" />
     </Panel>
   </ScrollViewer>
-  <Border Background="{x:Static kit:Ui.Elevated}" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="1"
-          CornerRadius="4" Padding="4" Margin="8" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+  <!-- The controls have a row of their own, so they never cover the drawing. -->
+  <Border x:Name="DiagramControls" Grid.Row="1" Background="{x:Static kit:Ui.Elevated}" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="1"
+          CornerRadius="4" Padding="4" Margin="0,8,0,0" HorizontalAlignment="Right">
     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
       <Button x:Name="MermaidZoomOut" Padding="4" Background="Transparent" BorderThickness="0" CornerRadius="4" AutomationProperties.Name="Zoom out" ToolTip.Tip="Zoom out" />
       <TextBlock x:Name="MermaidZoomLevel" Text="100%" Foreground="{x:Static kit:Ui.Muted}" FontSize="12" MinWidth="36" TextAlignment="Center" VerticalAlignment="Center" />
       <Button x:Name="MermaidZoomIn" Padding="4" Background="Transparent" BorderThickness="0" CornerRadius="4" AutomationProperties.Name="Zoom in" ToolTip.Tip="Zoom in" />
       <Button x:Name="MermaidZoomReset" Padding="4" Background="Transparent" BorderThickness="0" CornerRadius="4" AutomationProperties.Name="Reset zoom" ToolTip.Tip="Reset zoom" />
+      <Button x:Name="MermaidFullscreen" Padding="4" Background="Transparent" BorderThickness="0" CornerRadius="4" IsVisible="False"
+              AutomationProperties.Name="View diagram full screen" ToolTip.Tip="Full screen" />
     </StackPanel>
   </Border>
-  <Button x:Name="MermaidFullscreen" Padding="4" Margin="4" Background="{x:Static kit:Ui.Elevated}" BorderBrush="{x:Static kit:Ui.BorderBrush}"
-          BorderThickness="1" CornerRadius="4" HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="False"
-          AutomationProperties.Name="View diagram full screen" ToolTip.Tip="Full screen" />
 </Grid>

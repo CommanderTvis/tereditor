@@ -34,7 +34,8 @@ internal sealed class Drawings
 /// Everything an agent shows in a tab, as the pane lists it: its live drawing and its A2UI surfaces, in the order they
 /// first appeared, with the one the agent changed last and the one the user chose. An item keeps its place while it exists,
 /// and for a while after: an agent that draws something anew often deletes it and creates it again under the same key. While
-/// that may still happen the chosen item, or the last one in an open pane, stays listed. UI thread only.
+/// that may still happen the chosen item, or the last one in an open pane, stays listed: a surface until the agent's turn ends, a
+/// cleared drawing for <see cref="WaitForReturn"/>. UI thread only.
 /// </summary>
 /// <param name="clock">The time, for how long a deleted item is waited for.</param>
 /// <param name="status">What the tab's agent does now; null when no agent of the tab is known here.</param>
@@ -260,7 +261,8 @@ internal sealed class VisualizeItems(Func<DateTime>? clock = null, Func<Companio
             foreach (var slot in tab.Slots.Where(slot => slot.Gone is null && !present.ContainsKey(slot.Key)))
             {
                 slot.Gone = now();
-                slot.InTurn = Runs(statusOf(host));
+                // A new drawing replaces the old one without a clear, so a cleared one is most often meant to go: it is waited for only briefly.
+                slot.InTurn = slot.Key != DrawingKey && Runs(statusOf(host));
                 // Only what the user looks at stays in sight: the item they chose, and what would leave an open pane empty.
                 slot.Held = panes.ContainsKey((workspaceId, tabKey)) && (slot.Key == tab.Chosen || present.Count == 0);
             }
