@@ -336,6 +336,67 @@ internal static partial class EnvironmentChecks
         Require((await Resolve()).Variables.ContainsKey("MISE_FLAG") && await Active() == 5, "A dependent switched on by hand runs.");
     }
 
+    // A venv works only where it was made. The activate lines are the ones venv 3.13 and uv 0.11 write.
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static async Task Venvs(string directory, Tools tools, PluginRuntime runtime, string home, Log log)
+    {
+        var root = Path.GetFullPath(Path.Combine(directory, "venvs"));
+        string Make(string project, string activate, string name = ".venv", string config = "home = /usr/bin\n")
+        {
+            var venv = Path.Combine(root, project, name);
+            Directory.CreateDirectory(Path.Combine(venv, "bin"));
+            File.WriteAllText(Path.Combine(venv, "pyvenv.cfg"), config);
+            File.WriteAllText(Path.Combine(venv, "bin", "activate"), activate);
+            return venv;
+        }
+        string Venv(string path) => $"case \"$(uname)\" in\n    CYGWIN*)\n        VIRTUAL_ENV=$(cygpath {path})\n        export VIRTUAL_ENV\n        ;;\n    *)\n        export VIRTUAL_ENV={path}\n        ;;\nesac\n";
+        string Uv(string path) => $"VIRTUAL_ENV='{path.Replace("'", "'\"'\"'", StringComparison.Ordinal)}'\nif [ \"$OSTYPE\" = \"cygwin\" ]; then\n    VIRTUAL_ENV=$(cygpath -u \"$VIRTUAL_ENV\")\nfi\nexport VIRTUAL_ENV\n";
+        Task<ResolvedEnvironment> Resolve(string workspace) => WithEnvironment(tools, [("HOME", home)], async () => await runtime.ResolveEnvironmentAsync(workspace, null, CancellationToken.None));
+        async Task Active(string workspace, string venv, string message)
+        {
+            var result = await Resolve(workspace);
+            Require(result.Variables.GetValueOrDefault("VIRTUAL_ENV") == venv && result.Facts.Any(fact => fact.Label == "venv"), message);
+        }
+        async Task Refused(string workspace, string original, string make, string message)
+        {
+            var result = await Resolve(workspace);
+            var fact = result.Facts.SingleOrDefault(fact => fact.Label == "venv copied");
+            Require(!result.Variables.ContainsKey("VIRTUAL_ENV") && !(result.Variables.GetValueOrDefault("PATH") ?? "").Contains(workspace, StringComparison.Ordinal), message);
+            Require(fact?.Detail is { } detail && detail.Contains(original, StringComparison.Ordinal) && detail.Contains($"`{make}`", StringComparison.Ordinal) && log.Has("warn", "is a copy of " + original), "The report does not say how to make a new environment: " + fact?.Detail);
+        }
+
+        var main = Path.Combine(root, "it's main", ".venv");
+        Make("it's main", Uv(main));
+        await Active(Path.GetDirectoryName(main)!, main, "An environment is activated in the checkout it was made in.");
+        Make("copy", Uv(main));
+        await Refused(Path.Combine(root, "copy"), main, "python3 -m venv .venv", "A uv or virtualenv environment copied from another checkout was activated.");
+        File.WriteAllText(Path.Combine(root, "copy", "uv.lock"), "");
+        await Refused(Path.Combine(root, "copy"), main, "uv sync", "A copied environment of a uv project was activated.");
+        var plain = Path.Combine(root, "plain", ".venv");
+        Make("copy-venv", Venv(plain));
+        await Refused(Path.Combine(root, "copy-venv"), plain, "python3 -m venv .venv", "A python -m venv environment copied from another checkout was activated.");
+        Make("copy-old", $"VIRTUAL_ENV=\"{plain}\"\nexport VIRTUAL_ENV\n");
+        await Refused(Path.Combine(root, "copy-old"), plain, "python3 -m venv .venv", "An environment of an older Python copied from another checkout was activated.");
+
+        Make("both", Uv(main));
+        var own = Make("both", Uv(Path.Combine(root, "both", "venv")), "venv");
+        await Active(Path.Combine(root, "both"), own, "A copied .venv hides the worktree's own venv.");
+        Require((await Resolve(Path.Combine(root, "both"))).Facts.All(fact => fact.Label != "venv copied"), "A copied environment is reported although another one is active.");
+
+        // The same checkout by another path: opened through a link, or the environment made through one.
+        File.CreateSymbolicLink(Path.Combine(root, "link"), Path.GetDirectoryName(main)!);
+        await Active(Path.Combine(root, "link"), Path.Combine(root, "link", ".venv"), "An environment is not activated in its own checkout opened through a link.");
+        var through = Make("made-through", Venv(Path.Combine(root, "link-made", ".venv")));
+        File.CreateSymbolicLink(Path.Combine(root, "link-made"), "made-through");
+        await Active(Path.Combine(root, "made-through"), through, "An environment made through a link to its checkout is not activated.");
+        Directory.CreateDirectory(Path.Combine(root, "linked"));
+        File.CreateSymbolicLink(Path.Combine(root, "linked", ".venv"), main);
+        await Active(Path.Combine(root, "linked"), Path.Combine(root, "linked", ".venv"), "A .venv that is itself a link to a whole environment is not activated.");
+
+        var relocatable = Make("relocatable", "VIRTUAL_ENV=''\"$(dirname -- \"$(dirname -- \"$(realpath -- \"$SCRIPT_PATH\")\")\")\"''\nexport VIRTUAL_ENV\n", config: "home = /usr/bin\nuv = 0.11.32\nrelocatable = true\n");
+        await Active(Path.Combine(root, "relocatable"), relocatable, "A relocatable uv environment is not activated.");
+    }
+
     // Python and JavaScript runtimes, each found from a fake home so no real installation is read.
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     private static async Task Runtimes(string directory, Tools tools)
@@ -386,6 +447,7 @@ internal static partial class EnvironmentChecks
         await Jvm(directory, tools, Resolve, home, log);
         var plain = Project("py-venv", ("venv/pyvenv.cfg", "home = /usr/bin\n"));
         Require((await Resolve(plain))["VIRTUAL_ENV"] == Path.Combine(plain, "venv"), "A venv directory without a dot is activated too.");
+        await Venvs(directory, tools, composed.Runtime, home, log);
         var conda = Project("py-conda", ("env/conda-meta/history", ""));
         var result = await Resolve(conda);
         Require(result["CONDA_PREFIX"] == Path.Combine(conda, "env") && result["PATH"].StartsWith(Path.Combine(conda, "env", "bin") + Path.PathSeparator) && !result.ContainsKey("VIRTUAL_ENV"), "A conda prefix is activated.");

@@ -26,16 +26,37 @@ public sealed class EnvPythonHost : PluginHostModule
         Pyenv(edit);
         // An earlier step that chose an environment keeps it.
         if (edit.Edited("VIRTUAL_ENV") || edit.Edited("CONDA_PREFIX")) return;
+        (string Directory, string Original)? copied = null;
         foreach (var name in Directories)
         {
             var directory = Path.Combine(edit.Directory, name);
-            if (File.Exists(Path.Combine(directory, "pyvenv.cfg"))) { Venv(edit, directory); return; }
+            if (File.Exists(Path.Combine(directory, "pyvenv.cfg")))
+            {
+                if (VenvOrigin.CopiedFrom(directory) is not { } original) { Venv(edit, directory); return; }
+                copied ??= (directory, original);
+                continue;
+            }
             if (Directory.Exists(Path.Combine(directory, "conda-meta"))) { Conda(edit, directory); return; }
         }
-        if (await Managed(edit, cancellationToken) is { } managed && File.Exists(Path.Combine(managed, "pyvenv.cfg"))) Venv(edit, managed);
+        if (await Managed(edit, cancellationToken) is { } managed && File.Exists(Path.Combine(managed, "pyvenv.cfg")))
+        {
+            if (VenvOrigin.CopiedFrom(managed) is not { } original) { Venv(edit, managed); return; }
+            copied ??= (managed, original);
+        }
+        if (copied is { } found) Copied(edit, found.Directory, found.Original);
     }
 
-    // The default workspace's environment is never activated for a worktree: a venv is not relocatable and belongs to its checkout.
+    private static void Copied(IWorkspaceEnvironmentEdit edit, string directory, string original)
+    {
+        var name = Path.GetRelativePath(edit.Directory, directory);
+        var make = File.Exists(Path.Combine(edit.Directory, "uv.lock")) ? "uv sync"
+            : File.Exists(Path.Combine(edit.Directory, "poetry.lock")) ? "poetry install"
+            : (OperatingSystem.IsWindows() ? "python" : "python3") + " -m venv " + (name.Contains(' ') ? "\"" + name + "\"" : name);
+        var problem = $"{directory} is a copy of {original} and its scripts still use that one. To make a new one, delete the folder, then run `{make}` in {edit.Directory}.";
+        edit.Log.Warn(problem);
+        edit.Report("venv copied", problem);
+    }
+
     private static void Venv(IWorkspaceEnvironmentEdit edit, string directory)
     {
         edit.Set("VIRTUAL_ENV", directory);

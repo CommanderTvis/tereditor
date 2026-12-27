@@ -89,13 +89,13 @@ terminals and the agents inside them are ready.
 - direnv applies the `.envrc` environment. In a new worktree it allows the file itself, but only when the `.envrc` is
   the same as the Default workspace's and already allowed there.
 - Python applies pyenv versions, an in-project `.venv`, `venv` or `env`, a conda prefix, and poetry or pipenv
-  environments kept elsewhere.
+  environments kept elsewhere. A `.venv` copied from another checkout is not activated, because it still points there.
 - JavaScript puts the workspace's `node_modules/.bin` on PATH.
 - JVM points `JAVA_HOME` at the JDK that `.sdkmanrc` or `.java-version` chooses.
 
 Chips under each terminal show which environments applied, in the order they ran, such as `mise`, `direnv`, `venv`,
 `node_modules` or `JDK 21`. A chip's tooltip lists the variables it set. A configuration that cannot apply shows up as a
-chip too, for example `mise missing` or `direnv blocked`.
+chip too, for example `mise missing`, `direnv blocked` or `venv copied`.
 
 ## Code intelligence
 
