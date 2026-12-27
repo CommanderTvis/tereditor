@@ -6,9 +6,14 @@ using Tereditor.Plugins.Api.Host;
 
 namespace Tereditor.Host.Core.Language;
 
-/// <summary>The host's record of terms a user accepted, per server and installation fingerprint (H21); the provider only reads the terms.</summary>
+/// <summary>
+/// The host's record of terms a user accepted, per server and installation fingerprint (H21); the provider only reads the terms. Every workspace
+/// of this host shares the record. Only the user's own acceptance may write one (the terms window, or a headless <see cref="LanguageConsent"/>
+/// grant), never a setting, a default, a migration or an lsp_* call.
+/// </summary>
 internal static class LanguageTerms
 {
+    /// <summary>What was accepted, when, and the answers given; never the agreement text or a credential.</summary>
     internal sealed record Acceptance(string ArtifactId, string Version, string EulaSha256, string AcceptedAtUtc, Dictionary<string, string>? Answers = null);
 
     private static string Record(string storage, string server, string artifact) => Path.Combine(storage, "agreements", server, artifact + ".json");
@@ -19,6 +24,7 @@ internal static class LanguageTerms
     {
         if (!File.Exists(record)) return null;
         try { return JsonSerializer.Deserialize(File.ReadAllText(record), HostJson.Default.Acceptance); }
+        // A damaged record counts as no acceptance, so the user is asked again.
         catch (JsonException) { return null; }
     }
 

@@ -1,5 +1,6 @@
 namespace Tereditor.Host.Core.Language;
 
+/// <summary>The JDK a project is analyzed and built with, which is not the JDK that runs the server.</summary>
 internal static class ProjectJava
 {
     internal static (string Path, string Source) Resolve(string workspace, string explicitPath)
@@ -17,6 +18,11 @@ internal static class ProjectJava
         return Resolve(workspace, explicitPath, sdkman, Environment.GetEnvironmentVariable("JAVA_HOME"));
     }
 
+    /// <summary>
+    /// The first that applies: the explicit setting, the workspace's <c>.sdkmanrc</c>, a <c>JAVA_HOME</c> inside SDKMAN, SDKMAN's current JDK, another
+    /// <c>JAVA_HOME</c>. A JDK that <c>.sdkmanrc</c> names but the host lacks is an error, never a silent fallback. Homebrew and the Kotlin server
+    /// bring a JDK for their own use, so a <c>JAVA_HOME</c> naming one is not taken as the project's.
+    /// </summary>
     internal static (string Path, string Source) Resolve(string workspace, string explicitPath, string sdkman, string? environment)
     {
         if (explicitPath.Length > 0) return (explicitPath, "workspace project JDK setting");

@@ -42,7 +42,7 @@ internal static class ManagedArtifacts
 
     internal static Pinning PinningOf(LanguageServer server) => (Pinning)(int)server.Spec.Pinning;
 
-    /// <summary>The honest one-line description of what pinning a provider has; shown in Settings and the specs.</summary>
+    /// <summary>The honest one-line description of what pinning a provider has; shown in Settings.</summary>
     internal static string Describe(LanguageServer server) => server.Spec.PinningDescription.Length > 0 ? server.Spec.PinningDescription : PinningOf(server) switch
     {
         Pinning.Lockfile => "Managed and pinned: exact versions and npm integrity hashes for the whole dependency graph (package-lock.json), install scripts disabled.",

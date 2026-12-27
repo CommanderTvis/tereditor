@@ -105,7 +105,10 @@ internal static class ManagedRuntimes
     /// <summary>The value of the runtime's root variable: the install folder, or for a JDK its home (the folder above <c>bin</c>), which is what <c>JAVA_HOME</c> names.</summary>
     internal static string HomeOf(string root, ManagedRuntimeKind kind) => kind.BinDirectory == "jdk" ? Path.GetDirectoryName(BinDirectoryOf(root, kind))! : root;
 
-    /// <summary>Adding Node or Python is one entry here and its pins below.</summary>
+    /// <summary>
+    /// Adding Node or Python is one entry here and its pins below. The Linux pins of Bun and uv are glibc builds, so a musl Linux needs the user's
+    /// own copy. The JDK only runs Java-based servers and is never offered as a project's JDK.
+    /// </summary>
     internal static readonly ManagedRuntimeKind[] Kinds =
     [
         new("dotnet-sdk", ".NET SDK", ["dotnet"], "", "DOTNET_ROOT"),
@@ -332,6 +335,7 @@ internal static class ManagedRuntimes
 
     private const string JdkSource = "SHA-256 as published by the Adoptium API (api.adoptium.net/v3/assets/latest/21/hotspot, Temurin 21.0.13+9), matched against the SHA-256 of the download";
 
+    // Without a global.json the newest .NET SDK pin is used, so a server built for an older runtime must roll forward to it.
     private static readonly ManagedRuntimePin[] Builtin =
     [
     new("dotnet-sdk", "10.0.404", "linux-x86_64", "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.404/dotnet-sdk-10.0.404-linux-x64.tar.gz",

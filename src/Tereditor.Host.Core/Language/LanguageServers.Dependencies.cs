@@ -46,16 +46,16 @@ internal sealed partial class LanguageServers
 
     private string ToolOverride(string executable) => CurrentTools().GetValueOrDefault(executable) is { Length: > 0 } chosen ? chosen : RuntimePin(executable);
 
-    /// <summary>
-    /// Finds one tool without running it: the user's path for it first, then <paramref name="homeVariable"/>'s <c>bin</c> and root, then the
-    /// hardened PATH. Never returns an executable inside the workspace. Recent answers are reused unless <paramref name="fresh"/>.
-    /// </summary>
     /// <summary>How many tool probes actually searched the machine (cache misses and fresh probes).</summary>
     internal int ProbeRuns;
 
     /// <summary>Drops the cached probes, so the next listing searches the machine again.</summary>
     internal void ForgetProbes() => probes.Clear();
 
+    /// <summary>
+    /// Finds one tool without running it: the user's path for it first, then <paramref name="homeVariable"/>'s <c>bin</c> and root, then the
+    /// hardened PATH. Never returns an executable inside the workspace. Recent answers are reused unless <paramref name="fresh"/>.
+    /// </summary>
     internal ToolProbe ProbeTool(string executable, string workspace, string homeVariable = "", bool fresh = false, int minimumMajor = 0)
     {
         var chosen = ToolOverride(executable);
