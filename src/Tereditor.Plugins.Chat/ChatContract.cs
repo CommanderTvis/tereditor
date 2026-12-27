@@ -236,7 +236,7 @@ public sealed record ChatPermissionItem(string Id, long Seq, string RequestId, s
     public IReadOnlyList<string> Locations { get; set; } = [];
     /// <summary>The file changes the call would make (ACP diff content); a new file has no <see cref="ChatPermissionDiff.OldText"/>.</summary>
     public IReadOnlyList<ChatPermissionDiff> Diffs { get; set; } = [];
-    /// <summary>The answers the agent offered, in its order. When not empty the card shows exactly these, and <see cref="ChatAnswerParams.OptionId"/> names the chosen one.</summary>
+    /// <summary>The answers the agent offered, in its order. When not empty the card shows exactly these, and <see cref="ChatAnswerParams.OptionId"/> names the chosen one, without a reason box: ACP cannot carry a reason.</summary>
     public IReadOnlyList<ChatPermissionOption> Options { get; set; } = [];
 }
 
@@ -359,7 +359,7 @@ public sealed record ChatNoticeItem(string Id, long Seq, ChatNoticeLevel Level, 
     public bool Running { get; init; }
     /// <summary>For a <see cref="ChatNoticeKinds.Failure"/> card: a button that opens a terminal running <see cref="ChatNoticeAction.Command"/> (a sign-in the user starts); null for none.</summary>
     public ChatNoticeAction? Action { get; init; }
-    /// <summary>For a <see cref="ChatNoticeKinds.Failure"/> card: buttons that ask the plugin to do one thing (such as an agent's own sign-in) and then start the chat again; empty for none.</summary>
+    /// <summary>For a <see cref="ChatNoticeKinds.Failure"/> card: buttons that ask the plugin to do one thing (such as an agent's own sign-in) and then go on with the chat; empty for none.</summary>
     public IReadOnlyList<ChatNoticeRequest> Requests { get; set; } = [];
     /// <summary>For a <see cref="ChatNoticeKinds.Servers"/> card: its rows, in the agent's order.</summary>
     public IReadOnlyList<ChatServerRow> Servers { get; set; } = [];
@@ -378,7 +378,7 @@ public sealed record ChatServerRow(string Name, string State, ChatServerTone Ton
 /// <summary>A button on a notice that runs one command line in a new terminal. The user sees the whole line before clicking; nothing is typed for them.</summary>
 public sealed record ChatNoticeAction(string Label, string Command);
 
-/// <summary>A button on a notice that hands <see cref="Request"/>, an opaque text only the plugin understands, back to the plugin. When it succeeds, the chat starts again.</summary>
+/// <summary>A button on a notice that hands <see cref="Request"/>, an opaque text only the plugin understands, back to the plugin. The host then goes on with the same chat through its own pushes; the view never opens the chat again for it, which would replace a sign-in still under way.</summary>
 public sealed record ChatNoticeRequest(string Label, string Request);
 
 /// <summary>Obsolete and never emitted: the extension draws nothing for a result; its numbers go to the header, a failure to a notice.</summary>
@@ -505,7 +505,7 @@ public sealed record ChatHeader(ChatStatus Status)
     public string? FastMode { get; init; }
     /// <summary>The rate-limit banner, or null; <see cref="ChatBanner.Key"/> is what a dismissal is remembered by.</summary>
     public ChatBanner? Banner { get; init; }
-    /// <summary>The permission modes the session offers, in menu order, with the extension's labels.</summary>
+    /// <summary>The permission modes the session offers, in menu order, with the extension's labels. A host that lists exactly one gets no picker.</summary>
     public IReadOnlyList<ChatMode> PermissionModes { get; set; } = [];
     public IReadOnlyList<ChatCommand> Commands { get; set; } = [];
     public IReadOnlyList<ChatModel> Models { get; set; } = [];
@@ -554,16 +554,19 @@ public sealed record ChatResetPush(string WorkspaceId, string ChatId) : ChatPush
 /// <summary>An item is gone (a queued message that was cancelled): drop it from the list.</summary>
 public sealed record ChatRemovePush(string WorkspaceId, string ChatId, string ItemId) : ChatPush(WorkspaceId, ChatId);
 
-/// <summary>The chat's shared composer draft: the whole text at a monotonic <see cref="Revision"/> (0 when the host never stored one).</summary>
+/// <summary>
+/// The chat's shared composer draft: the whole text at a monotonic <see cref="Revision"/> (0 when the host never stored one). A client ignores
+/// a revision that is not newer than the highest it knows, so a clear takes a new revision too.
+/// </summary>
 public sealed record ChatDraft(string Text, long Revision)
 {
-    /// <summary>Reserved: path-only attachments. Null today; the text is all that is shared.</summary>
+    /// <summary>Reserved: path-only attachments. Null today; the text is all that is shared, since an attachment may be bytes only one client holds.</summary>
     public IReadOnlyList<ChatAttachment>? Attachments { get; init; }
     /// <summary>The client id of the write (or send) that made this revision; null for a draft stored before this host started.</summary>
     public string? Origin { get; init; }
 }
 
-/// <summary>The draft changed (written by a client, or cleared by a send); the snapshot ends with the current one.</summary>
+/// <summary>The draft changed (written by a client, or cleared by a send); the snapshot starts with the current one.</summary>
 public sealed record ChatDraftPush(string WorkspaceId, string ChatId, ChatDraft Draft) : ChatPush(WorkspaceId, ChatId);
 
 /// <summary>Which way a debug-log line went.</summary>
@@ -571,7 +574,8 @@ public enum ChatDebugDirection { ToAgent, FromAgent, Stderr }
 
 /// <summary>
 /// One line of the raw traffic between tereditor and the agent process, as the debug log shows it: when, which way, how big it was
-/// (before hiding credentials), its type and a one-line summary, and its text with credentials hidden (pretty-printed when it is JSON).
+/// (before hiding credentials), its type and a one-line summary, and its text with credentials hidden (pretty-printed when it is JSON). The host hides them, so a remote
+/// client never receives one. <see cref="Seq"/> only grows, also after a clear: the view drops a line whose number it already holds.
 /// </summary>
 public sealed record ChatDebugEntry(long Seq, long TimeMs, ChatDebugDirection Direction, int Size, string Type, string Summary, string Text);
 
@@ -616,7 +620,8 @@ public sealed record ChatOpenParams(string WorkspaceId, string ChatId)
 
 public sealed record ChatSendParams(string WorkspaceId, string ChatId, string Text)
 {
-    /// <summary>The draft revision this text was sent from; null for a send that is not the composer's draft (it then neither checks nor clears the draft).</summary>
+    /// <summary>The draft revision this text was sent from; null for a send that is not the composer's draft (it then neither checks nor clears the draft).
+    /// The Claude Code host claims it in one step, so of two clients sending the same draft one gets <see cref="ChatContract.AlreadySent"/>.</summary>
     public long? DraftRevision { get; init; }
     /// <summary>The sender's client id, echoed as the <see cref="ChatDraft.Origin"/> of the clearing draft.</summary>
     public string? ClientId { get; init; }
@@ -780,7 +785,11 @@ public sealed class ChatActivityBoard
     }
 }
 
-/// <summary>The chat wire contract. It is declared apart from any plugin's contract; each agent plugin merges it into its own (Claude Code's is <c>ClaudeCodeContract</c>).</summary>
+/// <summary>
+/// The chat wire contract. It is declared apart from any plugin's contract; each agent plugin merges it into its own (Claude Code's is <c>ClaudeCodeContract</c>).
+/// A host answers a method it cannot serve with an error, and never sends the item, id or header flag that makes the view offer it: without a
+/// <see cref="ChatItem.Uuid"/> there is no rewind or fork, for one.
+/// </summary>
 public static class ChatContract
 {
     /// <summary>Starts, resumes or reattaches the chat and returns its header. Idempotent per chat id.</summary>

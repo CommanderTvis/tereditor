@@ -8,7 +8,8 @@ namespace Tereditor.Plugins.Chat;
 /// Finds A2UI 1.0 payloads (<c>application/a2ui+json</c>) in what agents send: an ACP or MCP <c>resource</c> content block
 /// with that MIME type (its <c>text</c>, or a base64 <c>blob</c>), or a tool's text output that is nothing but A2UI
 /// messages. A payload is kept as JSON Lines, one message object per line, so a streamed reply appends to it. The chat
-/// view draws it inline; the renderer validates it, so this only recognizes and bounds it.
+/// view draws it inline; the renderer validates it, so this only recognizes and bounds it. Whether Claude Code's stream-json and Pi's RPC pass an
+/// MCP <c>resource</c> block through as one was not checked; flattened to text, it is still found when the text is only A2UI messages.
 /// </summary>
 public static class ChatA2ui
 {
@@ -46,7 +47,7 @@ public static class ChatA2ui
         text is { Length: > 0 and <= MaxChars } && text.AsSpan().TrimStart() is ['[' or '{', ..] && text.Contains("\"version\"", StringComparison.Ordinal)
         && Kinds.Any(kind => text.Contains("\"" + kind + "\"", StringComparison.Ordinal)) ? Lines(text, strict: true) : null;
 
-    /// <summary>Two payloads as one, or null when the result would be too large.</summary>
+    /// <summary>Two payloads as one; the first alone when the result would be too large.</summary>
     public static string? Append(string? existing, string? more)
     {
         if (more is null) return existing;

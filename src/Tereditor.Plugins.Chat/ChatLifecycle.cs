@@ -178,7 +178,7 @@ internal sealed class ChatLifecycle : IAsyncDisposable
         return default;
     });
 
-    /// <summary>Completes once every effect posted before this call has run.</summary>
+    /// <summary>Completes once every effect posted before this call has run. A snapshot is answered after it, so no older push can follow the snapshot.</summary>
     public Task Flushed()
     {
         var flushed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -189,7 +189,7 @@ internal sealed class ChatLifecycle : IAsyncDisposable
         }) ? flushed.Task : outbox.Stopped;
     }
 
-    /// <summary>Ends the chat, cancels the session and returns once every start, task and release has finished and every effect has run.</summary>
+    /// <summary>Ends the chat, cancels the session and returns once every start, task and release has finished and every effect has run. A start that ignores its token delays it until that start ends.</summary>
     public ValueTask DisposeAsync()
     {
         lock (state) return new(disposal ??= Task.Run(DisposeCore));
@@ -251,7 +251,7 @@ internal sealed class ChatLifecycle : IAsyncDisposable
     }
 }
 
-/// <summary>A host's opens and closes of one chat run one at a time, in the order they arrived.</summary>
+/// <summary>A host's opens and closes of one chat run one at a time, in the order they arrived, so two quick opens start one agent.</summary>
 internal sealed class ChatTurns
 {
     private readonly Dictionary<(string WorkspaceId, string ChatId), Task> last = [];
