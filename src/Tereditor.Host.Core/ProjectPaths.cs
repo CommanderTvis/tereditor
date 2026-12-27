@@ -12,11 +12,16 @@ internal static class ProjectPaths
         if (path.Contains('\0')) throw new ArgumentException("Invalid project path.");
         var expanded = path == "~" ? home : path.StartsWith("~/", StringComparison.Ordinal) || OperatingSystem.IsWindows() && path.StartsWith(@"~\", StringComparison.Ordinal)
             ? Path.Combine(home, path[2..]) : path;
+        // Refused rather than resolved against the host's working directory, which no client knows.
         if (!Path.IsPathFullyQualified(expanded)) throw new ArgumentException($"Project path must be absolute or start with ~/: {path}");
         return DirectoryIdentity(expanded);
     }
 
-    /// <summary>Lists one host directory for browsing: every entry, folders first, then by name ignoring case.</summary>
+    /// <summary>
+    /// Lists one host directory for browsing: every entry, folders first, then by name ignoring case. The one read outside a
+    /// workspace, so its callers must be authenticated, and it never writes. A missing folder and an unreadable one throw
+    /// different exceptions, which clients show apart.
+    /// </summary>
     internal static HostDirectoryListing ListDirectory(string path, CancellationToken cancellationToken)
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

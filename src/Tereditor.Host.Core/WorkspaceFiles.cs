@@ -7,6 +7,10 @@ namespace Tereditor.Host.Core;
 
 public sealed partial class ProjectServices
 {
+    /// <summary>
+    /// Watches the workspace open when enumeration starts. A batch is a nudge to read again, not data, so a duplicate costs one read
+    /// and is never wrong. The first, empty one confirms the watchers run; past 100 paths a batch asks for a rescan instead.
+    /// </summary>
     public async IAsyncEnumerable<WorkspaceFileChanges> WatchFilesAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var directory = root;

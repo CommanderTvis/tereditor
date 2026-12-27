@@ -36,6 +36,8 @@ internal static partial class WindowsTrash
         {
             var itemId = new Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE");
             Marshal.ThrowExceptionForHR(SHCreateItemFromParsingName(path, 0, itemId, out item));
+            // FOFX_RECYCLEONDELETE, FOFX_EARLYFAILURE, FOF_NOERRORUI, FOF_NOCONFIRMATION and FOF_SILENT. The first two make the
+            // operation fail when the Recycle Bin cannot take the item, never delete it for good.
             operation.SetOperationFlags(0x00080000 | 0x00100000 | 0x00000400 | 0x00000010 | 0x00000004);
             operation.DeleteItem(item, 0);
             operation.PerformOperations();
@@ -56,6 +58,7 @@ internal static partial class WindowsTrash
     [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int SHCreateItemFromParsingName(string path, nint context, in Guid interfaceId, out nint item);
 
+    // Source-generated COM interop, because NativeAOT has no built-in COM. The members are the vtable: keep their order.
     [GeneratedComInterface(StringMarshalling = StringMarshalling.Utf16), Guid(FileOperationId)]
     internal partial interface IFileOperation
     {

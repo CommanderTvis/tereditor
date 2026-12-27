@@ -14,6 +14,7 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
     Func<string, RepoHostRoute?>? repoHosts = null, Action<BranchStatusEvent>? branchStatusObserved = null,
     Func<string, string, bool>? isReadOnlyExternalFile = null) : IProjectServices
 {
+    // Mutations take one gate. A read copies `root` once, at its start, so a concurrent project switch never redirects it.
     private string root = Path.GetFullPath(initialRoot);
     private readonly SemaphoreSlim mutations = new(1, 1);
     // Orders workspace listings behind this session's Git actions. Taken before `mutations` and the workspace gate, never after
@@ -41,6 +42,7 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
                 root = known.Root;
                 return new("Default workspace", new DirectoryInfo(root).Name, root) { ProjectRoot = known.ProjectRoot };
             }
+            // A plain folder opens as a project on purpose, and a Git failure never blocks opening files.
             try { candidate = Path.GetFullPath((await GitRepository.RunAsync(candidate, cancellationToken, "rev-parse", "--show-toplevel")).TrimEnd('\r', '\n')); }
             catch (IOException) { }
             var projectRoot = candidate;
@@ -94,6 +96,7 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
             {
                 path = child; name += "/" + Path.GetFileName(child);
             }
+            // Workspace-relative paths travel with '/' on every host.
             files.Add(new(Path.GetRelativePath(currentRoot, path).Replace(Path.DirectorySeparatorChar, '/'), name, isDirectory)
             {
                 IsSubmodule = isDirectory && submodules.Contains(path),
@@ -118,6 +121,7 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
     /// <summary>The bound on a listing's ignore check; past it the entries are listed without ignore marks.</summary>
     internal static TimeSpan ListingGitTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
+    // `.tools` is a toolchain folder older checkouts kept. `.tereditor` is listed on purpose: its config is edited in Files.
     private static bool Hidden(string name) => name is ".git" or ".tools" || name.StartsWith(FileTransferPrefix, StringComparison.Ordinal);
 
     private static string? SingleChildDirectory(string directory)
@@ -135,8 +139,10 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
     public async ValueTask<FileDocument> ReadFileAsync(string relativePath, CancellationToken cancellationToken = default)
     {
         var currentRoot = root;
+        // A file language navigation led to outside the workspace: this workspace alone may read it, and nothing may save it.
         var dependency = state?.AllowsLanguageFile(currentRoot, relativePath) == true;
         var path = dependency ? relativePath : External(currentRoot, relativePath) ?? Resolve(currentRoot, relativePath);
+        // Throws FileNotFoundException for a file that is gone: the one read failure clients act on, by marking the tab deleted.
         var length = new FileInfo(path).Length;
         if (Path.GetExtension(path).ToLowerInvariant() is ".md" or ".markdown" && length > FileLimits.PreviewBytes)
             throw new IOException($"Previews are limited to files under {FileLimits.PreviewBytes >> 20} MiB.");

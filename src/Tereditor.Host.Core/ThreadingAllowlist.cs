@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-// Sites the threading gates allow until the slice that changes them removes them (src/Tereditor.Analyzers/SPEC.md).
+// Sites the threading gates allow until the slice that changes them removes them; src/Tereditor.Analyzers holds the rules.
 // Delete an entry together with its site.
 
 // Terminals

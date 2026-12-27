@@ -3,7 +3,8 @@ namespace Tereditor.Host.Core;
 /// <summary>
 /// The host's filesystem watchers, one set per workspace root however many subscriptions listen. A set is
 /// rebuilt when its root was replaced by another directory or its watcher failed, released with its last
-/// subscriber, and may be started ahead of the first subscriber from a bounded pre-warm pool.
+/// subscriber, and may be started ahead of the first subscriber from a bounded pre-warm pool. Whatever in the host needs
+/// to watch a whole workspace, plugins included, subscribes here instead of creating a recursive watcher of its own.
 /// </summary>
 internal static partial class WorkspaceWatches
 {
@@ -166,6 +167,7 @@ internal static partial class WorkspaceWatches
         entry.Watchers = [];
     }
 
+    // The aliases of one root (a link, a trailing separator) share one set.
     private static string Normalize(string root) => Path.TrimEndingDirectorySeparator(Posix.RealPath(ProjectPaths.Resolve(root)) ?? ProjectPaths.Resolve(root));
 
     private static void Release(Entry entry, FileSystemWatcher watcher)
@@ -177,6 +179,7 @@ internal static partial class WorkspaceWatches
         WatcherTelemetry.Log.Watcher("dispose", entry.Root, watcher.Path, entry.Generation, id);
     }
 
+    // The creation time stands in for an inode, which .NET does not offer on every platform.
     private static DateTime Identity(string root) => Directory.GetCreationTimeUtc(root);
 
     private static void Restart(Entry entry)
@@ -194,6 +197,7 @@ internal static partial class WorkspaceWatches
         if (entry.Failed) return;
         entry.Failed = true;
         WatcherTelemetry.Log.Watcher("failed", entry.Root, "", entry.Generation, 0);
+        // A set that ran for 30 seconds starts the backoff over.
         if (Environment.TickCount64 - entry.StartedAt >= 30_000) entry.Failures = 0;
         // A watched root that was deleted or moved is an error that stops its watcher (.NET 11).
         entry.Gone = entry.Identity != Identity(entry.Root);
@@ -214,12 +218,14 @@ internal static partial class WorkspaceWatches
                 Schedule(entry, TimeSpan.Zero);
     }
 
+    // A set recovers on a timer, never on the watcher callback that reported the error.
     private static void Schedule(Entry entry, TimeSpan delay)
     {
         entry.Retry = new Timer(_ =>
         {
             lock (Gate)
             {
+                // A late retry must not bring back a set that was removed or replaced.
                 if (Entries.GetValueOrDefault(entry.Root) != entry) return;
                 entry.Retry?.Dispose();
                 entry.Retry = null;

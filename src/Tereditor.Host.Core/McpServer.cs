@@ -3,7 +3,8 @@ using System.Text.Json.Nodes;
 namespace Tereditor.Host.Core;
 
 /// <summary>A minimal, stateless Model Context Protocol server over single JSON-RPC requests, serving agents in a
-/// terminal exactly the tools its caller hands it. A tool failure is an <c>isError</c> result, never a protocol error.</summary>
+/// terminal exactly the tools its caller hands it. A tool failure is an <c>isError</c> result, never a protocol error. It must
+/// not depend on an agent or tool package.</summary>
 public static class McpServer
 {
     private const string LatestProtocol = "2025-06-18";
@@ -36,7 +37,10 @@ public static class McpServer
     /// <summary>A read-only resource, read by URI. Reading is idempotent and takes no action; a failed read throws.</summary>
     public sealed record McpResource(string Uri, string Name, string Description, string MimeType, Func<CancellationToken, Task<string>> Read);
 
-    /// <summary>Answers one request. <paramref name="instructions"/> replaces the initialize text for a host whose tool table differs from a terminal's.</summary>
+    /// <summary>
+    /// Answers one request with the HTTP status and body to send; a notification gets 202 and no body.
+    /// <paramref name="instructions"/> replaces the initialize text for a host whose tool table differs from a terminal's.
+    /// </summary>
     public static async Task<(int Status, JsonNode? Body)> HandleAsync(JsonNode? message, IReadOnlyList<McpTool> tools, CancellationToken cancellationToken = default, string? instructions = null, IReadOnlyList<McpResource>? resources = null)
     {
         if (message is not JsonObject frame) return Error(null, -32600, "Expected a single JSON-RPC request object.");

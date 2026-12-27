@@ -15,7 +15,8 @@ namespace Tereditor.Host.Core;
 
 /// <summary>
 /// The host's shared state: persisted to <c>state.json</c> in its directory (or kept in memory
-/// without one) and published as complete snapshots to every watcher.
+/// without one) and published as complete snapshots to every watcher. Window layout and view state never belong here.
+/// Processes that share a directory are not coordinated: the last writer wins.
 /// </summary>
 public sealed partial class HostStateStore : IHostStateService
 {

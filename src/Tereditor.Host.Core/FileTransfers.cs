@@ -4,6 +4,7 @@ namespace Tereditor.Host.Core;
 
 public sealed partial class ProjectServices
 {
+    // Stages sit beside their destination; listings and watchers skip this prefix, so a partial transfer never shows.
     internal const string FileTransferPrefix = ".tereditor-transfer-";
 
     public async ValueTask<IReadOnlyList<string>> ImportFilesAsync(FileTransferRequest request, CancellationToken cancellationToken = default)
@@ -31,6 +32,7 @@ public sealed partial class ProjectServices
             string destination;
             if (request.Folder is null)
             {
+                // Prompt attachments live outside the workspace and are answered as absolute paths on this host.
                 if (state?.DirectoryPath is not { } stateDirectory) throw new IOException("This host has no attachment directory.");
                 destination = Path.Combine(stateDirectory, "attachments", Guid.NewGuid().ToString("N"));
                 attachmentDirectory = destination;

@@ -5,9 +5,10 @@ using Tereditor.Host.Abstractions;
 namespace Tereditor.Host.Core;
 
 /// <summary>
-/// The byte-level classification shared by diff sides and file reads: media type from magic numbers, then SVG and
+/// The one byte-level classification, for diff sides, file reads and line counts alike, so a file is text everywhere or nowhere.
+/// Media type comes from magic numbers, then SVG and
 /// Git LFS pointers from text, then the filename only when the bytes say nothing. Text has no recognised magic
-/// number, no NUL in the first 8 KiB and a strict UTF-8 decode.
+/// number, no NUL in the first 8 KiB and a strict UTF-8 decode, so an ASCII-only PDF is still bytes.
 /// </summary>
 public static partial class ContentClassifier
 {

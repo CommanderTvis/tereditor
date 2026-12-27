@@ -42,7 +42,8 @@ internal static partial class WorkspaceWatches
         }
     }
 
-    // Allocated managed instances and logical leases, never an estimate of native FSEventStream allocations.
+    // Allocated managed instances and logical leases, never an estimate of native FSEventStream allocations. Created minus disposed
+    // equals allocated in every snapshot: a failed instance stays allocated until its set recovers or loses its last subscriber.
     internal static WatchAccounting Accounting()
     {
         lock (Gate)
@@ -53,7 +54,10 @@ internal static partial class WorkspaceWatches
     }
 }
 
-/// <summary>Opt-in EventSource lifecycle tracing and process-wide managed watcher counters for dotnet-counters/dotnet-trace.</summary>
+/// <summary>
+/// Opt-in EventSource lifecycle tracing and process-wide managed watcher counters for dotnet-counters/dotnet-trace. Watchers
+/// created elsewhere, such as a web host's own for its configuration, are not counted.
+/// </summary>
 [EventSource(Name = "tereditor-WorkspaceWatchers")]
 internal sealed class WatcherTelemetry : EventSource
 {

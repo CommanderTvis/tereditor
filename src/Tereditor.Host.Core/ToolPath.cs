@@ -17,6 +17,8 @@ namespace Tereditor.Host.Core;
 /// folders that exist. The result becomes this
 /// process's <c>PATH</c>, so every child and every lookup (<see cref="ExecutableSearch"/>) uses it. The shell's PATH is cached for
 /// the next start, and resolved again on request, or when a lookup misses and the shell's start-up files changed.
+/// Only PATH is taken: importing the whole login environment once gave a test process the developer's provider API keys, and
+/// it spent real tokens.
 /// </summary>
 internal sealed class ToolPath
 {
@@ -43,7 +45,7 @@ internal sealed class ToolPath
         public string? Shell { get; init; }
         public string Home { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         public TimeSpan Timeout { get; init; } = DefaultTimeout;
-        /// <summary>The PATH the app started with; it comes last in the merge and is what the probe's shell inherits.</summary>
+        /// <summary>The PATH the app started with; its entries the shell lacks come first in the merge, and the probe's shell inherits it.</summary>
         public string LaunchPath { get; init; } = Environment.GetEnvironmentVariable("PATH") ?? "";
         /// <summary>Where the shell's PATH is kept for the next start; null keeps none.</summary>
         public string? CacheFile { get; init; }
