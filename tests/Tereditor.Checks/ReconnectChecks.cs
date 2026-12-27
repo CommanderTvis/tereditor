@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 
 using Microsoft.AspNetCore.Builder;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 using Tereditor.Checks.E2E;
@@ -39,6 +41,56 @@ internal static class ReconnectChecks
         await ReplayedSave(Path.Combine(root, "replayed-save"));
         await TimeoutOverride();
         await StopDrain();
+        await Terminate(Path.Combine(root, "terminate"));
+    }
+
+    /// <summary>
+    /// The standalone host ends on SIGTERM while a client watches it, and its log has no web server lines. A server inside another
+    /// process leaves that process's signals alone, or the app would swallow SIGTERM.
+    /// </summary>
+    private static async Task Terminate(string root)
+    {
+        Directory.CreateDirectory(root);
+        var state = new HostStateStore(Path.Combine(root, "embedded"));
+        await using (var plugins = new Tereditor.Host.Core.Plugins.PluginRuntime(new() { StateDirectory = Path.Combine(root, "embedded"), State = state, Builtins = [], Worktrees = (_, _) => Task.FromResult<IReadOnlyList<WorktreeInfo>>([]) }))
+        await using (var embedded = RemoteServer.CreateListener(root, IPAddress.Loopback, 0, Token, state, null, plugins))
+            Require(embedded.Services.GetRequiredService<IHostLifetime>() is not Microsoft.Extensions.Hosting.Internal.ConsoleLifetime, "An embedded listener takes the process's SIGTERM.");
+        if (OperatingSystem.IsWindows()) { Console.WriteLine("SKIP host SIGTERM: Windows has no signals"); return; }
+        var program = Path.Combine(AppContext.BaseDirectory, "Tereditor.Host.Remote.dll");
+        if (!File.Exists(program)) { Console.WriteLine("SKIP host SIGTERM: a packaged run has no host assembly"); return; }
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        using var reserved = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        reserved.Start();
+        var port = ((IPEndPoint)reserved.LocalEndpoint).Port;
+        reserved.Stop();
+        var start = new ProcessStartInfo(Environment.ProcessPath is { } running && Path.GetFileNameWithoutExtension(running) == "dotnet" ? running : Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet", [program])
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            Environment = { ["TEREDITOR_ROOT"] = root, ["TEREDITOR_STATE_DIR"] = Path.Combine(root, "state"), ["TEREDITOR_PORT"] = port.ToString(System.Globalization.CultureInfo.InvariantCulture), ["TEREDITOR_TOKEN"] = Token }
+        };
+        using var host = Process.Start(start)!;
+        try
+        {
+            var lines = new List<string>();
+            while (lines.LastOrDefault()?.StartsWith("In the browser", StringComparison.Ordinal) != true)
+                lines.Add(await host.StandardOutput.ReadLineAsync(timeout.Token) ?? throw new InvalidOperationException("The host ended early: " + string.Join('\n', lines)));
+            using var channel = new RpcChannel(new Uri($"http://127.0.0.1:{port}"));
+            var watch = channel.CreateService<IStateRpc>().WatchAsync(new(), new(new CallOptions(new Metadata { { "authorization", "Bearer " + Token } }, null, timeout.Token))).GetAsyncEnumerator(timeout.Token);
+            Require(await watch.MoveNextAsync(), "The host answers a client.");
+            async Task End() { while (await watch.MoveNextAsync()) { } }
+            var open = End();
+            using (var kill = Process.Start("kill", ["-TERM", host.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)])!) await kill.WaitForExitAsync(timeout.Token);
+            await host.WaitForExitAsync(timeout.Token);
+            Require(host.ExitCode == 0, $"SIGTERM must end the host with 0, got {host.ExitCode}.");
+            var ended = await Status(() => open);
+            Require(ended is StatusCode.Unavailable or StatusCode.Cancelled, $"The client's stream ends with the host, got {ended}.");
+            await watch.DisposeAsync();
+            lines.AddRange((await host.StandardOutput.ReadToEndAsync(timeout.Token)).Split('\n'));
+            Require(!lines.Any(line => line.StartsWith("info:", StringComparison.Ordinal)), "The host prints web server lines: " + string.Join('\n', lines));
+        }
+        finally { if (!host.HasExited) host.Kill(true); }
+        Console.WriteLine("PASS the standalone host prints only its own lines and ends on SIGTERM with a client connected");
     }
 
     /// <summary>

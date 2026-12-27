@@ -350,7 +350,7 @@ public sealed partial class App : Application
     {
         StartupPhases.Mark("desktop-prepare-start");
         var endpoint = chosen?.Address ?? Environment.GetEnvironmentVariable("TEREDITOR_REMOTE");
-        var initialRoot = Environment.GetEnvironmentVariable("TEREDITOR_ROOT") ?? (chosen is null ? Directory.GetCurrentDirectory() : "");
+        var initialRoot = Environment.GetEnvironmentVariable("TEREDITOR_ROOT") is { Length: > 0 } configuredRoot ? configuredRoot : (chosen is null ? Directory.GetCurrentDirectory() : "");
         var profileDirectory = chosen is null ? Environment.GetEnvironmentVariable("TEREDITOR_PROFILE") : TailscaleClientDirectory();
         var profile = profileDirectory is null ? ProfileStore.OpenDefault(initialRoot) : new ProfileStore(profileDirectory);
         var token = chosen?.Token ?? Environment.GetEnvironmentVariable("TEREDITOR_TOKEN") ?? "";

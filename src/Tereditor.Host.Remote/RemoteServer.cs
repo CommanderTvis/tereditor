@@ -90,8 +90,7 @@ public static class RemoteServer
     {
         if (string.IsNullOrWhiteSpace(token)) throw new ArgumentException("A host session token is required.", nameof(token));
         var builder = Builder(address, port, embedded: true);
-        builder.Services.AddSingleton<IHostLifetime, ListenerLifetime>();
-        builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(5));
+        builder.Services.AddSingleton<IHostLifetime, EmbeddedLifetime>();
         builder.Services.AddSingleton<IWorkspaceHost>(new WorkspaceHost(root));
         builder.Services.AddSingleton<IHostStateService>(state);
         builder.Services.AddSingleton<ITerminalService>(terminals ?? new UnavailableTerminals());
@@ -116,6 +115,10 @@ public static class RemoteServer
         }) : WebApplication.CreateSlimBuilder();
         // ASPNETCORE_FORWARDEDHEADERS_ENABLED would replace a connection's address with a header any client can send; paired devices are known by that address.
         builder.Configuration["ForwardedHeaders_Enabled"] = "false";
+        // The console belongs to the user: it shows the host's own lines and problems, not ASP.NET's startup lines.
+        builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        // Open client streams must not hold a stop for the default 30 seconds.
+        builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(5));
         builder.WebHost.ConfigureKestrel(options =>
         {
             options.Limits.MaxRequestBodySize = FileLimits.SaveMessageBytes;
@@ -128,13 +131,6 @@ public static class RemoteServer
     private static void Map(WebApplication app, string token, TailscaleServing? tailscale, LocalBrowserConnections? browsers = null)
     {
         WebSocketRpc.Map(app, token, tailscale, browsers: browsers);
-    }
-
-    // Does nothing on purpose: process signals and shutdown belong to the app that embeds the listener.
-    private sealed class ListenerLifetime : IHostLifetime
-    {
-        public Task WaitForStartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed class UnavailableTerminals : ITerminalService

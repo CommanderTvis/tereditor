@@ -16,7 +16,7 @@ public static class HostMain
 
     private static async Task RunAsync()
     {
-        var root = Environment.GetEnvironmentVariable("TEREDITOR_ROOT") ?? Directory.GetCurrentDirectory();
+        var root = Environment.GetEnvironmentVariable("TEREDITOR_ROOT") is { Length: > 0 } configuredRoot ? configuredRoot : Directory.GetCurrentDirectory();
         var bind = IPAddress.Parse(Environment.GetEnvironmentVariable("TEREDITOR_BIND") ?? "127.0.0.1");
         var port = int.Parse(Environment.GetEnvironmentVariable("TEREDITOR_PORT") ?? "54123");
         // Without a token the host makes a random one nobody sees: browsers pair with the code printed below, other clients cannot connect.

@@ -63,6 +63,8 @@ public sealed class LoopbackServer(PtyTerminalService? terminals, HostStateStore
     private WebApplication Create()
     {
         var builder = WebApplication.CreateSlimBuilder();
+        builder.Services.AddSingleton<IHostLifetime, EmbeddedLifetime>();
+        builder.Logging.SetMinimumLevel(LogLevel.Warning);
         // HTTP/1.1 because agents' MCP clients do not speak HTTP/2 without TLS.
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, endpoint => endpoint.Protocols = HttpProtocols.Http1));
         var app = builder.Build();
@@ -84,7 +86,7 @@ public sealed class LoopbackServer(PtyTerminalService? terminals, HostStateStore
         catch (JsonException) { return Results.Text("""{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}""", "application/json"); }
         var tools = Plugins is null ? [] : await Plugins.McpToolsAsync(owner.Terminal, owner.Workspace, context.RequestAborted);
         // The host's own tools carry a source name too, so a client can group the listing the way the Agent pane does.
-        if (workspaceTools is not null) tools = [.. new[] { workspaceTools.Create(owner.Workspace, owner.Terminal), workspaceTools.Title(owner.Terminal), workspaceTools.Delete(owner.Workspace), workspaceTools.Emigrate(owner.Terminal) }.Select(tool => tool with { Source = "Workspaces" }), .. tools];
+        if (workspaceTools is not null) tools = [.. new[] { workspaceTools.Create(owner.Workspace, owner.Terminal), workspaceTools.Title(owner.Terminal), workspaceTools.Delete(owner.Workspace, owner.Terminal), workspaceTools.Emigrate(owner.Terminal) }.Select(tool => tool with { Source = "Workspaces" }), .. tools];
         if (state is not null) tools = [.. tools, .. LanguageMcpTools.Create(state, owner.Workspace).Select(tool => tool with { Source = "Code intelligence" })];
         var (status, body) = await McpServer.HandleAsync(message, tools, context.RequestAborted, resources: McpResources.Create(tools));
         return body is null ? Results.StatusCode(status) : Results.Text(body.ToJsonString(), "application/json", statusCode: status);
