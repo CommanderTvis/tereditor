@@ -8,7 +8,8 @@ namespace Tereditor.Host.Core.Language;
 /// <summary>
 /// The limits on running language servers (host setting <c>language-limits</c>, JSON): stop after <see cref="IdleMinutes"/> without
 /// use (0 never), keep the total memory of all servers under <see cref="MemoryBudgetMb"/> (0 derives it from physical memory) and run at
-/// most <see cref="Cap"/> servers of one kind.
+/// most <see cref="Cap"/> servers of one kind. Memory is the primary limit and the caps a second guard: many workspaces that each ran
+/// Roslyn at 1 to 3 GiB exhausted a 24 GiB machine.
 /// </summary>
 internal sealed record LanguageServerLimits(int IdleMinutes, int MemoryBudgetMb, IReadOnlyDictionary<string, int> Caps)
 {
@@ -29,7 +30,10 @@ internal sealed record LanguageServerLimits(int IdleMinutes, int MemoryBudgetMb,
 
     internal TimeSpan? Idle => IdleMinutes > 0 ? TimeSpan.FromMinutes(IdleMinutes) : null;
 
-    /// <summary>The memory budget in bytes: the setting, or 30% of physical memory clamped to 3–24 GiB.</summary>
+    /// <summary>
+    /// The memory budget in bytes: the setting, or 30% of physical memory clamped to 3–24 GiB. The floor still fits one large server, and the
+    /// ceiling keeps a big machine from handing everything to servers.
+    /// </summary>
     internal long BudgetBytes => MemoryBudgetMb > 0 ? MemoryBudgetMb * 1024L * 1024 : AutomaticBudget(LanguageMemory.PhysicalBytes);
 
     internal const long AutomaticBudgetMin = 3L << 30, AutomaticBudgetMax = 24L << 30;
@@ -93,7 +97,7 @@ internal static class LanguageMemory
 
     /// <summary>
     /// The memory a process costs the system: on macOS its physical footprint (what Activity Monitor shows; resident size undercounts
-    /// compressed memory), elsewhere its resident set.
+    /// compressed memory), elsewhere its resident set. Child processes, such as Roslyn's build host, are not counted.
     /// </summary>
     internal static long Footprint(Process process)
     {

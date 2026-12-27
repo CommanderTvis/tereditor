@@ -6,7 +6,7 @@ using Tereditor.Host.Abstractions;
 namespace Tereditor.Host.Core.Language;
 
 /// <summary>
-/// Limits on running language servers (see SPEC "Server limits"): an idle timeout, a memory budget across every server, a count cap per
+/// Limits on running language servers: an idle timeout, a memory budget across every server, a count cap per
 /// server kind and memory-pressure shrinking. A stopped server restarts on its next request, so the limits never change an answer, only
 /// how long the next call waits. Servers with an open editor buffer or a request in flight are never stopped by the limits.
 /// </summary>
@@ -38,7 +38,10 @@ public sealed partial class LanguageService
     private static bool Holding(Entry entry) => Volatile.Read(ref entry.HoldsSlot) && Volatile.Read(ref entry.Stopped) == 0 &&
         !(entry.Session.IsValueCreated && entry.Session.Value is { IsCompleted: true } task && (!task.IsCompletedSuccessfully || task.CompletedResult().Exited));
 
-    /// <summary>Whether the limits may stop the entry: started, no request in flight and no editor buffer open.</summary>
+    /// <summary>
+    /// Whether the limits may stop the entry: started, no request in flight and no editor buffer open. The host does not know which window has
+    /// focus, so every open editor protects its server.
+    /// </summary>
     private static bool Evictable(Entry entry) => Volatile.Read(ref entry.InFlight) == 0 && Volatile.Read(ref entry.Stopped) == 0 &&
         entry.Session.IsValueCreated && entry.Session.Value is { IsCompletedSuccessfully: true } task && !task.CompletedResult().HasEditors;
 
