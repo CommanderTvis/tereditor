@@ -260,6 +260,7 @@ public sealed partial class HostStateStore : IHostStateService
         }
         catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException)
         {
+            // An unreadable file starts from the defaults rather than blocking the app; LastError tells why.
             initial = new(); LastError = error.Message;
         }
         var migrated = initial;
@@ -355,6 +356,8 @@ public sealed partial class HostStateStore : IHostStateService
         try
         {
             var previous = Snapshot;
+            // The whole batch is validated here, before anything acts: one invalid change refuses it and ends no terminal. It is
+            // applied below, to the state as it is once the terminals have ended.
             var next = Compute(current => Apply(current, changes), previous);
             if (Terminals is { } terminals)
                 foreach (var project in previous.Projects.Except(next.Projects))
@@ -563,6 +566,8 @@ public sealed partial class HostStateStore : IHostStateService
         lock (gate) { watchers.Add(channel); channel.Writer.TryWrite(state); }
         try
         {
+            // Never resumes on its caller's synchronization context: a plugin runtime cancels and drains its observer while the
+            // UI thread is held tearing a window down, so this wait must not need that thread.
             while (await channel.Reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false))
             {
                 // Snapshots are complete; a slow watcher only needs the latest. The plugin runtime reads transitions
@@ -726,6 +731,7 @@ public sealed partial class HostStateStore : IHostStateService
     // Empty is the bundled font; otherwise a family name opaque to the host, as a client resolves it.
     private static bool ValidFontFamily(string value) => value.Trim().Length <= HostSettings.MaxEditorFontFamilyLength && !value.Any(char.IsControl);
 
+    // Loading repairs where a change refuses: a malformed value falls back or drops out alone and its valid siblings stay.
     private static HostState Normalize(HostState value)
     {
         var light = Clean(value.Settings.SystemLight); var dark = Clean(value.Settings.SystemDark);
@@ -928,6 +934,7 @@ public sealed partial class HostStateStore : IHostStateService
                     "keymap" when current.KeymapPresets.Any(preset => preset.Name == value) => settings with { ActiveKeymap = value },
                     "group-workspaces-under-creator" when bool.TryParse(value, out var grouped) => settings with { GroupWorkspacesUnderCreator = grouped },
                     "tabs-in-projects" when bool.TryParse(value, out var inProjects) => settings with { VerticalTabsInProjects = inProjects },
+                    // A closed set: an unknown key refuses the whole batch, so a client sends a new key only to a host whose protocol has it.
                     _ => throw new ArgumentException($"Invalid setting {key}.")
                 };
                 return settings == current.Settings ? current : current with { Settings = settings };

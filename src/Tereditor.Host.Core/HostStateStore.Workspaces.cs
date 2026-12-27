@@ -17,7 +17,8 @@ public sealed partial class HostStateStore
 
     /// <summary>
     /// Serialises work that reads worktrees from Git and then rewrites the registry, across every session of this
-    /// host: a slow list must not write back what a create or removal has changed since it read.
+    /// host: a slow list must not write back what a create or removal has changed since it read. Slow work that needs no
+    /// registry, such as a fetch or deleting a checkout, stays outside, or every list and project open would wait for it.
     /// </summary>
     public async Task<IDisposable> LockWorkspacesAsync(CancellationToken cancellationToken)
     {
@@ -90,13 +91,14 @@ public sealed partial class HostStateStore
         WorkspaceDiffBases = Without(current.WorkspaceDiffBases, path)
     });
 
+    /// <summary>What opens, closes, appears and goes from now on. It replays nothing: read the snapshot for the present state.</summary>
     public async IAsyncEnumerable<LifecycleEvent> WatchLifecycleAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var channel = Channel.CreateUnbounded<LifecycleEvent>(new() { SingleReader = true });
         lock (gate) lifecycleWatchers.Add(channel);
         try
         {
-            // Like WatchAsync, a lifecycle stream never resumes on its caller's synchronization context (HostState.SPEC.md).
+            // Like WatchAsync, a lifecycle stream never resumes on its caller's synchronization context.
             await foreach (var item in channel.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false)) yield return item;
         }
         finally { lock (gate) lifecycleWatchers.Remove(channel); }
