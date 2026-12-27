@@ -78,6 +78,8 @@ public sealed partial class GitHubBrowser
     private static string PullNumber(JsonElement run) =>
         run.TryGetProperty("pull_requests", out var pulls) && pulls.ValueKind == JsonValueKind.Array && pulls.GetArrayLength() > 0 ? "#" + pulls[0].GetProperty("number").GetInt32() + " " : "";
 
+    private static string Count(int n, string noun) => n.ToString(CultureInfo.InvariantCulture) + " " + noun + (n == 1 ? "" : "s");
+
     private static string Short(string sha) => sha.Length >= 7 ? sha[..7] + " " : "";
 
     private static readonly string[] RunQualifiers = ["branch", "event", "actor", "status", "created", "head_sha"];
@@ -100,8 +102,9 @@ public sealed partial class GitHubBrowser
     /// </summary>
     private async Task<ForgeView> RunsAsync(string directory, RepoFacts repo, Dictionary<string, string> filters, int limit, int page, CancellationToken ct)
     {
-        var workflows = page == 1 ? await WorkflowsAsync(directory, repo, ct) : [];
         var wanted = filters.GetValueOrDefault("group", "");
+        // The Workflow filter holds a name, which the API does not take, so every page looks up its id.
+        var workflows = page == 1 || wanted.Any(c => !char.IsAsciiDigit(c)) ? await WorkflowsAsync(directory, repo, ct) : [];
         var workflow = wanted.Length == 0 ? null : workflows.FirstOrDefault(w => w.Id == wanted || w.Name == wanted || w.Path == wanted);
         var scope = workflow is not null ? workflow.Id : wanted;
         var path = new StringBuilder(scope.Length > 0 ? $"repos/{repo.Slug}/actions/workflows/{Enc(scope)}/runs?" : $"repos/{repo.Slug}/actions/runs?").Append("per_page=").Append(limit).Append("&page=").Append(page);
@@ -140,7 +143,7 @@ public sealed partial class GitHubBrowser
                 People = [.. runs.Select(r => Person(r, "actor")).OfType<ForgePerson>().DistinctBy(p => p.Login)]
             }
         ];
-        return new(false, "", workflow?.Name ?? "All workflows", workflow is null ? "Showing runs from all workflows" : "Showing runs from " + workflow.Name, "none", [], [], chips, page * limit < total, total.ToString("N0", CultureInfo.InvariantCulture) + " workflow runs")
+        return new(false, "", workflow?.Name ?? "All workflows", workflow is null ? "Showing runs from all workflows" : "Showing runs from " + workflow.Name, "none", [], [], chips, page * limit < total, total.ToString("N0", CultureInfo.InvariantCulture) + (total == 1 ? " workflow run" : " workflow runs"))
         {
             Runs = items,
             Groups = workflows,
@@ -168,9 +171,9 @@ public sealed partial class GitHubBrowser
         }
         var state = RunState(r);
         var branch = Text(r, "head_branch");
-        return new(false, "", Text(r, "display_title") + " #" + r.GetProperty("run_number").GetInt32(), $"{Text(r, "name")} · {Describe(Text(r, "event"), actor, r).Trim()}" + (branch.Length > 0 ? " on " + branch : "") + " · triggered " + Text(r, "created_at"),
+        return new(false, "", Text(r, "display_title") + " #" + r.GetProperty("run_number").GetInt32(), $"{Text(r, "name")} · {Describe(Text(r, "event"), actor, r).Trim()}" + (branch.Length > 0 ? " on " + branch : ""),
             state, rows, [], [], false, Text(r, "html_url"))
-        { Actor = Person(r, "actor") };
+        { Actor = Person(r, "actor"), Triggered = Text(r, "created_at") };
     }
 
     private async Task<ForgeView> DiscussionsAsync(string directory, RepoFacts repo, Dictionary<string, string> filters, int limit, CancellationToken ct)
@@ -187,10 +190,10 @@ public sealed partial class GitHubBrowser
         var rows = list.GetProperty("nodes").EnumerateArray().Select(n => new ForgeRow(n.GetProperty("number").GetInt32().ToString(CultureInfo.InvariantCulture), Text(n, "title"),
             n.TryGetProperty("answer", out var answer) && answer.ValueKind == JsonValueKind.Object ? "answered" : Bool(n, "closed") ? "closed" : "open",
             $"#{n.GetProperty("number").GetInt32()} opened by {Author(n)} in {Text(n.GetProperty("category"), "emoji")} {Text(n.GetProperty("category"), "name")}".Replace("  ", " "),
-            [], n.GetProperty("comments").GetProperty("totalCount").GetInt32() + " comments · " + n.GetProperty("upvoteCount").GetInt32() + " upvotes", Text(n, "url"), Text(n, "createdAt"))
+            [], Count(n.GetProperty("comments").GetProperty("totalCount").GetInt32(), "comment") + " · " + Count(n.GetProperty("upvoteCount").GetInt32(), "upvote"), Text(n, "url"), Text(n, "createdAt"))
         { Person = Person(n, "author") }).ToList();
         ForgeFilter[] chips = [new("category", "Category", [.. found.Select(c => c.Name)], wanted)];
-        return new(false, "", "Discussions", "", "none", rows, [], chips, list.GetProperty("pageInfo").GetProperty("hasNextPage").GetBoolean(), list.GetProperty("totalCount").GetInt32() + " discussions");
+        return new(false, "", "Discussions", "", "none", rows, [], chips, list.GetProperty("pageInfo").GetProperty("hasNextPage").GetBoolean(), Count(list.GetProperty("totalCount").GetInt32(), "discussion"));
     }
 
     private async Task<ForgeView> DiscussionAsync(string directory, RepoFacts repo, string id, CancellationToken ct)
@@ -267,8 +270,8 @@ public sealed partial class GitHubBrowser
         {
             var rows = json.RootElement.EnumerateArray()
                 .Where(p => p.TryGetProperty("repository", out var r) && r.ValueKind == JsonValueKind.Object && string.Equals(Text(r, "full_name"), repo.Slug, StringComparison.OrdinalIgnoreCase))
-                .Select(p => new ForgeRow(Text(p, "name"), Text(p, "name"), "none", Text(p, "visibility"), [new(type, "")], p.TryGetProperty("version_count", out var v) ? v.GetInt32() + " versions" : "", Text(p, "html_url"), Text(p, "updated_at"))).ToList();
-            return new(false, "", "Packages", "Packages of this repository, by type", "none", rows, [], [new("type", "Type", PackageTypes, type)], false, rows.Count + " packages");
+                .Select(p => new ForgeRow(Text(p, "name"), Text(p, "name"), "none", Text(p, "visibility"), [new(type, "")], p.TryGetProperty("version_count", out var v) ? Count(v.GetInt32(), "version") : "", Text(p, "html_url"), Text(p, "updated_at"))).ToList();
+            return new(false, "", "Packages", "Packages of this repository, by type", "none", rows, [], [new("type", "Type", PackageTypes, type)], false, Count(rows.Count, "package"));
         }
     }
 }

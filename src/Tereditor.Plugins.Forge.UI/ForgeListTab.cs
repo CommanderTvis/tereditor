@@ -33,7 +33,7 @@ internal sealed class ForgeListTab : Border
     private readonly ForgePage page = new();
     private ScrollViewer scroll => page.Scroll;
     private readonly DispatcherTimer poll = new();
-    private readonly TextBox queryBox = new() { Name = "ForgeQuery", PlaceholderText = "Search all issues", MinWidth = 280, Text = "is:open" };
+    private readonly TextBox queryBox = new() { Name = "ForgeQuery", MinWidth = 280, Text = "is:open" };
     private IReadOnlyList<ForgePerson> authors = [];
     private IReadOnlyList<ForgeLabel> repoLabels = [];
     private readonly ForgeLinker linker;
@@ -79,6 +79,7 @@ internal sealed class ForgeListTab : Border
         var parts = id.Split(':', 2);
         standalone = parts.Length == 2 && int.TryParse(parts[1], out _);
         kind = parts[0] switch { "change" or Pulls => Pulls, Settings => Settings, _ => Issues };
+        queryBox.PlaceholderText = "Search all " + (kind == Pulls ? site.Forge.Words.Change + "s" : "issues");
         if (standalone) number = int.Parse(parts[1]);
         queryBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { limit = 25; revision = null; Refresh(); } };
         linker = new(site, () => repoSlug, HandleLink);

@@ -196,6 +196,9 @@ public sealed record ForgeView(bool Unchanged, string Revision, string Title, st
     /// <summary>All runs that match, as Forge counts them.</summary>
     public int Total { get; init; }
 
+    /// <summary>When the run was triggered (one run's page only), ISO; the page words it for the reader's time zone.</summary>
+    public string Triggered { get; set; } = "";
+
     /// <summary>Who triggered the run (one run's page only).</summary>
     public ForgePerson? Actor { get; set; }
 

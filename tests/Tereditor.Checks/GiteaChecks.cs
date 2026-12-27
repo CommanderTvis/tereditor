@@ -277,6 +277,17 @@ internal static class GiteaChecks
             "Runs map with their workflow, and Gitea's filters: " + string.Join(", ", runs.Filters.Select(f => f.Label)));
         var run = await browser.ViewAsync(Checkout, new("w", "runs", "6", []), ct);
         Require(run.Rows is [{ Id: "6", Title: "build" }, { Id: "6/0", Title: "Run echo hello", Indent: 1 }], "A run lists its job and the job's steps");
+        Require(run.Triggered.StartsWith("2026-12-08T", StringComparison.Ordinal) && !run.Subtitle.Contains("2026", StringComparison.Ordinal), "A run's page gets the trigger time apart from its text");
+        const string firstRuns = "api --login local --include /repos/alice/demo/actions/runs?limit=30&page=1";
+        var recorded = await fake.Run("tea", Checkout, firstRuns.Split(' '), TimeSpan.Zero, null, ct);
+        fake.Overrides["api --login local --include /repos/alice/demo/actions/workflows/ci.yml/runs?limit=30&page=2"] = ["0", recorded.Output, recorded.Error];
+        var older = await browser.ViewAsync(Checkout, new("w", "runs", "", [new("group", "CI")], 30) { Page = 2 }, ct);
+        Require(older.Problem is null && older.Runs is [{ Group: "CI" }, ..], "A later page of a workflow chosen by name asks for its file and names the workflow: " + older.Problem);
+        static ForgeRun Mapped(string json) { using var node = JsonDocument.Parse(json); return GiteaBrowser.Run(new TeaTarget(new("local", "", "", "", false), "alice", "demo", "https://h", "h"), node.RootElement, []); }
+        Require(Mapped("""{"id":7,"status":"queued","started_at":"1970-01-01T00:00:00Z","created_at":"2026-12-08T21:26:58Z"}""") is { State: "queued", Started: "2026-12-08T21:26:58Z" }
+            && Mapped("""{"id":7,"status":"queued","started_at":"0001-01-01T00:00:00Z"}""") is { Started: "" }, "A run that waits shows when it was created, never year 1 or 1970");
+        Require(Mapped("""{"id":7,"status":"completed","conclusion":"something new"}""") is { State: "unknown" } && Mapped("""{"id":7,"status":"completed","conclusion":"success"}""") is { State: "success" },
+            "A result Gitea adds later is unknown, not a success");
         var log = await browser.LogAsync(Checkout, new("w", "6"), ct);
         Require(log.Steps.Count > 0 && log.Steps.SelectMany(s => s.Lines).Any(l => l is { Header: true, Text: "Runner Information" }) && log.Steps.SelectMany(s => s.Lines).Any(l => l.Text == "hello"),
             "A job log splits ::group:: sections and keeps the output");
@@ -456,6 +467,7 @@ internal static class GiteaChecks
         window.Content = runs;
         ForgeChecks.Pump(() => ForgeChecks.Words(runs).Any(w => w.Contains("Add a.txt and CI", StringComparison.Ordinal)), "the Gitea runs");
         NoGitHub(runs, "The runs list");
+        Require(ForgeChecks.Named(runs, "ForgeNewGroup") is { IsVisible: false }, "Gitea has no page to add a workflow, so there is no New workflow button");
         Save(window, "runs");
 
         var milestones = Document(proxy, "milestones");

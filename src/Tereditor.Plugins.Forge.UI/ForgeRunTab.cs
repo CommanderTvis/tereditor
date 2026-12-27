@@ -22,6 +22,9 @@ internal sealed class ForgeRunTab : Border
     private readonly Func<ForgeViewParams, CancellationToken, Task<ForgeView>> loadView;
     private readonly Func<string, CancellationToken, Task<ForgeLog>> loadLog;
     private readonly Func<DateTimeOffset> now;
+    private readonly TimeZoneInfo zone;
+    private readonly ScrollViewer steps;
+    private string renderedJob = "";
     private readonly ForgeRunState state = new();
     private readonly Dictionary<string, ForgeLog> logs = [];
     private readonly HashSet<string> loading = [];
@@ -47,8 +50,9 @@ internal sealed class ForgeRunTab : Border
     private readonly ForgeSite site;
 
     public ForgeRunTab(IPluginUIContext? context, ForgeSite site, string workspace, string id, Func<ForgeViewParams, CancellationToken, Task<ForgeView>>? loadView = null,
-        Func<string, CancellationToken, Task<ForgeLog>>? loadLog = null, Func<DateTimeOffset>? now = null)
+        Func<string, CancellationToken, Task<ForgeLog>>? loadLog = null, Func<DateTimeOffset>? now = null, TimeZoneInfo? zone = null)
     {
+        this.zone = zone ?? TimeZoneInfo.Local;
         this.context = context;
         this.site = site;
         this.workspace = workspace;
@@ -73,7 +77,7 @@ internal sealed class ForgeRunTab : Border
         bar.Children.Add(expand); bar.Children.Add(collapse);
         var right = new Grid { RowDefinitions = new("Auto,*") };
         right.Children.Add(bar);
-        var steps = new ScrollViewer { Content = new Border { Margin = new Thickness(16, 0), Child = stepsPanel }, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        steps = new ScrollViewer { Name = "ForgeStepsScroll", Content = new Border { Margin = new Thickness(16, 0), Child = stepsPanel }, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         Grid.SetRow(steps, 1); right.Children.Add(steps);
         var body = new Grid { ColumnDefinitions = new("260,*"), Margin = new Thickness(0) };
         body.Children.Add(left); Grid.SetColumn(right, 1); body.Children.Add(right);
@@ -134,23 +138,28 @@ internal sealed class ForgeRunTab : Border
 
     internal void Apply(ForgeView view)
     {
+        var started = Jobs().Select(job => job.Job).DistinctBy(job => job.Id).ToDictionary(job => job.Id, job => job.At);
         shown = view;
         freshness.Url = site.Allows(view.Summary) ? view.Summary : "";
         title.Text = view.Title;
-        subtitle.Text = view.Subtitle;
+        var triggered = ForgeRuns.Started(view.Triggered, now(), zone);
+        subtitle.Text = view.Subtitle + (triggered.Length > 0 ? " · triggered " + triggered.Replace("Today", "today", StringComparison.Ordinal) : "");
         actor.Content = view.Actor is { } who ? ForgeAvatars.Avatar(who, AvatarSource, 20) : null;
         actor.IsVisible = view.Actor is not null;
         status.Text = ForgeRuns.StateText(view.State);
         status.Foreground = ForgeRuns.Tone(view.State);
         var jobs = Jobs();
-        foreach (var job in jobs)
-            if (logs.TryGetValue(job.Job.Id, out var old) && old.InProgress && job.Job.State is not ("running" or "queued")) logs.Remove(job.Job.Id);
+        // A rerun can keep a job's id, so a log belongs to the start it was read for.
+        foreach (var (job, _) in jobs)
+            if (logs.TryGetValue(job.Id, out var old) && (old.InProgress || job.State is "running" or "queued" || started.GetValueOrDefault(job.Id) != job.At)) logs.Remove(job.Id);
         if (!jobs.Any(job => job.Job.Id == selectedJob)) selectedJob = (jobs.FirstOrDefault(job => job.Job.State == "failure").Job ?? jobs.FirstOrDefault().Job)?.Id ?? "";
         Render();
     }
 
     private void Render()
     {
+        // The place in one job's steps means nothing in another's; a refresh of the same job keeps it.
+        if (renderedJob != selectedJob) { renderedJob = selectedJob; steps.Offset = default; }
         var jobs = Jobs();
         jobsPanel.Children.Clear();
         stepsPanel.Children.Clear();
@@ -227,7 +236,7 @@ internal sealed class ForgeRunTab : Border
         var view = new ForgeLogView(found, key, state) { Margin = margin };
         if (found.Cut > 0)
         {
-            var panel = new StackPanel { Children = { Note(found.Cut + " earlier lines were left out to keep this short."), view } };
+            var panel = new StackPanel { Children = { Note(found.Cut + (found.Cut == 1 ? " earlier line was" : " earlier lines were") + " left out to keep this short."), view } };
             return panel;
         }
         return view;

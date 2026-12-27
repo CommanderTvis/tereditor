@@ -134,6 +134,8 @@ internal static partial class GitHubActionsChecks
                         frame?.Save(path, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
                         Console.WriteLine("RENDER " + path);
                     }
+                    foreach (var name in tab.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Name == "ForgeRunTitle" && t.Text!.Length < 20))
+                        if (name.Bounds.Width <= 0 || name.TextLayout.TextLines.Count > 1 || name.TextLayout.TextLines.Any(line => line.HasCollapsed)) problems.Add(theme + " " + width + "px: the title " + name.Text + " is cut (" + name.Bounds + ")");
                     problems.AddRange(Overlaps((Panel)Named(tab, "ForgeRunTableHeader")!, theme + " " + width + "px"));
                     window.Close();
                 }
@@ -151,6 +153,8 @@ internal static partial class GitHubActionsChecks
         var plus = TimeZoneInfo.CreateCustomTimeZone("plus", TimeSpan.FromHours(1), "plus", "plus");
         var clock = DateTimeOffset.Parse("2026-11-18T14:00:00Z");
         Require(ForgeRuns.Started("2026-11-18T13:33:00Z", clock, plus) == "Today at 2:33 PM", "A run from today reads 'Today at 2:33 PM'");
+        Require(ForgeRuns.Started("1970-01-01T00:00:00Z", clock, utc).Length == 0 && ForgeRuns.Started("0001-01-01T00:00:00Z", clock, utc).Length == 0, "No time reads as nothing, not as Jan 1");
+        Require(ForgeRuns.StateText("unknown") == "Unknown result" && !ReferenceEquals(ForgeRuns.Tone("unknown"), Ui.Success), "An unknown result says so");
         Require(ForgeRuns.Started("2026-11-17T20:42:00Z", clock, plus) == "Nov 17, 9:42 PM GMT+1", "An older run reads the date, the time and the zone offset");
         var (found, free) = ForgeRunsTab.ParseSearch("branch:main status:failure fix bug nosuch:x", GitHubUI.Definition.RunQualifiers);
         Require(found.Count == 2 && found["branch"] == "main" && found["status"] == "failure" && free == "fix bug nosuch:x", "The search box splits runs qualifiers from free text");
@@ -253,21 +257,44 @@ internal static partial class GitHubActionsChecks
         window.Close();
         Console.WriteLine("PASS GitHub Actions tab: sidebar, pinned header, paging, virtualized rows, polls (" + (allocated / 1024 / 1024) + " MB allocated on the UI thread for the first page)");
 
+        SparseSearch();
         RunPage();
     }
 
-    private static ForgeView RunView(string revision, string jobState)
+    /// <summary>The words of a search are matched page by page, so the list goes on past pages without a match until it finds one or the runs end.</summary>
+    private static void SparseSearch()
+    {
+        foreach (var (match, found) in new[] { (4, true), (99, false) })
+        {
+            var pages = new List<int>();
+            var tab = new ForgeRunsTab(null, GitHubUI.Site, "w", (p, token) =>
+            {
+                lock (pages) pages.Add(p.Page);
+                return Task.FromResult(new ForgeView(false, "s", "All workflows", "", "none", [], [], [], p.Page < 6, "180 workflow runs") { Runs = p.Page == match ? [Make(100, "")] : [], RepoUrl = "https://github.com/o/r", Total = 180 });
+            }, () => DateTimeOffset.Parse("2026-11-18T14:00:00Z"), TimeZoneInfo.Utc);
+            var window = new Window { Width = 1100, Height = 700, Content = tab };
+            window.Show();
+            var centre = (TextBlock)Named(tab, "ForgeRunsCentre")!;
+            Pump(() => { lock (pages) return pages.Count == 6; }, "every page of the search");
+            Pump(() => tab.RunCount == (found ? 1 : 0) && (found ? !centre.IsVisible : centre is { IsVisible: true, Text: "No workflow runs matched your search." }), "the end of the search");
+            Require(pages.SequenceEqual([1, 2, 3, 4, 5, 6]), "A search reads each page once, in order: " + string.Join(", ", pages));
+            window.Close();
+        }
+        Console.WriteLine("PASS Actions search: pages without a match do not end the search");
+    }
+
+    private static ForgeView RunView(string revision, string jobState, string started = "2026-11-01T10:00:00Z")
     {
         ForgeRow[] rows =
         [
-            new("1", "build", jobState, "", [], "2m 5s", "https://github.com/o/r/actions/runs/9/job/1", "2026-11-01T10:00:00Z"),
+            new("1", "build", jobState, "", [], "2m 5s", "https://github.com/o/r/actions/runs/9/job/1", started),
             new("1/1", "Set up job", "success", "", [], "1s", "", "2026-11-01T10:00:00Z", 1),
             new("1/2", "Build", jobState == "running" ? "running" : "failure", "", [], jobState == "running" ? "" : "1m", "", "2026-11-01T10:00:03Z", 1),
             new("1/3", "Post job", jobState == "running" ? "queued" : "skipped", "", [], "", "", "", 1),
             new("2", "lint", "success", "", [], "10s", "https://github.com/o/r/actions/runs/9/job/2", "2026-11-01T10:00:00Z"),
             new("2/1", "Lint", "success", "", [], "10s", "", "2026-11-01T10:00:00Z", 1)
         ];
-        return new(false, revision, "Fix it #4", "CI · Commit abcdef1 pushed by ann", jobState == "running" ? "running" : "failure", rows, [], [], false, "https://github.com/o/r/actions/runs/9");
+        return new(false, revision, "Fix it #4", "CI · Commit abcdef1 pushed by ann", jobState == "running" ? "running" : "failure", rows, [], [], false, "https://github.com/o/r/actions/runs/9") { Triggered = "2026-11-01T09:55:00Z" };
     }
 
     private static ForgeLog BigLog(int lines)
@@ -284,8 +311,9 @@ internal static partial class GitHubActionsChecks
         var logRequests = new List<string>();
         var clock = DateTimeOffset.Parse("2026-11-01T10:00:20Z");
         var state = "failure";
-        var tab = new ForgeRunTab(null, GitHubUI.Site, "w", "run:9", (p, token) => Task.FromResult(RunView("r" + revision, state)),
-            (job, token) => { logRequests.Add(job); return Task.FromResult(state == "running" ? new ForgeLog([], 0, "", "This job is still running.", true) : BigLog(100_000)); }, () => clock);
+        var started = "2026-11-01T10:00:00Z";
+        var tab = new ForgeRunTab(null, GitHubUI.Site, "w", "run:9", (p, token) => Task.FromResult(RunView("r" + revision, state, started)),
+            (job, token) => { logRequests.Add(job); return Task.FromResult(state == "running" ? new ForgeLog([], 0, "", "This job is still running.", true) : BigLog(100_000)); }, () => clock, TimeZoneInfo.Utc);
         var window = new Window { Width = 1100, Height = 700, Content = tab };
         window.Show();
         var load = tab.LoadAsync();
@@ -328,6 +356,27 @@ internal static partial class GitHubActionsChecks
         Require(tab.GetVisualDescendants().OfType<ForgeLogView>().Count() == 2, "Expand all opens the steps that have lines");
         tab.Select("2"); Layout(window);
         Require(Named(tab, "ForgeStep2_1") is not null && Named(tab, "ForgeStep1_2") is null, "Choosing a job shows that job's steps");
+        Require(Text(tab).Contains("pushed by ann · triggered today at 9:55 AM", StringComparison.Ordinal), "The page words the trigger time: " + Text(tab));
+
+        // Another job starts at its top; a refresh of the same job stays where it is.
+        window.Height = 300;
+        tab.Select("1"); Layout(window);
+        var steps = (ScrollViewer)Named(tab, "ForgeStepsScroll")!;
+        steps.Offset = new Vector(0, 200); Layout(window);
+        revision++;
+        var same = tab.LoadAsync();
+        Pump(() => same.IsCompleted, "a refresh of a scrolled job");
+        Layout(window);
+        Require(steps.Offset.Y == 200, "A refresh keeps the place in the job's steps (" + steps.Offset.Y + ")");
+        tab.Select("2"); Layout(window);
+        tab.Select("1"); Layout(window);
+        Require(steps.Offset.Y == 0, "Choosing another job starts at the top of its steps");
+
+        // A rerun under the same job id has its own log.
+        var asked = logRequests.Count(job => job == "1");
+        started = "2026-11-01T11:00:00Z"; revision++;
+        var rerun = tab.LoadAsync();
+        Pump(() => rerun.IsCompleted && logRequests.Count(job => job == "1") == asked + 1, "the log of the rerun");
         window.Close();
 
         state = "running";

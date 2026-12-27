@@ -101,7 +101,7 @@
       <image src="../../images/forge-review-open-pr.png" alt="Open PR in the Review pane" />
       <topic id="forge-flow-open" name="Open">
         <say>Open PR pushes your branch and creates a pull request, after you check its title and description.</say>
-        <fact>The button shows while the branch has no pull request.</fact>
+        <fact>The button shows while the branch has no pull request. The default branch does not get it.</fact>
         <fact>Uncommitted changes stay on your computer.</fact>
       </topic>
       <fact id="forge-flow-draft">Open draft PR creates a draft, which you can merge only after you press Ready for review.</fact>
@@ -167,7 +167,7 @@
       <fact>Auto-refresh changes the interval to 60 seconds or off.</fact>
       <image src="../../images/forge-runs.png" alt="The list of runs with workflows and filters" />
       <fact>In the search box, use <c>branch:</c>, <c>event:</c>, <c>actor:</c>, <c>status:</c> or <c>head_sha:</c>. GitHub also takes <c>created:</c>.</fact>
-      <fact>Plain words only filter the runs already loaded.</fact>
+      <fact>Plain words match the title, workflow, branch and actor. The search goes on to older runs until the list is full.</fact>
       <fact>The list loads more as you scroll, up to 500 runs.</fact>
       <fact>On GitHub, the Management links and New workflow open pages on the web. The menu on a run can show its workflow file.</fact>
     </topic>

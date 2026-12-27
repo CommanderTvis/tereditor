@@ -66,6 +66,9 @@ internal sealed class ForgeRunsTab : Border
     private int generation;
     private CancellationTokenSource? lifetime;
     private readonly ForgeFreshness freshness;
+    // Rows too narrow for columns put the branch and the times under the title.
+    private const double WideRow = 680;
+    private bool narrow;
 
     public ForgeRunsTab(IPluginUIContext? context, ForgeSite site, string workspace, Func<ForgeViewParams, CancellationToken, Task<ForgeView>>? loadView = null,
         Func<DateTimeOffset>? now = null, TimeZoneInfo? zone = null)
@@ -87,7 +90,7 @@ internal sealed class ForgeRunsTab : Border
 
         newGroup = Ui.Button("New " + site.Forge.Words.RunGroup, () => site.Open(newGroupUrl));
         newGroup.Name = "ForgeNewGroup";
-        newGroup.IsVisible = site.Forge.Capabilities.RunGroups;
+        newGroup.IsVisible = false;
         var titleRow = new Grid { ColumnDefinitions = new("*,Auto") };
         titleRow.Children.Add(title); Grid.SetColumn(newGroup, 1); titleRow.Children.Add(newGroup);
         search.InnerRightContent = Ui.IconButton(ForgeIcons.Search, "Search runs", ApplySearch);
@@ -105,7 +108,13 @@ internal sealed class ForgeRunsTab : Border
             Name = "ForgeRuns",
             ItemsSource = items,
             ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
-            ItemTemplate = new FuncDataTemplate<object>((item, _) => item switch { ForgeRun run => RunRow(run), Footer footer => FooterRow(footer), _ => null })
+            ItemTemplate = Rows()
+        };
+        scroll.SizeChanged += (_, e) =>
+        {
+            if (narrow == e.NewSize.Width < WideRow) return;
+            narrow = !narrow;
+            list.ItemTemplate = Rows();
         };
         scroll.Content = list;
         scroll.ScrollChanged += (_, _) => MaybeMore();
@@ -190,9 +199,16 @@ internal sealed class ForgeRunsTab : Border
         foreach (var run in view.Runs) items.Add(run);
         hasMore = view.HasMore;
         SetFooter();
-        centre.IsVisible = items.Count == 0;
-        centre.Text = "No " + site.Forge.Words.RunNoun + " matched your search.";
+        ShowEmpty();
         Dispatcher.UIThread.Post(MaybeMore, DispatcherPriority.Loaded);
+    }
+
+    // The forge pages runs before the words of a search are matched, so a page without a match says nothing about the ones after it.
+    private void ShowEmpty()
+    {
+        centre.IsVisible = items.Count == 0;
+        centre.Text = hasMore ? "Searching older runs… " + (pages * PageSize).ToString("N0", CultureInfo.InvariantCulture) + " of " + total.ToString("N0", CultureInfo.InvariantCulture)
+            : "No " + site.Forge.Words.RunNoun + " matched your search.";
     }
 
     private async Task<ForgeView?> FetchAsync(int page, string? known, int mine)
@@ -219,12 +235,18 @@ internal sealed class ForgeRunsTab : Border
         var view = await FetchAsync(1, revision, mine);
         busy = false;
         if (view is not null) freshness.Apply(view.Cached);
-        if (view is null || view.Problem is not null || view.Unchanged) return;
-        revision = view.Revision;
-        Header(view);
-        MergeHead(view.Runs);
-        hasMore = pages * PageSize < total;
-        SetFooter();
+        if (view is null || view.Problem is not null) return;
+        if (!view.Unchanged)
+        {
+            revision = view.Revision;
+            Header(view);
+            MergeHead(view.Runs);
+            hasMore = pages * PageSize < total;
+            SetFooter();
+            ShowEmpty();
+        }
+        // A page asked for during the poll was skipped.
+        MaybeMore();
     }
 
     internal async Task MoreAsync()
@@ -236,19 +258,21 @@ internal sealed class ForgeRunsTab : Border
         var view = await FetchAsync(pages + 1, null, mine);
         busy = false;
         if (view is null) return;
-        if (view.Problem is not null) { hasMore = false; SetFooter(); return; }
+        if (view.Problem is not null) { hasMore = false; SetFooter(); if (items.Count == 0) Problem(view.Problem); return; }
         pages++;
         var seen = items.OfType<ForgeRun>().Select(run => run.Id).ToHashSet();
         var at = items.Count > 0 && items[^1] is Footer ? items.Count - 1 : items.Count;
         foreach (var run in view.Runs.Where(run => seen.Add(run.Id)).Take(MaxRuns - RunCount)) items.Insert(at++, run);
         hasMore = view.HasMore;
         SetFooter();
+        ShowEmpty();
         Dispatcher.UIThread.Post(MaybeMore, DispatcherPriority.Loaded);
     }
 
     private void MaybeMore()
     {
-        if (busy || !hasMore || RunCount >= MaxRuns || items.Count == 0) return;
+        if (busy || !hasMore || RunCount >= MaxRuns) return;
+        if (items.Count == 0) { _ = MoreAsync(); return; }
         var left = scroll.Extent.Height - scroll.Offset.Y - scroll.Viewport.Height;
         if (scroll.Viewport.Height > 0 && scroll.Extent.Height > 0 && left < 400) _ = MoreAsync();
     }
@@ -268,8 +292,11 @@ internal sealed class ForgeRunsTab : Border
         total = view.Total;
         repoUrl = view.RepoUrl.Length > 0 ? view.RepoUrl : repoUrl;
         freshness.Url = repoUrl.Length > 0 ? site.PageUrl(site.RepoOf(repoUrl), ForgeMethods.Runs) : "";
-        if (view.Links.Count > 0 && !view.Links.SequenceEqual(links)) { links = view.Links; BuildSidebar(); }
+        ForgeLink[] open = [.. view.Links.Where(link => site.Allows(link.Url))];
+        if (open.Length > 0 && !open.SequenceEqual(links)) { links = open; BuildSidebar(); }
         if (view.NewGroupUrl.Length > 0) newGroupUrl = view.NewGroupUrl;
+        // Some forges have groups but no page to add one.
+        newGroup.IsVisible = site.Allows(newGroupUrl);
         title.Text = view.Title;
         subtitle.Text = view.Subtitle;
         count.Text = view.Summary;
@@ -297,7 +324,6 @@ internal sealed class ForgeRunsTab : Border
             else items.Insert(k, run);
             k++;
         }
-        centre.IsVisible = items.Count == 0;
     }
 
     // Filters and search
@@ -404,10 +430,11 @@ internal sealed class ForgeRunsTab : Border
     {
         var row = new Grid { ColumnDefinitions = new("Auto,*") };
         var bar = new Border { Width = 2, Background = selected ? Ui.Accent : Brushes.Transparent, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 2) };
-        var inner = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(8, 4) };
-        if (icon is not null) inner.Children.Add(Ui.Icon(icon, Ui.TextBrush, 16));
+        var inner = new Grid { ColumnDefinitions = new("Auto,*"), Margin = new Thickness(8, 4) };
+        if (icon is not null) { var mark = Ui.Icon(icon, Ui.TextBrush, 16); mark.Margin = new Thickness(0, 0, 8, 0); inner.Children.Add(mark); }
         var label = Ui.Text(text, muted ? Ui.Muted : Ui.TextBrush, 14);
-        inner.Children.Add(label);
+        label.TextTrimming = TextTrimming.CharacterEllipsis; ToolTip.SetTip(label, text);
+        Grid.SetColumn(label, 1); inner.Children.Add(label);
         row.Children.Add(bar); Grid.SetColumn(inner, 1); row.Children.Add(inner);
         var border = new Border { Name = name, Child = row, Background = selected ? Ui.Selected : Brushes.Transparent, CornerRadius = new CornerRadius(4), Cursor = new Cursor(StandardCursorType.Hand) };
         border.PointerEntered += (_, _) => { label.TextDecorations = TextDecorations.Underline; label.Foreground = Ui.Accent; };
@@ -418,6 +445,8 @@ internal sealed class ForgeRunsTab : Border
 
     // Rows
 
+    private FuncDataTemplate<object> Rows() => new((item, _) => item switch { ForgeRun run => RunRow(run), Footer footer => FooterRow(footer), _ => null });
+
     private Control FooterRow(Footer footer)
     {
         var text = Ui.Text(footer.Text, Ui.Muted, 13);
@@ -427,7 +456,7 @@ internal sealed class ForgeRunsTab : Border
 
     private Control RunRow(ForgeRun run)
     {
-        var grid = new Grid { ColumnDefinitions = new("Auto,*,160,200,Auto"), Margin = new Thickness(16, 12), Name = "ForgeRunGrid" };
+        var grid = new Grid { ColumnDefinitions = new(narrow ? "Auto,*,Auto" : "Auto,*,160,200,Auto"), Margin = new Thickness(16, 12), Name = "ForgeRunGrid" };
         var icon = Ui.Icon(ForgeRuns.Glyph(run.State), ForgeRuns.Tone(run.State), 16);
         icon.VerticalAlignment = VerticalAlignment.Top; icon.Margin = new Thickness(0, 2, 12, 0);
         grid.Children.Add(icon);
@@ -444,25 +473,35 @@ internal sealed class ForgeRunsTab : Border
         Trigger(meta, run);
         var text = new StackPanel { Children = { heading, meta } };
         Grid.SetColumn(text, 1); grid.Children.Add(text);
+        var under = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        if (narrow) text.Children.Add(under);
+        void Side(Control part, int column)
+        {
+            if (narrow) { part.Margin = new Thickness(0, 0, 12, 0); under.Children.Add(part); }
+            else { Grid.SetColumn(part, column); grid.Children.Add(part); }
+        }
 
         if (run.Branch.Length > 0)
         {
             var branch = Ui.Text(run.Branch, Ui.TextBrush, 12); branch.FontFamily = Ui.CodeFont;
             var chip = Ui.Chip(branch); chip.HorizontalAlignment = HorizontalAlignment.Left; chip.VerticalAlignment = VerticalAlignment.Top; chip.MaxWidth = 144; chip.Name = "ForgeRunBranch";
-            Grid.SetColumn(chip, 2); grid.Children.Add(chip);
+            Side(chip, 2);
         }
 
-        var when = new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 0) };
-        var started = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        started.Children.Add(Ui.Icon(ForgeIcons.Calendar, Ui.Muted, 16)); started.Children.Add(Ui.Text(ForgeRuns.Started(run.Started, now(), zone), Ui.Muted, 12));
-        when.Children.Add(started);
+        var when = new StackPanel { Spacing = narrow ? 12 : 4, Orientation = narrow ? Orientation.Horizontal : Orientation.Vertical };
+        if (ForgeRuns.Started(run.Started, now(), zone) is { Length: > 0 } start)
+        {
+            var started = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            started.Children.Add(Ui.Icon(ForgeIcons.Calendar, Ui.Muted, 16)); started.Children.Add(Ui.Text(start, Ui.Muted, 12));
+            when.Children.Add(started);
+        }
         if (run.Duration.Length > 0)
         {
             var took = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             took.Children.Add(Ui.Icon(ForgeIcons.Timer, Ui.Muted, 16)); took.Children.Add(Ui.Text(run.Duration, Ui.Muted, 12));
             when.Children.Add(took);
         }
-        Grid.SetColumn(when, 3); grid.Children.Add(when);
+        Side(when, 3);
 
         if (run.FileUrl.Length > 0 && site.Allows(run.FileUrl))
         {
@@ -470,7 +509,7 @@ internal sealed class ForgeRunsTab : Border
             var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
             flyout.Items.Add(Ui.Menu("View " + site.Forge.Words.RunGroup + " file", () => site.Open(run.FileUrl)));
             more.Flyout = flyout;
-            Grid.SetColumn(more, 4); grid.Children.Add(more);
+            Grid.SetColumn(more, narrow ? 2 : 4); grid.Children.Add(more);
         }
 
         var border = new Border { Name = "ForgeRun" + run.Id, Child = grid, Background = Brushes.Transparent, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Cursor = new Cursor(StandardCursorType.Hand) };

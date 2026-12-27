@@ -105,6 +105,14 @@ internal static class ReviewChecks
         Until(() => PrLabel(app) == "Open PR" && Log().Any(line => line.StartsWith("pr list", StringComparison.Ordinal)));
         Require(Maybe<Button>(app, "ReviewPrChip") is null && Maybe<Button>(app, "ReviewOpenDraftPr") is not null,
             "Without an open pull request the panel offers Open PR and Open draft PR and no chip.");
+        app.Host.StatusMap = status => status is null ? null : status with { OnBase = true };
+        app.Window.RefreshBranchStatus();
+        Until(() => app.Window.BranchStatus is { OnBase: true });
+        Settle();
+        Require(Maybe<Button>(app, "ReviewOpenPr") is null && Maybe<Button>(app, "ReviewOpenDraftPr") is null, "The default branch offers no pull request.");
+        app.Host.StatusMap = null;
+        app.Window.RefreshBranchStatus();
+        Until(() => PrLabel(app) == "Open PR");
 
         // A failed push keeps the dialog and what was typed; the next submit sends those edits.
         Git(work, "config", "--unset", "url." + bare + ".pushInsteadOf");

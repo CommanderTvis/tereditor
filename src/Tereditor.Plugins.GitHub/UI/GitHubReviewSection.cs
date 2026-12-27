@@ -133,8 +133,9 @@ internal sealed class GitHubReviewSection : StackPanel
             foreach (var child in ((StackPanel)primary.Content!).Children)
                 if (child is TextBlock text) text.Foreground = Ui.OnPrimary; else ((Border)child).Background = Ui.OnPrimary;
         }
-        row.Children.Add(primary);
-        if (review is null)
+        // The base branch has nothing to merge into, so it offers no pull request.
+        if (review is not null || !status.OnBase) row.Children.Add(primary);
+        if (review is null && !status.OnBase)
         {
             var draft = Ui.Button("Open draft PR", () => _ = GitHubPrFlow.OpenAsync(surface, true, context));
             draft.Name = "ReviewOpenDraftPr"; draft.IsEnabled = !busy;
@@ -147,7 +148,7 @@ internal sealed class GitHubReviewSection : StackPanel
             case "reopen": row.Children.Add(StepButton("ReviewPrReopen", "Reopen", () => _ = surface.ApplyAsync(new("reopen", status.Branch, status.Head)))); break;
             case "delete-remote": row.Children.Add(StepButton("ReviewPrDeleteBranch", "Delete remote branch", () => _ = GitHubPrFlow.DeleteRemoteBranchAsync(surface, status))); break;
         }
-        Children.Add(row);
+        if (row.Children.Count > 0) Children.Add(row);
         if (diverged)
         {
             var notice = Ui.Text($"PR #{review!.Number}'s branch and {remote} diverged — {remote} has commits you don't have. Integrate them before pushing " +

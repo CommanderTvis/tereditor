@@ -39,13 +39,14 @@ internal static class ForgeRuns
         "skipped" => "Skipped",
         "running" => "In progress",
         "queued" => "Queued",
+        "unknown" => "Unknown result",
         _ => ""
     };
 
-    /// <summary>"Today at 2:33 PM" for the same day as now, else "Nov 17, 9:42 PM GMT+1"; pure, so a check can pin the zone and the clock.</summary>
+    /// <summary>"Today at 2:33 PM" for the same day as now, else "Nov 17, 9:42 PM GMT+1"; empty for no time, which some forges send as year 1 or 1970; pure, so a check can pin the zone and the clock.</summary>
     public static string Started(string iso, DateTimeOffset now, TimeZoneInfo zone)
     {
-        if (!DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time)) return "";
+        if (!DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time) || time.Year < 2000) return "";
         var local = TimeZoneInfo.ConvertTime(time, zone);
         var today = TimeZoneInfo.ConvertTime(now, zone);
         var clock = local.ToString("h:mm tt", CultureInfo.InvariantCulture);
@@ -58,7 +59,7 @@ internal static class ForgeRuns
     /// <summary>Time since a start, as "2m 5s", for a step or job that is still running.</summary>
     public static string Elapsed(string iso, DateTimeOffset now)
     {
-        if (!DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var start) || now < start) return "";
+        if (!DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var start) || start.Year < 2000 || now < start) return "";
         var span = now - start;
         return span.TotalHours >= 1 ? $"{(int)span.TotalHours}h {span.Minutes}m {span.Seconds}s" : span.TotalMinutes >= 1 ? $"{span.Minutes}m {span.Seconds}s" : $"{span.Seconds}s";
     }

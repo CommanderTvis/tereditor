@@ -300,6 +300,8 @@ internal static class ForgeChecks
         window.Content = Document(fake, "changes");
         Pump(() => Words((Control)window.Content!).Any(word => word.Contains("Faster start", StringComparison.Ordinal)), "the merge request list");
         Require(Words((Control)window.Content!).Contains("Merge requests"), "The change request list carries the forge's title");
+        Require(Named((Control)window.Content!, "ForgeQuery") is TextBox { PlaceholderText: "Search all merge requests" } && Named(issues, "ForgeQuery") is TextBox { PlaceholderText: "Search all issues" },
+            "Each search box names what it searches");
         NoGitHubWords((Control)window.Content!, "The merge request list");
 
         var detail = Document(fake, "change:7");

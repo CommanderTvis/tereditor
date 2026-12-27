@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into the code, `website/docs` or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-27 — Review, forge and CI view defects
+
+Review: Keep and Revert sit in a lane beside the code, cards leave out the patch's header lines, and Viewed ends when a file's content changes (`ReviewViewed.cs`). The outline and the Changes list no longer cut counts, a long branch name no longer pushes Publish out of the top bar, and the conflict dialog fits its buttons. CI: a search goes on past pages without a match, a workflow chosen by name works on later pages, narrow run rows put branch and time under the title, Gitea's unknown results and missing times say so, and a rerun gets its own log. The default branch offers no Open PR. A forge on plain http still gets no Open in browser: that is a deliberate rule with its own checks. Checked in the cloud: build, format, focused modes, full suite. Not seen in the running app.
+
 ## 2026-12-27 — Packages run a person's own plugins
 
 Every desktop package carries the plugin runner for its platform with the .NET 11 runtime, so Developer Mode needs nothing installed; the folder is also the plugin SDK, whose path Settings › Plugins shows with a Copy button (an AppImage copies it to `~/.tereditor/plugin-sdk`). macOS: `Contents/Resources/plugin-runner`, signed before the bundle. Windows: `client/plugin-runner`, shared by the standalone host. The headless archives and image stay without it. `check:packaged` builds Hello against the package's SDK and runs it in the shipped host with .NET hidden. Checked in the cloud on Linux x64 only; macOS, Windows and ARM64 wait for CI's packaged checks. The documentation texts follow.
@@ -104,6 +108,7 @@ Composer chips flow beside the "+" and wrap under it (`--chat-composer-narrow`).
 ## 2026-12-12 — Every agent lists the full tereditor tools
 
 Claude Code, Codex, Pi, omp and ACP (with child plugins) read the tool list through one host call, `AgentToolsContract.Tools`, served by `AgentToolsReader` (Agent.Host); the shared `TereditorToolsView` loads it when the tab is shown and drops stale workspace answers. Agents that are Off or Unavailable list nothing. Wire versions: Claude 6, Codex 7, Pi 5, omp 5. `--agent-consistency` covers the view and both panes. Not verified: the `agent-teams` gate case fails here because the container's `claude` CLI has no TmuxBackend module (environment, not this change); macOS, Android and Browser builds.
+
 
 ## 2026-12-12 — Find in AI chat, tools popup, path-control checks
 

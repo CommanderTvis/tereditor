@@ -52,15 +52,13 @@ public sealed partial class GiteaBrowser
         var repo = await FactsAsync(directory, target, ct);
         if (!repo.Actions) return Problem("Actions are turned off for this repository. Turn them on in the repository settings on Gitea.");
         var groups = new List<ForgeRunGroup>();
-        if (page == 1)
+        // Every page needs them: a run names only its workflow's file, and the Workflow filter may hold a name.
+        var listed = await ApiAsync(directory, target, target.Api + "/actions/workflows", ct, 404);
+        if (listed.Ok)
         {
-            var listed = await ApiAsync(directory, target, target.Api + "/actions/workflows", ct, 404);
-            if (listed.Ok)
-            {
-                using var json = JsonDocument.Parse(listed.Body);
-                if (json.RootElement.TryGetProperty("workflows", out var list) && list.ValueKind == JsonValueKind.Array)
-                    groups.AddRange(list.EnumerateArray().Select(w => new ForgeRunGroup(Text(w, "id"), Text(w, "name") is { Length: > 0 } n ? n : Text(w, "id"), Text(w, "path"), Text(w, "state") is { Length: > 0 } s ? s : "active")));
-            }
+            using var json = JsonDocument.Parse(listed.Body);
+            if (json.RootElement.TryGetProperty("workflows", out var list) && list.ValueKind == JsonValueKind.Array)
+                groups.AddRange(list.EnumerateArray().Select(w => new ForgeRunGroup(Text(w, "id"), Text(w, "name") is { Length: > 0 } n ? n : Text(w, "id"), Text(w, "path"), Text(w, "state") is { Length: > 0 } s ? s : "active")));
         }
         var wanted = filters.GetValueOrDefault(ForgeMethods.GroupFilter, "");
         var workflow = wanted.Length == 0 ? null : groups.FirstOrDefault(w => w.Id == wanted || w.Name == wanted || w.Path == wanted);
@@ -91,7 +89,7 @@ public sealed partial class GiteaBrowser
         ];
         var url = target.Url;
         return new(false, "", workflow?.Name ?? "All workflows", workflow is null ? "Showing runs from all workflows" : "Showing runs from " + workflow.Name, "none", [], [], chips,
-            page * limit < total, total.ToString("N0", CultureInfo.InvariantCulture) + " workflow runs")
+            page * limit < total, total.ToString("N0", CultureInfo.InvariantCulture) + (total == 1 ? " workflow run" : " workflow runs"))
         {
             Runs = items,
             Groups = groups,
@@ -107,7 +105,7 @@ public sealed partial class GiteaBrowser
 
     internal static ForgeRun Run(TeaTarget target, JsonElement run, IReadOnlyList<ForgeRunGroup> groups)
     {
-        var started = Text(run, "started_at") is { Length: > 0 } s && !s.StartsWith("0001", StringComparison.Ordinal) ? s : Text(run, "created_at");
+        var started = Time(run, "started_at") is { Length: > 0 } s ? s : Time(run, "created_at");
         var state = RunState(run);
         var file = Text(run, "path").Split('@')[0];
         var group = groups.FirstOrDefault(g => g.Id == file || g.Path.EndsWith("/" + file, StringComparison.Ordinal));
@@ -115,7 +113,7 @@ public sealed partial class GiteaBrowser
         var actor = Login(run, "actor");
         return new ForgeRun(Long(run, "id").ToString(CultureInfo.InvariantCulture), Text(run, "display_title"), state, group?.Name ?? file, group?.Id ?? file, group?.Path ?? file,
             Int(run, "run_number"), Text(run, "event"), actor, sha, Text(run, "head_branch"), started,
-            state is "success" or "failure" or "cancelled" or "skipped" ? Duration(started, Text(run, "completed_at")) : "", Text(run, "html_url"))
+            state is "success" or "failure" or "cancelled" or "skipped" or "unknown" ? Duration(started, Text(run, "completed_at")) : "", Text(run, "html_url"))
         {
             Trigger = Text(run, "event") switch { "schedule" => "schedule", "workflow_dispatch" => "manual", "push" => "push", "pull_request" or "pull_request_target" => "change", _ => "" },
             ActorUrl = actor.Length > 0 ? target.WebRoot + "/" + Uri.EscapeDataString(actor) : "",
@@ -131,7 +129,7 @@ public sealed partial class GiteaBrowser
         ("completed", "failure") => "failure",
         ("completed", "cancelled") => "cancelled",
         ("completed", "skipped") => "skipped",
-        ("completed", _) => "success",
+        ("completed", _) => "unknown",
         ("in_progress" or "running", _) => "running",
         ("success" or "failure" or "cancelled" or "skipped", _) => Text(node, "status"),
         _ => "queued"
@@ -140,10 +138,14 @@ public sealed partial class GiteaBrowser
     /// <summary>"1 release", "3 releases".</summary>
     internal static string Count(int n, string noun) => n.ToString(CultureInfo.InvariantCulture) + " " + noun + (n == 1 ? "" : "s");
 
+    /// <summary>A time of a run; empty while there is none, which Gitea sends as year 1 or 1970.</summary>
+    private static string Time(JsonElement node, string name) =>
+        DateTimeOffset.TryParse(Text(node, name), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time) && time.Year >= 2000 ? Text(node, name) : "";
+
     internal static string Duration(string from, string to)
     {
         if (!DateTimeOffset.TryParse(from, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var start)
-            || !DateTimeOffset.TryParse(to, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var end) || end < start || end.Year < 2000) return "";
+            || !DateTimeOffset.TryParse(to, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var end) || end < start || start.Year < 2000) return "";
         var span = end - start;
         return span.TotalHours >= 1 ? $"{(int)span.TotalHours}h {span.Minutes}m" : span.TotalMinutes >= 1 ? $"{span.Minutes}m {span.Seconds}s" : $"{Math.Max(0, span.Seconds)}s";
     }
@@ -163,19 +165,19 @@ public sealed partial class GiteaBrowser
             foreach (var job in list.EnumerateArray())
             {
                 var jobId = Long(job, "id").ToString(CultureInfo.InvariantCulture);
-                rows.Add(new(jobId, Text(job, "name"), RunState(job), "", [], Duration(Text(job, "started_at"), Text(job, "completed_at")), Text(job, "html_url"), Text(job, "started_at")));
+                rows.Add(new(jobId, Text(job, "name"), RunState(job), "", [], Duration(Text(job, "started_at"), Text(job, "completed_at")), Text(job, "html_url"), Time(job, "started_at")));
                 if (job.TryGetProperty("steps", out var steps) && steps.ValueKind == JsonValueKind.Array)
                     foreach (var step in steps.EnumerateArray())
                         rows.Add(new(jobId + "/" + Int(step, "number").ToString(CultureInfo.InvariantCulture), Text(step, "name"), RunState(step), "", [],
-                            Duration(Text(step, "started_at"), Text(step, "completed_at")), "", Text(step, "started_at"), 1));
+                            Duration(Text(step, "started_at"), Text(step, "completed_at")), "", Time(step, "started_at"), 1));
             }
         var actor = Login(r, "actor");
         var branch = Text(r, "head_branch");
         var file = Text(r, "path").Split('@')[0];
         var trigger = Text(r, "event") switch { "push" => "pushed by " + actor, "pull_request" or "pull_request_target" => "pull request by " + actor, "schedule" => "scheduled", "workflow_dispatch" => "manually run by " + actor, var other => other + " by " + actor };
         return new(false, "", Text(r, "display_title") + " #" + Int(r, "run_number").ToString(CultureInfo.InvariantCulture),
-            $"{file} · {trigger}" + (branch.Length > 0 ? " on " + branch : "") + " · triggered " + Text(r, "created_at"), RunState(r), rows, [], [], false, Text(r, "html_url"))
-        { Actor = Person(r, "actor"), RepoUrl = target.Url };
+            $"{file} · {trigger}" + (branch.Length > 0 ? " on " + branch : ""), RunState(r), rows, [], [], false, Text(r, "html_url"))
+        { Actor = Person(r, "actor"), Triggered = Time(r, "created_at"), RepoUrl = target.Url };
     }
 
     /// <summary>Releases as Gitea lists them: newest first, tag and target, draft and pre-release badges, notes as Markdown, assets as links.</summary>
@@ -271,13 +273,14 @@ public sealed partial class GiteaBrowser
         {
             if (!long.TryParse(p.JobId, CultureInfo.InvariantCulture, out var id) || id <= 0) return new([], 0, "", "Not a job id: " + p.JobId);
             var target = await TargetAsync(directory, p.Remote, ct);
-            var key = target.Login.Name + "|" + target.Slug + "|" + p.JobId;
-            if (logs.TryGetValue(key, out var cached)) return cached;
             var jobAnswer = await ApiAsync(directory, target, $"{target.Api}/actions/jobs/{p.JobId}", ct);
             using var job = JsonDocument.Parse(jobAnswer.Body);
             var url = Text(job.RootElement, "html_url");
+            // A rerun keeps the job's id, so its start tells the logs apart.
+            var key = target.Login.Name + "|" + target.Slug + "|" + p.JobId + "|" + Text(job.RootElement, "started_at");
             if (Text(job.RootElement, "status") is not ("completed" or "success" or "failure" or "cancelled" or "skipped"))
                 return new([], 0, url, "This job is still running. Its log is available when it finishes. This tab keeps refreshing.", true);
+            if (logs.TryGetValue(key, out var cached)) return cached;
             var answer = await tea.ApiAsync(directory, target.Login.Name, $"{target.Api}/actions/jobs/{p.JobId}/logs", ct, timeout: TimeSpan.FromSeconds(60), allow: [404, 410]);
             if (!answer.Ok) return new([], 0, url, "Gitea has no log for this job. It may have expired.");
             var log = ParseLog(answer.Body, url, StepStarts(job.RootElement));

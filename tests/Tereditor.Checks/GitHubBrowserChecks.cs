@@ -529,11 +529,16 @@ internal static partial class GitHubBrowserChecks
         Require(none.Runs.Count == 0, "Free text is matched against the page that came back");
         var next = await browser.ViewAsync("/w", new("w", "runs", "", [], 30) { Page = 2 }, default);
         Require(calls.Any(call => call.Contains("repos/o/r/actions/runs?per_page=30&page=2", StringComparison.Ordinal)) && next.Groups.Count == 0, "A later page asks for its page and skips the workflow list");
+        calls.Clear();
+        var older = await browser.ViewAsync("/w", new("w", "runs", "", [new("group", "CI")], 30) { Page = 2 }, default);
+        Require(older.Problem is null && calls.Any(call => call.Contains("repos/o/r/actions/workflows/5/runs?per_page=30&page=2", StringComparison.Ordinal)), "A later page of a workflow chosen by name asks for that workflow's id");
+        calls.Clear();
+        await browser.ViewAsync("/w", new("w", "runs", "", [new("status", "failure")], 30), default);
         Require(calls.Any(call => call.Contains("status=failure", StringComparison.Ordinal)), "A chosen status goes to the runs call");
         var runAgain = await browser.ViewAsync("/w", new("w", "runs", "", [new("status", "failure")], 30, runs.Revision), default);
         Require(runAgain.Unchanged && runAgain.Runs.Count == 0, "An unchanged runs list answers Unchanged");
         var run = await browser.ViewAsync("/w", new("w", "runs", "9", []), default);
-        Require(run.State == "running" && run.Rows.Select(r => (r.Title, r.Indent)).SequenceEqual([("build", 0), ("Checkout", 1)]) && run.Rows[0].Right == "2m 5s" && run.Rows[1].Id == "1/1" && run.Rows[1].At == "2026-11-01T10:00:00Z", "A run lists its jobs with their steps, keyed by job and step number");
+        Require(run.State == "running" && run.Rows.Select(r => (r.Title, r.Indent)).SequenceEqual([("build", 0), ("Checkout", 1)]) && run.Rows[0].Right == "2m 5s" && run.Rows[1].Id == "1/1" && run.Rows[1].At == "2026-11-01T10:00:00Z" && run.Triggered == "2026-11-01T10:00:00Z" && !run.Subtitle.Contains("2026", StringComparison.Ordinal), "A run lists its jobs with their steps, keyed by job and step number");
         var discussions = await browser.ViewAsync("/w", new("w", "discussions", "", [new("category", "Q&A")]), default);
         Require(discussions.Rows[0] is { State: "answered" } && discussions.Filters[0].Options.SequenceEqual(["Q&A"]) && calls.Any(call => call.Contains("category=C1", StringComparison.Ordinal)), "Discussions filter by category id");
         Require(runs.Filters[4].People.SequenceEqual([new ForgePerson("ann", face)]) && run.Actor == new ForgePerson("ann", face), "The Actor filter and a run's page know the actor's picture");
