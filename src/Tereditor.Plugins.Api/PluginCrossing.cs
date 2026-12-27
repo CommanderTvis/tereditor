@@ -16,7 +16,7 @@ public enum PluginCrossing
     /// <summary>A callback tereditor calls with a deadline at a known moment and does not cache; a miss counts as no contribution.</summary>
     Live,
 
-    /// <summary>A callback tereditor calls before it takes a lock, applying the result under the lock.</summary>
+    /// <summary>A callback tereditor calls before it takes a lock, applying the result under the lock: a call to another process must never be made while holding one.</summary>
     UnderLock,
 
     /// <summary>A synchronous call the plugin process blocks on with a short deadline; a miss throws <see cref="TimeoutException"/>.</summary>
@@ -50,7 +50,16 @@ public sealed class PluginCrossingAttribute(PluginCrossing crossing) : Attribute
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Interface | AttributeTargets.Class, Inherited = false)]
 public sealed class PluginAmbientAttribute : Attribute;
 
-/// <summary>Names the permission an isolated plugin needs to use a member, or every member of a type.</summary>
+/// <summary>
+/// Names the permission an isolated plugin needs to use a member, or every member of a type. A member needs one when it reads
+/// the user's data outside the plugin's own state, reaches the network or makes code run. That includes indirect routes: text
+/// typed into a shell, variables for a shell, a wrapper around an agent's launch, Git with any arguments and text in an agent's
+/// instructions.
+/// </summary>
+/// <remarks>
+/// Nothing asks for or checks permissions yet, so external plugins run only as the user's own trusted code (Developer Mode). A
+/// call without its permission must fail with an error that names it, never with an empty result that looks real.
+/// </remarks>
 /// <param name="name">The permission, such as <c>files.read</c> or <c>terminal.input</c>.</param>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Interface | AttributeTargets.Class, Inherited = false)]
 public sealed class PluginPermissionAttribute(string name) : Attribute

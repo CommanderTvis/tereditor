@@ -33,7 +33,10 @@ public interface IPluginLogger
 /// <returns>Completes when cleanup is done.</returns>
 public delegate ValueTask PluginDisposer();
 
-/// <summary>Identifies the client that called a method handler, so a publish can be addressed back to it.</summary>
+/// <summary>
+/// Identifies the client that called a method handler, so a publish can be addressed back to it. Send an action to one client
+/// rather than to all: each has its own layout, and what one client reports never decides what another shows.
+/// </summary>
 /// <param name="ClientKey">Opaque key of the calling client: one app instance connected to this host.</param>
 public sealed record PluginCall(string ClientKey);
 

@@ -1,7 +1,7 @@
 <Project>
   <!--
     The desktop app and the remote host publish as NativeAOT in every package, and headless tereditor in its image; they are the
-    projects that import this file, and nothing else is NativeAOT (src/Tereditor.Plugins.Api/Security.SPEC.md, NativeAOT section). Packages carry neither the native symbol files nor the
+    projects that import this file, and nothing else is NativeAOT. They can be, because no external plugin code loads into them: it runs in the plugin runner. Packages carry neither the native symbol files nor the
     PDB, XML and runtimeconfig.json files of referenced projects a publish would otherwise copy beside the binary.
   -->
   <PropertyGroup>

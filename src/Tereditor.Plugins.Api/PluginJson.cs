@@ -10,8 +10,9 @@ namespace Tereditor.Plugins.Api;
 /// settings namespaces and state files. Every type is serialized from source-generated metadata: a plugin supplies
 /// a <see cref="JsonSerializerContext"/> naming its types (see <see cref="PluginContract.Json"/>), and
 /// <see cref="Options"/> combines every registered context. A type no context names fails with a
-/// <see cref="NotSupportedException"/> naming it; nothing falls back to reflection.
+/// <see cref="NotSupportedException"/> naming it; nothing falls back to reflection, because the host and the app are NativeAOT.
 /// </summary>
+/// <remarks>The shape must stay as it is: settings, state files and the wire cross versions.</remarks>
 public static class PluginJson
 {
     private static readonly Lock Gate = new();
@@ -43,6 +44,7 @@ public static class PluginJson
         {
             if (Resolvers.Contains(resolver)) return;
             Resolvers.Add(resolver);
+            // New options rather than an amended resolver: the serializer remembers a type it once failed to find.
             Volatile.Write(ref options, CreateOptions(Resolvers));
         }
     }
@@ -141,7 +143,7 @@ public static class PluginJson
 
     /// <summary>
     /// The converter that writes <typeparamref name="TEnum"/> as a camelCase string and refuses numbers, as every
-    /// enum in a plugin payload is written. A plugin's context names one per enum its types reach, in
+    /// enum in a plugin payload is written. The source generator cannot apply a naming policy to an enum itself. A plugin's context names one per enum its types reach, in
     /// <see cref="JsonSourceGenerationOptionsAttribute.Converters"/>; an enum without one fails with a
     /// <see cref="NotSupportedException"/> naming it rather than being written as a number.
     /// </summary>

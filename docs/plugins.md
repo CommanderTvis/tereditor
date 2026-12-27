@@ -148,6 +148,11 @@ A plugin has two halves, and either may be left out:
 The two halves share a contract (`PluginContract`): the method and channel names, the settings type and a wire
 version. Both may live in one assembly, as in the sample.
 
+tereditor reads and writes your types as JSON without reflection. Name every type of a method, channel, setting, state
+file or tool in a `JsonSerializerContext` and give it to the contract, or to the host half's `Json` property. Name a
+`PluginJson.EnumConverter` for each enum. A type you leave out fails with an error that names it. Anonymous objects do
+not work.
+
 The manifest names the halves and what the plugin contributes:
 
 ```json
@@ -164,6 +169,21 @@ The manifest names the halves and what the plugin contributes:
   "contributes": { "sideTools": [{ "tool": "hello", "label": "Hello", "icon": "puzzle-2-line", "defaultSide": "right" }], "fileViewers": [] }
 }
 ```
+
+Names are written in camelCase, and tereditor refuses a manifest with a field it does not know. These fields matter most:
+
+| Field | What it means |
+| --- | --- |
+| `id` | Lowercase letters and digits, with hyphens between words. In a folder that holds several plugins, it must equal the subfolder's name. |
+| `icon` | The name of a Remix icon, or `asset:` and the path of an SVG or PNG file in your assets folder. |
+| `description`, `category` | Optional. A sentence for the plugin's card, and the group it is listed in. |
+| `wireVersion` | A number you raise when a method or channel changes. A plugin that depends on yours names the exact version. |
+| `dependsOn` | Other plugins yours needs, each with its `id` and `wireVersion`. Your plugin runs only while they do. |
+| `headless` | `yes` if the host half also works in headless tereditor. |
+| `contributes.sideTools` | The side tools your UI half adds. Set `requiresGit` to hide one where there is no Git repository. |
+| `contributes.fileViewers` | The files your viewers open, by `extensions` (without the dot) and `names`. Set `read` to `none` if the viewer reads the file itself. |
+
+A plugin you add is always off until you turn it on, whatever its manifest says.
 
 `apiGeneration` must equal the generation of the tereditor you run; when it changes, rebuild your plugin. The plugin
 API carries no compatibility promise yet, so a new tereditor may need changes to your plugin.
@@ -203,9 +223,12 @@ host API (terminals, workspaces and their files, Git, language servers, environm
 routes) and the rest of the UI API (menus, commands, terminals, prompts) are not available to external plugins yet:
 calling them throws `NotSupportedException` with a message that names the member. Text copied in a plugin goes to your
 clipboard; paste into a plugin with the paste shortcut. You can drop text and files from tereditor onto a plugin's
-view; a plugin gets the files as their paths. Dragging out of a plugin does not work yet.
+view; a plugin gets the files as their paths. You can also drag text out of a plugin that runs on your own computer; files
+arrive as their paths. Copying and dragging out of a plugin on a remote host do not work yet.
 
-A plugin's settings are stored as JSON. tereditor does not check them; the plugin reads them with its own types.
+A plugin's settings are stored as JSON. tereditor does not check them; the plugin reads them with its own types. They
+cannot have a field named `enabled`: only you turn a plugin on or off. Settings and state files stay when you turn a plugin
+off or replace it.
 
 ### Where it works
 

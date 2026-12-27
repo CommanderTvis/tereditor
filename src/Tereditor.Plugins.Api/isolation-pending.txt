@@ -1,7 +1,7 @@
 # Members the isolated runtime does not implement yet, by documentation-comment id. The isolation generator
 # (src/Tereditor.Plugins.Isolation.Generator) generates each as a NotSupportedException in the plugin process and
 # fails the build on an entry no non-pending member reaches. A new plugin-facing member is never pending by default:
-# it is generated, or added here on purpose. Security.SPEC.md, Calls across the boundary.
+# it is generated, or added here on purpose. The list must be empty before a plugin the user does not trust runs in a shipping build.
 
 # The host context: an isolated host half has its own methods, channels, tools, settings, state and log (Developer Mode);
 # the rest of the host context follows.

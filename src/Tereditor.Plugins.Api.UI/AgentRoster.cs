@@ -42,7 +42,7 @@ public sealed record AgentRosterEntry(string Id, string LauncherId, string Name,
 /// The agent roster: the agents that tereditor can start, with their plugin's state and whether their program is
 /// installed. It is read-only, runs no process and does no file work: it reads the launchers' cached availability, which
 /// each agent's plugin refreshes from a probe on the host and announces when it changes. Any plugin reads it through its
-/// context.
+/// context. ACP agents are not listed, because their plugin registers no launcher.
 /// </summary>
 public static class AgentRoster
 {

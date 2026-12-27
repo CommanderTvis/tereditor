@@ -190,7 +190,7 @@ public sealed record EditorOpenOptions
     /// <summary>A one-based column to put the caret at on <see cref="Line"/>; ignored without a line.</summary>
     public int? Column { get; init; }
 
-    /// <summary>A JSON key path to reveal in the editor's current contents; it takes precedence over <see cref="Line"/>, and an unresolved path opens at the top.</summary>
+    /// <summary>A JSON key path to reveal in the editor's current contents, so unsaved changes cannot make it stale as they can a line; it takes precedence over <see cref="Line"/>, and an unresolved path opens at the top.</summary>
     public IReadOnlyList<string>? KeyPath { get; init; }
 
     /// <summary>Opens as a preview tab that the next preview replaces.</summary>

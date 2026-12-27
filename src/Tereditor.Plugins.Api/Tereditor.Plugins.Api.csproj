@@ -1,4 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    PublicAPI.Unshipped.txt lists every public symbol, so a change to the plugin API shows in review. PublicAPI.Shipped.txt stays
+    empty, because nothing is promised yet. Rewrite the listing after a deliberate change with dotnet format analyzers for RS0016.
+    None of the three API projects references a host project or Tereditor.UI: plugins outside this repository build against them.
+  -->
   <PropertyGroup><GenerateDocumentationFile>true</GenerateDocumentationFile></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />

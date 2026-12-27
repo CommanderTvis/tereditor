@@ -8,7 +8,7 @@ namespace Tereditor.Plugins.Api;
 /// known before the plugin's code runs; the control or finer predicate behind it is registered by the UI half
 /// during activation.
 /// </summary>
-/// <param name="Id">The plugin's namespace for every method, channel, route, tool id and settings key. For an external plugin it must equal its directory name.</param>
+/// <param name="Id">The plugin's namespace for every method, channel, route, tool id and settings key. For an external plugin it must equal its directory name, unless the user added that very directory as a plugin folder.</param>
 /// <param name="Label">Shown in the roster, Settings › Plugins and a dormant tool placeholder.</param>
 /// <param name="Icon">A Remix Icon name (for example <c>puzzle-2-line</c>) or <c>asset:&lt;path&gt;</c> naming an SVG or PNG under <see cref="Assets"/>; an unknown name falls back to a generic glyph.</param>
 /// <param name="Version">The plugin's own version, informational only.</param>
@@ -107,7 +107,9 @@ public sealed record PluginManifest(string Id, string Label, string Icon, string
 /// Declares that a plugin is built on another plugin, by id and exact wire version. A plugin whose dependency
 /// is absent, disabled, failed, refused or at a different wire version is refused, naming the dependency.
 /// Activation runs dependency-first and disposal dependent-first; a cycle is refused at load. At runtime a
-/// dependency grants calls to its declared methods and subscriptions to its channels, and nothing more.
+/// dependency grants calls to its declared methods and subscriptions to its channels, and nothing more. Payloads cross as
+/// JSON, so a plugin may carry its own copy of the dependency's contract. Declare one only for a particular plugin: a need any
+/// provider could meet, such as an agent to start, belongs to a core registry.
 /// </summary>
 /// <param name="Id">The id of the plugin depended on.</param>
 /// <param name="WireVersion">The exact wire version the dependency must be running.</param>

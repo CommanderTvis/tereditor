@@ -3,12 +3,16 @@ using System.Text.Json.Serialization.Metadata;
 namespace Tereditor.Plugins.Api.Host;
 
 /// <summary>
-/// The context passed to <see cref="PluginHostModule.ActivateAsync"/>: the closed set of host capabilities
-/// (H1–H10, H12–H15, H17–H20 and external files in the module spec). Every registration made through it belongs to
+/// The context passed to <see cref="PluginHostModule.ActivateAsync"/>: the closed set of host capabilities.
+/// The H numbers are stable labels that other comments cite; a gap (H11, H16, H25, H26) is never reused. Every registration made through it belongs to
 /// one activation, is recorded by the runtime and is torn down on dispose, so a plugin keeps no cleanup
 /// bookkeeping of its own. A context outlives its activation only as a dead handle: once the activation is
 /// disposed, registrations and publishes made through it are dropped.
 /// </summary>
+/// <remarks>
+/// It offers no read of the whole host state or of another plugin's settings, which would bypass the declared dependencies, and
+/// no wrappers for files and processes, which are ordinary .NET. Git is the exception (<see cref="GitAsync"/>).
+/// </remarks>
 public interface IPluginHostContext
 {
     /// <summary>The plugin's id.</summary>
@@ -489,7 +493,7 @@ public interface IPluginHostContext
 
     /// <summary>
     /// Runs Git through the host's bounded runner (H17), which disables terminal prompts, runs without a
-    /// console window and sets <c>GIT_OPTIONAL_LOCKS=0</c> so a read never looks like a repository change.
+    /// console window and sets <c>GIT_OPTIONAL_LOCKS=0</c> so a read never looks like a repository change. A plugin that starts Git itself can make a watcher and its own reads trigger each other without end.
     /// </summary>
     /// <param name="cwd">The directory to run Git in.</param>
     /// <param name="args">The Git arguments.</param>
@@ -603,8 +607,8 @@ public interface IPluginHostContext
 
     /// <summary>
     /// Finds a runtime for a program the plugin starts (an ACP agent's <c>npx</c> or <c>uvx</c> command, a language server's package manager).
-    /// The order is the path the user pinned, then an install on PATH (never inside the workspace), then the copy the Runtimes for tooling plugin
-    /// downloads, which it does now, checked against its SHA-256, only when this is the first request and the plugin is on.
+    /// The order is the path the user pinned, then the copy the Runtimes for tooling plugin downloaded, checked against its SHA-256, then an install
+    /// on PATH (never inside the workspace). With none of them and the plugin on, it downloads the copy now, if the user agrees.
     /// With that plugin off and nothing else available the answer is unavailable with a sentence to show and <see cref="RuntimeResolution.OfferEnable"/>.
     /// </summary>
     /// <param name="kind">The runtime.</param>

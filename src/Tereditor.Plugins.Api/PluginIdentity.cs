@@ -9,7 +9,10 @@ public static class PluginApi
     /// The shape of the plugin API these assemblies were built against. A plugin declares the generation it
     /// was built against in <see cref="PluginManifest.ApiGeneration"/>; a mismatch is refused before the
     /// plugin loads, naming the plugin, the generation it declares and this one, rather than allowed to
-    /// half-load. Incremented with any breaking change to the three API assemblies.
+    /// half-load. Incremented with any breaking change to the three API assemblies: a member
+    /// removed, a parameter narrowed or a return widened. No older generation is supported, but two things outlive a change:
+    /// each plugin's wire stays versioned by itself, since a host and an app ship apart, and stored settings and state files
+    /// stay readable, since they are the user's.
     /// </summary>
     public const int Generation = 3;
 }
@@ -23,7 +26,7 @@ public static partial class PluginIdentity
     /// <summary>
     /// The shape a plugin id must have: lowercase alphanumeric segments joined by hyphens. An external plugin's
     /// id must equal its directory name under a plugin root, so an id cannot claim more than the user placed
-    /// there.
+    /// there; only a folder the user added as the plugin itself may have another name.
     /// </summary>
     public const string IdPattern = "^[a-z0-9]+(?:-[a-z0-9]+)*$";
 

@@ -97,7 +97,7 @@ public sealed record TerminalAgentRecord(string Kind, string Command)
     /// <summary>The latest effort level reported by this session, for resuming it.</summary>
     public string? Effort { get; init; }
 
-    /// <summary>Whether the detected process came from a tereditor UI launch; null when its origin is unknown.</summary>
+    /// <summary>Whether the detected process came from a tereditor UI launch, false for one the user typed; null when its origin is unknown, as in older state.</summary>
     public bool? LaunchedByUi { get; init; }
 
     /// <summary>

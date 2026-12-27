@@ -38,7 +38,7 @@ public enum LanguageServerPinning
 /// <param name="Platform"><c>macos-aarch64</c>, <c>macos-x86_64</c>, <c>linux-aarch64</c>, <c>linux-x86_64</c>, <c>windows-aarch64</c>, <c>windows-x86_64</c>, or <c>any</c>.</param>
 /// <param name="Url">The HTTPS download URL.</param>
 /// <param name="Sha256">The pinned lowercase hex SHA-256 of the archive.</param>
-/// <param name="Format"><c>zip</c>, <c>tar.gz</c> or <c>gz</c> (a single gzipped executable), or <c>tar.zst</c>: an archive the host does not unpack itself and the headless image provides, see <c>preinstalled</c> in the headless SPEC.</param>
+/// <param name="Format"><c>zip</c>, <c>tar.gz</c> or <c>gz</c> (a single gzipped executable), or <c>tar.zst</c>: an archive the host does not unpack itself and the headless image provides, in <c>preinstalled/&lt;server&gt;</c> beside the host.</param>
 /// <param name="Source">Where the hash was obtained.</param>
 /// <param name="Hosts">The HTTPS hosts the download and its redirects may reach.</param>
 public sealed record LanguageServerArtifact(string Platform, string Url, string Sha256, string Format, string Source, IReadOnlyList<string> Hosts)

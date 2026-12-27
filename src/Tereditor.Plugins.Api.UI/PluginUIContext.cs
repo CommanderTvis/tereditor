@@ -55,11 +55,15 @@ public interface IPluginEditors
 }
 
 /// <summary>
-/// The context passed to <see cref="PluginUIModule.Activate"/>: the closed set of UI capabilities (W1–W24 in the
-/// module spec, without chat). Registrations are accepted only while <c>Activate</c> runs, so a plugin's whole
+/// The context passed to <see cref="PluginUIModule.Activate"/>: the closed set of UI capabilities.
+/// The W numbers are stable labels that other comments cite. Registrations are accepted only while <c>Activate</c> runs, so a plugin's whole
 /// surface exists when it returns and the runtime can remove it by plugin id; every registration is unmounted
 /// when the plugin is disabled. Calls arrive and callbacks run on the UI thread.
 /// </summary>
+/// <remarks>
+/// A contribution is a factory that returns a new control each time, because an Avalonia control has one parent; an icon is a
+/// name for the same reason. No member arranges the layout: that is the user's.
+/// </remarks>
 public interface IPluginUIContext
 {
     /// <summary>The plugin's id.</summary>
@@ -301,8 +305,8 @@ public interface IPluginUIContext
     void HeaderItem(HeaderItemRegistration item);
 
     /// <summary>
-    /// Contributes a repo hosting provider's UI (W28): an item in each window's location strip after Remote and a section in
-    /// the Review panel. Both exist only while the plugin is enabled; a plain remote shows none.
+    /// Contributes a repo hosting provider's UI (W28): a section in the Review panel and, optionally, a part of the
+    /// Forge pane. They exist only while the plugin is enabled; a plain remote shows none.
     /// </summary>
     /// <param name="registration">The registration.</param>
     [PluginAmbient]
