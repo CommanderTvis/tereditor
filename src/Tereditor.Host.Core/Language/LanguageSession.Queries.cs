@@ -247,14 +247,14 @@ internal sealed partial class LanguageSession
         return new Regex(Glob(glob).ToString(), options).IsMatch(pair.OldFull.Replace('\\', '/'));
     }
 
-    /// <summary>Asks the server for the edits a move needs; <c>Took</c> is false when it declared no interest in these paths or has no such method.</summary>
+    /// <summary>Asks the server for the edits a move needs; <c>Took</c> is false when it declared no interest in these paths, has no such method or is held as unavailable.</summary>
     internal async Task<WillRename> WillRenameAsync(IReadOnlyList<RenamePair> pairs, CancellationToken token)
     {
         await gate.WaitAsync(token);
         try
         {
             var covered = Covered("willRename", pairs);
-            if (connection.Exited || covered.Length == 0) return new(false, null);
+            if (connection.Exited || unavailable.Length > 0 || covered.Length == 0) return new(false, null);
             var files = new JsonArray(covered.Select(pair => (JsonNode?)new JsonObject { ["oldUri"] = pair.OldUri, ["newUri"] = pair.NewUri }).ToArray());
             try { return new(true, await connection.RequestAsync("workspace/willRenameFiles", new JsonObject { ["files"] = files }, token, TimeSpan.FromSeconds(30))); }
             catch (LanguageRequestException error) when (error.Code == LanguageRequestException.MethodNotFound) { return new(false, null); }

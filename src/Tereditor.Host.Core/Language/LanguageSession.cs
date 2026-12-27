@@ -264,12 +264,12 @@ internal sealed partial class LanguageSession : IAsyncDisposable, ILanguageServe
                 throw new IOException("The language server exited" + (ExitRecord is { } died ? ": " + died.Reason : "."));
             }
             if (request.Operation == "capabilities") return CapabilitiesResult(request);
+            if (unavailable.Length > 0) return new("actionRequired", unavailable, server.Id, request.Version) { SemanticColoring = SemanticColoring, Freshness = "unavailable", Coverage = projectModel.Description };
             if (request.Operation == "rawRequest" && request.Path.Length == 0)
             {
                 var workspaceLevel = new LanguageResult("ready", detail, server.Id, request.Version) { Coverage = projectModel.Description };
                 return await RawAsync(workspaceLevel, request, null, token);
             }
-            if (unavailable.Length > 0) return new("actionRequired", unavailable, server.Id, request.Version) { SemanticColoring = SemanticColoring, Freshness = "unavailable", Coverage = projectModel.Description };
             if (request.Operation is "retry" or "status")
             {
                 var import = await ImportAsync(token);

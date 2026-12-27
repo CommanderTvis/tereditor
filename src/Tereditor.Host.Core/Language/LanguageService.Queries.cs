@@ -11,7 +11,7 @@ public sealed partial class LanguageService
     private const int MaxRenamePairs = 1000;
 
     /// <summary>The running sessions of a workspace, by server id; only the named server when <paramref name="only"/> is not empty.</summary>
-    private List<(string Id, LanguageSession Session)> Running(string workspace, string only = "")
+    internal List<(string Id, LanguageSession Session)> Running(string workspace, string only = "")
     {
         var running = new List<(string, LanguageSession)>();
         foreach (var (key, entry) in entries.ToArray())
@@ -136,6 +136,7 @@ public sealed partial class LanguageService
         var note = took.Count == 0
             ? " No running language server declared workspace/willRenameFiles for these paths, so only the path moves and imports may need updating by hand."
             : $" Servers that took part: {string.Join(", ", took)}.";
+        note += string.Concat(sessions.Where(item => item.Session.UnavailableReason.Length > 0).Select(item => $" {item.Id} was not asked: {item.Session.UnavailableReason}"));
         var preview = new LanguageResult("ready", $"Rename {noun} {oldRel} to {newRel}.{note}") { Changes = changes, Freshness = "current", Server = string.Join(", ", took) };
         if (operation != "apply") return preview;
 
