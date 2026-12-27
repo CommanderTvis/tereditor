@@ -18,7 +18,7 @@ namespace Tereditor.Checks;
 
 /// <summary>
 /// A menu mixing icon rows, plain rows and a submenu row (the tab menu) is as wide as its widest row, and no row's content
-/// sits outside the menu padding (src/Tereditor.Plugins.UI.Kit/ActionIcons/SPEC.md).
+/// sits outside the menu padding.
 /// </summary>
 internal static class MenuLayoutChecks
 {

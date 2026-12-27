@@ -285,7 +285,7 @@ internal static class AgentConsistencyChecks
             Require(host.Contains("AgentToolsReader.Serve(context)", StringComparison.Ordinal) || plugin == "Acp" && host.Contains("AgentToolsContract.Tools", StringComparison.Ordinal), $"{plugin}: its host serves the shared tools call");
             if (plugin != "Acp") Require(uiSources.All(text => !text.Contains("TereditorToolsRow.Create(TereditorToolsState.Provided", StringComparison.Ordinal)), $"{plugin}: no Provided row built without the shared list");
         }
-        // ACP's child plugins (Children.SPEC.md) use ACP's pane and its shared tools row: none builds a pane, a tools row or a tools call of its own.
+        // ACP's child plugins use ACP's pane and its shared tools row: none builds a pane, a tools row or a tools call of its own.
         foreach (var child in new[] { "Antigravity", "Freehand" })
         {
             var text = string.Join('\n', Directory.EnumerateFiles(Path.Combine(sources, "Tereditor.Plugins." + child), "*.cs", SearchOption.AllDirectories)

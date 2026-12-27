@@ -23,7 +23,7 @@ using Tereditor.Plugins.Chat;
 namespace Tereditor.Checks;
 
 /// <summary>
-/// ACP child plugins (src/Tereditor.Plugins.Acp/Children.SPEC.md) with Antigravity, the first child, in the real plugin runtime: the child registers
+/// ACP child plugins with Antigravity, the first child, in the real plugin runtime: the child registers
 /// with ACP when both are on and withdraws when either goes off; a chat with an agent that advertises the child's instruction field gets the text
 /// there on new and load (never twice), the plan name reaches the sign-in list, and a write to the child's folders asks first.
 /// </summary>

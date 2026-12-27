@@ -8,7 +8,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Tereditor.Checks;
 
 /// <summary>
-/// <c>--threading-gates</c>: the threading gates still fail a build (src/Tereditor.Analyzers/SPEC.md). The banned list
+/// <c>--threading-gates</c>: the threading gates still fail a build (<c>src/Tereditor.Analyzers/Rules.cs</c>). The banned list
 /// names every blocking overload this SDK has and nothing else. A throwaway project under a copy of the shared build files
 /// then breaks every banned entry and every other rule once, and the build must report exactly those lines: a removed
 /// reference, rule, severity or misspelled entry is a missing line.

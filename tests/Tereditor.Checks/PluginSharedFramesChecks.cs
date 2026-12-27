@@ -15,7 +15,7 @@ namespace Tereditor.Checks;
 
 /// <summary>
 /// <c>--plugin-shared-frames</c>: an external plugin's views reach a client in the host's own process through shared
-/// memory (Plugin API spec, UI halves), as the app's own host has them. The rules a shared frame is held to come first;
+/// memory, as the app's own host has them. The rules a shared frame is held to come first;
 /// then the outsider fixture in its runner process: its side tool's frames arrive through a buffer the host made and
 /// equal the plugin's own render, a click round-trips, a resize makes a buffer of the new size and lets the old go, a
 /// scroll arrives as damage, a killed process shows the placeholder and releases the buffers, and Restart draws again.

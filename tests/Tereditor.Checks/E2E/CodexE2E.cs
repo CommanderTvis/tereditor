@@ -545,8 +545,7 @@ internal static class CodexE2E
         catch (Exception error) when (error is IOException or System.Net.Sockets.SocketException or OperationCanceledException or AggregateException) { return "unavailable"; }
     }
 
-    // codex-ide.spec.ts. The Scintilla editor reports no selections yet (UI/Plugins/SPEC.md), so the selection enters
-    // the editor-event stream the way a plugin's own document reports one.
+    // codex-ide.spec.ts. The selection enters the editor-event stream the way a plugin's own document reports one.
     private static void IdeContext(string root)
     {
         using var codex = new Codex(root);

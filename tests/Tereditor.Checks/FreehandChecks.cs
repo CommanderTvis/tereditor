@@ -18,7 +18,7 @@ using Tereditor.Plugins.Providers;
 namespace Tereditor.Checks;
 
 /// <summary>
-/// The Freehand plugin (src/Tereditor.Plugins.Freehand/SPEC.md): the launch line and the ACP agent's arguments, the Model source's flags with no key in
+/// The Freehand plugin: the launch line and the ACP agent's arguments, the Model source's flags with no key in
 /// them, tereditor's Freehand home (the config keys it owns and every other key kept), the program and the session hook run by a real shell over a
 /// fixture <c>freehand</c>, and ACP with the Freehand host in the real plugin runtime: the agent entry it keeps, a chat that gets tereditor's address
 /// and instructions in its launch variables and no <c>tereditor</c> entry in <c>mcpServers</c>, and the pane's answer with no e-mail address or key.

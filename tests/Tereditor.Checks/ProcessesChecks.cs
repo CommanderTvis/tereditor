@@ -23,7 +23,7 @@ using Tereditor.Plugins.Processes.UI;
 
 namespace Tereditor.Checks;
 
-// The Processes plugin (Plugins.Processes/SPEC.md): the tree and its sums, the capped trend, sampling only when asked, the stop paths, and the
+// The Processes plugin: the tree and its sums, the capped trend, sampling only when asked, the stop paths, and the
 // plugin switch: disabled, the agent-facing owned-process management is gone; enabled, it is the #52 behaviour.
 internal static class ProcessesChecks
 {

@@ -9,7 +9,10 @@ namespace Tereditor.Checks;
 /// <summary>
 /// Runs the official A2UI v1.0 conformance cases (vendored from a2ui-project/a2ui conformance/core, converted to JSON
 /// in Fixtures/a2ui/conformance.json) against the engine: function evaluation, formatString parsing, and message
-/// processing with resolved surface state, checks and renderer errors.
+/// processing with resolved surface state, checks and renderer errors. The official suites that drive SDK interfaces are
+/// not vendored (<c>catalog</c>, <c>common_types</c>, <c>agent_to_renderer</c>, <c>data_model</c>, <c>data_context</c>,
+/// <c>node_resolution</c>, <c>rpc_functions</c>, <c>agent_function_routing</c>, <c>actions</c>, <c>accessibility</c>,
+/// <c>adapter_conformance</c>, <c>process_messages</c>, scaling): this engine does not expose those interfaces.
 /// </summary>
 internal static class A2uiConformanceChecks
 {

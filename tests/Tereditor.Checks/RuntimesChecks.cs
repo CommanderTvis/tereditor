@@ -16,7 +16,7 @@ using Tereditor.Plugins.Runtimes.Host;
 
 namespace Tereditor.Checks;
 
-// The Runtimes for tooling plugin (Plugins.Runtimes/SPEC.md): the order pinned, system, downloaded; no download while the plugin is off, with the message that offers it;
+// The Runtimes for tooling plugin: the order pinned, system, downloaded; no download while the plugin is off, with the message that offers it;
 // the uv and Bun guards; and what turning plugins off deletes (only when the user does it, never when tereditor quits). Fake downloads, no network.
 internal static class RuntimesChecks
 {

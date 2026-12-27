@@ -24,14 +24,14 @@ internal static class BoundaryChecks
     {
         [Abstractions] = [Api],
         [Wire] = [],
-        // The A2UI protocol engine: no UI, no host, no plugin API (src/Tereditor.A2ui/SPEC.md).
+        // The A2UI protocol engine: no UI, no host, no plugin API.
         [A2ui] = [],
         // The A2UI renderer draws an engine surface with Avalonia and the Kit tokens; no host, no plugin API.
         [A2uiUi] = [A2ui, Kit],
         [Protocol] = [Wire],
-        // The host runs an external plugin's runner through the plugin channel (Security.SPEC.md).
+        // The host runs an external plugin's runner through the plugin channel.
         [Core] = [Abstractions, Api, ApiHost, Isolation, "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex"],
-        // The remote adapter of an external plugin's UI session speaks the channel's surface protocol (Plugin API spec, UI halves).
+        // The remote adapter of an external plugin's UI session speaks the channel's surface protocol.
         [Client] = [Abstractions, Protocol, Api, Isolation],
         // The headless host is a console program over the core: no web server, no UI.
         [Headless] = [Abstractions, Core, Api, ApiHost, "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex"],
@@ -39,7 +39,7 @@ internal static class BoundaryChecks
         [Remote] = [Abstractions, Protocol, Core, Api, ApiHost, Isolation, "Tereditor.Plugins.Tailscale"],
         [Scintilla] = [],
         [Ghostty] = [],
-        // The UI draws an external plugin's surfaces (Plugin API spec, UI halves) from the channel's surface protocol, and the
+        // The UI draws an external plugin's surfaces from the channel's surface protocol, and the
         // app opens them through the isolated runtime's client side (Developer Mode).
         [UI] = [Abstractions, Core, Client, Remote, Scintilla, Ghostty, Api, ApiUi, Kit, Isolation, IsolationUi, "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex"],
         // The Android client compiles the UI's sources and reaches what they do, except the serving half.
@@ -63,11 +63,11 @@ internal static class BoundaryChecks
         // An external plugin with only a UI half, installed from disk by the checks, and its private dependency.
         ["Tereditor.PluginFixture.Outsider.UI"] = [Api, ApiUi, Kit, "Tereditor.PluginFixture.Outsider.Words"],
         ["Tereditor.PluginFixture.Outsider.Words"] = [],
-        // The plugin channel and the process that runs an external plugin (src/Tereditor.Plugins.Api/SPEC.md, Isolated runtime).
+        // The plugin channel and the process that runs an external plugin.
         [Isolation] = [Wire, Api, ApiHost],
         [IsolationUi] = [Isolation, Api, ApiUi],
         [IsolationGenerator] = [],
-        // The threading analyzers every src project builds with (src/Tereditor.Analyzers/SPEC.md).
+        // The threading analyzers every src project builds with (src/Tereditor.Analyzers/Rules.cs).
         ["Tereditor.Analyzers"] = [],
         // The runner shares the API, the kit and the chat contract with the plugins it loads.
         [Runner] = [Isolation, IsolationUi, Api, ApiHost, ApiUi, Kit, Chat, ChatUi]
@@ -164,7 +164,7 @@ internal static class BoundaryChecks
         rules[Checks] = [.. rules[Checks], Forge, ForgeHost, ForgeUi, "Tereditor.ForgeFixture.UI"];
         // The OpenAI plugin depends on Model providers: it reads its contract and fills its page.
         rules["Tereditor.Plugins.OpenAi"] = [.. rules["Tereditor.Plugins.OpenAi"], "Tereditor.Plugins.Providers"];
-        // ACP's child plugins (src/Tereditor.Plugins.Acp/Children.SPEC.md) read the ACP contract and call it. Each has a UI half for its launcher and
+        // ACP's child plugins read the ACP contract and call it. Each has a UI half for its launcher and
         // settings page; the pane is ACP's. Antigravity also runs a terminal agent, so it uses the shared agent host code and the session picker.
         foreach (var (child, host, ui) in new (string, string[], string[])[] { ("Antigravity", ["Tereditor.Plugins.Agent.Host"], ["Tereditor.Plugins.Chat.UI"]), ("Freehand", [], []) })
         {

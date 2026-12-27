@@ -30,7 +30,7 @@ using Tereditor.Plugins.Chat.UI;
 namespace Tereditor.Checks;
 
 /// <summary>
-/// Antigravity in a terminal (src/Tereditor.Plugins.Antigravity/SPEC.md): the launch line, the files of a terminal's own folder, the state its title
+/// Antigravity in a terminal: the launch line, the files of a terminal's own folder, the state its title
 /// command reports, the prompt box, the pane's entry for terminal sessions, and the whole way through a real terminal with a fixture <c>agy</c>:
 /// status, record, resume, editor selection, a typed <c>agy</c>, a missing one and the presentation switch. Nothing under the home's
 /// <c>.gemini</c> or in the project may change.

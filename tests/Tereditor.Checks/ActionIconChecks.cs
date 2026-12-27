@@ -5,7 +5,7 @@ using Tereditor.Plugins.UI.Kit;
 namespace Tereditor.Checks;
 
 /// <summary>
-/// Menu icon consistency (src/Tereditor.Plugins.UI.Kit/ActionIcons/SPEC.md): the registry maps each meaning to one distinct,
+/// Menu icon consistency: the registry maps each meaning to one distinct,
 /// shipped icon, and no menu source assigns a menu item's icon from a raw name instead of the registry.
 /// </summary>
 internal static partial class ActionIconChecks

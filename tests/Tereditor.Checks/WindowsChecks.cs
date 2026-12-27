@@ -135,6 +135,8 @@ internal static class WindowsChecks
         var after = new Screen(resumed);
         await after.Command("Write-Output ('RESUMED_' + $PID)");
         Note($"{mode}: RESUMED command written");
+        // This wait has missed on CI and the cause is not proven. The connection also ends when the first session is disposed in passing
+        // runs, so that alone is not the fault; the timeline in the message is there to find it.
         await after.Contains("RESUMED_" + pid);
         await after.Command("$child = Start-Process -FilePath $env:ComSpec -ArgumentList '/c ping -n 60 127.0.0.1 >nul' -NoNewWindow -PassThru; Write-Output ('CHILD_' + $child.Id)");
         var child = int.Parse(await after.Match("CHILD_([0-9]+)"));

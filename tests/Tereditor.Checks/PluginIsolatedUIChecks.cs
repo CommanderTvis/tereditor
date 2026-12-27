@@ -19,7 +19,7 @@ namespace Tereditor.Checks;
 
 /// <summary>
 /// <c>--plugin-isolated-ui</c>: an external plugin with only a UI half, installed from disk (the outsider fixture), runs
-/// in its own runner process behind the isolation seam (src/Tereditor.Plugins.Api/Security.SPEC.md). The host refuses it
+/// in its own runner process behind the isolation seam. The host refuses it
 /// without the seam, a runner or the sandbox the seam asks for; with them it starts one process, the app records what
 /// the plugin registered, the plugin's settings round-trip through that process, no plugin assembly loads into this
 /// process, disabling ends the process, a crash fails the plugin and retry starts a new one.
