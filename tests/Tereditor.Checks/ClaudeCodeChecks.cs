@@ -2138,6 +2138,20 @@ internal static class ClaudeCodeChecks
         Require(AgentResume.ResumeCommand($"claude --session-id {sessionId}", sessionId) == $"claude --resume {sessionId}", "Resuming drops the launch's --session-id.");
         Require(AgentResume.ExpectedTranscriptPath("/private/tmp/a_b.c", sessionId) == Path.Combine(ClaudeEnvironment.ClaudeHome(), "projects", "-private-tmp-a-b-c", sessionId + ".jsonl"),
             "The transcript path is the Claude config directory's project slug, every character but a letter or digit as '-', plus the id.");
+        if (!OperatingSystem.IsWindows())
+        {
+            var folders = Directory.CreateTempSubdirectory("tereditor-linked-");
+            try
+            {
+                var real = Directory.CreateDirectory(Path.Combine(ClaudePaths.RealPath(folders.FullName)!, "real", "project")).FullName;
+                Directory.CreateSymbolicLink(Path.Combine(folders.FullName, "link"), Path.GetDirectoryName(real)!);
+                var linked = Path.Combine(folders.FullName, "link", "project");
+                Require(AgentResume.ExpectedTranscriptPath(linked, sessionId) == AgentResume.ExpectedTranscriptPath(real, sessionId) &&
+                    ClaudePaths.MemoryIndexPath(linked) == ClaudePaths.MemoryIndexPath(real),
+                    "A workspace opened through a symbolic link finds the folder Claude Code names after the real one: " + AgentResume.ExpectedTranscriptPath(linked, sessionId));
+            }
+            finally { folders.Delete(true); }
+        }
         Require(ClaudeLaunch.NewSessionId("--model opus") is { } fresh && AgentResume.IsSessionId(fresh) && ClaudeLaunch.NewSessionId("--model opus") != fresh &&
             new[] { "--continue", "--resume", "--resume x --fork-session", "--teleport", "-c", "-r", "--session-id x", "-p hi" }.All(args => ClaudeLaunch.NewSessionId(args) is null),
             "Only a new conversation gets a fresh preassigned id.");

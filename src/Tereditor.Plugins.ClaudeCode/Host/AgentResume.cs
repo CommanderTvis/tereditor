@@ -127,10 +127,10 @@ internal static partial class AgentResume
     /// Where Claude keeps the conversation a session started in <paramref name="cwd"/> writes, whether or not it exists
     /// yet: <c>~/.claude/projects/&lt;cwd with every character but a letter or digit as -&gt;/&lt;session&gt;.jsonl</c>.
     /// A tab's agent record names the session; with the tab's directory this is where its live usage is read.
-    /// Claude resolves the directory's symbolic links first (2.1.308); this does not, so pass a resolved one.
+    /// Claude resolves the directory's symbolic links first (2.1.308), so this reads the disk: call it off the UI thread.
     /// </summary>
     public static string? ExpectedTranscriptPath(string cwd, string sessionId) =>
-        IsSessionId(sessionId) && cwd.Length > 0 ? Path.Combine(ClaudeEnvironment.ClaudeHome(), "projects", ProjectSlug(cwd), sessionId + ".jsonl") : null;
+        IsSessionId(sessionId) && cwd.Length > 0 ? Path.Combine(ClaudeEnvironment.ClaudeHome(), "projects", ProjectSlug(ClaudeConfig.ClaudePaths.RealPath(cwd) ?? cwd), sessionId + ".jsonl") : null;
 
     private static string ProjectSlug(string cwd) => string.Concat(cwd.Select(character => char.IsAsciiLetterOrDigit(character) ? character : '-'));
 

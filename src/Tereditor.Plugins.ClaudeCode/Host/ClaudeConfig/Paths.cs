@@ -136,5 +136,5 @@ internal static partial class ClaudePaths
     private static partial Regex NotAlphanumeric();
 
     public static string MemoryIndexPath(string root) =>
-        Path.Combine(ClaudeHome(), "projects", NotAlphanumeric().Replace(root, "-"), "memory", "MEMORY.md");
+        Path.Combine(ClaudeHome(), "projects", NotAlphanumeric().Replace(RealPath(root) ?? root, "-"), "memory", "MEMORY.md");
 }
