@@ -16,12 +16,14 @@ namespace Tereditor.Host.Core;
 
 // Owns every terminal session for the lifetime of the host, and the catalog of terminal tabs its clients
 // share. Clients attach and detach; a shell ends only when its tab is closed, its workspace is removed or its folder
-// deleted, it exits, or the host stops.
+// deleted, it exits, or the host stops. Detaching, closing a window or losing a connection ends nothing, and no session is
+// ended for being idle. Sessions are not hosted in tmux: it would be an extra dependency with a competing tab model.
 public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogService, IAsyncDisposable, IPluginTerminalSeams
 {
     private readonly Dictionary<string, HostedTerminal> sessions = [];
     // The workspace folder each running session was started in.
     private readonly Dictionary<string, string> roots = [];
+    // Exactly the files links were found for, even outside the workspace, may be read and saved in that workspace until the session closes or the host stops.
     private readonly ConcurrentDictionary<(string Workspace, string Path), string> linkedFiles = new();
     public bool AllowsFileLink(string workspace, string path) => linkedFiles.ContainsKey((workspace, path));
     private readonly TerminalCatalogStore catalog;
@@ -32,6 +34,8 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     // One MCP identity per session: its token names the workspace an agent in that shell works in.
     private readonly Dictionary<string, string> tokens = [];
     private readonly ConcurrentDictionary<string, (string Workspace, TerminalRef? Terminal)> owners = new(StringComparer.Ordinal);
+    // Guards in-memory state only: no plugin hook, setting, folder check, spawn, process-table read or recording file is touched under it,
+    // so one slow folder or hook never delays another terminal.
     private readonly Lock gate = new();
     // Sessions whose last screen is stored and not yet replayed; the bytes stay on disk until the session attaches.
     private readonly HashSet<string> pending = [];
@@ -279,11 +283,13 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     public static string SessionFor(TerminalRef terminal) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(terminal.WorkspaceId + "\n" + terminal.TabKey)).AsSpan(0, 16));
 
+    // An attach never adds its tab to the catalog: a client that missed a close would bring the tab back for everyone.
     public async ValueTask<ITerminalSession> AttachAsync(TerminalAttachRequest request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(request.SessionId)) throw new ArgumentException("A terminal session id is required.", nameof(request));
         if (string.IsNullOrWhiteSpace(request.ClientId)) throw new ArgumentException("A terminal client id is required.", nameof(request));
+        // Before any lookup, so a refused attach leaves no session behind.
         TerminalGrid.Require(request.Columns, request.Rows);
         var directory = Path.GetFullPath(request.WorkspaceRoot);
         Starting mine;
@@ -380,6 +386,7 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
                     // Closed or stopped while the shell was spawned: the reservation is undone below and the shell it made ends.
                     ObjectDisposedException.ThrowIf(disposed, this);
                     if (mine.Closed) throw ClosedWhileStarting();
+                    // Used up only once the shell runs, so a failed spawn keeps the stored screen for the next attach.
                     var restored = pending.Remove(request.SessionId) ? recording : null;
                     var known = terminal;
                     hosted = new HostedTerminal(process, request.Columns, request.Rows, restored, replay)
@@ -956,6 +963,7 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         string? integration, out string[] arguments)
     {
         arguments = [];
+        // Windows compares names without case, so a token or marker spelled in another case is still removed below.
         var variables = new SortedDictionary<string, string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (DictionaryEntry entry in Environment.GetEnvironmentVariables())
             variables[(string)entry.Key] = (string?)entry.Value ?? "";
@@ -977,9 +985,11 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         // The PTY registers no utmpx record, so a login shell without LOGNAME asks getlogin(), which reads
         // whatever stale record the reused device carries. The name comes from the uid instead.
         variables["USER"] = variables["LOGNAME"] = Environment.UserName;
-        // The name the ThinkRail Claude Code plugin's .mcp.json expands, so it works unchanged here.
+        // The name the ThinkRail Claude Code plugin's .mcp.json expands, so it works unchanged here. An inherited one is removed:
+        // it would lead an agent to an outer tereditor's tools.
         if (mcpUrl is null) variables.Remove("THINKRAIL_MCP_URL");
         else variables["THINKRAIL_MCP_URL"] = mcpUrl;
+        // Without a UTF-8 locale line editing works on bytes, and a backspace over a multi-byte character corrupts the line.
         var locale = variables.GetValueOrDefault("LC_ALL") is { Length: > 0 } all ? all
             : variables.GetValueOrDefault("LC_CTYPE") is { Length: > 0 } ctype ? ctype : variables.GetValueOrDefault("LANG") ?? "";
         if (!locale.Contains("UTF-8", StringComparison.OrdinalIgnoreCase) && !locale.Contains("utf8", StringComparison.OrdinalIgnoreCase))
@@ -1022,6 +1032,7 @@ internal sealed class PtySession : ITerminalProcess
     public int Pid => pid;
     public string? CurrentDirectory => exited.Task.IsCompleted || Volatile.Read(ref disposed) != 0 ? null : Posix.ProcessDirectory(pid);
     public Task<int> Exit => exit.Task;
+    // A builtin runs in the shell's own process group, so it reads as idle.
     public bool IsBusy
     {
         get
@@ -1031,7 +1042,8 @@ internal sealed class PtySession : ITerminalProcess
             return group > 0 && group != pid;
         }
     }
-    // The slave side carries the line discipline the reading program set.
+    // The slave side carries the line discipline the reading program set. A shell at its line editor is not in canonical mode, so it never
+    // reads as a password prompt.
     public bool IsPasswordInput => !exited.Task.IsCompleted && Volatile.Read(ref disposed) == 0 && Posix.IsPasswordInput(slave);
 
     private PtySession(string id, int master, int slave, int pid)

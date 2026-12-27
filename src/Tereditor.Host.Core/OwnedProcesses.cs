@@ -10,7 +10,7 @@ namespace Tereditor.Host.Core;
 
 /// <summary>
 /// The long-running processes agents reported as their own (<c>owned_process_report</c>), keyed by the reporting terminal,
-/// and the rules for stopping them (Terminals SPEC, Owned processes). Only reported processes are ever stopped. A record is
+/// and the rules for stopping them. Only reported processes are ever stopped. A record is
 /// its process only while a live process with that pid started at the recorded time, so a reused pid is never signalled.
 /// Every member that reads the process table or waits runs off the UI thread.
 /// </summary>
@@ -173,7 +173,7 @@ public sealed class OwnedProcesses
         await ProcessTable.EndAsync(new Dictionary<int, string> { [pid] = command }, Grace, Posix.Sigterm);
     }
 
-    /// <summary>Ends one process the way the SPEC says: SIGTERM, then SIGKILL after <see cref="Grace"/>, to its group when it leads one.</summary>
+    /// <summary>Ends one reported process: SIGTERM, then SIGKILL after <see cref="Grace"/>, to its group when it leads one.</summary>
     internal async Task StopAsync(Entry entry)
     {
         if (!Matches(entry)) return;

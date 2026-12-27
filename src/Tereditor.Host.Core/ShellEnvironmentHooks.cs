@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Tereditor.Host.Core;
 
 /// <summary>
-/// Lets the environment plugins run a script inside an interactive shell after the user's own start-up files, so a
+/// Lets the environment plugins run a script inside an interactive shell (zsh: after the user's own start-up files, fish: before <c>config.fish</c>), so a
 /// shell keeps mise's and direnv's environment in sync as it changes directory. It needs no edit to the user's
 /// dotfiles and no change to how the shell is started: zsh is pointed at shim start-up files through <c>ZDOTDIR</c> that
 /// source the user's own, and fish reads a vendor snippet through <c>XDG_DATA_DIRS</c>. Other shells get the resolved

@@ -11,6 +11,7 @@ namespace Tereditor.Host.Core;
 internal sealed class TerminalSignalParser
 {
     private const int MaxOsc = 4096;
+    // At most one bell per interval, as in Ghostty.
     private static readonly TimeSpan BellInterval = TimeSpan.FromMilliseconds(100);
     private enum State { Ground, Escape, Osc, OscEscape, String, StringEscape }
 

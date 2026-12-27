@@ -95,7 +95,7 @@ internal static class ProcessEntries
         return [];
     }
 
-    /// <summary>The memory a process costs (macOS physical footprint, elsewhere resident set), or null when it is gone.</summary>
+    /// <summary>The memory a process costs (macOS physical footprint, elsewhere resident set, where shared memory counts once per process that maps it), or null when it is gone.</summary>
     internal static long? Bytes(int pid)
     {
         try

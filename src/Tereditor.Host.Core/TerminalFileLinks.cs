@@ -157,6 +157,7 @@ internal static class TerminalFileLinks
             return best;
         }
 
+        // Rows the terminal itself wrapped arrive already joined by the client.
         // A program that wraps its own output (an agent's screen) ends a row in the middle of a path with no wrap flag. When the
         // token on `start` runs to the end of its row, the same path may go on at the start of the next rows: it counts when the
         // joined path exists, whatever the rows alone name. Each row gets its own link, so a row keeps it wherever the rest scrolls.

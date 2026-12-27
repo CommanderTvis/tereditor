@@ -5,7 +5,8 @@ namespace Tereditor.Host.Core;
 // Recent terminal output for attaching clients, following upstream's output recorder. A fresh view gets a
 // bounded snapshot of the main screen: raw bytes, never the alternate screen and never a mode sequence
 // itself, preceded by the private modes it last observed (mouse tracking excepted). A resuming client gets
-// the exact bytes after its position while they are still retained.
+// the exact bytes after its position while they are still retained. It replays bytes and keeps no model of the screen, so a
+// program that drew its screen in small updates over a long time can outlive the history that built it.
 internal sealed class TerminalRecorder(int snapshotBytes = TerminalRecorder.SnapshotBytes, int resumeBytes = TerminalRecorder.ResumeBytes)
 {
     internal const int SnapshotBytes = 64 * 1024;

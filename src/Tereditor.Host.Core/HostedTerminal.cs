@@ -8,7 +8,7 @@ namespace Tereditor.Host.Core;
 
 // A shell and its recent output, independent of the clients that view it. At most one attachment holds the
 // shell: it drives it and decides its grid, and a new attachment from another client takes it over. Any number
-// of others watch: they receive the same output and drive nothing.
+// of others watch: they receive the same output and drive nothing. One holder, because a PTY has one size.
 internal sealed class HostedTerminal
 {
     private const int RedrawRestoreMilliseconds = 50;
@@ -147,7 +147,8 @@ internal sealed class HostedTerminal
     {
         lock (gate)
         {
-            // A yielding attach leaves the session with the client that holds it, and its grid with it.
+            // A yielding attach leaves the session with the client that holds it, and its grid with it. The same
+            // client's own attachment does not count, so a retried attach lands.
             var held = request.Yield && current is not null && client != request.ClientId;
             if (request.Watch && (request.Resume || held))
             {
@@ -186,7 +187,8 @@ internal sealed class HostedTerminal
     }
 
     // A fresh view needs the foreground program to repaint. Resizing to the same grid sends no SIGWINCH,
-    // so it narrows the grid briefly and restores it later, as upstream does.
+    // so it narrows the grid briefly and restores it later, as upstream does. Restored in the same tick, a full-screen
+    // program would see no change and leave its stale screen.
     private void Fit(int columns, int rows)
     {
         if (columns <= 0 || rows <= 0) return;
@@ -205,6 +207,7 @@ internal sealed class HostedTerminal
     {
         try { Process.ResizeAsync(columns, rows).AsTask().GetAwaiter().GetResult(); }
         catch (Exception error) when (error is IOException or ObjectDisposedException) { return; }
+        // Watchers learn of a real resize through an empty chunk; the redraw nudge is not one.
         if (!track) return;
         grid = (columns, rows);
         foreach (var watcher in watchers) watcher.Deliver(null, recorder.Position, grid);
@@ -212,6 +215,7 @@ internal sealed class HostedTerminal
 
     private bool Drives(Attachment attachment)
     {
+        // A watcher's terminal also answers the program's queries: dropping its input leaves one answer, the holder's.
         if (attachment.Watching) return false;
         lock (gate)
         {

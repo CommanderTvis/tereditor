@@ -10,7 +10,8 @@ namespace Tereditor.Host.Core;
 /// <remarks>
 /// The child gets its own session, so nothing it starts can reach a terminal to prompt on and the whole group
 /// can be killed. Completion follows the child's exit rather than the end of its pipes: a grandchild that
-/// keeps them open costs at most the drain grace, never the budget.
+/// keeps them open costs at most the drain grace, never the budget. What a finished child left running is not killed.
+/// The environment is read at each start, so a PATH repaired after launch reaches every later child.
 /// </remarks>
 internal static class ChildProcess
 {

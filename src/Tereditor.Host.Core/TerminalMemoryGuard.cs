@@ -57,13 +57,17 @@ internal readonly record struct GuardTarget(string Session, string Name, int She
 internal readonly record struct GuardUsage(long Bytes, long Limit, GuardState State, string Largest);
 
 /// <summary>
-/// The terminals' OOM killer (see Terminals SPEC "Memory guard"). Each <see cref="Tick"/> reads every terminal's process tree and moves a
+/// The terminals' OOM killer. Each <see cref="Tick"/> reads every terminal's process tree and moves a
 /// per-terminal state machine: Ok, Warned (at 80% of a limit, until under 70%), Terminating (the largest process was asked to stop and has
 /// the grace period), Killing (it was killed; the next tick that still finds the terminal over its limit kills the whole tree). The shell
 /// and this host are never ended. The clock, sampler and killer are injected so checks need no real memory pressure.
+/// It runs in the host, not in the Processes plugin whose settings it follows, because no plugin entry offers the process table, signals
+/// and sessions it needs. It samples, so an allocation between two ticks can overshoot, and a process that left the shell's parent links,
+/// session and terminal is not seen. A hard limit would need a Windows job or a delegated cgroup v2; macOS has neither.
 /// </summary>
 internal sealed class TerminalMemoryGuard(IGuardSampler sampler, IGuardKiller killer, Func<TerminalMemoryLimits> limits, Action<GuardEvent> report)
 {
+    // Apart, so a terminal that hovers near its limit is warned about once.
     internal const double WarnAt = 0.8, ClearBelow = 0.7;
 
     /// <summary>Consecutive samples (3 s apart) the system must report critical pressure before the guard acts on it.</summary>
@@ -166,6 +170,7 @@ internal sealed class TerminalMemoryGuard(IGuardSampler sampler, IGuardKiller ki
         var overTotal = setting.TotalMb != TerminalMemoryLimits.NoLimit && sums.Sum() > setting.TotalBytes(physical);
         // Pressure counts only when it is critical and has lasted several samples in a row, so a brief spike during a build ends nothing.
         pressureSamples = sampler.UnderPressure() ? pressureSamples + 1 : 0;
+        // Half the default limit at least, so another program's appetite never costs a small terminal its work.
         var pressure = biggest >= 0 && sums[biggest] > 0 && sums[biggest] >= perTerminal / 2 && pressureSamples >= PressureSamples;
         var detail = pressure ? $"{sampler.PressureDetail}, {pressureSamples} samples in a row, this terminal uses {Size(sums[biggest])}" : "";
         lock (gate)

@@ -25,6 +25,7 @@ internal sealed class ConPtySession : ITerminalProcess
     public int Pid { get; }
     public Task<int> Exit => exit.Task;
     public string? CurrentDirectory => null;
+    // Windows has no foreground process group, so any live child of the shell counts, background jobs included.
     public bool IsBusy => !exited.Task.IsCompleted && Volatile.Read(ref disposed) == 0 && WindowsProcesses.Parents().Values.Contains(Pid);
 
     private ConPtySession(string id, int pid, nint console, SafeFileHandle process, SafeFileHandle job, SafeFileHandle input, SafeFileHandle output)
@@ -53,10 +54,13 @@ internal sealed class ConPtySession : ITerminalProcess
             attributes = Marshal.AllocHGlobal(checked((nint)bytes));
             Check(Native.InitializeProcThreadAttributeList(attributes, 1, 0, ref bytes));
             attributesReady = true;
+            // PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE
             Check(Native.UpdateProcThreadAttribute(attributes, 0, 0x20016, console, (nuint)IntPtr.Size, 0, 0));
             // Null standard handles with STARTF_USESTDHANDLES prevent redirected parent I/O from escaping the pseudoconsole.
             var startup = new Native.StartupInfoEx { Startup = new() { Size = Marshal.SizeOf<Native.StartupInfoEx>(), Flags = 0x100 }, Attributes = attributes };
             environment = Marshal.StringToHGlobalUni(string.Join('\0', PtyTerminalService.ShellEnvironment(mcpUrl, contributed, shell).OfType<string>()) + "\0\0");
+            // EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED: the shell starts suspended so that it is in its
+            // job before it can start a child, and the job (JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE) ends every descendant with it.
             Check(Native.CreateProcess(shell, new StringBuilder(CommandLine(shell)), 0, 0, false,
                 0x00080000 | 0x00000400 | 0x00000004, environment, directory, ref startup, out var info));
             process = new SafeFileHandle(info.Process, true);
@@ -126,6 +130,7 @@ internal sealed class ConPtySession : ITerminalProcess
         {
             lock (consoleGate)
             {
+                // Closing writes a final frame and may wait for it to be read, so Pump keeps reading on its own thread meanwhile.
                 if (console != 0) { Native.ClosePseudoConsole(console); console = 0; }
             }
             exited.TrySetResult(code);
@@ -148,6 +153,7 @@ internal sealed class ConPtySession : ITerminalProcess
         finally
         {
             chunks.Writer.TryComplete();
+            // Reported only once the final output has drained.
             exited.Task.ContinueWith(task => exit.TrySetResult(task.Result), TaskScheduler.Default);
         }
     }

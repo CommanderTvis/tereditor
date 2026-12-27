@@ -71,6 +71,7 @@ public sealed class TerminalCatalogStore
                 var changed = !known;
                 foreach (var tab in tabs)
                 {
+                    // A known workspace never gets the initial tab again, so closing it is final for every client.
                     if (known && tab.Key == TerminalTab.InitialKey || existing!.Count >= TerminalTab.MaxPerWorkspace || existing.Any(item => item.Key == tab.Key)) continue;
                     existing.Add(tab); changed = true;
                 }

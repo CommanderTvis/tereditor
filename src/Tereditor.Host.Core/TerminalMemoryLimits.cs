@@ -3,7 +3,7 @@ using Tereditor.Plugins.Api;
 namespace Tereditor.Host.Core;
 
 /// <summary>
-/// The memory guard's limits (the Processes plugin's settings, see Terminals SPEC "Memory guard"): <see cref="PerTerminalMb"/> caps
+/// The memory guard's limits (the Processes plugin's settings, see <see cref="TerminalMemoryGuard"/>): <see cref="PerTerminalMb"/> caps
 /// one terminal's process tree (0 derives it from physical memory), <see cref="TotalMb"/> caps all terminals together (0 derives it), a
 /// process gets <see cref="GraceSeconds"/> to end after its stop request, and <see cref="Protect"/> names programs that are warned about, never ended.
 /// <see cref="Terminals"/> holds the limits the user set for single terminals (MiB, or <see cref="NoLimit"/>); a terminal not listed follows
@@ -28,7 +28,7 @@ internal sealed record TerminalMemoryLimits(bool Enabled, int PerTerminalMb, int
     }
     internal static readonly TerminalMemoryLimits Default = new(true, 0, 0, DefaultGraceSeconds, []);
 
-    /// <summary>The bounds of the automatic per-terminal limit.</summary>
+    /// <summary>The bounds of the automatic per-terminal limit; the lower one because csc and the NativeAOT compiler rightly use several GB.</summary>
     internal const long AutomaticPerTerminalMin = 4L << 30, AutomaticPerTerminalMax = 32L << 30;
 
     /// <summary>A terminal's limit in bytes: the setting, or a third of physical memory clamped to 4–32 GiB.</summary>
@@ -60,8 +60,9 @@ internal sealed record TerminalMemoryLimits(bool Enabled, int PerTerminalMb, int
     private static string Machine(long physical) => (physical / (double)(1L << 30)).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " GB";
 
     /// <summary>
-    /// Build tools by executable name. The per-terminal limit and system pressure only warn about them (see Terminals SPEC "Memory guard") until
+    /// Build tools by executable name. The per-terminal limit and system pressure only warn about them until
     /// one runs away; the user's <see cref="Protect"/> list adds to these and is never ended at all. A java below gradle counts too.
+    /// node and bun are left out: their name does not tell a build from a server that leaks.
     /// </summary>
     internal static readonly IReadOnlyList<string> BuildTools =
         ["dotnet", "csc", "VBCSCompiler", "MSBuild", "cl", "link", "ld", "clang", "clang++", "rustc", "cargo", "go", "javac", "kotlinc", "gradle"];

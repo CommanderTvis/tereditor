@@ -76,6 +76,7 @@ if [[ $- == *i* && -z ${_tereditor_integrated-} ]]; then
     return $ret
   }
 
+  # Bash runs no DEBUG trap for a command that is only a subshell, such as `(exit 3)`, so that one is not marked.
   _tereditor_debug() {
     if [[ $_tereditor_at_prompt == 1 && $BASH_COMMAND != _tereditor_precmd* ]]; then
       _tereditor_at_prompt=0
