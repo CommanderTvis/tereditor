@@ -377,14 +377,39 @@ internal static class FreehandChecks
         Require(!serialized.Contains(Email, StringComparison.Ordinal) && !serialized.Contains("bad name", StringComparison.Ordinal) && !string.Join('\n', log).Contains(Email, StringComparison.Ordinal), "No e-mail address or odd line from freehand status reaches the pane or the log.");
         Require(!Directory.Exists(Path.Combine(workspace, ".freehand")) && Directory.EnumerateFileSystemEntries(workspace).Count() == 2, "Nothing is written into the project.");
 
+        static bool Alive(int id)
+        {
+            try { using var process = Process.GetProcessById(id); return !process.HasExited; }
+            catch (ArgumentException) { return false; }
+        }
         async Task<bool> Listed() => (await Call(AcpManifest.Id, AcpContract.Agents, new AcpNoParams())).Agents.Any(agent => agent.Id == FreehandLaunch.AgentId);
         Task<AcpAgentList> Remove() => Call(AcpManifest.Id, AcpContract.RemoveAgent, new AcpChooseParams("", "", FreehandLaunch.AgentId));
         var refused = "";
         try { await Remove(); }
         catch (Exception error) { refused = error.Message; }
         Require(refused.Contains(AcpEntryText.RemoveRefusal("Freehand"), StringComparison.Ordinal) && await Listed(), "The agent the plugin set up cannot be removed while the plugin is on: " + refused);
+        // A slow Freehand is being asked for its version when the plugin is turned off. That work ends with the plugin: later it would write the agent again.
+        var slow = Path.Combine(directory, "slow-freehand");
+        var asked = Path.Combine(directory, "slow-freehand.pid");
+        File.WriteAllText(slow, $"#!/bin/sh\necho $$ > '{asked}.new' && mv '{asked}.new' '{asked}'\nexec sleep 60\n");
+        File.SetUnixFileMode(slow, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        await state.ChangeAsync([HostStateChange.PluginSettings(FreehandManifest.Id, Settings(slow, "m2"))]);
+        clock.Restart();
+        while (!File.Exists(asked))
+        {
+            Require(clock.Elapsed < TimeSpan.FromSeconds(10), "New settings ask the program for its version:\n" + string.Join('\n', log));
+            await Task.Delay(20);
+        }
+        var askedId = int.Parse(File.ReadAllText(asked), System.Globalization.CultureInfo.InvariantCulture);
         await state.ChangeAsync([HostStateChange.PluginEnabled(FreehandManifest.Id, false)]);
         await runtime.Schedule();
+        // Freehand's own limit for this program is 10 seconds, so ending sooner is the plugin's stop.
+        clock.Restart();
+        while (Alive(askedId))
+        {
+            Require(clock.Elapsed < TimeSpan.FromSeconds(5), "Turning Freehand off ends the work its settings started.");
+            await Task.Delay(20);
+        }
         Require((await Call(AcpManifest.Id, AcpContract.Child, new AcpChildParams(workspace, FreehandLaunch.AgentId))).Label.Length == 0, "Turning Freehand off withdraws its profile.");
         Require(await Listed(), "The agent stays in the list when Freehand is turned off.");
         await Remove();

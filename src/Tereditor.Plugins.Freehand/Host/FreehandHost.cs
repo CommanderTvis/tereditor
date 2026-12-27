@@ -48,6 +48,7 @@ public sealed class FreehandHost : PluginHostModule
         // tereditor rewrites its instruction file, so it opens for reading only.
         context.ReadOnlyExternalFiles(_ => [home.Instructions]);
         var prepare = new SemaphoreSlim(1, 1);
+        var stop = new CancellationTokenSource();
 
         // The real program in use (not tereditor's script), or null with the reason.
         async Task<(string? Program, string Detail, string Version)> FindAsync(FreehandSettings settings, CancellationToken token)
@@ -119,7 +120,8 @@ public sealed class FreehandHost : PluginHostModule
             managed.Remove();
             return ValueTask.CompletedTask;
         });
-        context.OnSettings<FreehandSettings>(changed => _ = Task.Run(() => PrepareAsync(CancellationToken.None)));
+        // Turning the plugin off is a settings change too, so this can start while the plugin stops: it ends with the plugin.
+        context.OnSettings<FreehandSettings>(changed => _ = Task.Run(() => PrepareAsync(stop.Token)));
 
         // ACP publishes on its own thread: hop off it before reading any file or running Freehand.
         acp.Subscribe(AcpContract.ChildAsk, ask =>
@@ -151,7 +153,6 @@ public sealed class FreehandHost : PluginHostModule
         await acp.RequestAsync(AcpContract.ChildRegister, Profile);
         // The folder and the ACP agent are written in the background, so activation never waits on Freehand. The Model source can change at any time
         // and nothing tells this plugin, so the contributions (in memory) are compared every few seconds and the ACP agent follows a change.
-        var stop = new CancellationTokenSource();
         _ = Task.Run(async () =>
         {
             var seen = "";
@@ -171,6 +172,9 @@ public sealed class FreehandHost : PluginHostModule
         {
             await stop.CancelAsync();
             managed.Cancel();
+            // A write that has begun ends before the plugin counts as off. Later it would bring back an agent the user removes now.
+            await prepare.WaitAsync();
+            prepare.Release();
             try { await acp.RequestAsync(AcpContract.ChildWithdraw, new AcpChildWithdraw(FreehandManifest.Id)); }
             catch (PluginCallException) { }
         };
