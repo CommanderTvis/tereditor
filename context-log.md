@@ -1,12 +1,12 @@
 # Continuation log
 
 Recent task outcomes that a later session may need to continue: what landed, what was checked, and what was not.
-Durable facts belong in the owning module `SPEC.md` files and open work is in [STATUS.md](STATUS.md); this file is not
-a second contract and code is the source of truth.
+Durable facts belong in a comment at the code they protect or in `docs/`, and open work is in [STATUS.md](STATUS.md).
+Code is the source of truth.
 
 Rules for adding to it: one short entry per landed task (heading `## YYYY-MM-DD — topic`, at most about ten lines:
 what changed, checks run, what was not verified). Keep roughly the last twenty entries; when adding one, delete the
-oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
+oldest, and delete any entry whose facts have moved into the code, `docs/` or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
 ## 2026-12-27 — Trust gaps: JDK consent, copied venv, device secret
