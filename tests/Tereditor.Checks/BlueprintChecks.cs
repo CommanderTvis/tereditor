@@ -22,6 +22,7 @@ using Tereditor.Host.Client;
 using Tereditor.Host.Core;
 using Tereditor.Host.Core.Plugins;
 using Tereditor.Host.Remote;
+using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Api.UI;
@@ -416,6 +417,41 @@ internal static class BlueprintChecks
 
         """)).Text;
 
+    // A change is typed into the author's terminal only while its agent waits at an empty prompt.
+    private sealed class Author(string workspace) : IAgentPromptTarget
+    {
+        public string WorkspaceId => workspace;
+        public string TabKey => "blueprint-author";
+        public string AgentName => "Claude Code";
+        public bool Serves => true;
+        public AgentInputStatus Status { get; set; } = AgentInputStatus.Dialog;
+        public bool QueuesWhileBusy => false;
+        public List<string> Sent { get; } = [];
+        public Task<PromptState> ReadPromptAsync() => Task.FromResult(PromptState.Empty);
+        public IDisposable HoldInput() => new MemoryStream();
+        public Task SubmitAsync(string text) { Sent.Add(text); return Task.CompletedTask; }
+        public void Insert(string text, bool afterDraft) => throw new InvalidOperationException("Nothing is left unsent in an idle agent's prompt.");
+    }
+
+    private static void Delivery(E2eWorkspace app, UserControl pane, string project)
+    {
+        var author = new Author(app.Root);
+        using var registered = AgentPrompts.Register(author);
+        TextBlock Note() => pane.GetLogicalDescendants().OfType<TextBlock>().Single(block => block.Name == "DeliveryNote");
+        app.Click(Options(pane, "language")[1]);
+        Until(() => ReadFile(project).Contains("  language: [haskell]", StringComparison.Ordinal) && Note().IsEffectivelyVisible);
+        Require(author.Sent.Count == 0 && Note().Text == "Claude Code is asking you something. It hears of your change after you answer.", $"A change waits while the agent shows a dialog: {Note().Text}");
+        author.Status = AgentInputStatus.Busy;
+        Until(() => Note().Text == "Claude Code is working. It hears of your change when it is done.");
+        Require(author.Sent.Count == 0, "Nothing is typed into a busy agent.");
+        author.Status = AgentInputStatus.Idle;
+        Until(() => author.Sent.Count == 1 && !Note().IsEffectivelyVisible);
+        Require(author.Sent[0].StartsWith("I changed BLUEPRINT.md from the panel:", StringComparison.Ordinal), "The idle agent gets the held message once.");
+        WriteFile(project, Document);
+        Until(() => ReadFile(project) == Document && !pane.GetLogicalDescendants().OfType<Border>().Single(border => border.Name == "Edits").IsVisible);
+        Console.WriteLine("PASS Blueprint starts no agent by itself, shows the pencil on hover and types into its agent only when that is idle");
+    }
+
     private static string PaneText(UserControl pane) => string.Concat(pane.GetLogicalDescendants().OfType<SelectableTextBlock>()
         .SelectMany(block => block.Inlines?.OfType<Avalonia.Controls.Documents.Run>() ?? []).Select(run => run.Text));
 
@@ -436,6 +472,26 @@ internal static class BlueprintChecks
         Until(() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "Blueprint"));
         var pane = app.Find<UserControl>("Blueprint");
         Until(() => Components(pane).Length == 2 && Options(pane, "language").Length == 2);
+        // Opening the file shows the plan and starts no agent; the pane's button does.
+        Settle();
+        bool Author() => app.Window.Layout.State.Groups.SelectMany(group => app.Window.Layout.Tabs(group.Id)).Any(tab => tab.Kind == "terminal" && tab.Id == "blueprint-author");
+        Require(!Author(), "Opening BLUEPRINT.md started an agent nobody asked for.");
+        app.Click(pane.GetLogicalDescendants().OfType<Button>().Single(button => button is { Name: "StartAgent", IsEffectivelyVisible: true, Content: "Start Claude Code" }));
+        Until(() => Author() && !app.Window.Layout.Tabs(app.Center).Any(tab => tab.Path == "BLUEPRINT.md")
+            && app.Window.GetLogicalDescendants().OfType<Control>().Count(control => control.Name == "Blueprint") == 1);
+        pane = app.Find<UserControl>("Blueprint");
+        Until(() => Components(pane).Length == 2 && Options(pane, "language").Length == 2);
+        Require(!pane.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "StartAgent").IsVisible, "The pane offers no start while the author's terminal is open.");
+        Settle();
+        var hovered = pane.GetLogicalDescendants().OfType<UserControl>().First(control => control.Name == "BlueprintProse");
+        var pencil = hovered.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "Edit");
+        app.Window.MouseMove(default);
+        Settle();
+        Require(pencil.Opacity == 0, "The pencil shows without the pointer.");
+        app.Window.MouseMove(hovered.TranslatePoint(new Point(hovered.Bounds.Width / 2, hovered.Bounds.Height / 2), app.Window)!.Value);
+        Settle();
+        Require(pencil.Opacity == 1, "The pencil shows while the pointer is over its passage.");
+        Delivery(app, pane, project);
         var passage = pane.GetLogicalDescendants().OfType<UserControl>().First(control => control.Name == "BlueprintProse");
         app.Click(passage.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "Edit"));
         var input = passage.GetLogicalDescendants().OfType<TextBox>().Single();
@@ -531,17 +587,15 @@ internal static class BlueprintChecks
             var ready = await frames.Next(frame => frame.State?.Phase == BlueprintPhase.Ready);
             Require(ready.State!.Changes.Count == 0 && References(ready.State).SequenceEqual(["language", "deploy_as"]), "First sight of the file is ready without spurious changes.");
             static BlueprintValue Value(string path, string json) => new(path, JsonDocument.Parse(json).RootElement);
-            await Call(BlueprintContract.Set, new(project, [Value("/language", "[\"haskell\"]")]));
+            var told = await Call(BlueprintContract.Set, new(project, [Value("/language", "[\"haskell\"]")]));
             var selected = await frames.Next(frame => Data(frame.State!, "language") == "[\"haskell\"]");
             var chosen = Document.Replace("language: [python]", "language: [haskell]", StringComparison.Ordinal).Replace("Chosen: Python — most conventional", "Chosen: Haskell — strongest types", StringComparison.Ordinal);
             Require(ReadFile(project) == chosen && selected.State!.Changes.Count == 0, "A choice changes its value and its words in the file, and is not reported as the agent's change.");
-            Require(terminals.Writes.Last() == (new TerminalRef(project, "author"), "I changed BLUEPRINT.md from the panel:\n- language is now \"Haskell — strongest types\"\n\nRe-read the file and bring the rest of the document back into line with that. Keep those changes exactly as they are, keep every component id byte-identical, and write the result back to BLUEPRINT.md. Answer here in one line — do not paste the document.\r"),
-                "The host delivers the exact reconciliation text to its author, without an attached UI.");
+            Require(told == new BlueprintAck(true, "I changed BLUEPRINT.md from the panel:\n- language is now \"Haskell — strongest types\"\n\nRe-read the file and bring the rest of the document back into line with that. Keep those changes exactly as they are, keep every component id byte-identical, and write the result back to BLUEPRINT.md. Answer here in one line — do not paste the document.") && terminals.Writes.Count == 0,
+                "The host answers with the exact reconciliation text for the author and types nothing itself.");
             await Call(BlueprintContract.Set, new(project, [Value("/deploy_as", "[\"docker\",\"nix\"]")]));
             await frames.Next(frame => Data(frame.State!, "deploy_as") == "[\"docker\",\"nix\"]");
-            var told = terminals.Writes.Count;
-            await Call(BlueprintContract.Set, new(project, [Value("/deploy_as", "[\"docker\",\"nix\"]")]));
-            Require(terminals.Writes.Count == told, "A value the file already has tells the agent nothing.");
+            Require(await Call(BlueprintContract.Set, new(project, [Value("/deploy_as", "[\"docker\",\"nix\"]")])) is { Ok: true, Message: null }, "A value the file already has tells the agent nothing.");
 
             // A change is applied to the file as it is now, also when the watcher has not seen the agent's write yet.
             WriteFile(project, ReadFile(project).Replace("Intro.", "Intro.\n\nWritten by the agent just now.", StringComparison.Ordinal));
@@ -574,10 +628,10 @@ internal static class BlueprintChecks
             // The passage moves in the file; the staged text follows it.
             WriteFile(project, chosen.Replace("Intro.", "# Title\n\nIntro.", StringComparison.Ordinal).Replace("# Title\n\nIntro.", "Intro.", StringComparison.Ordinal) + "\nOne more passage.\n");
             await frames.Next(frame => frame.State!.Doc.Blocks.OfType<BlueprintProse>().Count() == 2);
-            await Call(BlueprintContract.ConfirmEdits, new(project));
+            told = await Call(BlueprintContract.ConfirmEdits, new(project));
             await frames.Next(frame => frame.State?.PendingEdits.Count == 0);
             Require(ReadFile(project) == chosen.Replace("Intro.", "We are shipping this on Nix and Docker.", StringComparison.Ordinal) + "\nOne more passage.\n", "Confirm writes the staged text and nothing else.");
-            Require(terminals.Writes.Last().Text.Contains("a passage now reads: We are shipping this on Nix and Docker.", StringComparison.Ordinal), "Confirm delivers the passage change host-side.");
+            Require(told.Message!.Contains("a passage now reads: We are shipping this on Nix and Docker.", StringComparison.Ordinal), "Confirm answers with the passage change.");
             await Call(BlueprintContract.Edit, new(project, "prose-0", "We are shipping this on Nix and Docker.", "Throw this away."));
             await frames.Next(frame => frame.State?.PendingEdits.Count == 1);
             await Call(BlueprintContract.DiscardEdits, new(project));
@@ -587,8 +641,10 @@ internal static class BlueprintChecks
             // A button tells the agent; a control character in the file cannot reach its terminal.
             WriteFile(project, Yaml("  - {id: go, component: Button, child: words, action: {event: {name: go}}}\n  - {id: words, component: Text, text: Go}\n", "  x: 1\n") + "<!-- A2UI object ref go -->\n");
             var pressed = JsonDocument.Parse("""{"name":"go","context":{"note":"a\u001b[31mb"},"userMessage":"Go\u001b]0;x\u0007 now"}""").RootElement;
-            Require((await Call(BlueprintContract.Act, new(project, "go", pressed))).Ok, "The author takes the action.");
-            Require(terminals.Writes.Last().Text is var press && press.StartsWith("I pressed the button go in BLUEPRINT.md. It sends \"go\" with {", StringComparison.Ordinal) && press.EndsWith(" now\r", StringComparison.Ordinal) && !press.Contains('\u001b') && !press.Contains('\u0007'), "The action reaches the author as plain text: " + press);
+            told = await Call(BlueprintContract.Act, new(project, "go", pressed));
+            Require(told.Ok, "The author takes the action.");
+            var press = told.Message ?? "";
+            Require(press.StartsWith("I pressed the button go in BLUEPRINT.md. It sends \"go\" with {", StringComparison.Ordinal) && press.EndsWith(" now", StringComparison.Ordinal) && !press.Contains('\u001b') && !press.Contains('\u0007'), "The action reaches the author as plain text: " + press);
 
             File.WriteAllBytes(Path.Combine(project, "shot.png"), [1, 2, 3]);
             Require((await Call(BlueprintContract.Media, new(project, "shot.png"))).Base64 == "AQID" && (await Call(BlueprintContract.Media, new(project, "../state/plugin-state.json"))) is { Base64: null, Error.Length: > 0 }, "An image loads from the workspace and from nowhere outside it.");

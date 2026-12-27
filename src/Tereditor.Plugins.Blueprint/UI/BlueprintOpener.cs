@@ -48,10 +48,15 @@ internal sealed class BlueprintOpener(IPluginUIContext context, BlueprintStore s
                 return;
             }
         }
-        await Start(workspace, state?.Source ?? new BlueprintProduct(), state?.AgentId ?? DefaultAgent());
+        await Start(workspace, state?.Source ?? new BlueprintProduct(), Agent(state));
     }
 
+    internal static string AgentName(BlueprintAgentId agentId) => agentId == BlueprintAgentId.Codex ? "Codex" : "Claude Code";
+
     internal static string LauncherId(BlueprintAgentId agentId) => agentId == BlueprintAgentId.Codex ? "codex" : "claude";
+
+    /// <summary>The agent that opening this blueprint starts: its author's, or the user's default for a file no agent here has written.</summary>
+    internal BlueprintAgentId Agent(BlueprintState? state) => state?.Author is not null ? state.AgentId : DefaultAgent();
 
     /// <summary>The user's default agent when it can author a blueprint and is available; otherwise Claude Code if available, then Codex, then Claude Code.</summary>
     private BlueprintAgentId DefaultAgent() => Preferred(context.Host().AppSettings.DefaultAgent) is { } preferred &&
@@ -71,7 +76,7 @@ internal sealed class BlueprintOpener(IPluginUIContext context, BlueprintStore s
     public async Task Start(string workspace, BlueprintSource source, BlueprintAgentId agentId = BlueprintAgentId.Claude)
     {
         var launcher = context.Launchers().FirstOrDefault(candidate => candidate.Id == LauncherId(agentId))
-            ?? throw new InvalidOperationException($"Enable the {(agentId == BlueprintAgentId.Codex ? "Codex" : "Claude Code")} plugin to author a blueprint in a terminal.");
+            ?? throw new InvalidOperationException($"Turn on the {AgentName(agentId)} plugin first. It writes the blueprint.");
         var availability = launcher.Availability();
         if (!availability.Available) throw new InvalidOperationException(availability.Reason ?? $"{launcher.Label} is unavailable on this host.");
         var opened = await context.RequestAsync(BlueprintContract.Open, new(workspace, source, agentId));

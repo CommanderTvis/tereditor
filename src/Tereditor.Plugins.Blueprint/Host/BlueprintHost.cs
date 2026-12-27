@@ -37,9 +37,6 @@ public sealed class BlueprintHost : PluginHostModule
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         }
         var gate = new object();
-        // Keeps messages to an author's terminal in the order of the choices. Only delivering calls take it, so it may be held
-        // across the terminal write. The state lock may not: the terminal service calls the revive hook, which takes it.
-        var delivery = new object();
         var sessions = new BlueprintSessions(() => context.ReadState<Dictionary<string, PersistedBlueprint>>("blueprints", []),
             records => context.WriteState("blueprints", records), payload => context.Publish(BlueprintContract.Changed, payload));
 
@@ -49,20 +46,13 @@ public sealed class BlueprintHost : PluginHostModule
             return ValueTask.FromResult(new BlueprintAck());
         }
 
-        // Applies a choice and types what it says into the author's terminal, outside the state lock.
-        ValueTask<BlueprintAck> Deliver(string workspaceId, Func<string?> choose)
+        // Applies a choice and hands back what the author's agent should hear of it.
+        ValueTask<BlueprintAck> Tell(string workspaceId, Func<string?> choose)
         {
-            lock (delivery)
+            lock (gate)
             {
-                TerminalRef? terminal = null;
-                string? text;
-                lock (gate)
-                {
-                    text = choose();
-                    if (text is not null && sessions.Author(workspaceId) is BlueprintTerminalAuthor author) terminal = new(workspaceId, author.TabKey);
-                }
-                if (terminal is not null) context.WriteTerminal(terminal, BlueprintPrompts.Plain(text!) + "\r");
-                return ValueTask.FromResult(new BlueprintAck(text is null || terminal is not null));
+                if (choose() is not { } text) return ValueTask.FromResult(new BlueprintAck());
+                return ValueTask.FromResult(sessions.Author(workspaceId) is BlueprintTerminalAuthor ? new BlueprintAck(true, BlueprintPrompts.Plain(text)) : new BlueprintAck(false));
             }
         }
 
@@ -108,8 +98,8 @@ public sealed class BlueprintHost : PluginHostModule
             sessions.SetAuthor(parameters.WorkspaceId, parameters.Author);
         }));
         context.Method(BlueprintContract.Close, (parameters, _, _) => Change(() => sessions.Close(parameters.WorkspaceId)));
-        context.Method(BlueprintContract.Set, (parameters, _, _) => Deliver(parameters.WorkspaceId, () => sessions.Set(parameters.WorkspaceId, parameters.Values)));
-        context.Method(BlueprintContract.Act, (parameters, _, _) => Deliver(parameters.WorkspaceId, () => sessions.Act(parameters.WorkspaceId, parameters.ComponentId, parameters.Action)));
+        context.Method(BlueprintContract.Set, (parameters, _, _) => Tell(parameters.WorkspaceId, () => sessions.Set(parameters.WorkspaceId, parameters.Values)));
+        context.Method(BlueprintContract.Act, (parameters, _, _) => Tell(parameters.WorkspaceId, () => sessions.Act(parameters.WorkspaceId, parameters.ComponentId, parameters.Action)));
         context.Method(BlueprintContract.Edit, (parameters, _, _) => Change(() => sessions.Edit(parameters.WorkspaceId, parameters.BlockId, parameters.Before, parameters.Text)));
         context.Method(BlueprintContract.Media, async (parameters, _, ct) =>
         {
@@ -119,7 +109,7 @@ public sealed class BlueprintHost : PluginHostModule
             var file = await A2uiMediaLoader.LoadAsync(parameters.Url, [folder], ct);
             return new BlueprintMedia(file.Bytes is { } bytes ? Convert.ToBase64String(bytes) : null, file.MimeType, file.Error);
         });
-        context.Method(BlueprintContract.ConfirmEdits, (parameters, _, _) => Deliver(parameters.WorkspaceId, () => sessions.ConfirmEdits(parameters.WorkspaceId)));
+        context.Method(BlueprintContract.ConfirmEdits, (parameters, _, _) => Tell(parameters.WorkspaceId, () => sessions.ConfirmEdits(parameters.WorkspaceId)));
         context.Method(BlueprintContract.DiscardEdits, (parameters, _, _) => Change(() => sessions.DiscardEdits(parameters.WorkspaceId)));
         context.OnFilesChanged(change =>
         {

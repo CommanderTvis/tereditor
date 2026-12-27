@@ -67,14 +67,20 @@ internal static class BlueprintRecoveryChecks
             var opening = app.Window.OpenDocumentAsync(BlueprintContract.File, true);
             Until(() => opening.IsCompleted);
             opening.GetAwaiter().GetResult();
+            void StartAgent()
+            {
+                Avalonia.Controls.Button? Button() => app.Window.GetLogicalDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(button => button is { Name: "StartAgent", IsEffectivelyVisible: true });
+                Until(() => Button() is not null);
+                Settle();
+                app.Click(Button()!);
+            }
+            StartAgent();
             if (failFirst)
             {
                 Until(() => app.Find<Avalonia.Controls.TextBlock>("GestureToastMessage").Text?.Contains("Fixture author launch refused.", StringComparison.Ordinal) == true);
                 Require(commands.Count == 0 && attempts == 1 && app.Find<Avalonia.Controls.Border>("GestureToast").IsVisible,
                     "A failed author launch reports its actual error without creating a terminal.");
-                var retry = app.Window.OpenDocumentAsync(BlueprintContract.File, true);
-                Until(() => retry.IsCompleted);
-                retry.GetAwaiter().GetResult();
+                StartAgent();
             }
             Until(() => commands.Count == 1 && app.Window.GetLogicalDescendants().OfType<Avalonia.Controls.Control>().Any(control => control.Name == "Blueprint"));
             var command = commands.Single();

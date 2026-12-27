@@ -11,7 +11,7 @@
              ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.AllowAutoHide="False"
              PlaceholderText="I want an app to control my lightbulbs." />
     <TextBlock x:Name="ProductNote" IsVisible="False" TextWrapping="Wrap"
-               Text="The agent reads this project — its build files, entrypoints and configuration — and writes down the decisions it is already living by, each one a control you can change." />
+               Text="The agent reads this project: its build files, entry points and configuration. It writes down the decisions the project already made, each as a control you can change." />
     <Grid x:Name="SpecPick" ColumnDefinitions="Auto,*" IsVisible="False">
       <Button x:Name="Pick" Content="Choose a document…" />
       <TextBlock x:Name="Path" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />

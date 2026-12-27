@@ -103,7 +103,7 @@
       <topic id="show-blueprint-start">
         <say>Choose Draft a blueprint on Project Home, pick an idea, this project or a document, and an agent writes the plan.</say>
         <fact>A workspace also has a pencil and ruler button for this.</fact>
-        <fact>You also pick which agent writes, then choose Draft it or Take it over.</fact>
+        <fact>You also pick which agent writes, then choose Draft it.</fact>
         <image src="../../images/show-blueprint-start.png" alt="The dialog that starts a blueprint" />
         <table>
           <row><cell>Start from</cell><cell>What the agent does</cell></row>
@@ -120,8 +120,8 @@
         <say>Pick another option, tick a box or move a slider, and the agent brings the rest of the plan into line.</say>
         <fact>Tereditor saves your change to the file and tells the agent.</fact>
         <fact>Choices and checkboxes are saved at once. Text and sliders are saved after a short pause or when you leave the field.</fact>
-        <fact>Tereditor types the message into the agent's terminal and sends it at once.</fact>
-        <fact>Before you make a change, answer any question the agent is asking, and send or clear your unsent text there.</fact>
+        <fact>Tereditor types the message into the agent's terminal when the agent waits at its prompt. Until then the pane says what it waits for.</fact>
+        <fact>If you have unsent text there, the message is added after it. Press <key>Enter</key> to send both.</fact>
       </topic>
       <topic id="show-blueprint-edit">
         <say>Click the pencil by any passage to rewrite it, then choose Confirm edits to write your text to the file.</say>
@@ -139,10 +139,11 @@
       </topic>
     </steps>
     <topic id="show-blueprint-more" name="Return to a plan">
-      <say>Open BLUEPRINT.md from the files to get the plan back, with the agent's session continued when it can be.</say>
+      <say>Open BLUEPRINT.md from the files to get the plan back, then choose Start Claude Code or Start Codex to work on it with the agent.</say>
+      <fact>The agent's session continues when it can. If its terminal is still open, the plan opens beside it.</fact>
       <fact>The Outline button lists the headings, and Open raw source opens the file in the editor.</fact>
       <fact>If a control does not show, the pane gives the reason in its place. Ask the agent to run its blueprint check, which lists each problem with its line number.</fact>
-      <fact>If you see "No agent took this", open the agent's terminal for this blueprint, then press the button again.</fact>
+      <fact>If you see "No agent took this", start the agent from the pane, then press the button again.</fact>
     </topic>
   </topic>
 </topic>

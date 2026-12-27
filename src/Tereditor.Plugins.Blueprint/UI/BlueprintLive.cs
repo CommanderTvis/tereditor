@@ -28,10 +28,15 @@ internal sealed class BlueprintLive : IA2uiViewHost
     // What the user does reaches the host in the order they did it.
     private Task tail = Task.CompletedTask;
     private string? snapshot;
+    private readonly Action<BlueprintAck, bool> answered;
 
-    public BlueprintLive(IPluginUIContext context, string workspace, Control anchor)
+    /// <param name="context">The plugin's context.</param>
+    /// <param name="workspace">The blueprint's workspace.</param>
+    /// <param name="anchor">The control links open from.</param>
+    /// <param name="answered">Called on the UI thread with the host's answer, and whether it is for a button.</param>
+    public BlueprintLive(IPluginUIContext context, string workspace, Control anchor, Action<BlueprintAck, bool> answered)
     {
-        this.context = context; this.workspace = workspace; this.anchor = anchor;
+        this.context = context; this.workspace = workspace; this.anchor = anchor; this.answered = answered;
         quiet.Tick += (_, _) => Flush();
     }
 
@@ -96,8 +101,9 @@ internal sealed class BlueprintLive : IA2uiViewHost
             var saved = false;
             try
             {
-                await context.RequestAsync(BlueprintContract.Set, new(workspace, values));
+                var taken = await context.RequestAsync(BlueprintContract.Set, new(workspace, values));
                 saved = true;
+                Dispatcher.UIThread.Post(() => answered(taken, false));
             }
             finally
             {
@@ -129,7 +135,7 @@ internal sealed class BlueprintLive : IA2uiViewHost
             Enqueue(async () =>
             {
                 var taken = await context.RequestAsync(BlueprintContract.Act, new(workspace, component, body));
-                if (!taken.Ok) Dispatcher.UIThread.Post(() => context.Notify(PluginNotificationKind.Info, "No agent took this", "Open the agent's terminal for this blueprint, then press the button again."));
+                Dispatcher.UIThread.Post(() => answered(taken, true));
             });
         }
     }

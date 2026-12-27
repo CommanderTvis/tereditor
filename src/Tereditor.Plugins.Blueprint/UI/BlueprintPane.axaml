@@ -1,19 +1,23 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Tereditor.Plugins.Blueprint.UI.BlueprintPane">
-  <Grid RowDefinitions="Auto,Auto,Auto,*">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
     <Border x:Name="Header" Padding="16,8" BorderThickness="0,0,0,1">
       <WrapPanel>
         <ScrollViewer x:Name="BriefScroll" Margin="0,0,8,4" VerticalAlignment="Center" MaxHeight="160"
                       HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
           <TextBlock x:Name="Brief" TextWrapping="Wrap" />
         </ScrollViewer>
+        <Button x:Name="StartAgent" Margin="0,0,8,4" IsVisible="False" />
         <Button x:Name="Raw" Content="Open raw source" Margin="0,0,8,4" />
         <Button x:Name="OutlineToggle" Content="Outline" Margin="0,0,8,4" />
         <TextBlock x:Name="Phase" Margin="0,0,0,4" VerticalAlignment="Center" TextWrapping="Wrap" Text="Waiting for the agent…" />
       </WrapPanel>
     </Border>
-    <Border x:Name="Edits" Grid.Row="1" Padding="16,8" IsVisible="False">
+    <Border x:Name="Delivery" Grid.Row="1" Padding="16,8" IsVisible="False">
+      <TextBlock x:Name="DeliveryNote" TextWrapping="Wrap" />
+    </Border>
+    <Border x:Name="Edits" Grid.Row="2" Padding="16,8" IsVisible="False">
       <StackPanel Spacing="4">
         <WrapPanel>
           <TextBlock x:Name="EditCount" Margin="0,0,8,4" VerticalAlignment="Center" TextWrapping="Wrap" />
@@ -27,7 +31,7 @@
         </ScrollViewer>
       </StackPanel>
     </Border>
-    <Border x:Name="Changes" Grid.Row="2" Padding="16,8" IsVisible="False">
+    <Border x:Name="Changes" Grid.Row="3" Padding="16,8" IsVisible="False">
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel Spacing="4">
           <TextBlock x:Name="ChangeCount" TextWrapping="Wrap" />
@@ -36,7 +40,7 @@
         <Button x:Name="Dismiss" Grid.Column="1" Content="×" VerticalAlignment="Top" ToolTip.Tip="Dismiss" />
       </Grid>
     </Border>
-    <Grid x:Name="Body" Grid.Row="3" ColumnDefinitions="Auto,*">
+    <Grid x:Name="Body" Grid.Row="4" ColumnDefinitions="Auto,*">
       <ScrollViewer x:Name="Outline" IsVisible="False" Width="180">
         <StackPanel x:Name="HeadingList" Spacing="4" Margin="8" />
       </ScrollViewer>

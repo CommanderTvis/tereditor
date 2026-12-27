@@ -5,14 +5,15 @@
     <Style Selector="Button#Edit">
       <Setter Property="Opacity" Value="0" />
     </Style>
-    <Style Selector="UserControl:pointerover Button#Edit">
+    <Style Selector="Grid#Passage:pointerover > Button#Edit">
       <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="Button#Edit:focus-visible">
       <Setter Property="Opacity" Value="1" />
     </Style>
   </UserControl.Styles>
-  <Grid>
+  <!-- The background makes the whole passage a pointer target, not only its glyphs. -->
+  <Grid x:Name="Passage" Background="Transparent">
     <Border x:Name="Reading" Padding="4,2,24,2" CornerRadius="4">
       <ContentControl x:Name="Value" />
     </Border>

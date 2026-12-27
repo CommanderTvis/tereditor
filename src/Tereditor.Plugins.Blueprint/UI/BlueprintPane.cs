@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
@@ -12,27 +13,32 @@ internal sealed partial class BlueprintPane : UserControl
 {
     private readonly IPluginUIContext context;
     private readonly BlueprintStore store;
+    private readonly BlueprintOpener opener;
+    private readonly BlueprintDelivery delivery;
     private readonly string workspace;
     private readonly StackPanel document;
     private readonly Dictionary<string, (BlueprintBlock Block, Control Control)> blocks = [];
     private readonly Dictionary<string, MarkdownPreview> previews = [];
     private readonly BlueprintLive live;
     private string? dismissed;
+    private IDisposable? terminals;
     private BlueprintState? state;
 
-    public BlueprintPane(IPluginUIContext context, BlueprintStore store, string workspace)
+    public BlueprintPane(IPluginUIContext context, BlueprintStore store, BlueprintOpener opener, BlueprintDelivery delivery, string workspace, Action openAgent)
     {
         AvaloniaXamlLoader.Load(this);
-        this.context = context; this.store = store; this.workspace = workspace;
+        this.context = context; this.store = store; this.opener = opener; this.delivery = delivery; this.workspace = workspace;
         Name = "Blueprint";
         document = this.FindControl<StackPanel>("Document")!;
-        live = new(context, workspace, this);
+        live = new(context, workspace, this, (message, action) => Deliver(message, action));
         this.FindControl<Border>("Header")!.BorderBrush = Ui.BorderBrush;
         this.FindControl<Border>("Edits")!.Background = Ui.InfoWash;
         this.FindControl<Border>("Changes")!.Background = Ui.WarningWash;
         this.FindControl<Border>("TreeProblem")!.Background = Ui.WarningWash;
         this.FindControl<Button>("CopyConflicts")!.Click += (_, _) => context.CopyText(this.FindControl<SelectableTextBlock>("ConflictText")!.Text ?? "");
         this.FindControl<Button>("Raw")!.Click += async (_, _) => await context.Editors.OpenAsync(workspace, BlueprintContract.File, new() { Raw = true });
+        this.FindControl<Button>("StartAgent")!.Click += (_, _) => openAgent();
+        this.FindControl<Border>("Delivery")!.Background = Ui.InfoWash;
         this.FindControl<Button>("Confirm")!.Click += (_, _) => Run(() => context.RequestAsync(BlueprintContract.ConfirmEdits, new(workspace)));
         this.FindControl<Button>("Discard")!.Click += (_, _) => Run(() => context.RequestAsync(BlueprintContract.DiscardEdits, new(workspace)));
         this.FindControl<Button>("Dismiss")!.Click += (_, _) => { dismissed = Signature(); RenderChanges(); };
@@ -47,8 +53,13 @@ internal sealed partial class BlueprintPane : UserControl
         this.FindControl<Grid>("Body")!.Children.Add(find);
         find.Attach(this);
         SizeChanged += (_, e) => Fit(e.NewSize);
-        AttachedToVisualTree += (_, _) => { store.Changed += Changed; store.Follow(workspace); Render(); };
-        DetachedFromVisualTree += (_, _) => { store.Changed -= Changed; live.Flush(); };
+        AttachedToVisualTree += (_, _) =>
+        {
+            store.Changed += Changed; delivery.Changed += Delivered;
+            terminals = context.WatchHost(host => host.Terminals, (_, _) => RenderAgent());
+            store.Follow(workspace); Render();
+        };
+        DetachedFromVisualTree += (_, _) => { store.Changed -= Changed; delivery.Changed -= Delivered; terminals?.Dispose(); live.Flush(); };
         Render();
     }
 
@@ -65,12 +76,37 @@ internal sealed partial class BlueprintPane : UserControl
         // A long idea scrolls in its own box: it takes at most a third of the pane's height, never the whole pane.
         this.FindControl<ScrollViewer>("BriefScroll")!.MaxHeight = Math.Max(48, Math.Min(160, size.Height / 3));
         var gap = width < 320 ? 8 : 16;
-        foreach (var name in new[] { "Header", "Edits", "Changes" }) this.FindControl<Border>(name)!.Padding = new Avalonia.Thickness(gap, 8);
+        foreach (var name in new[] { "Header", "Delivery", "Edits", "Changes" }) this.FindControl<Border>(name)!.Padding = new Avalonia.Thickness(gap, 8);
         this.FindControl<StackPanel>("Page")!.Margin = new Avalonia.Thickness(gap, 12);
         this.FindControl<ScrollViewer>("Outline")!.Width = Math.Min(180, Math.Max(80, width / 3));
     }
 
-    private void Run(Func<ValueTask<BlueprintAck>> operation) => live.Enqueue(async () => await operation());
+    private void Run(Func<ValueTask<BlueprintAck>> operation) => live.Enqueue(async () =>
+    {
+        var taken = await operation();
+        Dispatcher.UIThread.Post(() => Deliver(taken, action: false));
+    });
+
+    /// <summary>Hands what the host answered to the author's agent. A button nobody is there for says so; a change is in the file anyway.</summary>
+    private void Deliver(BlueprintAck taken, bool action)
+    {
+        if (taken.Message is { } message && store.Get(workspace)?.Author is BlueprintTerminalAuthor author && delivery.Open(workspace, author)) delivery.Add(workspace, author.TabKey, message);
+        else if (action) context.Notify(PluginNotificationKind.Info, "No agent took this", $"Choose {StartLabel} in the Blueprint pane, then press the button again.");
+    }
+
+    private string StartLabel => "Start " + BlueprintOpener.AgentName(opener.Agent(state));
+    private void Delivered(string id) { if (id == workspace) RenderAgent(); }
+
+    private void RenderAgent()
+    {
+        var start = this.FindControl<Button>("StartAgent")!;
+        start.IsVisible = state is { Phase: BlueprintPhase.Ready } && !delivery.Open(workspace, state.Author);
+        start.Content = StartLabel;
+        var note = delivery.Note(workspace);
+        this.FindControl<TextBlock>("DeliveryNote")!.Text = note;
+        this.FindControl<Border>("Delivery")!.IsVisible = note is not null;
+    }
+
     private void Changed(string id) { if (id == workspace) Render(); }
     private string Signature() => PluginJson.Serialize(state?.Changes);
 
@@ -106,6 +142,7 @@ internal sealed partial class BlueprintPane : UserControl
         this.FindControl<TextBlock>("Phase")!.IsVisible = awaiting;
         this.FindControl<Button>("OutlineToggle")!.IsVisible = state is { Phase: BlueprintPhase.Ready };
         this.FindControl<Border>("Edits")!.IsVisible = state?.PendingEdits.Count > 0;
+        RenderAgent();
         RenderEdits();
         RenderChanges();
         var broken = state is { Phase: BlueprintPhase.Ready, Doc.Problem: not null };
@@ -115,11 +152,11 @@ internal sealed partial class BlueprintPane : UserControl
         {
             document.Children.Clear(); blocks.Clear(); previews.Clear();
             var message = !store.Loaded(workspace) ? "Loading…" : state is null
-                ? "This workspace has no specification open. The host keeps one only while it is running."
-                : "The spec shows up here as soon as the agent writes it. All of it is yours to change.";
+                ? "This workspace has no blueprint. Choose Draft a blueprint to start one."
+                : "The plan shows up here as soon as the agent writes it. You can change all of it.";
             document.Children.Add(Wrapped(Ui.Text(message, Ui.Muted)));
             if (awaiting && state?.AgentId == BlueprintAgentId.Claude && state.Author is BlueprintTerminalAuthor)
-                document.Children.Add(Wrapped(Ui.Text("Claude Code asks to trust the folder on first run. It is the new, empty folder for this spec. Answer Yes, I trust this folder in the terminal.", Ui.Muted)));
+                document.Children.Add(Wrapped(Ui.Text("Claude Code may ask you to trust this folder on its first run. Answer in the terminal.", Ui.Muted)));
             return;
         }
         var controls = new List<Control>();

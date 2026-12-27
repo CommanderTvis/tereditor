@@ -8,7 +8,7 @@
       <StackPanel Grid.Row="1" Spacing="2">
         <TextBlock x:Name="Title" Text="Draft a blueprint" FontSize="16" />
         <TextBlock x:Name="Description" FontSize="12" TextWrapping="Wrap"
-                   Text="Describe an idea; get a spec whose decisions you can change." />
+                   Text="An agent writes a plan. You change its decisions with live controls." />
       </StackPanel>
     </Grid>
   </Button>

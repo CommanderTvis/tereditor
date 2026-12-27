@@ -24,8 +24,10 @@ public sealed record BlueprintAct(string WorkspaceId, string ComponentId, JsonEl
 public sealed record BlueprintMediaQuery(string WorkspaceId, string Url);
 public sealed record BlueprintMedia(string? Base64 = null, string? MimeType = null, string? Error = null);
 
-/// <summary>Whether it was done. An action is not when no agent terminal is there to take it.</summary>
-public sealed record BlueprintAck(bool Ok = true);
+/// <summary>Whether it was done. An action is not when no agent is there to take it.</summary>
+/// <param name="Ok">Whether it was done.</param>
+/// <param name="Message">What to tell the author's agent about it. The client that asked sends it, because only a client sees when the agent waits at its prompt.</param>
+public sealed record BlueprintAck(bool Ok = true, string? Message = null);
 public sealed record BlueprintSettings;
 
 public static class BlueprintContract

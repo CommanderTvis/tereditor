@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Threading;
 
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.UI.Kit;
@@ -13,7 +12,8 @@ public sealed class BlueprintUI : PluginUIModule
     {
         var store = new BlueprintStore(context);
         var opener = new BlueprintOpener(context, store);
-        context.OnWorkspaceRemoved(store.Evict);
+        var delivery = new BlueprintDelivery(context);
+        context.OnWorkspaceRemoved(workspace => { store.Evict(workspace); delivery.Forget(workspace); });
         void Follow(PluginHostProjection host)
         {
             foreach (var workspace in host.Terminals.Keys) store.Follow(workspace);
@@ -25,26 +25,32 @@ public sealed class BlueprintUI : PluginUIModule
         async void Open(string workspace)
 #pragma warning restore TDT001
         {
-            try { await opener.Open(workspace); }
-            catch (Exception error) { context.Notify(PluginNotificationKind.Error, "Could not open Blueprint author", error.Message); }
+            try
+            {
+                await opener.Open(workspace);
+                // The plan is beside its agent now, so the tab that showed it alone goes.
+                foreach (var editor in context.Editors.List(workspace).Where(editor => editor.Kind == EditorKind.File && editor.Path == BlueprintContract.File && !editor.Dirty))
+                    context.Editors.Close(editor.Id);
+            }
+            catch (Exception error) { context.Notify(PluginNotificationKind.Error, "Could not open the blueprint's agent", error.Message); }
         }
+        BlueprintPane Pane(string workspace) => new(context, store, opener, delivery, workspace, () => Open(workspace));
         context.Companion(new("blueprint", "Blueprint", "pencil-ruler-2", host =>
         {
             store.Follow(host.WorkspaceId);
             return store.Get(host.WorkspaceId)?.Author is BlueprintTerminalAuthor author && author.TabKey == host.TabKey;
-        }, host => new BlueprintPane(context, store, host.WorkspaceId)));
-        context.FileViewer(new(props =>
+        }, host => Pane(host.WorkspaceId)));
+        // Opening the file shows the plan. It goes to the author's terminal only while that is open: an agent starts when the user asks for one.
+        context.FileViewer(new(props => Pane(props.WorkspaceId))
         {
-            var redirect = new Border();
-            redirect.AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() =>
+            Matches = path => path == BlueprintContract.File,
+            Open = (workspace, _) =>
             {
-                foreach (var editor in context.Editors.List(props.WorkspaceId).Where(editor => editor.Kind == EditorKind.File && editor.Path == BlueprintContract.File))
-                    context.Editors.Close(editor.Id);
-                Open(props.WorkspaceId);
-            });
-            return redirect;
-        })
-        { Matches = path => path == BlueprintContract.File, Open = (workspace, _) => { Open(workspace); return true; } });
+                if (!delivery.Open(workspace, store.Get(workspace)?.Author)) return false;
+                Open(workspace);
+                return true;
+            }
+        });
 
 #pragma warning disable TDT001 // A button opens the start dialog; nothing awaits it, so a failure reaches the UI error guard.
         async void Start(Control trigger, string project)
@@ -53,7 +59,7 @@ public sealed class BlueprintUI : PluginUIModule
             if (TopLevel.GetTopLevel(trigger) is not Window owner) return;
             var dialog = DialogWindow.Create("Draft a blueprint", 560);
             dialog.Tag = "BlueprintStart";
-            dialog.FindControl<TextBlock>("DialogExplanation")!.Text = "Start from an idea, or take over something that already exists. Either way you get a workspace with the agent on the left, writing a spec you can change on the right.";
+            dialog.FindControl<TextBlock>("DialogExplanation")!.Text = "A blueprint is a plan in the file BLUEPRINT.md. An agent writes it, and you change its decisions with live controls. Start from an idea, this project or a document. The agent runs in a terminal of the project's Default workspace, with the plan beside it.";
             var fields = new BlueprintStartFields(context, project);
             dialog.FindControl<StackPanel>("DialogFields")!.Children.Add(fields);
             var actions = dialog.FindControl<StackPanel>("DialogActions")!;
@@ -66,8 +72,8 @@ public sealed class BlueprintUI : PluginUIModule
                 var launcher = fields.UpdateLaunchers(context.Launchers());
                 var availability = launcher?.Availability();
                 start.IsEnabled = !busy && fields.Ready && availability?.Available == true;
-                label.Text = busy ? "Starting…" : fields.Idea ? "Draft it" : "Take it over";
-                ToolTip.SetTip(start, availability?.Available == true ? null : availability?.Reason ?? "Enable the Claude Code or Codex plugin to author a blueprint in a terminal.");
+                label.Text = busy ? "Starting…" : "Draft it";
+                ToolTip.SetTip(start, availability?.Available == true ? null : availability?.Reason ?? "Turn on the Claude Code or Codex plugin first. One of them writes the blueprint.");
                 ToolTip.SetShowOnDisabled(start, true);
             }
             fields.Changed += Available;
@@ -96,6 +102,7 @@ public sealed class BlueprintUI : PluginUIModule
         {
             var button = Ui.IconButton("pencilRuler", "Draft a blueprint", () => { });
             button.Name = "WorkspaceDraftBlueprint";
+            ToolTip.SetTip(button, "Draft a blueprint: a plan an agent writes and you change");
             button.Click += (_, _) =>
             {
                 var project = context.Host().Workspaces.FirstOrDefault(pair => pair.Value.Any(known => known.Id == workspace)).Key;
@@ -105,6 +112,6 @@ public sealed class BlueprintUI : PluginUIModule
         }));
         context.WorkspaceAction(new ProjectScopedActionRegistration("draft-blueprint-project", project =>
             new BlueprintProjectAction(button => Start(button, project))));
-        return store.Dispose;
+        return () => { store.Dispose(); delivery.Dispose(); };
     }
 }

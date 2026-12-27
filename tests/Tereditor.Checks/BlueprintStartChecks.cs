@@ -99,7 +99,7 @@ internal static class BlueprintStartChecks
             Until(() => agent.IsVisible && start.IsEnabled);
             Require(icons == 2, "A restored launcher gets a fresh icon rather than reparenting the previous control.");
             app.Click(Find<RadioButton>("Product"));
-            Require(start.IsEnabled && Label() == "Take it over" && Find<TextBlock>("ProductNote").IsVisible && !Find<TextBox>("Brief").IsVisible,
+            Require(start.IsEnabled && Label() == "Draft it" && Find<TextBlock>("ProductNote").IsVisible && !Find<TextBox>("Brief").IsVisible,
                 "The project source needs no brief and shows its explanation.");
             app.Click(Find<RadioButton>("Spec"));
             Require(!start.IsEnabled, "The document source requires a selected file.");
@@ -142,7 +142,7 @@ internal static class BlueprintStartChecks
             picker = Pick();
             PickControl<TextBox>("OpenProjectPathInput").Text = outside;
             app.Click(PickControl<Button>("OpenProjectPathSubmit"));
-            Until(() => start.IsEnabled && Label() == "Take it over" && Find<TextBlock>("Path").Text == outside);
+            Until(() => start.IsEnabled && Label() == "Draft it" && Find<TextBlock>("Path").Text == outside);
             app.Click(start);
             Until(() => app.Find<TextBlock>("GestureToastMessage").Text?.Contains("Choose a document inside this project", StringComparison.Ordinal) == true);
             Require(Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).Contains(dialog) && launches.Count == 0 && !File.Exists(Path.Combine(project, "BLUEPRINT.md")),

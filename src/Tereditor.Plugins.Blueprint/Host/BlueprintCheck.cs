@@ -25,7 +25,7 @@ internal static class BlueprintCheck
     public static PluginToolResult Run(string path, bool reference = false)
     {
         if (reference) return new(BlueprintPrompts.FormatDocument);
-        if (BlueprintSessions.ReadFile(path) is not { } file) return new($"There is no {BlueprintContract.File} at the root of this directory yet — write the file, then check it.") { IsError = true };
+        if (BlueprintSessions.ReadFile(path) is not { } file) return new($"There is no {BlueprintContract.File} at the root of this directory yet. Write the file, then check it.") { IsError = true };
         var shown = file.Parts.Where(part => part.Node is not null).ToArray();
         var lines = new List<string> { $"{BlueprintContract.File} — {Count(shown.Length, "component")} in the text, {Count(file.Notes.Count, "problem")}." };
         if (file.Yaml is null)
