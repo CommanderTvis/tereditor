@@ -1,5 +1,5 @@
 # Ignored paths cloned from the Default workspace into new workspaces.
-# Schema: src/Tereditor.Host.Core/Workspaces.SPEC.md
+# Schema: WorkspaceClone.Rules in src/Tereditor.Host.Core/WorkspaceClone.cs
 version = 1
 
 [clone]

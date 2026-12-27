@@ -55,7 +55,8 @@ internal static class WorkspaceClone
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task> Running = new(StringComparer.Ordinal);
 
     /// <summary>Runs <see cref="CloneConfiguredAsync"/> in the background and remembers it until it ends, so <see cref="WhenClonedAsync"/> can wait for it.</summary>
-    /// <param name="primers">Language servers' <c>PrimeWorkspaceAsync</c>, run after the clone; a failing one is reported and skipped.</param>
+    /// <param name="primers">Language servers' <c>PrimeWorkspaceAsync</c>, run after the clone; a failing one is reported and skipped.
+    /// They exist because an index tied to absolute paths, such as clangd's, is useless as a plain copy.</param>
     internal static Task StartConfigured(string source, string target, Action<string>? report = null,
         IReadOnlyList<Func<string, string, CancellationToken, Task>>? primers = null)
     {
@@ -94,8 +95,14 @@ internal static class WorkspaceClone
     /// The project's clone rules, in TOML: <c>version = 1</c> and a <c>[clone]</c> table with <c>include</c> and <c>exclude</c>
     /// string arrays. Patterns are slash-separated, relative to the project root: <c>*</c> and <c>?</c> stay inside one path
     /// segment, <c>**</c> spans segments, a pattern without <c>/</c> matches that name at any depth and one with <c>/</c> is
-    /// anchored at the root. A missing file means nothing is cloned; unknown keys are ignored. The host only reads this file.
+    /// anchored at the root. <c>exclude</c> wins over <c>include</c>. A pattern that is absolute or names <c>..</c> or <c>.git</c> is
+    /// skipped. The file is read from the source checkout when a workspace is created, up to 64 KiB. A missing one means nothing is
+    /// cloned.
     /// </summary>
+    /// <remarks>
+    /// Unknown keys are ignored, so the format grows only by optional keys. An incompatible change needs a new file, such as
+    /// <c>workspace_v2.toml</c>, and leaves this one untouched for older hosts. The host only reads this file.
+    /// </remarks>
     internal sealed record Rules(IReadOnlyList<Regex> Include, IReadOnlyList<Regex> Exclude)
     {
         internal static readonly Rules None = new([], []);

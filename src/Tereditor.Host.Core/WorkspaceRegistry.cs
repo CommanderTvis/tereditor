@@ -5,7 +5,10 @@ using Tereditor.Host.Core.Language;
 
 namespace Tereditor.Host.Core;
 
-/// <summary>The workspace registry: which worktrees of a project are workspaces, and who owns them.</summary>
+/// <summary>
+/// The workspace registry: which worktrees of a project are workspaces, and who owns them. The Default workspace and external
+/// worktrees belong to the user: tereditor never moves, renames or removes them. Only a managed one may be removed.
+/// </summary>
 public sealed partial class ProjectServices
 {
     private const int NameLimit = 60;
@@ -14,6 +17,7 @@ public sealed partial class ProjectServices
     // A session without a host store still answers from a registry of its own.
     private readonly HostStateStore registry = state ?? new HostStateStore(null);
 
+    /// <summary>The project's workspaces and attachable worktrees. It also writes what it finds, so any caller heals a registry older than the project.</summary>
     public async ValueTask<WorkspaceCatalog> ListWorkspacesAsync(string projectRoot, CancellationToken cancellationToken = default)
     {
         var project = Path.TrimEndingDirectorySeparator(ProjectPath(projectRoot));
@@ -47,7 +51,8 @@ public sealed partial class ProjectServices
             {
                 next.Add(new(NewId(), project, WorkspaceKinds.Default, project, truth.Branch, truth.Base) { InitialTerminalPending = true });
                 // A project met for the first time keeps the worktrees it already shows: those under the
-                // location tereditor creates in are its own, any other stays the user's.
+                // location tereditor creates in are its own, any other stays the user's. They count as having had their first
+                // terminal, so an upgrade does not bring back one the user closed.
                 var represented = Represented(next);
                 foreach (var tree in linked ?? [])
                     if (tree.Branch != Detached && !represented.Contains(tree.Path))
@@ -55,7 +60,8 @@ public sealed partial class ProjectServices
                             ? WorkspaceKinds.Managed : WorkspaceKinds.External, tree.Path, tree.Branch, truth.Base));
             }
             foreach (var extra in defaults.Skip(1)) next.Remove(extra);
-            // Folder truth: a branch follows its checkout, and a worktree Git no longer lists is gone.
+            // Folder truth: a branch follows its checkout, and a worktree Git no longer lists is gone. When Git lists none at all
+            // (linked is null), no record is dropped.
             return next.Select(workspace => workspace.ProjectRoot != project ? workspace
                 : workspace.Kind == WorkspaceKinds.Default ? workspace with { Branch = truth.Branch, BaseBranch = truth.Base }
                 : linked is null ? workspace
