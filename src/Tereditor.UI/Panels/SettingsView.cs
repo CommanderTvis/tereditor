@@ -360,6 +360,16 @@ public sealed partial class SettingsView : UserControl
         Show(true);
     }
 
+    private static Func<string?>? FindPluginSdk(ProfileStore profile)
+    {
+#if ANDROID || BROWSER
+        return null;
+#else
+        var directory = profile.DirectoryPath;
+        return () => Tereditor.Host.Core.Plugins.Isolation.PluginSdk.Find(directory);
+#endif
+    }
+
     /// <summary>How many times a page was built; choosing the page already open must not add one.</summary>
     public int PageBuilds { get; private set; }
 
@@ -385,7 +395,7 @@ public sealed partial class SettingsView : UserControl
             "Notifications" => NotificationSettings(),
             "Host" => ServingSettings(),
             "About" => AboutPage(),
-            "Plugins" => new PluginsSettings(state, window.Workbench.Plugins, window),
+            "Plugins" => new PluginsSettings(state, window.Workbench.Plugins, window, FindPluginSdk(window.Workbench.Profile)),
             _ when name.StartsWith("plugin:", StringComparison.Ordinal) => PluginSection(name),
             _ => Appearance()
         };

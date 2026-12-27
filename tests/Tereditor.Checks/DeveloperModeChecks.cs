@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 
@@ -25,7 +26,7 @@ namespace Tereditor.Checks;
 /// methods, channel, settings, state file and agent tool round-trip through its process; a broken manifest and a missing
 /// assembly are reported; a slow method times out without holding anything else; a crashed process fails the plugin and a
 /// restart starts a new one; Reload restarts it only when its files changed; the switch, the folders and the plugin's
-/// switch persist; removing the folder unloads it. In the app, the Settings page offers the switch, Restart and the log,
+/// switch persist; removing the folder unloads it. <see cref="PluginRunnerLocationChecks"/> runs first. In the app, the Settings page offers the switch, Restart and the log,
 /// and the plugin's side tool calls its own host half and shows what the channel pushes.
 /// </summary>
 internal static class DeveloperModeChecks
@@ -39,6 +40,7 @@ internal static class DeveloperModeChecks
 
     internal static void Run(string root)
     {
+        PluginRunnerLocationChecks.Run(Path.Combine(root, "plugin-runner-location"));
         if (PluginChannelChecks.Runner() is not { } runner)
         {
             Console.WriteLine("SKIP developer mode: these checks run self-contained, and the framework-dependent runner needs a shared .NET runtime");
@@ -247,12 +249,19 @@ internal static class DeveloperModeChecks
         E2eWorkspace.Until(() => settings.GetLogicalDescendants().OfType<PluginsSettings>().Any());
         var toggle = Page().GetLogicalDescendants().OfType<Tereditor.Plugins.UI.Kit.Switch>().Single(candidate => candidate.Name == "PluginsDeveloperMode");
         Require(toggle is { IsChecked: false, IsEnabled: true }, "Settings › Plugins offers Developer Mode, off by default.");
+        Require(Page().GetLogicalDescendants().OfType<StackPanel>().Single(panel => panel.Name == "PluginSdk") is { IsVisible: false, Children.Count: 0 }, "The plugin SDK is not looked for while Developer Mode is off.");
         var path = Page().GetLogicalDescendants().OfType<TextBox>().Single(box => box.Name == "PluginPathInput");
         path.Text = dev;
         app.Click(Page().GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "PluginPathAdd"), freshGesture: false);
         E2eWorkspace.Until(() => app.Workbench.State.Current.PluginPaths.Contains(dev) && loader.Registry.Roster.Any(entry => entry.Id == Id));
         toggle.Request(true);
         E2eWorkspace.Until(() => app.Workbench.State.Current.Settings.DeveloperMode && toggle.IsChecked == true);
+        // The plugin SDK's path, which a plugin's project imports, with a Copy button.
+        E2eWorkspace.Until(() => Page().GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Name == "PluginSdkPath"));
+        var sdk = Page().GetLogicalDescendants().OfType<TextBlock>().Single(text => text.Name == "PluginSdkPath").Text!;
+        Require(sdk == Path.Combine(AppContext.BaseDirectory, "plugin-runner", "Tereditor.Plugin.props") && File.Exists(sdk), "Developer Mode shows where the plugin SDK is: " + sdk);
+        app.Click(Page().GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "PluginSdkCopy"), freshGesture: false);
+        E2eWorkspace.Until(() => window.Clipboard!.TryGetTextAsync().GetAwaiter().GetResult() == sdk);
         var enabled = app.Workbench.State.ChangeAsync(HostStateChange.PluginEnabled(Id, true));
         E2eWorkspace.Until(() => enabled.IsCompleted && loader.Registry.Active.Contains(Id) && loader.Registry.SideTools.Any(row => row is { PluginId: Id, Value.Tool: "hello" }));
         Require(AppDomain.CurrentDomain.GetAssemblies().All(assembly => assembly.GetName().Name != "Tereditor.Samples.Hello"), "No plugin code loads into the app.");
@@ -269,7 +278,7 @@ internal static class DeveloperModeChecks
             && shownCard.FindAncestorOfType<ScrollViewer>() is { } scroller && shownCard.TranslatePoint(default, scroller) is { } top
             && top.Y < scroller.Viewport.Height && top.Y + shownCard.Bounds.Height > 0);
         settings.Close();
-        Console.WriteLine("PASS developer mode settings: Settings › Plugins turns Developer Mode on and adds the folder, the plugin runs, and its card offers Restart and shows its log");
+        Console.WriteLine("PASS developer mode settings: Settings › Plugins turns Developer Mode on, shows and copies the plugin SDK's path, and adds the folder, the plugin runs, and its card offers Restart and shows its log");
 
         // The side tool's button calls the plugin's own host half in its process; the channel's push redraws the counter.
         window.Layout.RestoreTool("plugin:" + Id + ":hello");

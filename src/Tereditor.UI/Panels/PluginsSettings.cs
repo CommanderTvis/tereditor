@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -33,9 +34,14 @@ public sealed class PluginsSettings : StackPanel
     private readonly WrapPanel outline = new() { Name = "PluginOutline", Orientation = Orientation.Horizontal, IsVisible = false };
     private string pathsSignature = "\0";
     private readonly Switch developerMode;
+    private readonly Func<string?>? findSdk;
+    private readonly StackPanel sdk = new() { Name = "PluginSdk", Spacing = 8, IsVisible = false };
+    private bool sdkAsked;
 
-    public PluginsSettings(SharedState state, IPluginService? service, Window owner)
+    /// <param name="findSdk">Answers the plugin SDK file of this computer's tereditor, off the UI thread; null where plugins cannot be built.</param>
+    public PluginsSettings(SharedState state, IPluginService? service, Window owner, Func<string?>? findSdk = null)
     {
+        this.findSdk = findSdk;
         this.state = state; this.service = service; this.owner = owner;
         Name = "PluginsSettings";
         Spacing = 16;
@@ -60,6 +66,8 @@ public sealed class PluginsSettings : StackPanel
             on => _ = Run("Couldn't change Developer Mode", () => state.ChangeAsync(HostStateChange.Setting("developer-mode", on ? "true" : "false"))))
         { Name = "PluginsDeveloperMode", IsEnabled = service is not null && state.Supports(HostProtocol.DeveloperMode) };
         Children.Add(DeveloperModeEditor());
+        Children.Add(sdk);
+        RefreshSdk();
         Children.Add(outline);
         // A long roster (one plugin per language server) realizes only the cards near the viewport and recycles them.
         rows = new PluginCardList(() => new PluginCard(
@@ -88,6 +96,7 @@ public sealed class PluginsSettings : StackPanel
         developerMode.IsChecked = next.Settings.DeveloperMode;
         // A remote host's handshake can arrive after the page was built.
         developerMode.IsEnabled = service is not null && state.Supports(HostProtocol.DeveloperMode);
+        RefreshSdk();
         if (previous.Plugins.SequenceEqual(next.Plugins) && previous.PluginPaths.SequenceEqual(next.PluginPaths)
             && previous.ConnectedThroughTailscale == next.ConnectedThroughTailscale
             && previous.Plugins.Select(entry => SwitchedOn(previous, entry)).SequenceEqual(next.Plugins.Select(entry => SwitchedOn(next, entry)))) return;
@@ -246,6 +255,41 @@ public sealed class PluginsSettings : StackPanel
         return line;
     }
 
+    // Where a plugin's project finds the plugin SDK, shown while Developer Mode is on. It is looked for once per page.
+    private void RefreshSdk()
+    {
+        sdk.IsVisible = state.Current.Settings.DeveloperMode && sdk.Children.Count > 0;
+        if (sdkAsked || findSdk is null || !state.Current.Settings.DeveloperMode) return;
+        sdkAsked = true;
+        _ = Run("Couldn't prepare the plugin SDK", async () =>
+        {
+            if (await Task.Run(findSdk) is not { } path) return;
+            sdk.Children.Add(new TextBlock { Text = "Plugin SDK", Classes = { "settings-label" } });
+            sdk.Children.Add(new TextBlock
+            {
+                Text = "To write a plugin, import this file in its project. It is on this computer. Building a plugin needs the .NET SDK. Running one does not.",
+                Classes = { "settings-description" },
+                TextWrapping = TextWrapping.Wrap
+            });
+            var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            var label = Ui.Text(path, Ui.TextBrush, 12);
+            label.Name = "PluginSdkPath";
+            label.FontFamily = Ui.CodeFont;
+            Ui.Place(line, label);
+            var copy = Ui.IconButton("copy", "Copy", () => _ = Run("Couldn't copy the path", async () =>
+            {
+                if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(path);
+            }));
+            copy.Name = "PluginSdkCopy";
+            Ui.Place(line, copy, 0, 1);
+            sdk.Children.Add(PathRow("PluginSdkRow", line));
+            sdk.IsVisible = state.Current.Settings.DeveloperMode;
+        });
+    }
+
+    private static Border PathRow(string name, Control line) =>
+        new() { Name = name, Child = line, Padding = new Thickness(8, 0), BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4) };
+
     private Control PathsEditor()
     {
         var panel = new StackPanel { Spacing = 8 };
@@ -291,7 +335,7 @@ public sealed class PluginsSettings : StackPanel
             var remove = Ui.IconButton("trash", "Remove " + path, () => _ = SavePaths([.. state.Current.PluginPaths.Where(candidate => candidate != path)]));
             remove.Name = "PluginPathRemove";
             Ui.Place(line, remove, 0, 1);
-            paths.Children.Add(new Border { Name = "PluginPath", Child = line, Padding = new Thickness(8, 0), BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4) });
+            paths.Children.Add(PathRow("PluginPath", line));
         }
     }
 

@@ -391,6 +391,10 @@ public sealed partial class App : Application
         var listener = runtime is null ? null : new Tereditor.Host.Remote.HostListener(initialRoot, local, localTerminals, runtime);
         listener?.ConfigureTailscale(tailscale);
         runtime?.Start();
+#if !ANDROID && !BROWSER
+        // After an update of the AppImage, its copy of the plugin SDK is the older one until this ran.
+        if (local.Current.Settings.DeveloperMode) _ = Task.Run(() => Tereditor.Host.Core.Plugins.Isolation.PluginSdk.Find(profile.DirectoryPath));
+#endif
         var remotePlugins = remote ? new RemotePluginAdapter(new Uri(endpoint!), token) : null;
         IPluginService plugins = remotePlugins ?? (IPluginService)new LocalPluginAdapter(runtime!);
         Func<IProjectServices> sessions = remote
