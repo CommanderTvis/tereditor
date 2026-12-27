@@ -7,7 +7,8 @@
       <TextBlock Text="Freehand" FontSize="15" FontWeight="SemiBold" />
       <agent:EarlySupportBadge />
     </StackPanel>
-    <TextBlock Classes="detail" Text="Freehand runs in a terminal or as an ACP chat, in a Freehand home that tereditor keeps. It gets tereditor's tools and instructions. Sign in once in that home: run Freehand with login in a terminal. Model providers and keys are managed in Settings › Plugins › Model providers." />
+    <TextBlock Classes="detail" Text="Freehand runs in a terminal or as an ACP chat, in a Freehand home that tereditor keeps. It gets tereditor's tools and instructions. Model providers and keys are managed in Settings › Plugins › Model providers." />
+    <SelectableTextBlock x:Name="FreehandSignIn" Classes="detail" TextWrapping="Wrap" />
     <TextBlock x:Name="FreehandWarning" Classes="detail" Text="Freehand runs every command without asking. It has no sandbox and no approval prompt." />
     <TextBlock x:Name="FreehandUnavailable" Classes="detail" IsVisible="False" />
   </StackPanel>

@@ -8,7 +8,7 @@
       <agent:EarlySupportBadge />
     </StackPanel>
     <TextBlock Classes="detail" Text="Pi runs as a chat over its RPC mode, or with its own interface in a terminal tab. It comes from your system installation or from a pinned copy that tereditor downloads and runs on Bun. Model providers and keys are managed in Settings › Plugins › Model providers." />
-    <TextBlock x:Name="PiVersion" Classes="detail" />
+    <TextBlock x:Name="PiVersion" Classes="detail" IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
   </StackPanel>
   <StackPanel x:Name="ModelSourceHost" />
   <agent:AgentSourceSection x:Name="SourceSection" />

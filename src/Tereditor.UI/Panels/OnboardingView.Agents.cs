@@ -166,7 +166,7 @@ internal sealed partial class OnboardingView
     internal static Border EarlyBadge()
     {
         var badge = new Border { Classes = { "badge" }, Child = new TextBlock { Text = "Early support", FontSize = 11 } };
-        ToolTip.SetTip(badge, "Basic support: the core flows work; deeper integration is still to come.");
+        ToolTip.SetTip(badge, "Early support: the core flows work. Deeper integration is still to come.");
         return badge;
     }
 

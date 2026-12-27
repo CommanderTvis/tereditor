@@ -88,6 +88,8 @@ internal static class ProvidersUiChecks
             Require(Find<TextBlock>(page, "MasterGroup_NotSetUp").Count == 1 && Find<TextBlock>(page, "MasterGroup_SetUp").Count == 0, "with no key set the rail has only the Not set up heading");
             Require(Order() is ["openai", "anthropic", "openrouter", "together", "fireworks", ..], "the rail follows the popularity order, OpenAI and Anthropic first, then the routers");
             Require(Texts(Find<Grid>(page, "MasterRow_openrouter").Single()).Any(text => text.StartsWith("Works with ", StringComparison.Ordinal)), "a rail row says which agents the provider works with");
+            Require(rail.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Text?.StartsWith("Works with ", StringComparison.Ordinal) == true).ToArray() is { Length: > 5 } works
+                && works.All(text => !text.TextLayout.TextLines.Any(line => line.HasCollapsed)), "a rail row shows every agent the provider works with, uncut");
             Require(Find<StackPanel>(page, "ModelProvider-openai").Single().IsVisible && Find<StackPanel>(page, "ModelProvider-openrouter").Count == 0, "only the selected provider has its pane");
             Select("anthropic");
             Require(Texts(Find<Border>(page, "ModelProviderDetail_anthropic").Single()).Any(text => text.Contains("does not allow a Claude subscription", StringComparison.Ordinal)), "Anthropic shows why a subscription sign-in is not offered");
@@ -150,7 +152,7 @@ internal static class ProvidersUiChecks
             }));
             Settle();
             Require(Order().Contains("vertex") && Order().All(id => !id.StartsWith("PluginMount_", StringComparison.Ordinal)) && !Texts(page).Any(text => text.Contains("PluginMount_", StringComparison.Ordinal)), "a platform component is listed by its id, never by a mount name");
-            Require(Texts(Find<Grid>(page, "MasterRow_vertex").Single()) is var vertexTexts && vertexTexts.Contains("Google Vertex AI") && vertexTexts.Contains("Works with Claude Code") && vertexTexts.Contains("Not set up"), "the platform row has its display name, a Works with line and Not set up");
+            Require(Texts(Find<Grid>(page, "MasterRow_vertex").Single()) is var vertexTexts && vertexTexts.Contains("Google Vertex AI") && vertexTexts.Contains("Works with Claude Code") && !vertexTexts.Contains("Not set up"), "the platform row has its display name and a Works with line, and leaves Not set up to its heading");
 
             // Add a key: the form takes it masked, clears it, and nothing on the page shows it.
             Select("openrouter");

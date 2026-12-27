@@ -213,7 +213,7 @@ internal static class FreehandFiles
         new("capabilities", RunsFreely + " Freehand has one tool, bash: it reaches MCP servers through `freehand mcp` commands, so the agent decides when to list and call tereditor's tools."),
         new("capabilities", "tereditor cannot turn these on or off. Edit the files, or use `freehand mcp` and `freehand skills` in a terminal."),
         new("settings", "Shown, never changed. Freehand changes its own settings when you pick a model or trust a folder in its terminal interface."),
-        new("account", "Freehand keeps its sign-in in tereditor's Freehand home. Sign in once there: run tereditor's Freehand program with `login` in a terminal."),
+        new("account", "Freehand keeps its sign-in in tereditor's Freehand home. A sign-in of your own Freehand does not count there. Settings › Freehand shows the command that signs in."),
         new("account", "No usage or quota numbers: Freehand's ACP server sends none.")
     ];
 }

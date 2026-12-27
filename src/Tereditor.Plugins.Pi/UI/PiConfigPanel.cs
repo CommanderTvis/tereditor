@@ -43,7 +43,7 @@ internal sealed class PiConfigPanel : AgentConfigPane
 
     // Early support covers all of Pi, so the badge sits above every tab with its tip, as on omp's pane; the pane's agent picker names Pi.
     public PiConfigPanel(IPluginUIContext context, string workspaceId)
-        : base(workspaceId, "Pi", "Pi", badgeTip: "Early support: chat, terminal, MCP, packages and context files work; deeper integration is still to come.")
+        : base(workspaceId, "Pi", "Pi", badgeTip: "Early support: chat, terminal, MCP, packages and context files work. Deeper integration is still to come.")
     {
         this.context = context;
         Name = "PiConfigPanel";

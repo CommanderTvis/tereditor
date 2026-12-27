@@ -112,10 +112,10 @@ internal sealed partial class PluginCard : Border
         version.Text = "v" + entry.Version;
         version.IsVisible = entry.Origin == Origin.External;
         originText.Text = entry.Origin == Origin.External ? "external" : "builtin";
-        // An early plugin says so beside its origin, so its basic support is visible before it is enabled.
+        // An early plugin says so beside its origin, so its early support is visible before it is enabled.
         supportText.Text = entry.Support is { Length: > 0 } level ? level == PluginSupportLevels.Early ? "Early support" : level : null;
         support.IsVisible = supportText.Text is not null;
-        ToolTip.SetTip(support, entry.Support == PluginSupportLevels.Early ? "Basic support: the core flows work; deeper integration is still to come." : null);
+        ToolTip.SetTip(support, entry.Support == PluginSupportLevels.Early ? "Early support: the core flows work. Deeper integration is still to come." : null);
         var troubled = entry.Status is Status.Failed or Status.Refused;
         status.Text = entry.Status.ToString().ToLowerInvariant();
         status.Foreground = troubled ? Ui.Danger : Ui.Hint;

@@ -124,7 +124,7 @@ internal static partial class McpOAuth
         var authorize = Endpoint(Text(metadata["authorization_endpoint"]), local, "the sign-in page");
         var token = Endpoint(Text(metadata["token_endpoint"]), local, "the token service");
         if (Text(metadata["registration_endpoint"]) is not { Length: > 0 } registration)
-            throw new McpSignInException("The sign-in service does not let apps register themselves, so tereditor cannot sign in here. If the server gives you a token, add it as an Authorization header under Edit….");
+            throw new McpSignInException("The sign-in service does not let apps register themselves, so tereditor cannot sign in here. If the server gives you a token, choose Edit… and add it as an Authorization header.");
         var client = await RegisterAsync(Endpoint(registration, local, "app registration"), metadata, redirectUri, cancellationToken) with
         {
             Url = McpTokenStore.Normalize(target.Url),

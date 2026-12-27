@@ -101,7 +101,7 @@ internal static partial class ComposeDialogs
         description.FontFamily = Ui.InterfaceFont;
         string? Problem() =>
             string.IsNullOrWhiteSpace(name.Text) ? "A name is needed."
-            : string.IsNullOrWhiteSpace(description.Text) ? "A description is needed — it is the whole of what Claude reads when deciding to use a skill."
+            : string.IsNullOrWhiteSpace(description.Text) ? "Enter a description. It is all that Claude reads when it decides whether to use a skill."
             : null;
         return ShowAsync(owner, "ClaudeSkill", "Create a skill", 544,
             [ClaudeParts.Field("Name", name, "Becomes the directory name, lowercased and hyphenated."),
@@ -157,7 +157,7 @@ internal static partial class ComposeDialogs
             validate();
         });
         string? Problem() =>
-            string.IsNullOrWhiteSpace(marketplace.Text) ? "A marketplace name is needed — it is what the plugin's id is scoped by."
+            string.IsNullOrWhiteSpace(marketplace.Text) ? "Enter a marketplace name. It is part of the plugin's id."
             : string.IsNullOrWhiteSpace(plugin.Text) ? "A plugin name is needed."
             : kind == "github" && !OwnerRepo().IsMatch(repo.Text?.Trim() ?? "") ? "A GitHub marketplace is owner/repo."
             : kind == "directory" && string.IsNullOrWhiteSpace(path.Text) ? "A path is needed."

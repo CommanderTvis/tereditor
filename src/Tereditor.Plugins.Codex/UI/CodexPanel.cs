@@ -305,7 +305,7 @@ public static class CodexPanel
                 ? new TereditorToolsView(context, () => workspaceId, TereditorToolsState.Unavailable, "tereditor cannot add its server to Codex launches on Windows.", "Codex")
                 : context.Settings<CodexSettings>().Mcp
                 ? new TereditorToolsView(context, () => workspaceId, TereditorToolsState.Provided, agentName: "Codex")
-                : new TereditorToolsView(context, () => workspaceId, TereditorToolsState.Off, "Off for new launches. Turn on MCP in Codex Settings.", "Codex"));
+                : new TereditorToolsView(context, () => workspaceId, TereditorToolsState.Off, "Off for new sessions. Turn on Give sessions tereditor's tools in Settings › Codex.", "Codex"));
             var servers = current.McpServers.Select(server => new AgentCapabilityItem
             {
                 Id = "mcp",

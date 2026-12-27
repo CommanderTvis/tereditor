@@ -49,7 +49,7 @@ internal sealed partial class OmpPanel : AgentConfigPane
         : null;
 
     public OmpPanel(IPluginUIContext context, string workspaceId)
-        : base(workspaceId, "Omp", "omp", badgeTip: "Basic support: launch, MCP and context files work; deeper integration is still to come.")
+        : base(workspaceId, "Omp", "omp", badgeTip: "Early support: launch, MCP and context files work. Deeper integration is still to come.")
     {
         this.context = context;
         Name = "OmpPanel";
@@ -73,7 +73,7 @@ internal sealed partial class OmpPanel : AgentConfigPane
         signInResult.IsVisible = false;
         signIn.Children.AddRange([importSignIn, signInResult]);
         nothing.Name = "OmpAccountNothing";
-        nothing.Text = "omp keeps its own sign-in. Turn on MCP in Settings, omp to copy it.";
+        nothing.Text = "omp keeps its own sign-in. To copy it, turn on Give sessions tereditor's tools in Settings › omp.";
         frame.FindControl<ScrollViewer>("OmpAccountTab")!.Content = Account.Surface(
             Account.Section("Account", provider, signIn, nothing),
             Account.Section("omp CLI", version, missing));
@@ -179,7 +179,7 @@ internal sealed partial class OmpPanel : AgentConfigPane
             toolsMcp = settings.Mcp;
             tools.Content = settings.Mcp
                 ? new TereditorToolsView(context, () => WorkspaceId, TereditorToolsState.Provided, agentName: "omp")
-                : new TereditorToolsView(context, () => WorkspaceId, TereditorToolsState.Off, "Off for new launches. Turn on MCP in omp Settings.", "omp");
+                : new TereditorToolsView(context, () => WorkspaceId, TereditorToolsState.Off, "Off for new sessions. Turn on Give sessions tereditor's tools in Settings › omp.", "omp");
         }
         (tools.Content as TereditorToolsView)?.Refresh();
         signIn.IsVisible = installed && settings.Mcp;

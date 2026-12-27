@@ -121,7 +121,7 @@ internal static class ReviewDialogs
             }
             if (!plan.Changes)
             {
-                planArea.Children.Add(Ui.Text("That file already says this — nothing to change.", Ui.Muted, 13));
+                planArea.Children.Add(Ui.Text("That file already says this. There is nothing to change.", Ui.Muted, 13));
                 return;
             }
             var diff = new StackPanel { Name = "ClaudeEditDiff" };

@@ -62,7 +62,7 @@ internal static class ClaudeCommands
         catch (InvalidOperationException error)
         {
             throw new InvalidOperationException(
-                $"Installed at {to.Name()}, but removing the {from.Name()} copy failed — the plugin is now in both scopes. {error.Message}");
+                $"Installed at {to.Name()}, but removing the {from.Name()} copy failed. The plugin is now in both scopes. {error.Message}");
         }
         return new(string.Join("\n", new[] { installed, removed }.Where(text => text.Length > 0)));
     }

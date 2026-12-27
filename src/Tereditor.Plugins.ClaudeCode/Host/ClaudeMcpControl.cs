@@ -58,7 +58,7 @@ internal sealed record ClaudeMcpRow(string Name, ClaudeMcpStatus Status, string 
 
     public static string Explain(Exception error) => error switch
     {
-        ClaudeControlException { Code: "mcp_client_registration_unavailable" } => "The sign-in service does not let apps register themselves, so Claude Code cannot sign in. If it gives you a client ID, add the server again with that ID.",
+        ClaudeControlException { Code: "mcp_client_registration_unavailable" } => "The sign-in service does not let apps register themselves, so Claude Code cannot sign in. If the service gives you an access token, edit the server and add it as an Authorization header.",
         ClaudeControlException { Code: "mcp_policy_blocked" } => "Your organization's policy blocks this server.",
         ClaudeControlException control when control.Code == "unsupported_request" || control.Message.StartsWith("Unsupported control request", StringComparison.Ordinal) =>
             "This version of Claude Code cannot do that from tereditor. Update Claude Code.",

@@ -206,19 +206,18 @@ internal sealed class ProvidersPage : Grid
     private Control ListRow(Entry entry)
     {
         Control? mark = null;
-        if (entry.Row is null) mark = new TextBlock { Text = "Not set up", FontSize = 11, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
-        else if (entry.Row is { } row)
+        // The Not set up heading says it for its rows, which leaves the name the width.
+        if (entry.Row is { } row && SetUp(entry))
         {
-            if (row.Ready || row.SignIn is { SignedIn: true })
-            {
-                mark = Ui.Icon("check", Ui.Success);
-                var signedIn = !row.Ready;
-                ToolTip.SetTip(mark, signedIn ? "Signed in" : row.Provider.NeedsKey ? "Key set" : "Ready");
-                AutomationProperties.SetName(mark, signedIn ? "signed in" : row.Provider.NeedsKey ? "key set" : "ready");
-            }
-            else mark = new TextBlock { Text = "Not set up", FontSize = 11, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
+            mark = Ui.Icon("check", Ui.Success);
+            var signedIn = !row.Ready;
+            ToolTip.SetTip(mark, signedIn ? "Signed in" : row.Provider.NeedsKey ? "Key set" : "Ready");
+            AutomationProperties.SetName(mark, signedIn ? "signed in" : row.Provider.NeedsKey ? "key set" : "ready");
         }
-        return MasterDetail.Row(entry.Id, null, entry.Name, null, entry.Row is null ? entry.Works : WorksWith(entry.Row.Provider), Problem(entry), mark);
+        var item = MasterDetail.Row(entry.Id, null, entry.Name, null, entry.Row is null ? entry.Works : WorksWith(entry.Row.Provider), Problem(entry), mark);
+        // Which agents a provider works with is what the user compares, so the row grows instead of cutting it.
+        foreach (var text in item.GetLogicalDescendants().OfType<TextBlock>()) text.TextWrapping = TextWrapping.Wrap;
+        return item;
     }
 
     private void ShowPane(List<Entry> entries, bool rebuild)

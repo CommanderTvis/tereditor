@@ -51,6 +51,9 @@ internal sealed partial class FreehandSettingsView : AgentSettingsPage<FreehandS
 
     protected override void Render(FreehandSettings settings)
     {
+        // The user's own freehand signs in to ~/.freehand, which tereditor's sessions never read, so the hint names the whole command.
+        this.FindControl<SelectableTextBlock>("FreehandSignIn")!.Text = "Choose a Model source below, or sign in once. A sign-in of your own Freehand does not count here. "
+            + (Status is { Usable: true, LaunchCommand: { Length: > 0 } program } ? $"Run this in a terminal: {FreehandLaunch.ShellQuote(program)} login" : "The command to run shows here when Freehand can start.");
         if (!model.IsKeyboardFocusWithin) model.Text = settings.Model;
     }
 }

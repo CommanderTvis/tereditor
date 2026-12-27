@@ -107,7 +107,7 @@
     <fact>After a restart, a tab offers to resume its session.</fact>
     <topic id="task-resume-menu" name="Button menu">
       <say>An agent's button menu can continue or resume a session, and the Codex menu can also fork one.</say>
-      <fact>Claude Code has Continue the last conversation, Resume a session, Resume as a new session and Teleport a session here.</fact>
+      <fact>Claude Code has Continue the last conversation, Resume a session…, Resume as a new session… and Teleport a session here….</fact>
       <fact>Codex can continue, resume or fork a session.</fact>
       <fact>Pi, omp and Antigravity offer Continue the last session and Resume a session…</fact>
       <fact>On Android, tap the button to open the menu.</fact>
