@@ -30,7 +30,7 @@ public sealed partial class DockSurface
     /// <summary>The time a running page slide has reached: the wall clock, read once per frame.</summary>
     internal static TimeSpan WallClock() => Uptime.Elapsed;
 
-    /// <summary>What page slides, here and in phone panes, read their time from; checks give them one that moves a frame at a time.</summary>
+    /// <summary>What page slides, here and in phone panes, read their time from; checks give them one that moves a frame at a time, because after a stall the dispatcher runs the missed frames back to back.</summary>
     internal Func<TimeSpan> SlideClock { get; set; } = WallClock;
     private readonly Dictionary<string, Border[]> pageBodies = [];
     private readonly Dictionary<int, IInputElement> pageFocus = [];

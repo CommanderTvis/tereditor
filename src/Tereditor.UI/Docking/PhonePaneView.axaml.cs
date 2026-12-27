@@ -13,6 +13,7 @@ namespace Tereditor.UI.Docking;
 /// <summary>
 /// A tab group on a phone: one member over the whole centre, under a strip of chips naming every member. Which member
 /// shows is the phone's own choice; the group's layout (members, direction, weights) stays as the host keeps it.
+/// Only that member's content is in the tree, so the phone neither attaches nor resizes a hidden terminal.
 /// </summary>
 public sealed partial class PhonePaneView : UserControl
 {

@@ -148,6 +148,7 @@ public sealed partial class DockSurface : Grid
     internal void InvalidatePreviewKeep() => previewGesture++;
     /// <summary>Runs the keep that follows a click on the selected preview tab after its delay; checks replace it to fire the keep by hand.</summary>
     internal Func<Func<bool>, TimeSpan, IDisposable> ScheduleKeep { get; set; } = (action, delay) => DispatcherTimer.Run(action, delay);
+    /// <param name="build">False leaves the first build to the window, once its callbacks are set; at startup the dock would otherwise be built twice.</param>
     public DockSurface(LayoutSession session, Func<DockTab?, Control> renderContent, bool build = true)
     {
         Name = "WorkspaceWorkbench"; Session = session; this.renderContent = renderContent;
@@ -197,6 +198,7 @@ public sealed partial class DockSurface : Grid
 
     public void Rebuild()
     {
+        // A pressed tab or separator keeps its control until the pointer is released, or its click or drag is lost; FlushRefresh then rebuilds.
         if (draft is not null || shell.GetLogicalDescendants().OfType<ResizeHandle>().Any(handle => handle.IsActive))
         { rebuildPending = true; return; }
         // Everything is drawn anew, which detaches what the bodies show; focus goes back where it was (a terminal's cached view).

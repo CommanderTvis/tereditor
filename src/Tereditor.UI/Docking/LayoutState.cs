@@ -10,6 +10,7 @@ public sealed record DockTab(string Id, string Title, string Kind, string Path =
     public bool IsTool => Kind == "tool";
 }
 
+/// <summary>A tree only because older profiles stored center splits: <see cref="DockState.MergeCenter"/> folds those, and a valid layout has one leaf.</summary>
 public sealed class CenterNode
 {
     public string GroupId { get; set; } = "";
@@ -32,14 +33,16 @@ public sealed class DockGroup
     public DockGroup Copy() => new() { Id = Id, Region = Region, Tools = [.. Tools], Folded = Folded, Weight = Weight };
 }
 
+/// <summary>What one workspace adds to the window's frame: its tabs, selection and focus. Layout records only, never live controls, so a stale view costs no UI.</summary>
 public sealed class WorkspaceView
 {
     public Dictionary<string, List<DockTab>> Documents { get; set; } = [];
     /// <summary>Per centre group, its tabs shown together; workspace state because members are this workspace's tabs.</summary>
     public Dictionary<string, List<DockPane>> Panes { get; set; } = [];
     public Dictionary<string, string> Selected { get; set; } = [];
+    /// <summary>Accepted from older layouts and cleared: it placed terminals among the tools of a pane that held both.</summary>
     public Dictionary<string, string> BeforeToolByTabId { get; set; } = [];
-    /// <summary>Set once this view's terminals were reconciled with the host's catalog, which decides them from then on.</summary>
+    /// <summary>Set once this view's terminals were reconciled with the host's catalog, which decides them from then on. Until then the view, saved before the catalog existed, brings its own tabs to it.</summary>
     public bool TerminalsShared { get; set; }
     public string FocusedCenter { get; set; } = "";
     public string FocusedGroup { get; set; } = "";
@@ -77,6 +80,10 @@ public sealed class ProjectPaneState
     };
 }
 
+/// <summary>
+/// The frame of one window, saved in its profile and never sent to the host: groups, tools, sizes and visibility. Every workspace
+/// shares it, so a switch between workspaces of one project leaves it alone; only another project brings its own open tools and folds.
+/// </summary>
 public sealed class DockState
 {
     public int Schema { get; set; } = 1;
@@ -93,6 +100,7 @@ public sealed class DockState
     public bool RightVisible { get; set; } = true;
     public double LeftWidth { get; set; } = .18;
     public double RightWidth { get; set; } = .28;
+    /// <summary>How many groups a side may hold before a new one is refused. A layout already over it stays valid, and its groups still move and join.</summary>
     public int SideLimit { get; set; } = 6;
     /// <summary>Project Home's own Projects pane: shown or hidden, and its width, independent of the workspace frame's left side.</summary>
     public bool HomeProjectsVisible { get; set; } = true;

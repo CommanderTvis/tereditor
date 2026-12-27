@@ -13,7 +13,7 @@ namespace Tereditor.UI.Docking;
 
 /// <summary>
 /// One group's body. It is also the region's error boundary: a body that fails to build, measure or arrange
-/// is replaced by a notice here, so sibling groups and the window carry on.
+/// is replaced by a notice here, so sibling groups and the window carry on. An exception while painting is not caught here.
 /// </summary>
 internal sealed class DockPanel : Border
 {

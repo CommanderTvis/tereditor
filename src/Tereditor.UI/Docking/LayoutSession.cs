@@ -6,6 +6,7 @@ namespace Tereditor.UI.Docking;
 public sealed partial class LayoutSession
 {
     public DockState State { get; private set; }
+    /// <summary>Advances with every installed change; a drag or a delayed keep that began on an older value must not apply.</summary>
     public long Epoch { get; private set; }
     public Func<string, string, bool>? CanRemoveDocument { get; set; }
     // Raised with the documents that vetoed a transition and a callback that retries it.
@@ -113,6 +114,8 @@ public sealed partial class LayoutSession
         Focused?.Invoke();
     }
 
+    // Works on a copy and installs only a valid result, so a refused command changes nothing. A mutation that removes a group must
+    // rewrite the views of every workspace, not only the active one, or one of them names a group that is gone.
     // committing runs once the change is certain, before it is published, so listeners of Changed already know why.
     private bool Change(Action<DockState> mutation, string? selectionGroup = null, Action? committing = null)
     {
@@ -174,6 +177,7 @@ public sealed partial class LayoutSession
         Changed?.Invoke();
     }
 
+    /// <summary>Shows a workspace's view, empty on a first visit. It never adds a terminal: shells and agents start only when the user launches them.</summary>
     public void SwitchWorkspace(string path, string? project = null) => Change(state =>
     {
         var previous = Active(state);
@@ -191,7 +195,10 @@ public sealed partial class LayoutSession
 
     /// <summary>
     /// Makes terminal tabs follow the host catalog, placing new tabs in the last-focused center group
-    /// without taking selection or focus. Saved agent titles override catalog titles.
+    /// without taking selection or focus. Saved agent titles override catalog titles. Every cataloged terminal is placed,
+    /// because a second device is expected to show the first one's. A tab the catalog lacks goes without asking
+    /// <see cref="CanRemoveDocument"/>, since whoever closed it already ended its shell; <paramref name="pending"/> names
+    /// the tabs created here that the host has not recorded yet, which stay.
     /// </summary>
     public bool ReconcileTerminals(string workspace, IReadOnlyList<TerminalTab> catalog, IReadOnlySet<string> pending, IReadOnlyDictionary<string, string>? titles = null)
     {
@@ -283,6 +290,7 @@ public sealed partial class LayoutSession
         }, groupId);
     }
 
+    /// <param name="claimPreview">A kept tab still replaces the group's preview: a double-click first asked for a preview, which its second click overtook.</param>
     public void Open(DockTab tab, bool keep, string? groupId = null, bool claimPreview = false, bool activate = true)
     {
         if (tab.IsTool && !IsToolAvailable(tab.Id)) return;

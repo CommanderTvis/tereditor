@@ -81,6 +81,7 @@ public sealed partial class DockSurface
     private void ArmDrag(PointerPressedEventArgs e, string tab, string source)
     {
         dropValidity.Clear();
+        // A touch must be held first: one that moves earlier drops the draft, so a finger can still scroll Projects.
         draft = new(tab, source, e.GetPosition(this), Session.Epoch, e.Pointer,
             e.Pointer.Type == PointerType.Touch ? Environment.TickCount64 + 500 : 0);
     }
@@ -289,7 +290,7 @@ public sealed partial class DockSurface
         drop = winner?.Target;
         foreach (var candidate in candidates) candidate.Paint(ReferenceEquals(candidate, winner));
         // A terminal stays in its workspace: over anything that is not one of its own workspace's destinations,
-        // such as another workspace's row in Projects, the pointer says the drop is refused.
+        // such as another workspace's row in Projects, the pointer says the drop is refused. Only the workspace_emigrate tool, with the user's approval, moves one across.
         Cursor = tab.Kind == "terminal" && drop is null ? NotAllowed : null;
     }
 

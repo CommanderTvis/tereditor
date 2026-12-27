@@ -2,6 +2,10 @@
 // Copyright (c) 2023 Brian Vaughn; MIT license in licenses/React-Resizable-Panels.txt.
 namespace Tereditor.UI.Docking;
 
+/// <summary>
+/// Projects the saved side ratios onto the window's width. A narrow window or a minimum never rewrites a saved ratio:
+/// only the side the user drags is committed, not the neighbors it squeezed.
+/// </summary>
 internal sealed class SideGeometry
 {
     private readonly bool left, right;
