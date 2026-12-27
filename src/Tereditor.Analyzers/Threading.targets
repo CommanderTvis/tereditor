@@ -1,6 +1,6 @@
 <Project>
   <!--
-    The threading gates (SPEC.md): every project under src/ gets them in every build that compiles it (solution, Android,
+    The threading gates (Rules.cs says what they cover and how a site is allowed): every project under src/ gets them in every build that compiles it (solution, Android,
     Browser, publish, the Mono second compile). Tests, scripts and benchmarks do not: they are console programs that
     block on purpose. The analyzer project cannot analyze itself.
   -->
@@ -19,12 +19,12 @@
   </ItemGroup>
   <Target Name="RequireThreadingGates" BeforeTargets="CoreCompile" Condition="'$(TereditorThreadingGates)' == 'true' and '$(DesignTimeBuild)' != 'true'">
     <Error Condition="'$(RunAnalyzers)' == 'false' or '$(RunAnalyzersDuringBuild)' == 'false' or '$(EnableNETAnalyzers)' != 'true'"
-           Text="$(MSBuildProjectName) must run its analyzers: they are the threading gates (src/Tereditor.Analyzers/SPEC.md)." />
+           Text="$(MSBuildProjectName) must run its analyzers: they are the threading gates (src/Tereditor.Analyzers/Rules.cs)." />
     <!-- A dropped reference would otherwise leave the severities in place and nothing to report. -->
     <ItemGroup>
       <_TereditorMissingGate Include="Microsoft.CodeAnalysis.BannedApiAnalyzers;Microsoft.CodeAnalysis.NetAnalyzers;Tereditor.Analyzers" Exclude="@(Analyzer->'%(Filename)')" />
     </ItemGroup>
     <Error Condition="'@(_TereditorMissingGate)' != ''"
-           Text="$(MSBuildProjectName) compiles without @(_TereditorMissingGate, ', '), which carries a threading gate (src/Tereditor.Analyzers/SPEC.md)." />
+           Text="$(MSBuildProjectName) compiles without @(_TereditorMissingGate, ', '), which carries a threading gate (src/Tereditor.Analyzers/Rules.cs)." />
   </Target>
 </Project>

@@ -1,4 +1,4 @@
-// Blocking waits are build errors in every project under src (SPEC.md). One documentation-comment id per line, then the
+// Blocking waits are build errors in every project under src (Rules.cs). One documentation-comment id per line, then the
 // message. An entry that names nothing fails the build (TDT004), and --threading-gates holds this list to every overload.
 M:System.Threading.Tasks.Task.Wait;It blocks the calling thread; await the task
 M:System.Threading.Tasks.Task.Wait(System.Int32);It blocks the calling thread; await the task

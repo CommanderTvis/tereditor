@@ -1,4 +1,4 @@
-# The threading gates' severities (SPEC.md). TDT003 fails a build that lowers one anywhere else.
+# The threading gates' severities. TDT003 fails a build that lowers one anywhere else.
 is_global = true
 
 # Blocking waits (BannedSymbols.Threading.txt).
