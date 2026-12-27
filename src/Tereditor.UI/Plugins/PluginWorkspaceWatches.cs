@@ -40,6 +40,8 @@ internal sealed class PluginWorkspaceWatches(Workbench workbench, Func<IProjectS
         watch.Lifetime.Cancel();
     }
 
+    // The first batch and the first after an interruption are broad: they advance every revision, because which files changed
+    // before them is unknown. A window that has the workspace mounted delivers its own watcher's changes instead.
     private void Deliver(Watch watch, WorkspaceFileChanges changes, bool broad)
     {
         if (watch.Lifetime.IsCancellationRequested) return;

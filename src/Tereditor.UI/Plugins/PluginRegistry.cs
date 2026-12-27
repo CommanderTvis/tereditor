@@ -12,7 +12,10 @@ public sealed record PluginFileViewer(string PluginId, FileViewerRegistration Re
 /// <summary>A side tool a roster row or builtin manifest declares, under its layout id.</summary>
 public sealed record PluginToolEntry(string Id, string PluginId, string Label, string Icon, PluginToolSide DefaultSide, bool RequiresGit, bool Dormant);
 
-/// <summary>The tables one registry write touched, so a reader refreshes only its own region.</summary>
+/// <summary>
+/// The tables one registry write touched, so a reader refreshes only its own region, and that only when what it shows differs:
+/// rebuilding unchanged rows closes open menus, drops focus and sends clicks to detached controls.
+/// </summary>
 [Flags]
 public enum PluginTables
 {
@@ -80,7 +83,10 @@ public sealed class PluginRegistry
     public IReadOnlyList<PluginRow<HeaderItemRegistration>> HeaderItems { get; private set; } = [];
     public IReadOnlyList<PluginRow<RepoHostUIRegistration>> RepoHostUis { get; private set; } = [];
 
-    /// <summary>Plugin-declared side tools in roster order, then builtin manifests the roster has not listed yet.</summary>
+    /// <summary>
+    /// Plugin-declared side tools in roster order, then builtin manifests the roster has not listed yet. Read from declarations, not
+    /// from <see cref="SideTools"/>, so the tool of a dormant plugin keeps its tab as a placeholder.
+    /// </summary>
     public IReadOnlyList<PluginToolEntry> ToolCatalog { get; private set; } = [];
     public IReadOnlyList<AgentLauncher> LauncherList { get; private set; } = [];
 

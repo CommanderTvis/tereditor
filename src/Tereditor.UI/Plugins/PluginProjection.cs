@@ -3,7 +3,10 @@ using Tereditor.Plugins.Api.UI;
 
 namespace Tereditor.UI.Plugins;
 
-/// <summary>Builds the read-only slice of app state a UI half sees (W3); window-scoped members follow the active window.</summary>
+/// <summary>
+/// Builds the read-only slice of app state a UI half sees; window-scoped members follow the active window. The workspaces include
+/// each window's own, so plugins can route to a worktree opened directly before the host lists it.
+/// </summary>
 internal static class PluginProjection
 {
     public static PluginHostProjection Build(PluginLoader loader)

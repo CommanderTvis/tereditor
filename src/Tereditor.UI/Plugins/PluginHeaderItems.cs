@@ -7,7 +7,7 @@ using Tereditor.Plugins.Api.UI;
 namespace Tereditor.UI.Plugins;
 
 /// <summary>
-/// The trailing end of a window's header where active plugins' items sit (W24). It follows the registry while shown,
+/// The trailing end of a window's header where active plugins' items sit. It follows the registry while shown,
 /// so enabling or disabling a plugin adds or removes its item, and an item is rebuilt only when the set of contributing
 /// registrations changes.
 /// </summary>

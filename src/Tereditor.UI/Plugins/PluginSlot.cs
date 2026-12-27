@@ -7,7 +7,7 @@ using Tereditor.UI.Plugins;
 namespace Tereditor.UI.Plugins;
 
 /// <summary>
-/// A named place in one of core's pages (W23): the sections active plugins contribute to it, each under a rule. It
+/// A named place in one of core's pages: the sections active plugins contribute to it, each under a rule. It
 /// follows the registry while shown, so enabling or disabling a plugin adds or removes its section without a
 /// placeholder, and a section is rebuilt only when the set of contributing registrations changes.
 /// </summary>

@@ -10,6 +10,8 @@ namespace Tereditor.UI.Plugins;
 /// The app's plugin runtime: turns the host's roster into activated (or dormant) UI halves. The roster on each
 /// shared-state snapshot is desired state and the activated set is actual state; one serialized reconciler converges
 /// them, so a toggle, a rescan and a reconnect are the same path. A broken plugin stays dormant and logged.
+/// It never loads a plugin assembly at run time, which keeps the app free of dynamic code so NativeAOT can publish it:
+/// builtin halves are compiled in, and an external plugin's half runs on the host (<see cref="MountIsolated"/>).
 /// </summary>
 public sealed class PluginLoader : IDisposable
 {
@@ -45,6 +47,7 @@ public sealed class PluginLoader : IDisposable
     {
         if (started) return;
         started = true;
+        // Before any roster arrives, so a saved plugin tab shows its placeholder with the right label and icon.
         foreach (var (manifest, _) in builtins) Registry.RegisterManifest(manifest);
         PluginIcons.ReadAsset = readAsset = async (id, path, token) => Service is { } service ? await service.ReadFileAsync(id, path, token) : null;
         workbench.State.Changed += SharedChanged;
@@ -221,7 +224,7 @@ internal sealed class PluginActivation(PluginRosterEntry entry)
     public PluginRosterEntry Entry { get; } = entry;
     /// <summary>Cancels a session still opening for an external plugin when the activation ends first.</summary>
     public CancellationTokenSource Opening { get; } = new();
-    /// <summary>Open only while <c>Activate</c> runs.</summary>
+    /// <summary>Open only while <c>Activate</c> runs. A registration outside it is refused, so <see cref="PluginRegistry.RemovePlugin"/> always removes everything the plugin added.</summary>
     public bool Open { get; set; }
     public bool Unmounting { get; set; }
     public bool Closed { get; private set; }
