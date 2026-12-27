@@ -29,6 +29,7 @@ internal sealed class ChatDebugLog(string workspaceId, string chatId, Action<Cha
         var now = clock?.Invoke() ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         lock (gate)
         {
+            // A wall clock that is set back must not make the listed times go back.
             lastTime = Math.Max(lastTime, now);
             var entry = described with { Seq = ++sequence, TimeMs = lastTime };
             ring.Enqueue(entry);

@@ -372,7 +372,8 @@ internal sealed partial class ChatFolder
                 }
             case "command_lifecycle":
                 {
-                    // A CLI that reports its queue releases a held prompt when it starts, finishes, drops or refuses it.
+                    // A CLI that reports its queue releases a held prompt when it starts, finishes, drops or refuses it. 2.1.310 sends no
+                    // such event: there the echo with the prompt's uuid releases it.
                     var id = "u:" + Str(message, "command_uuid");
                     if (items.GetValueOrDefault(id) is ChatUserItem { Queued: true } held && Str(message, "state") is "started" or "completed" or "cancelled" or "discarded" or "refused" or "ran_ahead")
                     {

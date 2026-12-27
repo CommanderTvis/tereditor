@@ -783,6 +783,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
     /// <summary>
     /// Asks a <c>/btw</c> side question with the CLI's own <c>side_question</c> control request: it answers from the conversation so far,
     /// with no tools, without adding to the conversation or interrupting the turn. The bubble shows the answer; the status does not change.
+    /// The request is not in the public Agent SDK reference (seen in 2.1.325).
     /// </summary>
     private void AskSide(string question, IReadOnlyList<ChatAttachment>? attachments)
     {
@@ -920,7 +921,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
 
     /// <summary>
     /// The effort level changes live, as the extension does it: <c>apply_flag_settings</c> with <c>effortLevel</c>, confirmed by the
-    /// <c>applied.effort</c> that <c>get_settings</c> reports; the header changes only then. A CLI that rejects the request gets the
+    /// <c>applied.effort</c> that <c>get_settings</c> reports (probed on 2.1.310); the header changes only then. A CLI that rejects the request gets the
     /// older way instead: the child is restarted on the same session with the new flag, and the header says so.
     /// </summary>
     public async Task<ChatHeader> SetEffortAsync(string effort)
@@ -1076,7 +1077,8 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
             }
             else
             {
-                // The CLI hands the tool its own questions back with the answers keyed by question text.
+                // The CLI hands the tool its own questions back with the answers keyed by question text; the labels of a multi-select
+                // answer are joined by ", ". Read from the official extension, not probed.
                 var questions = input.TryGetProperty("questions", out var original) ? original : ClaudeJson.EmptyArray();
                 var answers = new JsonObject();
                 foreach (var (question, chosen) in answer.Answers) answers[question] = chosen;

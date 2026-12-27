@@ -427,7 +427,10 @@ internal sealed class ClaudeChatHost
             arguments.AddRange(["--settings", CodeModeEnvironment.SettingsArgument(true)]);
         }
         if (ClaudeToolPolicy.FlagFor([.. contributions.SelectMany(contribution => contribution.Arguments), .. line.Arguments]) is { } denial) arguments.Add(denial);
-        // No -p: the Agent SDK starts the CLI the same way, and piped stdin keeps it out of the TUI (ChatProcess redirects stdin).
+        // No -p: the Agent SDK starts the CLI the same way, and piped stdin keeps it out of the TUI (ChatProcess redirects stdin). The
+        // CLI documents neither: its help says these flags need --print. A child with a terminal as stdin would start the TUI.
+        // No agent teams either: Claude Code starts teammates only in an interactive session. In a chat a named Agent call runs as
+        // an ordinary subagent (its docs, and seen with 2.1.348).
         arguments.AddRange(["--output-format", "stream-json", "--verbose", "--input-format", "stream-json", "--include-partial-messages", "--replay-user-messages", "--permission-prompt-tool=stdio"]);
         if (spawn.Resume is { } resume) arguments.AddRange(["--resume", resume]);
         if (spawn.Fork) arguments.Add("--fork-session");

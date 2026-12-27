@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 
 namespace Tereditor.Plugins.ClaudeCode.Host.Chat;
 
-// Agent-team mail as a team lead receives it (see "Agent teams in the chat" in the plugin's SPEC). Claude Code delivers a teammate's
-// message as a user frame: the peer lead-in, one <teammate-message teammate_id="…" color="…" [summary="…"] [verified="false"]> block
+// Agent-team mail as a team lead receives it. A chat never leads a team, but it can show a terminal lead's session. Claude Code
+// delivers a teammate's message as a user frame: the peer lead-in, one <teammate-message teammate_id="…" color="…" [summary="…"] [verified="false"]> block
 // and the peer trailer. The body is the teammate's text, or a JSON protocol message such as an idle notification. Recorded from
 // Claude Code 2.1.348 (an in-process teammate's idle notification); a frame holding several blocks is accepted but was not seen.
 internal sealed partial class ChatFolder

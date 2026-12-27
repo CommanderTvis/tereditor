@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Tereditor.Plugins.ClaudeCode.Host.Chat;
 
-// User-role frames, classified the way the official extension's webview does (see "Chat semantics" in the plugin's SPEC):
+// User-role frames, classified the way the official VS Code extension's webview does:
 // by origin and text shape, not by role. Live frames and transcript lines take this one path.
 internal sealed partial class ChatFolder
 {
