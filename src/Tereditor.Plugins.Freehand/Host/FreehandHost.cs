@@ -7,7 +7,7 @@ using Tereditor.Plugins.Api.Host;
 namespace Tereditor.Plugins.Freehand.Host;
 
 /// <summary>
-/// The Freehand plugin's host half (SPEC.md). It registers the ACP child profile, keeps tereditor's Freehand folder and the ACP agent that runs
+/// The Freehand plugin's host half. It registers the ACP child profile, keeps tereditor's Freehand folder and the ACP agent that runs
 /// <c>freehand acp</c> up to date, answers ACP's asks for the pane, finds Freehand and downloads the pinned copy on a click. ACP is its dependency,
 /// so it activates after ACP and stops before it.
 /// </summary>
@@ -20,6 +20,7 @@ public sealed class FreehandHost : PluginHostModule
 
     public override PluginContract Contract => FreehandContract.Contract;
 
+    // By id only, with no AgentNames: a custom agent the user made for `freehand acp` runs in Freehand's own home, which has no tereditor server.
     internal static readonly AcpChildProfile Profile = new(FreehandManifest.Id, "Freehand")
     {
         AgentIds = [FreehandLaunch.AgentId],
@@ -111,7 +112,8 @@ public sealed class FreehandHost : PluginHostModule
         });
         context.Method(FreehandContract.CancelInstall, async (_, _, token) => { managed.Cancel(); return await PrepareAsync(token); });
         context.Method(FreehandContract.Remove, async (_, _, token) => { managed.Remove(); return await PrepareAsync(token); });
-        // Turning the plugin off deletes the pinned copy, as Pi and omp do. The home (sign-in, sessions) stays: it is the user's.
+        // Turning the plugin off deletes the pinned copy, as Pi and omp do. The home (sign-in, sessions) stays: it is the user's. The ACP agent
+        // stays too: a stop is also a shutdown, which must not delete it.
         context.OnUserDisabled(() =>
         {
             managed.Remove();

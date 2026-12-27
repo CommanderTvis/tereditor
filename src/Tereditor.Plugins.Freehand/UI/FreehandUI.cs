@@ -7,7 +7,7 @@ namespace Tereditor.Plugins.Freehand.UI;
 
 /// <summary>
 /// The Freehand plugin's UI half: Settings › Freehand and the terminal launcher. The agent pane is ACP's: the Freehand agent's chip there shows what the
-/// host half reads (SPEC.md).
+/// host half reads.
 /// </summary>
 public sealed class FreehandUI : PluginUIModule
 {

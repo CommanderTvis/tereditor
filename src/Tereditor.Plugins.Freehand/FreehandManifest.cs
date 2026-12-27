@@ -4,8 +4,8 @@ using Tereditor.Plugins.Api;
 namespace Tereditor.Plugins.Freehand;
 
 /// <summary>
-/// Freehand (https://github.com/microsoft/FreeHand), a child of the ACP plugin (src/Tereditor.Plugins.Acp/Children.SPEC.md) with its own launcher:
-/// it runs Freehand in a terminal and as an ACP chat, in a Freehand home tereditor owns, with tereditor's tools and instructions (SPEC.md).
+/// Freehand (https://github.com/microsoft/FreeHand), a child of the ACP plugin (<see cref="AcpChildProfile"/>) with its own launcher:
+/// it runs Freehand in a terminal and as an ACP chat, in a Freehand home tereditor owns, with tereditor's tools and instructions.
 /// </summary>
 public static class FreehandManifest
 {
@@ -23,7 +23,7 @@ public static class FreehandManifest
             new(ModelApiKinds.OpenAiResponses, AgentInjection.ConfigOverride, [ModelAuthKind.ApiKey]),
             new(ModelApiKinds.AnthropicMessages, AgentInjection.ConfigOverride, [ModelAuthKind.ApiKey]),
             new(ModelApiKinds.OpenAiChat, AgentInjection.ConfigOverride, [ModelAuthKind.ApiKey])]),
-        // It adds a launcher and runs commands without asking, so the user turns it on.
+        // It adds a launcher, and Freehand runs every command without asking and has no sandbox, so the user turns it on.
         EnabledByDefault = false,
         Headless = HeadlessSupport.No,
         // Freehand is a process on the host's operating system, and its chat is ACP's, which a browser tab does not run.

@@ -123,7 +123,8 @@ internal sealed class FreehandManaged(string root, Func<string, CancellationToke
                 ["UV_NO_CONFIG"] = "1"
             };
             var spec = $"{FreehandLaunch.Package} @ {FreehandLaunch.WheelUrl}#sha256={FreehandLaunch.WheelSha256}";
-            // uv.Args is how Runtimes runs a tool ("tool run"); an install is its own command, so only the program is used.
+            // uv.Args is how Runtimes runs a tool ("tool run"); an install is its own command, so only the program is used. This command and
+            // environment were run by hand with uv 0.11.32.
             string[] args = ["tool", "install", "--no-config", "--managed-python", "--python", FreehandLaunch.Python, "--exclude-newer", FreehandLaunch.ExcludeNewer,
                 "--index-url", "https://pypi.org/simple", "--no-progress", spec];
             var result = await FreehandProcess.RunAsync(uv.Command, args, env, TimeSpan.FromMinutes(10), token, 4000, pid => track?.Invoke(uv, pid))

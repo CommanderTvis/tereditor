@@ -30,7 +30,7 @@ internal static class FreehandFiles
         catch (Exception problem) when (problem is IOException or UnauthorizedAccessException or JsonException) { return []; }
     }
 
-    /// <summary>Whether the user trusts the folder's project in Freehand (<c>projects</c> in config.json, keyed by repository root): true, false or null (not asked yet).</summary>
+    /// <summary>Whether the user trusts the folder's project in Freehand (<c>projects</c> in config.json, keyed by repository root): true, false or null (not asked yet). Only the terminal interface asks; an ACP session loads no project files or skills until then.</summary>
     public static bool? Trust(JsonObject config, string folder) =>
         (config["projects"] as JsonObject)?[RootOf(folder)] is JsonValue value && value.TryGetValue<string>(out var level)
             ? level switch { "trusted" => true, "untrusted" => false, _ => null } : null;

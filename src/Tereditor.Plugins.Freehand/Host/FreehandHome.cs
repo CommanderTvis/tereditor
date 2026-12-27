@@ -9,7 +9,8 @@ namespace Tereditor.Plugins.Freehand.Host;
 /// <summary>
 /// tereditor's Freehand folder (<see cref="FreehandLaunch.Folder"/>): the Freehand home every launch uses, the program that starts Freehand there, the
 /// session hook that adds tereditor's instructions, and the instruction file a terminal reads. The user's own <c>~/.freehand</c> is never read or
-/// written. In the home's <c>config.json</c> only three keys are tereditor's: <c>mcp_servers.tereditor</c>, its entry in
+/// written: a session takes tereditor's server and instructions only from files in its home, and writing them there would change Freehand outside
+/// tereditor. The cost is a second sign-in, and the user's own skills, hooks and <c>AGENTS.md</c> do not load. In the home's <c>config.json</c> only three keys are tereditor's: <c>mcp_servers.tereditor</c>, its entry in
 /// <c>hooks.on_session_start</c> and the key variable in <c>shell_environment_policy.exclude</c>; every other key is Freehand's and stays as it is.
 /// </summary>
 internal sealed class FreehandHome(string state)
@@ -66,7 +67,8 @@ internal sealed class FreehandHome(string state)
     /// Freehand's <c>on_session_start</c> hook runs before the session's <c>prompt.md</c> is loaded (Freehand 0.1.5, <c>control.py</c> and <c>ui.py</c>:
     /// <c>hooks.attach</c>, then <c>agent.start()</c>). It reads the session id from the event on stdin, and replaces tereditor's part of that
     /// session's <c>prompt.md</c> with the text of <see cref="FreehandLaunch.InstructionsVariable"/>, else of the file in
-    /// <see cref="FreehandLaunch.InstructionsFileVariable"/>. With neither, or a session it cannot find, it changes nothing.
+    /// <see cref="FreehandLaunch.InstructionsFileVariable"/>. With neither, or a session it cannot find, it changes nothing. The terminal and the ACP
+    /// server both run it; <c>freehand -p</c> runs no hooks.
     /// </summary>
     internal static string HookScript() =>
         "#!/bin/sh\n" +

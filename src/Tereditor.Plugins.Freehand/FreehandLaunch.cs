@@ -16,7 +16,7 @@ public sealed record FreehandLaunchOptions
 }
 
 /// <summary>
-/// Facts about Freehand 0.1.5 (PyPI <c>freehand-ai</c>, read from its source) and the launch rules built on them. Every launch runs tereditor's own
+/// Facts about Freehand 0.1.5 (PyPI <c>freehand-ai</c>, read from its source; the npm package <c>freehand</c> is unrelated) and the launch rules built on them. Every launch runs tereditor's own
 /// <c>freehand</c> program (<see cref="ProgramPath"/>), a small script the host writes: it sets <c>FREEHAND_HOME</c> to tereditor's Freehand home and
 /// runs the Freehand in use. Global flags come before the command (<c>freehand [flags] acp</c>), as Freehand's argument parser has them.
 /// </summary>
@@ -36,7 +36,10 @@ public static class FreehandLaunch
 
     /// <summary>Freehand reads this for its home (config, sign-in, sessions, skills); default <c>~/.freehand</c>.</summary>
     public const string HomeVariable = "FREEHAND_HOME";
-    /// <summary>ACP sets this to the chat's MCP address (<c>AcpChildProfile.McpVariable</c>); a terminal has it already. The home's <c>tereditor</c> server reads it.</summary>
+    /// <summary>
+    /// ACP sets this to the chat's MCP address (<c>AcpChildProfile.McpVariable</c>); a terminal has it already. The home's <c>tereditor</c> server
+    /// reads it. ACP must not pass a server of that name as well: Freehand refuses the whole <c>session/new</c> (-32602) for a name the home has.
+    /// </summary>
     public const string McpVariable = "THINKRAIL_MCP_URL";
     /// <summary>ACP sets this to the workspace's instruction text (<c>AcpChildProfile.InstructionsVariable</c>); the session hook appends it to the session's system prompt.</summary>
     public const string InstructionsVariable = "TEREDITOR_FREEHAND_INSTRUCTIONS";
@@ -46,7 +49,9 @@ public static class FreehandLaunch
     public const string KeyHelperVariable = "FREEHAND_KEY_HELPER";
     public const string KeyProviderVariable = "FREEHAND_KEY_PROVIDER";
     public const string KeyNameVariable = "FREEHAND_KEY_VARIABLE";
-    /// <summary>Every key variable starts with this (<c>FREEHAND_PROVIDER_KEY_&lt;PROVIDER&gt;</c>); the home keeps <see cref="KeyPattern"/> out of the agent's commands.</summary>
+    /// <summary>Every key variable starts with this (<c>FREEHAND_PROVIDER_KEY_&lt;PROVIDER&gt;</c>); the home keeps <see cref="KeyPattern"/> out of the agent's
+    /// commands. Freehand reads a key only from a variable or its own <c>auth.json</c>, and tereditor writes no key into a file. There is no sandbox, so a
+    /// command could still read the key from the Freehand process.</summary>
     public const string KeyPrefix = "FREEHAND_PROVIDER_KEY_";
     public const string KeyPattern = "FREEHAND_PROVIDER_KEY*";
     /// <summary>Set on the ACP agent when the Model source is blocked: the program prints it and exits, so a chat never runs on another account.</summary>
