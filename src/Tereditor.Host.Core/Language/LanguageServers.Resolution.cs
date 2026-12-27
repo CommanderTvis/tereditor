@@ -14,11 +14,15 @@ internal sealed partial class LanguageServers
     {
         var custom = CustomOptions(server.Id);
         var capable = LanguageExecutables.PathCapable(server);
-        var allow = custom?.AllowPath == true && capable;
+        // A provider with terms and its own launcher runs neither an override nor a PATH program.
+        var launches = server.Spec.TermsAsync is not null && server.Spec.LaunchAsync is not null;
+        var allow = custom?.AllowPath == true && capable && !launches;
         var pinning = ManagedArtifacts.Describe(server);
         ExecutableResolution Result(string state, string source, string path, string version, string warning, string message) =>
             new(state, source, path, version, pinning, warning, message, capable, custom?.AllowPath == true);
-        if (!string.IsNullOrWhiteSpace(custom?.Command))
+        if (!string.IsNullOrWhiteSpace(custom?.Command) && server.Spec.TermsAsync is not null && !server.Spec.AllowsOverride)
+            return Result("rejected", "override", custom.Command, "", "", NoOverride(server));
+        if (!string.IsNullOrWhiteSpace(custom?.Command) && server.Spec.AllowsOverride && !launches)
         {
             try
             {
@@ -33,7 +37,9 @@ internal sealed partial class LanguageServers
             if (!allow)
                 return Result("needsInstallation", "none", "", "", "", $"{server.Id} needs an installation: tereditor has no managed installation for it. Install the SDK and allow PATH for this server, then Retry.");
             var rejected = new List<string>();
-            var found = await Task.Run(() => LanguageExecutables.FindOnPath(server.Executable, workspace, rejected), token);
+            string? found = null;
+            try { found = await Task.Run(() => FindAllowedAsync(server, new Installation(this, server, workspace), rejected, token), token); }
+            catch (IOException error) { rejected.Add(error.Message); }
             if (found is null)
                 return Result("needsInstallation", "path", "", "", PathWarning, $"PATH is allowed but no usable {server.Executable} was found." + (rejected.Count > 0 ? " " + rejected[0] : ""));
             return Result("ready", "path", found, await QueryVersionAsync(found, token), PathWarning, "Using the executable found on PATH.");

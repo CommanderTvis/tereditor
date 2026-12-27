@@ -6,6 +6,7 @@ using System.Text.Json;
 
 using Tereditor.Host.Abstractions;
 using Tereditor.Host.Core.Language;
+using Tereditor.Plugins.Api.Host;
 
 namespace Tereditor.Checks;
 
@@ -218,6 +219,18 @@ internal static class ManagedLanguageChecks
             options = Json("swift", new(AllowPath: true));
             resolution = await servers.ResolveAsync(swift, workspace, default);
             Require(resolution is { State: "ready", Source: "path" }, "Allowing PATH did not enable the PATH-only server: " + resolution);
+            // Settings names the program a start runs: the provider can refuse the one on PATH and offer its own instead.
+            var fallback = Script(Path.Combine(outside, "toolchain", "sourcekit-lsp"));
+            var choosy = Choosy((_, _) => Task.FromResult<string?>(fallback));
+            resolution = await servers.ResolveAsync(choosy, workspace, default);
+            Require(resolution.Path == fallback && (await servers.ProvisionAsync(choosy, workspace, default)).FileName == fallback, "Settings names another program than the one that starts: " + resolution);
+            choosy = Choosy(null);
+            resolution = await servers.ResolveAsync(choosy, workspace, default);
+            Require(resolution.State == "needsInstallation", "Settings offers a program on PATH that its provider refuses: " + resolution);
+            options = Json("swift", new(Command: trusted, AllowPath: true));
+            resolution = await servers.ResolveAsync(Choosy(null, accepts: true), workspace, default);
+            Require(resolution.Source != "override", "Settings names an override the server does not take: " + resolution);
+            options = Json("swift", new(AllowPath: true));
             Environment.SetEnvironmentVariable("PATH", Path.GetDirectoryName(planted));
             resolution = await servers.ResolveAsync(python, workspace, default);
             options = Json("swift", new(AllowPath: true));
@@ -232,6 +245,20 @@ internal static class ManagedLanguageChecks
             Directory.Delete(outside, true);
         }
     }
+
+    /// <summary>A server named and run as Swift's whose provider judges the program on PATH itself and takes no override.</summary>
+    private static LanguageServer Choosy(Func<ILanguageServerInstallation, CancellationToken, Task<string?>>? fallback, bool accepts = false) => new(new LanguageServerSpec
+    {
+        Id = "swift",
+        Version = "1",
+        Executable = "sourcekit-lsp",
+        Extensions = [".swift"],
+        Implementation = "fixture",
+        Pinning = Server("swift").Spec.Pinning,
+        AllowsOverride = false,
+        AcceptsPathExecutable = (_, _) => accepts,
+        FindFallbackAsync = fallback
+    });
 
     private static LanguageServer Server(string id) => LanguageServers.Catalog.Single(server => server.Id == id);
 }

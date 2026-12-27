@@ -162,12 +162,14 @@ internal sealed partial class LanguageServers(string directory, Func<string>? co
             installation.AcceptedTerms = reviewed with { Answers = LanguageTerms.AnswersFor(directory, server.Id, reviewed) };
             // Overrides cannot replace the acknowledged launcher or its mandatory protocol arguments.
             if (!server.Spec.AllowsOverride && Options(server.Id) is { Command.Length: > 0 })
-                throw new IOException($"Use the {server.Id} workspace installation directory instead of an executable override.");
+                throw new IOException(NoOverride(server));
         }
         var start = await ProvisionCoreAsync(server, installation, token);
         ConfigureCaches(start, server, workspace);
         return start;
     }
+
+    private static string NoOverride(LanguageServer server) => $"Use the {server.Id} workspace installation directory instead of an executable override.";
 
     /// <summary>Lets the provider adjust any launch, managed, PATH or override: cache variables, a state directory argument.</summary>
     internal void ConfigureCaches(ProcessStartInfo start, LanguageServer server, string workspace)
@@ -211,10 +213,7 @@ internal sealed partial class LanguageServers(string directory, Func<string>? co
             if (custom?.AllowPath != true)
                 throw new IOException($"{server.Id} needs an installation: tereditor has no managed installation for it. Install the {server.Id} SDK and allow PATH for this server in Settings > Code Intelligence, then Retry.");
             var rejected = new List<string>();
-            var installed = LanguageExecutables.FindOnPath(server.Executable, workspace, rejected);
-            if (installed is not null && !spec.AcceptsPathExecutable(installed, workspace)) installed = null;
-            if (installed is null && spec.FindFallbackAsync is { } fallback && await fallback(installation, token) is { Length: > 0 } found &&
-                LanguageExecutables.Reject(found, workspace) is null) installed = found;
+            var installed = await FindAllowedAsync(server, installation, rejected, token);
             return Start(installed ?? throw new IOException($"PATH is allowed for {server.Id} but no usable {server.Executable} was found on it." + (rejected.Count > 0 ? " " + rejected[0] : "")), server.Arguments);
         }
         await EnsureRuntimesAsync(server, workspace, token);
@@ -272,6 +271,14 @@ internal sealed partial class LanguageServers(string directory, Func<string>? co
             return spec.Runtime == "bun" ? BunStart(server, workspace, ["--no-install", entry, .. server.Arguments]) : Start(RequireTool(server, "node", workspace), [entry, .. server.Arguments]);
         }
         return Start(installation.FindInstalled(InstalledName(server)), server.Arguments);
+    }
+
+    /// <summary>The program a server with PATH allowed runs: one on PATH that its provider accepts, else the provider's fallback. A start and Settings both ask here, so they name the same one.</summary>
+    private static async Task<string?> FindAllowedAsync(LanguageServer server, Installation installation, List<string> rejected, CancellationToken token)
+    {
+        var workspace = installation.Workspace;
+        if (LanguageExecutables.FindOnPath(server.Executable, workspace, rejected) is { } installed && server.Spec.AcceptsPathExecutable(installed, workspace)) return installed;
+        return server.Spec.FindFallbackAsync is { } fallback && await fallback(installation, token) is { Length: > 0 } found && LanguageExecutables.Reject(found, workspace) is null ? found : null;
     }
 
     /// <summary>
