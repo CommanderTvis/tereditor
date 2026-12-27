@@ -97,7 +97,7 @@ public sealed class OmpUI : PluginUIModule
                 : LauncherAvailability.Of(context.AgentLaunchContributions(OmpManifest.Id),
                     status is { Usable: false } ? status.Source == OmpSources.Managed ? status.Detail : "omp is not installed; see " + OmpLaunch.InstallUrl : null, status?.Usable))
         {
-            // Core's Create-workspace and Project Home starts call this first: the download finishes before the terminal line is built.
+            // Core's Create-workspace and Project Home starts call this first, so the source is settled before the terminal line is built. It never downloads.
             Open = async (workspace, options) =>
             {
                 await Prepare();
@@ -123,6 +123,7 @@ public sealed class OmpUI : PluginUIModule
                 await context.OpenTerminalAsync(workspace, new() { Command = LaunchLine(context, new(), ready, preset), GroupId = group });
             }
             // A session a terminal of this workspace runs is focused, never started twice: tereditor's own starts record the folder they run in.
+            // A session in omp's own store has no such folder, so a second start on one is not noticed.
             async Task OpenSessionAsync(string workspace, string? group, ChatSessionInfo session)
             {
                 if (OmpLaunch.LaunchFolderOf(session.SessionId) is { } folder && context.Host().Terminals.GetValueOrDefault(workspace)?.FirstOrDefault(tab =>

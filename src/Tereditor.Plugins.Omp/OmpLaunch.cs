@@ -35,9 +35,15 @@ public sealed record OmpLaunchOptions
 /// <summary>The launch line, shared by the launcher and the host's revive prefill. Flags are omp's documented ones (https://omp.sh/docs/cli).</summary>
 public static partial class OmpLaunch
 {
-    /// <summary>The profile whose <c>mcp.json</c> tereditor owns; see https://omp.sh/docs/mcp.</summary>
+    /// <summary>
+    /// The profile whose <c>mcp.json</c> tereditor owns; see https://omp.sh/docs/mcp. omp has no flag or variable that names an MCP file for one
+    /// launch, hence a profile. It replaces omp's whole global scope: such a launch has its own sign-in, settings and sessions.
+    /// </summary>
     public const string Profile = "tereditor";
-    /// <summary>The host-owned folder holding one session directory per launch, set in every terminal by the host.</summary>
+    /// <summary>
+    /// The host-owned folder holding one session directory per launch, set in every terminal by the host. omp takes no session id from its
+    /// caller, so the directory's name is the id the terminal's record keeps.
+    /// </summary>
     public const string SessionsVariable = "TEREDITOR_OMP_SESSIONS";
     /// <summary>A command-scoped marker distinguishing UI launches from commands typed into a terminal.</summary>
     public const string UiLaunchPrefix = "TEREDITOR_UI_LAUNCH=omp";
@@ -95,7 +101,7 @@ public static partial class OmpLaunch
         if (options.Advisor) parts.Add("--advisor");
         if (!options.OwnCodeIntelligence) parts.Add("--no-lsp");
         // Only lines tereditor composes load it; it reads the terminal's own address and does nothing without one. Windows launches load none:
-        // the POSIX quoting would reach omp as part of the path.
+        // the POSIX quoting would reach omp as part of the path. Never --trusted-extension, which turns off the user's own extensions.
         if (options.IdeExtension is { Length: > 0 } extension && !options.Windows) parts.AddRange(["--extension", ShellQuote(extension)]);
         if (options.SystemPrompt is { Length: > 0 } system) parts.AddRange(["--append-system-prompt", ShellQuote(system)]);
         var resuming = options.Continue || options.Resume || options.ResumePath is { Length: > 0 };

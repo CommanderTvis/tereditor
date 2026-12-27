@@ -412,7 +412,7 @@ public sealed partial class OmpHost : PluginHostModule
                 if (context.AgentRecord(terminal)?.Kind == OmpManifest.Id) context.SetAgentRecord(terminal, null);
                 ide.Forget(terminal);
             },
-            // The managed omp is a Bun process running the managed copy's script.
+            // The managed omp is a Bun process running the managed copy's script. An omp build under another process name is not seen.
             isManaged: pid => managedActive && ProcessSnapshot.CaptureCommand(pid)?.Contains(managed.EntryPoint, StringComparison.Ordinal) == true);
         context.OnTerminal(change =>
         {

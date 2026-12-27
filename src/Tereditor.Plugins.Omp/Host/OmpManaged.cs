@@ -29,7 +29,8 @@ internal sealed class OmpManaged(string root, Func<string, CancellationToken, Ta
 
     /// <summary>
     /// Says that tereditor keeps this install, so <c>omp update</c> refuses to change it. omp reads <c>manager.json</c> two folders above the
-    /// <c>omp</c> it finds on PATH (<c>src/cli/managed-install.ts</c> in the package; not in its docs).
+    /// <c>omp</c> it finds on PATH (<c>src/cli/managed-install.ts</c> in the package; not in its docs, so check it at every new pin). An
+    /// <c>omp update</c> typed into the shell after omp ended is not covered: it runs the user's own omp.
     /// </summary>
     internal const string Manager = "{\"manager\":\"tereditor\",\"name\":\"tereditor\"}\n";
 

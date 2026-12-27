@@ -10,7 +10,8 @@ namespace Tereditor.Plugins.Omp.Host;
 /// The IDE context of omp terminals. tereditor's launch lines load a small omp extension (<see cref="ExtensionSource"/>) that, before each
 /// prompt, asks the plugin's loopback route at <see cref="Variable"/> (the address keyed to the terminal's token) for the editor selection of
 /// that terminal's workspace and adds it to the prompt as one message. The shared <see cref="AgentIde"/>
-/// asks the apps, formats the answer and keeps each terminal's switch and whether its omp connected.
+/// asks the apps, formats the answer and keeps each terminal's switch and whether its omp connected. Both belong to the terminal, not to one omp
+/// process: an omp started by hand right after another one left (within one process poll) can still show the switch as working.
 /// </summary>
 internal sealed class OmpIde
 {
@@ -24,6 +25,8 @@ internal sealed class OmpIde
     /// The extension (omp's <c>before_agent_start</c> event, omp 19.2.1 <c>src/extensibility/extensions/types.ts</c>). It is the same for every
     /// launch: the address comes from the environment. It says hello once at load so the tab can show the switch as working, skips subagents
     /// (<c>ctx.agent.kind</c>), bounds every request and swallows every failure, so a prompt is never blocked or failed by it.
+    /// omp may bind extensions only after its composer takes input (<c>startup-deferral.ts</c>); the hello still comes at load. Seen with 19.2.1
+    /// only: an older omp may refuse the flag, never raise the event, or lack <c>ctx.agent</c> and then add the selection to subagents too.
     /// </summary>
     public const string ExtensionSource = """
         // Written by tereditor; replaced when it changes. It adds the editor selection of this terminal's workspace to each prompt while the

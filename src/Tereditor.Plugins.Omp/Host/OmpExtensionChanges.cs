@@ -5,7 +5,8 @@ namespace Tereditor.Plugins.Omp.Host;
 /// <summary>
 /// Runs the Capabilities tab's changes on the host: <c>omp [--profile &lt;p&gt;] plugin install|uninstall|enable|disable &lt;one argument&gt;</c>
 /// (verbs from omp 19.2.1 <c>cli/plugin-cli.ts</c>), with no shell, stdin closed, the workspace as working directory and a time bound,
-/// or the deletion of a loose extension file. One change runs at a time and can be canceled.
+/// or the deletion of a loose extension file. One change runs at a time and can be canceled. Never <c>--force</c>. Uninstalling a linked plugin
+/// removes only the link and keeps the folder (seen with omp 19.2.1).
 /// </summary>
 public sealed class OmpExtensionChanges
 {

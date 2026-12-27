@@ -8,7 +8,8 @@ namespace Tereditor.Plugins.Omp.Host;
 /// <summary>
 /// The extensions omp would load for a launch in a workspace, read from omp's own files (omp 19.2.1 source:
 /// <c>extensibility/plugins/loader.ts</c>, <c>discovery/builtin.ts</c>, <c>discovery/helpers.ts</c>, pi-utils <c>dirs.ts</c>).
-/// Nothing here starts omp, runs extension code or reaches the network.
+/// Nothing here starts omp, runs extension code or reaches the network. Not followed: omp's limits on how far up it looks other than the home
+/// directory, its older project folders, <c>PI_CODING_AGENT_DIR</c> and the <c>disabledExtensions</c> setting.
 /// </summary>
 public static partial class OmpExtensions
 {
