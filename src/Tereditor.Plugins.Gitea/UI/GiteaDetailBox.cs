@@ -189,7 +189,7 @@ internal sealed class GiteaDetailBox : StackPanel
         if (mine != generation) return;
         files.Children.Clear();
         var added = answer.Files.Sum(f => f.Additions); var removed = answer.Files.Sum(f => f.Deletions);
-        files.Children.Add(Ui.Text($"{answer.Files.Count} changed files with {added} additions and {removed} deletions", Ui.Muted, 13));
+        files.Children.Add(Ui.Text($"{Units.Count(answer.Files.Count, "changed file")} with {Units.Count(added, "addition")} and {Units.Count(removed, "deletion")}", Ui.Muted, 13));
         if (answer.Problem is { } problem) { files.Children.Add(Ui.Note(problem, Ui.Danger, 13)); files.Children.Add(Fix(() => _ = LoadFilesAsync(), problem)); }
         foreach (var file in answer.Files) files.Children.Add(File(file));
     }

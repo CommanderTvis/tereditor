@@ -259,7 +259,7 @@ internal sealed partial class ChangesReviewPane
                         if (e.Property != TreeViewItem.IsExpandedProperty) return;
                         if (node.IsExpanded) state.TreeCollapsed.Remove(path); else state.TreeCollapsed.Add(path);
                     };
-                }).ToArray();
+                }, trailing: 0).ToArray();
             ChangeTreeNodes.CapIndent(nodes, 12);
             foreach (var node in nodes) outlineTree.Items.Add(node);
             void Index(IEnumerable<TreeViewItem> level)

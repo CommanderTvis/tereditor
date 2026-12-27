@@ -418,7 +418,7 @@ internal sealed class ForgeListTab : Border
         meta.Children.Add(Badge(detail));
         var noun = detail.Kind == Pulls ? Words.Change : "issue";
         var comments = detail.Timeline.Count(e => e.Kind is "comment" or "review");
-        meta.Children.Add(Ui.Text($"{detail.Author} opened this {noun} {Ago(detail.CreatedAt)} · {comments} comments", Ui.Muted, 13));
+        meta.Children.Add(Ui.Text($"{detail.Author} opened this {noun} {Ago(detail.CreatedAt)} · {Units.Count(comments, "comment")}", Ui.Muted, 13));
         root.Children.Add(meta);
         if (createdNote is not null && createdNoteFor == detail.Number && detail.Kind == Issues)
         {
@@ -430,7 +430,7 @@ internal sealed class ForgeListTab : Border
         if (detail.Change is { } pull)
         {
             var line = site.Forge.ChangeLine?.Invoke(detail, pull)
-                ?? $"{detail.Author} wants to merge {Commits(pull.Commits >= 0 ? pull.Commits : detail.Timeline.Count(e => e.Kind == "commit"))} into {pull.BaseRef} from {pull.HeadRef} · +{pull.Additions} -{pull.Deletions} in {pull.ChangedFiles} files · merge: {pull.Mergeability} · reviews: {pull.Review}";
+                ?? $"{detail.Author} wants to merge {Commits(pull.Commits >= 0 ? pull.Commits : detail.Timeline.Count(e => e.Kind == "commit"))} into {pull.BaseRef} from {pull.HeadRef} · +{pull.Additions} -{pull.Deletions} in {Units.Count(pull.ChangedFiles, "file")} · merge: {pull.Mergeability} · reviews: {pull.Review}";
             root.Children.Add(Ui.Text(line, Ui.Muted, 13));
             foreach (var check in pull.CheckRuns) root.Children.Add(Ui.Text((check.State == "passing" ? "✓ " : check.State == "failing" ? "✗ " : "● ") + check.Name, Muted(check.State), 12));
         }

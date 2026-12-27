@@ -24,6 +24,7 @@ internal static class UnifiedChromeChecks
     internal static void Run(string root)
     {
         Migration();
+        foreach (var rail in new[] { true, false }) RemoteAction(Path.Combine(root, rail ? "remote-action-rail" : "remote-action-bar"), rail);
         PlaygroundGuideChecks.Run(Path.Combine(root, "playground-guide"));
         ZoomedColumns(Path.Combine(root, "unified-zoom"));
         Window(Path.Combine(root, "unified-chrome"));
@@ -31,6 +32,49 @@ internal static class UnifiedChromeChecks
         WindowsCaption(Path.Combine(root, "unified-windows-caption"));
         Classic(Path.Combine(root, "classic-chrome"));
         SharedChrome(Path.Combine(root, "shared-chrome"));
+    }
+
+    /// <summary>The Remote block's button shows its whole label at every window width and beside any branch name, in the rail and in the top bar.</summary>
+    private static void RemoteAction(string directory, bool rail)
+    {
+        UnifiedChrome.Override = rail;
+        try
+        {
+            using var app = OpenFixtureProject(directory);
+            CreateWorkspaceViaDialog(app);
+            Until(() => app.Window.BranchStatus is not null && !app.Window.StatusLookupPending);
+            var real = app.Window.BranchStatus!;
+            foreach (var (name, status) in new[]
+            {
+                ("RemotePublish", real with { HasOrigin = true, Published = false }),
+                ("RemotePush", real with { HasOrigin = true, Published = true, Ahead = 1234, Behind = 0 }),
+                ("RemoteSync", real with { HasOrigin = true, Published = true, Ahead = 123, Behind = 456 })
+            })
+            {
+                app.Host.StatusMap = _ => status;
+                app.Window.RefreshBranchStatus();
+                Until(() => !app.Window.StatusLookupPending && app.Window.BranchStatus == status);
+                foreach (var branch in new[] { "main", "feature/a-branch-with-a-rather-long-name" })
+                {
+                    app.Window.SetBranch(branch);
+                    for (var width = 1600; width >= 400; width -= 50)
+                    {
+                        app.Window.Width = width;
+                        for (var round = 0; round < 3; round++) { Dispatcher.UIThread.RunJobs(); app.Window.UpdateLayout(); }
+                        var button = app.Find<Button>(name);
+                        if (!button.IsEffectivelyVisible) continue;
+                        var segment = app.Find<Border>("BranchSegment");
+                        var right = button.TranslatePoint(new Point(button.Bounds.Width, 0), segment)!.Value.X;
+                        var text = (TextBlock)button.Content!;
+                        Require(right <= segment.Bounds.Width + .5 && button.Bounds.Width + .5 >= text.TextLayout.Width + 16,
+                            $"{name} beside '{branch}' in the {(rail ? "rail" : "top bar")} of a {width} window is cut: it ends at {right:0.#} of {segment.Bounds.Width:0.#}, {button.Bounds.Width:0.#} wide for a label of {text.TextLayout.Width:0.#}.");
+                    }
+                }
+            }
+            app.Host.StatusMap = null;
+        }
+        finally { UnifiedChrome.Override = false; }
+        Console.WriteLine($"PASS the remote's button shows its whole label in the {(rail ? "rail" : "top bar")}");
     }
 
     /// <summary>The header's pills and the tooltip share the chip radius and padding tokens, and each pill's inner presenter follows its button.</summary>

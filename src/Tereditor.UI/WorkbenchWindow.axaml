@@ -142,8 +142,13 @@
           </Border>
           <Border x:Name="BranchSegment" Classes="location-segment" Width="360" IsVisible="False">
             <!-- Two captioned blocks side by side: the branch pill, then the remote's sync state with the one action it offers. -->
-            <!-- The remote block takes the rest of the segment, so what it shows never widens it. -->
-            <Grid x:Name="BranchColumns" ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+            <!-- The remote block takes the rest of the segment, so what it shows never widens it. A long branch name trims at what
+                 the remote block's least width and margin leave of the segment, so the remote's button is never pushed out. -->
+            <Grid x:Name="BranchColumns" VerticalAlignment="Center">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" MaxWidth="144" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
               <Grid RowDefinitions="14,20">
                 <StackPanel Orientation="Horizontal" Spacing="4">
                   <TextBlock Classes="location-caption tr-text-metadata" Text="Branch" />

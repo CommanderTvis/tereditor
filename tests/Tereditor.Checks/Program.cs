@@ -1054,6 +1054,7 @@ internal static class Program
                 ChangesReviewToolbarChecks.Toolbar();
                 ChangesReviewToolbarChecks.Outline();
                 ChangesReviewToolbarChecks.OutlineTree();
+                ChangesReviewToolbarChecks.OutlineCounts();
                 ChangesReviewToolbarChecks.OutlineResize();
             }
             ChangesReviewToolbarChecks.Renders(args.Length > 1 ? args[1] : "review");
@@ -2421,7 +2422,7 @@ internal static class Program
         Gate.Case("acp-sign-in-ui", () => AcpSignInChecks.RunUi(Path.Combine(root, "acp")));
         Gate.Case("terminal-focus", () => E2E.TerminalFocusE2E.Run(Path.Combine(root, "upstream-e2e")));
         Gate.Case("setting-words", SettingWordsChecks.Run);
-        Gate.Case("review-toolbar", () => { ChangesReviewToolbarChecks.CheckBoxIndicators(); ChangesReviewToolbarChecks.Toolbar(); ChangesReviewToolbarChecks.Outline(); ChangesReviewToolbarChecks.OutlineTree(); ChangesReviewToolbarChecks.OutlineResize(); });
+        Gate.Case("review-toolbar", () => { ChangesReviewToolbarChecks.CheckBoxIndicators(); ChangesReviewToolbarChecks.Toolbar(); ChangesReviewToolbarChecks.Outline(); ChangesReviewToolbarChecks.OutlineTree(); ChangesReviewToolbarChecks.OutlineCounts(); ChangesReviewToolbarChecks.OutlineResize(); });
         Gate.Case("onboarding", () => OnboardingChecks.Run(Path.Combine(root, "onboarding")));
         // The host half runs on the pool: after the headless setup an await on this thread would wait on a dispatcher nobody pumps.
         Gate.Case("omp-extensions", () =>

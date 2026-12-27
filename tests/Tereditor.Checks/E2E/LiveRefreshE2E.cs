@@ -1,5 +1,6 @@
 using System.Diagnostics;
 
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -180,6 +181,12 @@ internal static class LiveRefreshE2E
         app.Window.KeyRelease(Key.S, Command, PhysicalKey.S, "s");
         Until(() => Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).OfType<DialogWindow>().Any(dialog => dialog.Tag as string == "SaveConflictDialog" && dialog.IsVisible));
         var conflict = Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).OfType<DialogWindow>().Single(dialog => dialog.Tag as string == "SaveConflictDialog");
+        Dispatcher.UIThread.RunJobs();
+        var card = conflict.Surface!.GetLogicalDescendants().OfType<Border>().Single(border => border.Name == "DialogCard");
+        var actions = card.GetLogicalDescendants().OfType<Button>().Where(button => button.IsVisible).ToArray();
+        Require(actions.Length == 4 && actions.All(button => button.TranslatePoint(default, card)!.Value.X >= card.Padding.Left &&
+            button.TranslatePoint(new Point(button.Bounds.Width, 0), card)!.Value.X <= card.Bounds.Width - card.Padding.Right),
+            "Every button of the conflict dialog keeps the card's inset: " + string.Join(", ", actions.Select(button => $"{button.Name} {button.TranslatePoint(default, card)}+{button.Bounds.Width}")) + $" in {card.Bounds.Width}.");
         conflict.GetLogicalDescendants().OfType<Button>().Single(button => button.Content is TextBlock { Text: "Cancel" })
             .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Until(() => !conflict.IsShown());

@@ -52,11 +52,11 @@
     <say>Keep on a block or Viewed on a file marks what you checked. Both are private notes that never touch Git.</say>
     <fact>Tick Viewed in a file's header when you are done with it.</fact>
     <fact>Keep is on every changed block. When you keep all blocks of a file, it becomes Viewed. The header counts them, such as "2/3 kept".</fact>
-    <fact>The footer shows how many files you reviewed. Next unreviewed jumps to the next one, and Mark all viewed marks them all.</fact>
-    <fact>With the review in focus, press <key>J</key> for the next file you have not reviewed, and <key>V</key> to mark or unmark the current one. In One file, marking also moves to the next file.</fact>
+    <fact>The footer shows how many files you viewed. Next unviewed jumps to the next one, and Mark all viewed marks them all.</fact>
+    <fact>With the review in focus, press <key>J</key> for the next file you have not viewed, and <key>V</key> to mark or unmark the current one. In One file, marking also moves to the next file.</fact>
     <fact>Viewed files have a ✓ in the Changed list.</fact>
     <fact>Marks are kept only while the window is open.</fact>
-    <fact>Editing a block ends its Keep, but a file stays Viewed, so untick it if it changed again.</fact>
+    <fact>Editing a block ends its Keep. A file that changes again is no longer Viewed.</fact>
     <fact>Keep is offered for All changes, Uncommitted and Branch, not for Staged or a single commit.</fact>
   </topic>
   <topic id="review-revert" name="Undo a change">

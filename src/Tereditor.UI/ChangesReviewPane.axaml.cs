@@ -15,10 +15,14 @@ using Tereditor.UI.Rendering;
 
 namespace Tereditor.UI;
 
-/// <summary>What the review remembers for this run only. Keeping a change marks it reviewed; it never writes to Git.</summary>
+/// <summary>What the review remembers for this run only. Keeping every change of a file marks it viewed; it never writes to Git.</summary>
 internal sealed class ChangesReviewState
 {
     internal readonly HashSet<string> Viewed = [];
+    /// <summary>What the <see cref="Viewed"/> files held when they were marked.</summary>
+    internal readonly Dictionary<string, ViewedFile> ViewedFiles = [];
+    /// <summary>The scope of the review's tab, such as <c>branch</c>, <c>staged</c> or <c>commit</c>.</summary>
+    internal string Scope = "";
     internal readonly Dictionary<string, HashSet<string>> Kept = [];
     internal readonly Dictionary<string, IReadOnlyList<string>> Keys = [];
     internal readonly Dictionary<string, bool> Collapsed = [];
@@ -769,12 +773,12 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
     }
 
     private void ProgressChanged() { UpdateProgress(); changed(); }
-    private void UpdateProgress()
+    internal void UpdateProgress()
     {
         updating = true;
         try
         {
-            progress.Text = $"{files.Keys.Count(state.Viewed.Contains)} of {files.Count} reviewed";
+            progress.Text = $"{files.Keys.Count(state.Viewed.Contains)} of {files.Count} viewed";
             foreach (var section in sections.Values)
             {
                 if (section.Card is not { } card) continue;

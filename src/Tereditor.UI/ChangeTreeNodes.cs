@@ -24,14 +24,15 @@ internal static class ChangeTreeNodes
     /// <param name="fileRow">The header of a file node, from its change and its name within the folder.</param>
     /// <param name="trackFolder">Sets a new folder node's expansion from the caller's memory and records later toggles.</param>
     /// <param name="iconsHidden">Whether folder rows leave out their icon.</param>
+    /// <param name="trailing">The room folder rows keep on the right, so their counts line up with file rows that have an actions button there.</param>
     internal static IEnumerable<TreeViewItem> Build(IEnumerable<GitChange> changes, bool iconsHidden,
-        Func<GitChange, string, Control> fileRow, Action<TreeViewItem, string> trackFolder) =>
+        Func<GitChange, string, Control> fileRow, Action<TreeViewItem, string> trackFolder, double trailing) =>
         changes.GroupBy(change => change.Submodule).OrderBy(group => group.Key, StringComparer.CurrentCulture).SelectMany(group =>
         {
             var rows = group.Select(change => (Change: change, Parts: change.Path.Split('/'))).ToArray();
             // The files of a submodule sit under its name, after the project's own.
-            return group.Key.Length == 0 ? Nodes(rows, 0, iconsHidden, fileRow, trackFolder)
-                : [FolderNode(group.Key, group.Key, rows, group.Key.Count(value => value == '/') + 1, "box", iconsHidden, fileRow, trackFolder)];
+            return group.Key.Length == 0 ? Nodes(rows, 0, iconsHidden, fileRow, trackFolder, trailing)
+                : [FolderNode(group.Key, group.Key, rows, group.Key.Count(value => value == '/') + 1, "box", iconsHidden, fileRow, trackFolder, trailing)];
         });
 
     /// <summary>The paths of the files in a built tree, top to bottom as the tree lists them.</summary>
@@ -39,7 +40,7 @@ internal static class ChangeTreeNodes
         nodes.SelectMany(node => node.Tag is GitChange change ? [change.Path] : Paths(node.Items.OfType<TreeViewItem>()));
 
     private static IEnumerable<TreeViewItem> Nodes((GitChange Change, string[] Parts)[] changes, int depth, bool iconsHidden,
-        Func<GitChange, string, Control> fileRow, Action<TreeViewItem, string> trackFolder)
+        Func<GitChange, string, Control> fileRow, Action<TreeViewItem, string> trackFolder, double trailing)
     {
         var folders = changes.Where(change => change.Parts.Length > depth + 1)
             .GroupBy(change => change.Parts[depth]).OrderBy(group => group.Key, StringComparer.CurrentCulture);
@@ -50,7 +51,7 @@ internal static class ChangeTreeNodes
             var end = depth + 1;
             while (descendants.All(change => change.Parts.Length > end + 1 && change.Parts[end] == parts[end])) end++;
             var label = string.Join('/', parts.Skip(depth).Take(end - depth));
-            yield return FolderNode(label, string.Join('/', parts.Take(end)), descendants, end, "folder", iconsHidden, fileRow, trackFolder);
+            yield return FolderNode(label, string.Join('/', parts.Take(end)), descendants, end, "folder", iconsHidden, fileRow, trackFolder, trailing);
         }
         foreach (var change in changes.Where(change => change.Parts.Length == depth + 1)
             .OrderBy(change => change.Parts[^1], StringComparer.CurrentCulture))
@@ -58,7 +59,7 @@ internal static class ChangeTreeNodes
     }
 
     private static TreeViewItem FolderNode(string label, string path, (GitChange Change, string[] Parts)[] descendants, int end, string icon, bool iconsHidden,
-        Func<GitChange, string, Control> fileRow, Action<TreeViewItem, string> trackFolder)
+        Func<GitChange, string, Control> fileRow, Action<TreeViewItem, string> trackFolder, double trailing)
     {
         var node = new TreeViewItem { Tag = path };
         trackFolder(node, path);
@@ -79,7 +80,7 @@ internal static class ChangeTreeNodes
         {
             Content = row,
             Padding = new Thickness(4, 0),
-            Margin = new Thickness(0, 0, 24, 0),
+            Margin = new Thickness(0, 0, trailing, 0),
             Background = Brushes.Transparent,
             BorderThickness = new(0),
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -88,7 +89,7 @@ internal static class ChangeTreeNodes
         AutomationProperties.SetName(button, label);
         button.Click += (_, _) => node.IsExpanded = !node.IsExpanded;
         node.Header = button;
-        foreach (var child in Nodes(descendants, end, iconsHidden, fileRow, trackFolder)) node.Items.Add(child);
+        foreach (var child in Nodes(descendants, end, iconsHidden, fileRow, trackFolder, trailing)) node.Items.Add(child);
         return node;
     }
 

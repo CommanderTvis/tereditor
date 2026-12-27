@@ -63,7 +63,7 @@ internal sealed class ReviewPanel : StackPanel
         {
             var result = await context.RequestAsync(ReviewContract.Summary, new ReviewSummaryParams(target));
             if (current != generation) return;
-            summary.Text = result.IsRepository ? $"{result.Changed} changed files on {result.Branch}" : "No repository selected";
+            summary.Text = result.IsRepository ? Units.Count(result.Changed, "changed file") + " on " + result.Branch : "No repository selected";
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {

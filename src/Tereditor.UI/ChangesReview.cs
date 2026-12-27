@@ -56,6 +56,7 @@ public sealed partial class WorkbenchWindow
     private ChangesReviewPane ReviewDocument(DockTab tab, string key)
     {
         if (!reviewStates.TryGetValue(key, out var progress)) reviewStates[key] = progress = new();
+        progress.Scope = tab.Scope;
         var workspace = workspaceRoot;
         string Target() => tab.Scope == "branch" ? comparison : tab.Comparison;
         string FileScope(GitChange change) => tab.Scope is "all" or "uncommitted" or "branch" && change.IndexStatus == "?" ? "untracked" : tab.Scope;
@@ -106,6 +107,7 @@ public sealed partial class WorkbenchWindow
                     var group = Layout.View.Documents.FirstOrDefault(pair => pair.Value.Any(item => item.Id == tab.Id && item.Preview)).Key;
                     if (group is not null) Layout.Keep(group, tab.Id);
                 }
+                NoteViewed(progress);
                 UpdateActiveChangeRows();
             },
             () =>

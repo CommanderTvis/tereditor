@@ -117,13 +117,13 @@ internal sealed partial class DiffView : Grid, IDisposable
     /// <summary>Raised on the UI thread when <see cref="InlineForWidth"/> changes.</summary>
     internal event Action? WidthLayoutChanged;
 
-    /// <summary>The code columns each half would show at this pane width: the half, less margins, the line-number gutter and its padding.</summary>
+    /// <summary>The code columns each half would show at this pane width: the half (the pane without the lane of the block actions), less margins, the line-number gutter and its padding.</summary>
     internal double VisibleSplitColumns(double paneWidth)
     {
         var size = textSize ?? Tereditor.Scintilla.ScintillaEditor.TextSize;
         if (advance is not { } cached || cached.Size != size || !ReferenceEquals(cached.Family, Ui.CodeFont))
             advance = cached = (size, Ui.CodeFont, LineWidths.Code(1) * size / Tereditor.Scintilla.ScintillaEditor.DefaultTextSize);
-        return ((paneWidth - 1) / 2 - SideMargins) / cached.Advance - (gutterDigits + 2);
+        return ((paneWidth - 1 - ActionLane) / 2 - SideMargins) / cached.Advance - (gutterDigits + 2);
     }
 
     // Changes the narrow state only across the hysteresis band. Returns whether it changed.
@@ -411,12 +411,25 @@ internal sealed partial class DiffView : Grid, IDisposable
         return button;
     }
 
-    // One Revert per change block, kept on the block's first row as the editor scrolls. Buttons are made when their
-    // row first comes into view, so a diff with thousands of blocks costs nothing up front.
-    private Control WithBlockActions(EditorFrame frame, List<(int Row, RevertTarget Target)> blocks, params ScintillaEditor[] scrolledWith)
+    private const double KeepWidth = 52, RevertWidth = 24, ActionSpacing = 4;
+
+    /// <summary>The width beside the code that belongs to the block actions, so they never cover a line; 0 without actions.</summary>
+    private double ActionLane
     {
-        if ((revert is null || !canRevert) && triage is null || blocks.Count == 0) return frame;
-        var overlay = new Canvas { Name = "DiffBlockActions", ClipToBounds = true, Margin = frame.Margin };
+        get
+        {
+            var buttons = (triage is null ? 0 : KeepWidth + ActionSpacing) + (revert is null || !canRevert ? 0 : RevertWidth + ActionSpacing);
+            return buttons == 0 ? 0 : buttons + ActionSpacing;
+        }
+    }
+
+    // One Revert per change block, kept on the block's first row as the editor scrolls. Buttons are made when their
+    // row first comes into view, so a diff with thousands of blocks costs nothing up front. The lane takes the last
+    // column of the grid that holds the frame.
+    private void AddBlockActions(Grid columns, EditorFrame frame, List<(int Row, RevertTarget Target)> blocks, params ScintillaEditor[] scrolledWith)
+    {
+        if (ActionLane == 0 || blocks.Count == 0) return;
+        var overlay = new Canvas { Name = "DiffBlockActions", ClipToBounds = true, Margin = frame.Margin, Width = ActionLane, Background = Ui.Surface };
         var buttons = new StackPanel?[blocks.Count];
         void Place()
         {
@@ -428,11 +441,11 @@ internal sealed partial class DiffView : Grid, IDisposable
                 if (buttons[index] is null)
                 {
                     if (!visible) continue;
-                    var actions = buttons[index] = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Background = Ui.Elevated };
+                    var actions = buttons[index] = new StackPanel { Orientation = Orientation.Horizontal, Spacing = ActionSpacing };
                     var target = blocks[index].Target;
                     if (triage is not null && contentKeys.TryGetValue(target, out var key))
                     {
-                        var keep = new Button { Name = "DiffKeepBlock", Tag = key, Height = 20, Padding = new Thickness(8, 0), Content = triage.IsKept(key) ? "Kept" : "Keep" };
+                        var keep = new Button { Name = "DiffKeepBlock", Tag = key, Width = KeepWidth, Height = 20, Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Center, Content = triage.IsKept(key) ? "Kept" : "Keep" };
                         AutomationProperties.SetName(keep, "Keep this change");
                         keep.Click += (_, _) =>
                         {
@@ -445,10 +458,10 @@ internal sealed partial class DiffView : Grid, IDisposable
                     if (revert is not null && canRevert && target.Original!.Start > 0 && target.Modified!.Start > 0)
                     {
                         var button = RevertButton("DiffRevertBlock", "Revert this change", target);
-                        button.Width = 24;
+                        button.Width = RevertWidth;
                         actions.Children.Add(button);
                     }
-                    Canvas.SetRight(actions, 20);
+                    Canvas.SetLeft(actions, ActionSpacing);
                     overlay.Children.Add(actions);
                 }
                 buttons[index]!.IsVisible = visible;
@@ -461,9 +474,8 @@ internal sealed partial class DiffView : Grid, IDisposable
             editor.ScrollChanged += (_, _) => Place();
         }
         overlay.SizeChanged += (_, _) => Place();
-        var layers = new Grid();
-        layers.Children.Add(frame); layers.Children.Add(overlay);
-        return layers;
+        columns.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+        Ui.Place(columns, overlay, 0, columns.ColumnDefinitions.Count - 1);
     }
 
     private static Dictionary<int, RevertTarget> Blocks(Hunk hunk, bool includeWhole = false)
@@ -694,7 +706,7 @@ internal sealed partial class DiffView : Grid, IDisposable
             Syntax.Add(new(prefix, old is not null, @new is not null, kind is LineKind.Header or LineKind.Gap));
         }
 
-        internal void AddGap(int hidden) { if (hidden > 0) Add($"⋯ {hidden} hidden lines", LineKind.Gap); }
+        internal void AddGap(int hidden) { if (hidden > 0) Add($"⋯ {hidden} hidden {(hidden == 1 ? "line" : "lines")}", LineKind.Gap); }
 
         internal string?[] Labels(bool old, bool @new)
         {
@@ -718,7 +730,7 @@ internal sealed partial class DiffView : Grid, IDisposable
         new(Ui.Muted.Color)
     ];
 
-    private Control InlineBody(List<string> preamble, List<Hunk> hunks, Hunk? previous)
+    private Grid InlineBody(List<string> preamble, List<Hunk> hunks, Hunk? previous)
     {
         var side = new Side();
         var blocks = new List<(int Row, RevertTarget Target)>();
@@ -740,7 +752,11 @@ internal sealed partial class DiffView : Grid, IDisposable
             }
             previous = hunk;
         }
-        return WithBlockActions(Code("DiffInlineText", side, side.Labels(true, true), [.. side.Numbers.Select(pair => pair.New)]), blocks);
+        var frame = Code("DiffInlineText", side, side.Labels(true, true), [.. side.Numbers.Select(pair => pair.New)]);
+        var columns = new Grid { ColumnDefinitions = new ColumnDefinitions("*") };
+        Ui.Place(columns, frame);
+        AddBlockActions(columns, frame, blocks);
+        return columns;
     }
 
     private Grid SplitBody(List<Hunk> hunks, Hunk? previous)
@@ -794,7 +810,8 @@ internal sealed partial class DiffView : Grid, IDisposable
         var columns = new Grid { ColumnDefinitions = new ColumnDefinitions("*,1,*") };
         Ui.Place(columns, oldFrame);
         Ui.Place(columns, new Border { Width = 1, Background = Ui.BorderBrush }, 0, 1);
-        Ui.Place(columns, WithBlockActions(newFrame, blocks, oldFrame.Editor), 0, 2);
+        Ui.Place(columns, newFrame, 0, 2);
+        AddBlockActions(columns, newFrame, blocks, oldFrame.Editor);
         return columns;
 
         // Rows wrap differently on each side, so the side being scrolled places the same document line at the other's

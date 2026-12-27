@@ -13,7 +13,7 @@ public sealed partial class WorkbenchWindow
     private TreeView ChangesTree(GitChange[] changes)
     {
         var tree = new TreeView { Name = "ChangesTree", Background = Ui.Sidebar, Margin = new Thickness(4) };
-        foreach (var node in ChangeTreeNodes.Build(changes, FileIconsHidden, ChangeRow, TrackChangedFolder)) tree.Items.Add(node);
+        foreach (var node in ChangeTreeNodes.Build(changes, FileIconsHidden, ChangeRow, TrackChangedFolder, trailing: 24)) tree.Items.Add(node);
         return tree;
     }
 }

@@ -57,6 +57,7 @@ internal static partial class DiffWidthChecks
         Hysteresis();
         Place();
         Actions();
+        Headers();
         ReviewPane();
     }
 
@@ -163,6 +164,10 @@ internal static partial class DiffWidthChecks
                 var layout = Layout(view);
                 var keep = view.GetVisualDescendants().OfType<Button>().First(button => button.Name == "DiffKeepBlock" && button.IsEffectivelyVisible);
                 var revert = view.GetVisualDescendants().OfType<Button>().First(button => button.Name == "DiffRevertBlock" && button.IsEffectivelyVisible);
+                foreach (var editor in Editors(view))
+                    foreach (var button in new[] { keep, revert })
+                        Require(button.TranslatePoint(default, view)!.Value.X >= editor.TranslatePoint(new Point(editor.Bounds.Width, 0), view)!.Value.X &&
+                            button.TranslatePoint(new Point(button.Bounds.Width, 0), view)!.Value.X <= view.Bounds.Width, $"{button.Name} sits beside the code, not over it, in the {layout} layout.");
                 var before = kept.Count; var count = reverted.Count;
                 keep.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Settle(50);
                 Require(kept.Count == before + 1 && keep.Content as string == "Kept", $"Keep works in the {layout} layout.");
@@ -176,6 +181,28 @@ internal static partial class DiffWidthChecks
         }
         finally { window.Close(); }
         Console.WriteLine("PASS diff width: Keep and Revert work and name the same change in split and inline");
+    }
+
+    /// <summary>A review's card names its file, so the patch's own header lines show only for a patch without a hunk, which has nothing else to show.</summary>
+    private static void Headers()
+    {
+        const string header = "diff --git a/code.cs b/code.cs\nindex 1111111..2222222 100644\n";
+        const string mode = "diff --git a/code.cs b/code.cs\nold mode 100644\nnew mode 100755\n";
+        foreach (var (diff, shown) in new[] { (header + Diff(2), false), (mode, true) })
+        {
+            using var pane = Pane(diff, new ChangesReviewState { ActivePath = "code.cs" });
+            var window = new Window { Width = 1200, Height = 500, Content = pane };
+            window.Show();
+            try
+            {
+                Until(() => pane.DiffFor("code.cs") is { Bounds.Height: > 0 }); Settle();
+                var texts = pane.GetVisualDescendants().Select(part => part switch { TextBlock text => text.Text, ScintillaEditor editor => editor.Text, _ => null }).OfType<string>().ToArray();
+                Require(texts.Any(text => text.Contains("diff --git", StringComparison.Ordinal) || text.Contains("new mode", StringComparison.Ordinal)) == shown,
+                    shown ? "A mode change must still say what changed." : "A review card must not show the patch's header lines.");
+            }
+            finally { window.Close(); }
+        }
+        Console.WriteLine("PASS diff width: review cards leave out the patch's header lines");
     }
 
     private static ChangesReviewPane Pane(string diff, ChangesReviewState state, bool mutable = false)

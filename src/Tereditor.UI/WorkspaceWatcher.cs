@@ -94,6 +94,7 @@ public sealed partial class WorkbenchWindow
                         if (ready || restored || changes.Rescan)
                             paths = paths.Concat(Layout.State.Workspaces.GetValueOrDefault(directory)?.Documents.Values
                                 .SelectMany(items => items).Where(tab => tab.Kind is "file" or "markdown" or "viewer").Select(tab => tab.Path) ?? []).Distinct().ToArray();
+                        if (ready || restored || changes.Rescan) _ = RecheckViewedAsync(request, null);
                         // History and ref views read again at once; the rest of the refresh still coalesces below.
                         var repository = changes.GitChanged || ready || restored || changes.Rescan;
                         if (repository) { workbench.BumpGitRevision(directory); ForgePaneControl?.Nudge(); }
@@ -145,6 +146,7 @@ public sealed partial class WorkbenchWindow
         workbench.BumpRevisions(workspaceRoot, paths);
         await Task.WhenAll(
             ReloadOpenDocumentsAsync(request, paths),
+            RecheckViewedAsync(request, paths),
             refreshGit ? RefreshGitAsync(request) : Task.CompletedTask,
             RefreshFilesAsync(request));
     }

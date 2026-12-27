@@ -59,18 +59,18 @@ internal static class ChangesReviewChecks
 
         app.Click(KeepButtons().Where(button => button.IsEffectivelyVisible).First());
         Until(() => app.Tabs.Single(tab => tab.Kind == "changes").Preview == false &&
-            Parts<TextBlock>("ReviewProgress").Any(text => text.Text == "0 of 3 reviewed"));
+            Parts<TextBlock>("ReviewProgress").Any(text => text.Text == "0 of 3 viewed"));
         Until(() => KeepButtons().Any(button => Equals(button.Content, "Keep") && button.IsEffectivelyVisible));
         app.Click(KeepButtons().First(button => Equals(button.Content, "Keep") && button.IsEffectivelyVisible));
-        Until(() => Progress() == "1 of 3 reviewed");
+        Until(() => Progress() == "1 of 3 viewed");
         Require(Frames(app).Single(frame => RowPath(frame) == "a.txt").GetLogicalDescendants().OfType<TextBlock>()
             .Any(text => text.Name == "ChangeViewed" && text.IsVisible), "Viewed progress must appear in the Changes navigator.");
         var viewed = Parts<CheckBox>("ReviewViewed").Single(box => Equals(box.Tag, "a.txt"));
         app.Click(viewed);
-        Until(() => Progress() == "0 of 3 reviewed");
+        Until(() => Progress() == "0 of 3 viewed");
         app.Click(Action("ReviewSingle"));
         Until(() => Parts<Border>("ReviewSection").Length == 1 && KeepButtons().Count(button => Equals(button.Content, "Kept")) == 2);
-        Require(Progress() == "0 of 3 reviewed", "Switching presentation must preserve an explicit unviewed choice.");
+        Require(Progress() == "0 of 3 viewed", "Switching presentation must preserve an explicit unviewed choice.");
         app.Click(Action("ReviewNext"));
         Until(() => Parts<Border>("ReviewSection").SingleOrDefault()?.Tag is "b.txt");
         ClickRow(app, "a.txt");
@@ -80,12 +80,22 @@ internal static class ChangesReviewChecks
         app.Click(Action("ReviewNextUnviewed"));
         Until(() => Frames(app).Single(frame => RowPath(frame) == "b.txt").Classes.Contains("active"));
         app.Click(Action("ReviewMarkAll"));
-        Until(() => Progress() == "3 of 3 reviewed");
+        Until(() => Progress() == "3 of 3 viewed");
         ClickRow(app, "a.txt");
         Until(() => KeepButtons().Length == 2 && Parts<Button>("ReviewFile").Any(button => Equals(button.Tag, "a.txt") && button.IsFocused));
         app.Window.KeyPress(Key.V, RawInputModifiers.None, PhysicalKey.V, null);
         app.Window.KeyRelease(Key.V, RawInputModifiers.None, PhysicalKey.V, null);
-        Until(() => Progress() == "2 of 3 reviewed");
+        Until(() => Progress() == "2 of 3 viewed");
+        // Viewed belongs to what the file held: a save without a change keeps it, new content takes it away.
+        bool Marked(string path) => Frames(app).Single(frame => RowPath(frame) == path).GetLogicalDescendants().OfType<TextBlock>()
+            .Any(text => text.Name == "ChangeViewed" && text.IsVisible);
+        var refreshes = app.Window.WatchRefreshes;
+        File.WriteAllText(Path.Combine(repository, "b.txt"), "after\n");
+        Until(() => app.Window.WatchRefreshes > refreshes);
+        Settle(300);
+        Require(Progress() == "2 of 3 viewed" && Marked("b.txt"), "Saving a viewed file without a change must keep it viewed.");
+        File.WriteAllText(Path.Combine(repository, "b.txt"), "after again\n");
+        Until(() => Progress() == "1 of 3 viewed" && !Marked("b.txt") && Marked("large.lock"));
         File.WriteAllText(Path.Combine(repository, "a.txt"), changed.Replace("first change", "changed again", StringComparison.Ordinal));
         Until(() => Review()!.GetLogicalDescendants().OfType<TextBlock>().Any(text => Equals(text.Tag, "a.txt") && text.Text == "1/2 kept"));
         var revert = Parts<Border>("ReviewSection").Single(section => Equals(section.Tag, "a.txt"))

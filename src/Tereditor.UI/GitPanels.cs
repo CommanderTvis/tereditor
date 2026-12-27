@@ -333,7 +333,8 @@ public sealed partial class WorkbenchWindow
             Ui.Place(path, icon);
         }
         Ui.Place(row, path);
-        var numbers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        // The room on the right belongs to the actions button, which shows on hover, so the counts line up with a folder row's.
+        var numbers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 0, 20, 0) };
         numbers.Children.Add(new TextBlock { Name = "ChangeViewed", Text = "✓", Foreground = Ui.Muted, IsVisible = IsChangeViewed(change) });
         if (change.Pointer is { } pointer)
         {
@@ -407,7 +408,6 @@ public sealed partial class WorkbenchWindow
             button.ContextMenu.Items.Add(new Separator());
             button.ContextMenu.Items.Add(Ui.Menu("Exclude locally (.git/info/exclude)", () => _ = ExcludeTereditorAsync(projectRequest)));
         }
-        // The actions button overlays the row's right edge, so the counts end as far from it as the icon starts from the left.
         var wrapper = new Grid();
         wrapper.Children.Add(button); wrapper.Children.Add(actions);
         var frame = new Border { Child = wrapper, Tag = new ChangeFrameKey(change, label, canStage, FileIconAnswer(change.Path)) };

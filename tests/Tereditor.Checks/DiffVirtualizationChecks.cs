@@ -213,7 +213,7 @@ internal static class DiffVirtualizationChecks
             var viewed = card.GetLogicalDescendants().OfType<CheckBox>().Single(box => box.Name == "ReviewViewed");
             Require(Equals(viewed.Tag, card.Tag), "A recycled card is bound to its new file.");
             viewed.IsChecked = true;
-            Require(pane.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Name == "ReviewProgress" && text.Text == "1 of 200 reviewed"),
+            Require(pane.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Name == "ReviewProgress" && text.Text == "1 of 200 viewed"),
                 "A recycled card's Viewed mark belongs to its current file.");
         }
         finally { window.Close(); }

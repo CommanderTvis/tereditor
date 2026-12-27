@@ -506,6 +506,45 @@ internal static class ChangesReviewToolbarChecks
         finally { second.Close(); }
     }
 
+    /// <summary>Every row of the outline shows its whole counts, in List and in Tree, at any depth and width, beside the scroll bar.</summary>
+    internal static void OutlineCounts()
+    {
+        var files = Enumerable.Range(0, 60).Select(index => new GitChange(
+            string.Concat(Enumerable.Range(0, index % 7).Select(depth => $"folder-{index / 10}-{depth}-with-a-long-name/")) + $"a-file-with-a-long-name-{index}.cs",
+            "M", " ", null, 12345 + index, 6789 + index)).ToArray();
+        var tree = false;
+        using var pane = Pane(files, new ChangesReviewState { ActivePath = files[0].Path }, () => true, _ => { }, () => true, _ => { }, () => tree, value => tree = value);
+        var window = new Window { Width = 1200, Height = 500, Content = pane };
+        window.Show();
+        try
+        {
+            var outline = Named<Border>(pane, "ReviewOutline");
+            Until(() => outline.IsEffectivelyVisible);
+            foreach (var (mode, width, pointer) in new[] { ("List", 260.0, false), ("List", 200, true), ("Tree", 260, false), ("Tree", 200, true), ("Tree", 420, true) })
+            {
+                window.Width = 1200; pane.SetOutlineWidth(width);
+                Click(window, Named<ToggleButton>(pane, "ReviewOutlineAs" + mode)); Settle(100);
+                var rows = outline.GetVisualDescendants().OfType<ScrollViewer>().First(scroll => scroll.IsEffectivelyVisible);
+                // The scroll bar widens while the pointer is over it.
+                window.MouseMove(rows.TranslatePoint(new Point(pointer ? rows.Bounds.Width - 3 : 20, 60), window)!.Value); Settle(700);
+                var bar = rows.GetVisualDescendants().OfType<ScrollBar>().Single(item => item.Orientation == Avalonia.Layout.Orientation.Vertical);
+                var limit = bar.TranslatePoint(default, outline)!.Value.X;
+                var counts = rows.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible && text.Text is ['+' or '−', _, ..]).ToArray();
+                Require(counts.Length > 10, "The outline shows counts.");
+                foreach (var count in counts)
+                {
+                    var right = count.TranslatePoint(new Point(count.TextLayout.Width, 0), outline)!.Value.X;
+                    // A folder row cuts its content at its own edge.
+                    if (count.FindAncestorOfType<Button>() is { } row) limit = Math.Min(limit, row.TranslatePoint(new Point(row.Bounds.Width, 0), outline)!.Value.X);
+                    Require(right <= limit + .5 && count.Bounds.Width + .5 >= count.TextLayout.Width,
+                        $"{mode} at {width}: the count {count.Text} is cut (ends at {right:0.#}, room to {limit:0.#}).");
+                }
+            }
+        }
+        finally { window.Close(); }
+        Console.WriteLine("PASS review file list: whole counts in List and Tree, at any depth and width");
+    }
+
     /// <summary>The outline's Tree mode: folder counts, collapse, a click and the arrow keys moving the review, the remembered choice and a capped indent.</summary>
     internal static void OutlineTree()
     {

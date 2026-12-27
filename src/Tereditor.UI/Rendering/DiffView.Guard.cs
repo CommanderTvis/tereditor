@@ -180,9 +180,11 @@ internal sealed partial class DiffView
         UpdateNarrow();
         ShowWidthHint();
         if (wasInline != InlineForWidth) WidthLayoutChanged?.Invoke();
+        // A review card's header names the file, so Git's own header lines show only when there is nothing else (a mode change or a rename).
+        var preamble = embedded && hunks.Count > 0 ? [] : prepared.Preamble;
         var sideBySide = hunks.Count > 0 && split.IsChecked == true && !narrowInline;
-        if (naturalHeight && !IsBounded && hunks.Count > 1) RenderHunks(prepared.Preamble, hunks, sideBySide);
-        else if (!sideBySide) Ui.Place(body, InlineBody(prepared.Preamble, hunks, null));
+        if (naturalHeight && !IsBounded && hunks.Count > 1) RenderHunks(preamble, hunks, sideBySide);
+        else if (!sideBySide) Ui.Place(body, InlineBody(preamble, hunks, null));
         else Ui.Place(body, SplitBody(hunks, null));
         if (IsBounded) body.Height = BoundedViewportHeight + 8;
         if (pendingAnchor is { } anchor) { pendingAnchor = null; RestoreTopLine(anchor); }

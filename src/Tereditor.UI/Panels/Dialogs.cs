@@ -238,7 +238,8 @@ public static class Dialogs
     /// </summary>
     internal static async Task<Tereditor.UI.Editor.SaveConflictChoice> FileChangedOnDisk(Window owner, string file, bool canCompare)
     {
-        var window = Create(file, 520);
+        // Wider than the other questions: four buttons sit in one row.
+        var window = Create(file, 560);
         window.Tag = "SaveConflictDialog";
         window.FindControl<StackPanel>("DialogFields")!.IsVisible = false;
         var text = window.FindControl<TextBlock>("DialogExplanation")!;
