@@ -13,6 +13,7 @@ namespace Tereditor.Plugins.Gitea.Host;
 /// logs and writes in the partial files. Each method takes a workspace's folder and a remote; the remote's URL is matched to a tea login
 /// (<see cref="GiteaRemotes"/>) and every call names that login. It keeps a revision (a hash of the last answer) per view so a poll that finds
 /// nothing new answers <c>Unchanged</c>, and the saved copy of answers goes through the shared <see cref="ForgeAnswers"/>.
+/// The mapping was checked against Gitea 28.4 (its swagger and a live server) and Forgejo 11.0.7.
 /// </summary>
 public sealed partial class GiteaBrowser(ToolRunner run, GiteaRemotes remotes, ForgeCache? cache = null, ForgeAvatarStore? avatars = null)
 {
@@ -496,7 +497,7 @@ public sealed partial class GiteaBrowser(ToolRunner run, GiteaRemotes remotes, F
 
     /// <summary>
     /// Every tea login with whether its server accepts it now (<c>/user</c>) and which server it is (<c>/version</c>: a version with
-    /// <c>+gitea-</c> is Forgejo, as is a server that answers Forgejo's own version path). The logins are asked at once, each within ten seconds.
+    /// <c>+gitea-</c> is Forgejo). The logins are asked at once, each within ten seconds.
     /// </summary>
     public async Task<GiteaLogins> LoginsAsync(CancellationToken ct)
     {

@@ -30,8 +30,8 @@ public sealed class TeaException(string message, int status = 0) : IOException(m
 /// <summary>
 /// Every call to Gitea goes through here: <c>tea api --login NAME --include [-X METHOD] [-d JSON] /repos/…</c>. The login is always named, so tea
 /// never guesses from the folder or prompts; the endpoint is always a path this plugin built, never an address from a payload, so tea never sends a
-/// token to another host. User text travels only inside the JSON body (<c>-d</c>, built with the JSON writer), never as <c>-f</c> or <c>-F</c>.
-/// tea api exits 0 on an HTTP error, so the status comes from the header lines it writes to standard error.
+/// token to another host. User text travels only inside the JSON body (<c>-d</c>, built with the JSON writer), never as <c>-f</c> or <c>-F</c>
+/// (<c>-F</c> reads a value that starts with @ as a file). tea api exits 0 on an HTTP error (checked with tea 0.16.0), so the status comes from the header lines it writes to standard error.
 /// </summary>
 public sealed partial class Tea(ToolRunner run)
 {
