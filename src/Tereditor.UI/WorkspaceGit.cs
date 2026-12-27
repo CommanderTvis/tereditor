@@ -54,7 +54,7 @@ public sealed partial class WorkbenchWindow
                 selectedCommit = null; changeScope = "All changes";
                 SaveGitSelection();
                 gitLoading = true; gitError = null; RefreshGitPanels();
-                ShowNotification("That commit is no longer in this branch — showing all changes.");
+                ShowNotification("That commit is no longer in this branch. Showing all changes.");
                 await RefreshGitAsync(request);
                 return;
             }
@@ -114,7 +114,7 @@ public sealed partial class WorkbenchWindow
         selectedCommit = null; changeScope = "All changes";
         SaveGitSelection();
         gitLoading = true; gitError = null; RefreshGitPanels();
-        ShowNotification("That commit is no longer in this branch — showing all changes.");
+        ShowNotification("That commit is no longer in this branch. Showing all changes.");
         return RefreshGitAsync(request);
     }
 

@@ -9,6 +9,15 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into the code, `website/docs` or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-27 — Noticed defects in terminals, agents and settings
+
+Thirty-three of 35 reported defects are fixed. Agent variables and prompt files are named `TEREDITOR_MCP_URL` and `tereditor-prompt-*.md`.
+Embedded web servers no longer take SIGTERM from the app (`EmbeddedLifetime`). `workspace_delete` removes only workspaces the calling terminal
+made. BLUEPRINT.md opens without starting an agent, and Blueprint types only at an idle prompt. Without soft wrap a pane narrower than the line
+width scrolls sideways; diffs still wrap at the pane. Open: ignored browser input at scale 1.4 did not reproduce in Chromium (device scale 1.4,
+interface zoom 1.4, both, and after a resize). Checked in the cloud: build, format, docs, the full suite. Not seen on a real device:
+pasting an image into Ghostty on macOS, Ctrl+Shift chords on Windows, SIGTERM to the packaged app.
+
 ## 2026-12-27 — Review, forge and CI view defects
 
 Review: Keep and Revert sit in a lane beside the code, cards leave out the patch's header lines, and Viewed ends when a file's content changes (`ReviewViewed.cs`). The outline and the Changes list no longer cut counts, a long branch name no longer pushes Publish out of the top bar, and the conflict dialog fits its buttons. CI: a search goes on past pages without a match, a workflow chosen by name works on later pages, narrow run rows put branch and time under the title, Gitea's unknown results and missing times say so, and a rerun gets its own log. The default branch offers no Open PR. A forge on plain http still gets no Open in browser: that is a deliberate rule with its own checks. Checked in the cloud: build, format, focused modes, full suite. Not seen in the running app.

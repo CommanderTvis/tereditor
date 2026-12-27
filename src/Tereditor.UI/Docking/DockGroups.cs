@@ -877,7 +877,7 @@ public sealed partial class DockSurface
                 {
                     var limit = Session.State.SideLimit;
                     create.IsEnabled = Session.State.Groups.Count(item => item.Region == region) < limit;
-                    create.Header = title + (create.IsEnabled ? "" : $" — limited to {limit}");
+                    create.Header = title + (create.IsEnabled ? "" : $" (limited to {limit})");
                 };
                 splitMenu.Items.Add(create);
             }

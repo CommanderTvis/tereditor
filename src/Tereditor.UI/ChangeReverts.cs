@@ -7,7 +7,7 @@ namespace Tereditor.UI;
 
 public sealed partial class WorkbenchWindow
 {
-    private const string StaleDiff = "This file changed since you opened it — review the new diff";
+    private const string StaleDiff = "This file changed since you opened it. Review the new diff.";
 
     /// <summary>How long a revert's Undo receipt stays; checks under load lengthen it.</summary>
     public TimeSpan UndoWindow { get; set; } = TimeSpan.FromSeconds(8);
@@ -68,7 +68,7 @@ public sealed partial class WorkbenchWindow
     {
         if (error is ChangeException { Code: ChangeFailure.StaleView }) Toasts.Push(ToastVariant.Info, StaleDiff);
         else if (error is ChangeException { Code: ChangeFailure.ReceiptUnknown })
-            Toasts.Push(ToastVariant.Info, "This change can no longer be undone — the host no longer holds it");
+            Toasts.Push(ToastVariant.Info, "This change can no longer be undone. The host no longer holds it.");
         else { Toasts.Push(ToastVariant.Error, error.Message, title); Console.Error.WriteLine(error); }
     }
 }

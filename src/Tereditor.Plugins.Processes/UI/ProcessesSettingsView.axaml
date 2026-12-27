@@ -34,7 +34,7 @@
   <StackPanel x:Name="ProcessesMemoryLimits" Spacing="16">
     <StackPanel Spacing="4">
       <TextBlock Text="Default limit per terminal" />
-      <TextBlock Classes="detail" Text="Used by every terminal that has no limit of its own. To set one terminal, select it in the Processes pane and choose Memory limit for this terminal…." />
+      <TextBlock Classes="detail" Text="Used by every terminal that has no limit of its own. To set a limit for one terminal, use the button Memory limit for this terminal… in the Processes pane." />
       <ComboBox x:Name="ProcessesMemoryPerTerminal" HorizontalAlignment="Stretch" AutomationProperties.Name="Memory limit per terminal" />
     </StackPanel>
     <StackPanel Spacing="4">

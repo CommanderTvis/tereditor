@@ -29,6 +29,10 @@
       <Setter Property="Background" Value="{x:Static rendering:Ui.PrimaryDisabledFill}" />
       <Setter Property="Foreground" Value="{x:Static rendering:Ui.PrimaryDisabledText}" />
     </Style>
+    <!-- A bar that hides itself lies over the text; in a dialog the text keeps its own width beside it. -->
+    <Style Selector="Border#DialogCard ScrollViewer">
+      <Setter Property="AllowAutoHide" Value="False" />
+    </Style>
   </Window.Styles>
   <LayoutTransformControl LayoutTransform="{DynamicResource InterfaceZoom}">
   <Border x:Name="DialogCard" Margin="24" Padding="16" CornerRadius="8" BorderThickness="1"

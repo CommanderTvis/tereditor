@@ -67,7 +67,7 @@ internal sealed partial class DiscordSettingsView : UserControl
         { State: DiscordConnectionState.Unconfigured } => status.Detail ?? "Add an application id to start publishing.",
         { State: DiscordConnectionState.Unavailable } => status.Detail ?? "Couldn't reach Discord.",
         { State: DiscordConnectionState.Connecting } => "Connecting to Discord…",
-        { Published: null } => status.Detail ?? "Connected — nothing published right now.",
+        { Published: null } => status.Detail ?? "Connected. Nothing is published right now.",
         { Published.Details: { } details } => $"On Discord: \"{details}\" — {status.Published.State}",
         _ => $"On Discord: {status.Published.State}"
     };

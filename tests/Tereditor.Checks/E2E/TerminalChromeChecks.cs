@@ -153,7 +153,7 @@ internal static class TerminalChromeChecks
         app.Window.Layout.Geometry(state => state.SideLimit = state.Groups.Count(group => group.Region == "right"));
         var tab = app.Find<Button>("Tab_" + name);
         app.Click(tab, mouseButton: MouseButton.Right); Until(() => tab.ContextMenu!.IsOpen);
-        Require(!app.SplitItem(tab, "Right").IsEnabled && ((string)app.SplitItem(tab, "Right").Header!).EndsWith($" — limited to {app.Window.Layout.State.SideLimit}", StringComparison.Ordinal) &&
+        Require(!app.SplitItem(tab, "Right").IsEnabled && ((string)app.SplitItem(tab, "Right").Header!).EndsWith($" (limited to {app.Window.Layout.State.SideLimit})", StringComparison.Ordinal) &&
             !tab.ContextMenu!.Items.OfType<MenuItem>().Any(item => item.Header is string title && title.StartsWith("New ", StringComparison.Ordinal)),
             "Region creation must disable its commands and explain the configured group limit.");
         tab.ContextMenu!.Close();

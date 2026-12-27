@@ -125,8 +125,8 @@ internal sealed class GitHubReviewSection : StackPanel
         primary.IsEnabled = !busy && (!diverged || integrate is not null);
         ToolTip.SetTip(primary, review is null ? $"Push the branch to {remote} and open a pull request"
             : !diverged ? "Push new commits to the open pull request"
-            : integrate is not null ? $"The branch and {remote} diverged — integrate the remote changes first. Copy: " + integrate
-            : $"The branch and {remote} diverged — integrate {remote}/{status.Branch} in a terminal first.");
+            : integrate is not null ? $"The branch and {remote} diverged. Integrate the remote changes first. Copy: " + integrate
+            : $"The branch and {remote} diverged. Integrate {remote}/{status.Branch} in a terminal first.");
         if (unpushed > 0 || diverged)
         {
             primary.Background = Ui.PrimaryFill; primary.BorderThickness = new Thickness(0);
@@ -151,9 +151,9 @@ internal sealed class GitHubReviewSection : StackPanel
         if (row.Children.Count > 0) Children.Add(row);
         if (diverged)
         {
-            var notice = Ui.Text($"PR #{review!.Number}'s branch and {remote} diverged — {remote} has commits you don't have. Integrate them before pushing " +
+            var notice = Ui.Text($"PR #{review!.Number}'s branch and {remote} diverged. {remote} has commits you don't have. Integrate them before pushing " +
                 "(a plain push can't land; force-pushing would drop them). " + (integrate is not null ? "Run in a terminal:"
-                    : $"Integrate {remote}/{status.Branch} in a terminal — its name has shell-special characters, so no command is offered."), Ui.Warning, 12);
+                    : $"Integrate {remote}/{status.Branch} in a terminal. Its name has special shell characters, so no command is offered."), Ui.Warning, 12);
             notice.Name = "ReviewPrNotice"; notice.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
             Children.Add(notice);
             if (integrate is not null)

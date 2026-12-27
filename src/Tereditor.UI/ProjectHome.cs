@@ -192,7 +192,7 @@ public sealed partial class WorkbenchWindow
             var create = new Panels.WelcomeCard("add", "Create workspace", $"An isolated worktree on its own branch ({Shortcut(Tereditor.Host.Abstractions.KeymapActions.NewWorkspace)}).", primary: true)
             { Name = "WelcomeCta", IsVisible = welcomeGitReady };
             create.Click += (_, _) => _ = CreateWorkspaceDialogAsync();
-            var folder = new Panels.WelcomeCard("homeFill", "Work in project folder", KnownWithoutGit ? "Files and terminals run directly in your project folder." : "Changes and terminals run directly in your project folder — no isolation.",
+            var folder = new Panels.WelcomeCard("homeFill", "Work in project folder", KnownWithoutGit ? "Files and terminals run directly in your project folder." : "Changes and terminals run directly in your project folder, without isolation.",
                 primary: false)
             { Name = "WelcomeAction" };
             folder.Click += (_, _) => _ = OpenWorkspaceAsync(projectRoot, false);

@@ -701,7 +701,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         // A host that offers one mode has nothing to choose: no picker.
         var showMode = ChipShown("mode") && (!env.Agent.PickersWhenOffered || offeredModes.Count > 0) && header is not { PermissionModes.Count: 1 };
         if (showModel)
-            AddPicker(PickerButton("model", modelShown, pendingModel is null ? (header.Model ?? "Model") + (env.Agent.EffortLevels.Count > 0 ? " — click to switch the model or the effort (" + (header.Effort ?? "default") + ")" : " — click to switch the model") : $"Waiting for {env.Agent.Name} to confirm the model", button => ModelMenu(header, button),
+            AddPicker(PickerButton("model", modelShown, pendingModel is null ? (header.Model ?? "Model") + (env.Agent.EffortLevels.Count > 0 ? ". Click to switch the model or the effort (" + (header.Effort ?? "default") + ")" : ". Click to switch the model") : $"Waiting for {env.Agent.Name} to confirm the model", button => ModelMenu(header, button),
                 shortened || env.Agent.PickersWhenOffered || (header.Effort is null && pendingEffort is null && !waiting) ? null : effortShown));
         var currentMode = offeredModes.FirstOrDefault(mode => mode.Key == header.PermissionMode);
         var modeLabel = header.PermissionMode is null && waiting ? "permissions" : currentMode?.Label ?? ModeLabel(header.PermissionMode);

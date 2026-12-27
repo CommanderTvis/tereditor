@@ -203,7 +203,7 @@ internal static class TereditorExcludeChecks
         app.Window.GetLogicalDescendants().OfType<Border>().Where(border => border.Name == "Toast").ToArray();
 
     private static Button? Offer(E2E.E2eWorkspace app, string button) => Cards(app)
-        .Where(card => card.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text?.Contains("add to .git/info/exclude?", StringComparison.Ordinal) == true))
+        .Where(card => card.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text?.Contains("Add it to .git/info/exclude?", StringComparison.Ordinal) == true))
         .SelectMany(card => card.GetLogicalDescendants().OfType<Button>()).FirstOrDefault(candidate => candidate.Name == button);
 
     private static void ClearToasts(E2E.E2eWorkspace app)

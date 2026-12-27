@@ -277,7 +277,7 @@ internal static class ChangeActionChecks
         var moved = "";
         app.Host.BeforeRevert = () => moved = Write("blocks.txt", (5, "first change"), (12, "moved under the view"), (30, "second change"));
         app.Click(FileRevert(app)!);
-        Until(() => Messages(app).Contains("This file changed since you opened it — review the new diff"));
+        Until(() => Messages(app).Contains("This file changed since you opened it. Review the new diff."));
         app.Host.BeforeRevert = null;
         Require(moved.Length > 0 && Read("blocks.txt") == moved, "A stale view must not revert anything.");
         UntilDiff(app, text => text.Contains("moved under the view", StringComparison.Ordinal));

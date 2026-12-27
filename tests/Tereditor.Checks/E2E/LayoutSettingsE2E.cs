@@ -156,7 +156,7 @@ internal static class LayoutSettingsE2E
                 var tab = app.Find<Button>(name);
                 app.Click(tab, mouseButton: MouseButton.Right); Until(() => tab.ContextMenu!.IsOpen);
                 var choice = app.SplitItem(tab, "Right");
-                Require(!choice.IsEnabled && ((string)choice.Header!).EndsWith(" — limited to 2", StringComparison.Ordinal),
+                Require(!choice.IsEnabled && ((string)choice.Header!).EndsWith(" (limited to 2)", StringComparison.Ordinal),
                     "An accepted overage must disable the region split command and explain the new limit.");
                 tab.ContextMenu!.Close();
             }

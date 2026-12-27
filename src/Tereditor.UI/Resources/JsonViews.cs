@@ -158,7 +158,7 @@ internal static class JsonViews
     {
         var overrides = view.ViewState as JsonTreeState ?? new();
         var body = JsonTreeBody.Create(view.Content, overrides, view.SaveViewState);
-        return body ?? Notice("JsonInvalid", "Invalid JSON — " + JsonModel.Parse((view.Content as ResourceContent.Text)?.Value ?? "").Error, Ui.Danger);
+        return body ?? Notice("JsonInvalid", "Invalid JSON: " + JsonModel.Parse((view.Content as ResourceContent.Text)?.Value ?? "").Error, Ui.Danger);
     }
 
     /// <summary>The nodes a user opened or closed by hand, by JSON pointer; they win over the automatic expansion.</summary>
@@ -286,8 +286,8 @@ internal static class JsonViews
             var before = diff.Original is ResourceContent.Absent ? null : JsonModel.Parse(original);
             var after = diff.Modified is ResourceContent.Absent ? null : JsonModel.Parse(modified);
             JsonDiffNode? root = null;
-            string? invalid = before is { Document: null } ? "The original side is not valid JSON — " + before.Error
-                : after is { Document: null } ? "The modified side is not valid JSON — " + after.Error : null;
+            string? invalid = before is { Document: null } ? "The original side is not valid JSON: " + before.Error
+                : after is { Document: null } ? "The modified side is not valid JSON: " + after.Error : null;
             if (invalid is null)
                 root = before is null ? new("", JsonChange.Added, null, after!.Document!.RootElement, [])
                     : after is null ? new("", JsonChange.Removed, before.Document!.RootElement, null, [])

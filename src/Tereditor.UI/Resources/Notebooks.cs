@@ -38,7 +38,7 @@ internal static class NotebookModel
                 ? Name(metadata, "language_info") ?? Name(metadata, "kernelspec") ?? "" : "";
             return new(language, [.. cells.EnumerateArray().Where(cell => cell.ValueKind == JsonValueKind.Object).Select(Cell)]);
         }
-        catch (JsonException failure) { error = "Invalid notebook JSON — " + failure.Message; return null; }
+        catch (JsonException failure) { error = "Invalid notebook JSON: " + failure.Message; return null; }
     }
 
     private static string? Name(JsonElement metadata, string member) =>

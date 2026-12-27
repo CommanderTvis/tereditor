@@ -123,7 +123,7 @@ internal static class GitHubPrFlow
             {
                 "created" => ("PR opened", (pr ?? "The PR") + " is open."),
                 "updated" => ("PR updated", $"Pushed new commits to {pr ?? "the open PR"} and refreshed its description."),
-                "compare" => ("Branch pushed", "GitHub's compare page opened with your description prefilled — finish creating the PR there."),
+                "compare" => ("Branch pushed", "GitHub's compare page opened with your description filled in. Finish creating the PR there."),
                 _ => ("Branch pushed", $"The branch is on {surface.Status?.Remote ?? "its remote"}.")
             };
             surface.Toast("success", title, message);

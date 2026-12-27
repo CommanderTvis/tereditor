@@ -77,6 +77,8 @@ internal static class MarkdownMermaidE2E
         Control Part(string name) => dialog.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == name);
         var fitted = detail.Bounds.Width;
         Require(((TextBlock)Part("MermaidZoomLevel")).Text == "100%", "The full-screen diagram must open fitted to the viewer width.");
+        var body = dialog.GetLogicalDescendants().OfType<ScrollViewer>().Single(item => item.Name == "DialogFieldsScroll");
+        Until(() => body.Viewport.Height > 400 && body.Extent.Height <= body.Viewport.Height + 0.5);
         app.Click((Button)Part("MermaidZoomIn"));
         Until(() => ((TextBlock)Part("MermaidZoomLevel")).Text == "115%" && detail.Bounds.Width > fitted * 1.1);
         app.Click((Button)Part("MermaidZoomReset"));

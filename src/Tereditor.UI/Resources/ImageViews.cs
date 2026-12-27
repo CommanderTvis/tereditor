@@ -147,7 +147,7 @@ internal sealed class ImageView : Grid, IResourceBody, IDisposable
             byteLength = (content as ResourceContent.Bytes)?.ByteLength ?? (content is ResourceContent.Text text ? System.Text.Encoding.UTF8.GetByteCount(text.Value) : 0);
             image.Source = bitmap;
             previous?.Dispose();
-            if (bitmap is null) { details.Text = "This picture cannot be shown — " + ResourceCards.Bytes(byteLength); details.Foreground = Ui.Danger; return; }
+            if (bitmap is null) { details.Text = "This picture cannot be shown: " + ResourceCards.Bytes(byteLength); details.Foreground = Ui.Danger; return; }
             details.Foreground = Ui.Muted;
             Apply(state);
         }

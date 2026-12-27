@@ -34,7 +34,7 @@ public sealed partial class WorkbenchWindow
             var session = host;
             var status = await Task.Run(async () => await session.GetTereditorDirectoryAsync(lifetime.Token), lifetime.Token);
             if (request != projectRequest || directory != workspaceRoot || !status.CanExclude || state.Current.TereditorExcludeDeclined.Contains(project)) return;
-            Toasts.Push(ToastVariant.Info, ".tereditor added to this project — add to .git/info/exclude?", duration: TereditorPromptLifetime,
+            Toasts.Push(ToastVariant.Info, ".tereditor was added to this project. Add it to .git/info/exclude?", duration: TereditorPromptLifetime,
                 action: new("Add to .git/info/exclude", () => _ = ExcludeTereditorAsync(request)),
                 secondary: new("Keep it in the repo", () => _ = ShareAsync(HostStateChange.DeclineTereditorExclude(project))));
         }
@@ -44,7 +44,7 @@ public sealed partial class WorkbenchWindow
 
     private async Task ExcludeTereditorAsync(long request)
     {
-        if (request != projectRequest || !WorkspaceMounted) { Toasts.Push(ToastVariant.Info, "The workspace changed — exclude .tereditor again from its Changes list"); return; }
+        if (request != projectRequest || !WorkspaceMounted) { Toasts.Push(ToastVariant.Info, "The workspace changed. Exclude .tereditor again from its Changes list."); return; }
         try
         {
             var session = host;

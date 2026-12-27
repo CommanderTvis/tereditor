@@ -239,7 +239,7 @@ internal sealed partial class LanguageResultsPopup : Popup
         scope.IsVisible = scopedOperation.Length > 0;
         updatingQuery = true;
         if (operation != "workspaceSymbols") query.Text = "";
-        query.PlaceholderText = operation == "workspaceSymbols" ? "Search workspace symbols — Enter to search" : "Type to filter results";
+        query.PlaceholderText = operation == "workspaceSymbols" ? "Search workspace symbols, then press Enter" : "Type to filter results";
         updatingQuery = false;
         Filter();
         var total = operation == "diagnostics" ? found.Count : Math.Max(found.Count, result.Total);

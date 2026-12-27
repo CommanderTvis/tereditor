@@ -120,6 +120,9 @@ internal static class DialogOverlayChecks
         }
         Require(dialog.GetLogicalDescendants().OfType<ScrollViewer>().Any(viewer => viewer.Name == "DialogFieldsScroll" && viewer.Extent.Height > viewer.Viewport.Height),
             "The body scrolls instead of growing past the window.");
+        var scroll = dialog.GetLogicalDescendants().OfType<ScrollViewer>().Single(viewer => viewer.Name == "DialogFieldsScroll");
+        var bar = scroll.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>().Single(item => item.Orientation == Avalonia.Layout.Orientation.Vertical && item.TemplatedParent == scroll);
+        Require(box.TranslatePoint(new Point(box.Bounds.Width, 0), scroll)!.Value.X <= bar.TranslatePoint(default, scroll)!.Value.X + 0.5, "The scroll bar lies over the dialog's text.");
         app.Click(done, freshGesture: false);
         Until(() => task.IsCompleted);
         Require(task.Result && DialogWindow.On(window).Count == 0, "The button at the bottom of an over-tall dialog can be clicked.");

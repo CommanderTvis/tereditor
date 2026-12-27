@@ -94,7 +94,7 @@ public sealed partial class MarkdownPreview
         var live = new HashSet<string>(StringComparer.Ordinal);
         if (!focus.Blocks.Any(changed => changed))
         {
-            var notice = Ui.Text("The rendered document did not change — the difference is in the source. Use the Source view.", Ui.Muted, 12);
+            var notice = Ui.Text("The rendered document did not change. The difference is in the source. Use the Source view.", Ui.Muted, 12);
             notice.Name = "RenderedDiffEmpty"; notice.TextWrapping = TextWrapping.Wrap; notice.Margin = new Thickness(0, 0, 0, 12);
             body.Children.Add(notice);
         }

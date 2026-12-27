@@ -68,7 +68,7 @@ internal static class GitHubDialogs
         window.Tag = "PrComposeDialog";
         var explanation = window.FindControl<TextBlock>("DialogExplanation")!;
         explanation.Text = updating
-            ? "Review the refreshed description before pushing — it overwrites the open PR's."
+            ? "Review the refreshed description before you push. It replaces the open PR's description."
             : "Review the title and description before the PR is created.";
         explanation.IsVisible = true;
         var fields = window.FindControl<StackPanel>("DialogFields")!;
