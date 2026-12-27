@@ -265,6 +265,8 @@ public static class ApplicationMenu
     private static NativeMenuItem Zoom(Window window) =>
         Item("Zoom", Key.None, KeyModifiers.None, () => window.WindowState = window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
 
+    // Avalonia's menu model has no AppKit role selectors, so these are app commands and do not reach text fields of native panels
+    // (the path field of the folder picker).
     private static NativeMenu Editing(Window window)
     {
         return
