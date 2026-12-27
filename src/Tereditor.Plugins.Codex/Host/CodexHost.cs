@@ -303,7 +303,7 @@ public sealed class CodexHost : PluginHostModule
                     if (last?.Status != next && !(prompt.AtPrompt && last?.Status is CodexStatus.Blocked or CodexStatus.Done))
                     {
                         var push = new CodexStatusPush(prompt.Terminal.WorkspaceId, prompt.Terminal.TabKey, next, prompt.AtPrompt ? "prompt_mark" : "command_mark")
-                        { Model = last?.Model, Cwd = last?.Cwd, SessionId = last?.SessionId };
+                        { Model = last?.Model, Effort = last?.Effort, Cwd = last?.Cwd, SessionId = last?.SessionId };
                         statuses.Record(push);
                         context.Publish(CodexContract.Status, push);
                     }

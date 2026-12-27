@@ -1189,8 +1189,9 @@ internal static class CodexChecks
         var count = pushes.Published.Count;
         pushes.TerminalObserver!(new TerminalPromptChanged(pushes.Terminal, false, null, Foreground: false));
         Require(pushes.Published.Count == count, "the shell's own marks are not the agent's state");
+        await pushes.Report(new { session_id = "different-session", hook_event_name = "SessionStart", model = "different-model", reasoning_effort = "low" });
         pushes.TerminalObserver!(new TerminalPromptChanged(pushes.Terminal, false, null, Foreground: true));
-        Require(pushes.Published[^1] is CodexStatusPush { Status: CodexStatus.Running, Event: "command_mark", Model: "different-model" }, "an agent's running mark");
+        Require(pushes.Published[^1] is CodexStatusPush { Status: CodexStatus.Running, Event: "command_mark", Model: "different-model", Effort: "low" }, "an agent's running mark keeps the model and the effort: " + pushes.Published[^1]);
         pushes.TerminalObserver!(new TerminalPromptChanged(pushes.Terminal, true, 0, Foreground: true));
         Require(pushes.Published[^1] is CodexStatusPush { Status: CodexStatus.Idle, Event: "prompt_mark" }, "an agent's prompt mark is idle");
         await pushes.Report(new { hook_event_name = "Stop" });
