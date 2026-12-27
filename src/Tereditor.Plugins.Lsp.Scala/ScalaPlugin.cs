@@ -37,6 +37,7 @@ public sealed class ScalaPlugin() : LanguageServerPlugin(Id)
         Source = "Maven repositories · org.scalameta:metals (Coursier)",
         Website = "https://scalameta.org/metals/",
         Repository = "https://github.com/scalameta/metals",
+        // Only partly pinned: Coursier checks Maven Central's checksums, but no jar hash is stored here.
         Pinning = LanguageServerPinning.Partial,
         Dependencies = [new("cs", "Coursier", "Install Coursier (cs) from https://get-coursier.io.", InstallOnly: true), new("java", "a JDK 11, 17 or 21", "Get one (sdkman on macOS) and set JAVA_HOME, or turn on Runtimes for tooling to download a Temurin JDK 21 that only runs this server.", HomeVariable: "JAVA_HOME", MinimumMajor: 11)],
         PinningDescription = "Managed, partially pinned: exact Metals version; Coursier resolves dependencies at install without a stored hash.",
@@ -50,6 +51,7 @@ public sealed class ScalaPlugin() : LanguageServerPlugin(Id)
         ProjectScope = _ => "Metals imports the build through BSP; build imports are enabled by default. Build-tool selection and dependency failures remain server-reported.",
         InstallAsync = (installation, token) => installation.RunAsync(installation.RequireTool("cs"),
             ["bootstrap", "org.scalameta:metals_2.13:" + MetalsVersion, "--main", "scala.meta.metals.Main", "-o", Path.Combine(installation.Root, "metals"), "--force"], installation.Root, null, token),
+        // COURSIER_CACHE holds dependency downloads, not a semantic index.
         ConfigureLaunch = (installation, launch) => launch.Environment["COURSIER_CACHE"] = installation.ServerCache,
         ProjectKind = _ => "Scala build",
         DefaultSettings = settings =>
