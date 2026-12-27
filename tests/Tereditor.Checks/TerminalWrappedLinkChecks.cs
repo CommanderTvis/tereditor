@@ -126,7 +126,7 @@ internal static class TerminalWrappedLinkChecks
             var forms = new (string Before, string After)[] { ("", ""), ("(", ")"), ("", "."), ("see ", ","), ("", ":12:3"), ("[", "]:"), ("界 ", ""), ("界界 (", ").") };
             foreach (var width in new[] { 280, 232 })
             {
-                window.Width = width; Pump(); Pump();
+                Resize(view, window, width);
                 var columns = view.Size.Columns;
                 Require(columns > 8 && columns < file.Length, $"the grid ({columns} columns) must wrap the {file.Length}-character path.");
                 foreach (var (before, after) in forms)
@@ -134,7 +134,7 @@ internal static class TerminalWrappedLinkChecks
                         Check(view, window, opened, file, new string('x', pad) + " " + before + file + after, $"{columns} columns, pad {pad}, '{before}…{after}'");
             }
             // A program that wraps its own output ends a row in the middle of the path with no wrap flag: each row's piece is the link.
-            window.Width = 280; Pump(); Pump();
+            Resize(view, window, 280);
             foreach (var cut in new[] { file.LastIndexOf('/') + 1, file.LastIndexOf('/') - 4, file.Length - 3 })
                 foreach (var indent in new[] { "", "  " })
                 {
@@ -151,16 +151,26 @@ internal static class TerminalWrappedLinkChecks
                     Require(opened[0].Path == file && !opened[0].IsDirectory, $"the click opened {opened[0].Path} ({where}).");
                 }
             // A width change reflows output that is already on screen; its path stays one link.
-            window.Width = 280; Pump(); Pump();
+            Resize(view, window, 280);
             view.Write(Encoding.UTF8.GetBytes("\e[H\e[2J\e[?25l" + new string('y', 7) + " " + file + " done"));
             Until(() => Joined(view, file), () => "the path before a width change: " + Describe(view));
             foreach (var width in new[] { 200, 340, 240, 520, 280 })
             {
-                window.Width = width; Pump(); Pump();
+                Resize(view, window, width);
                 Until(() => Joined(view, file) && Covered(view, file), () => $"the path after resizing to {width}: " + Describe(view));
             }
         }
         finally { window.Close(); Pump(); }
+    }
+
+    // The grid follows the window only once the size has held still for a while. A cell read before that is clicked on another grid.
+    private static void Resize(GhosttySkiaView view, Window window, double width)
+    {
+        if (window.Width == width) return;
+        var before = view.Size.Columns;
+        window.Width = width;
+        Until(() => view.Size.Columns != before, () => $"the grid following the window to {width} ({before} columns)");
+        Pump();
     }
 
     private static void Check(GhosttySkiaView view, Window window, List<TerminalLink> opened, string file, string text, string where)
