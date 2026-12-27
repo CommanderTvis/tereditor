@@ -65,6 +65,7 @@ public sealed class TailscaleHost(TailscaleServing? serving = null) : PluginHost
                 var ip = self.Address;
                 Volatile.Write(ref hostName, self.Name);
                 using var listener = new HttpListener();
+                // The Tailscale address only: never a LAN, wildcard or public one.
                 listener.Prefixes.Add($"http://{ip}:{PairingPort}/");
                 listener.Start();
                 using var stop = lifetime.Token.Register(listener.Close);
@@ -128,6 +129,7 @@ public sealed class TailscaleHost(TailscaleServing? serving = null) : PluginHost
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        // Identity comes from the connection's real source address; forwarded headers are ignored.
         var remote = http.Request.RemoteEndPoint?.Address;
         var identity = remote is null ? null : await network.PeerAsync(remote, timeout.Token);
         if (identity is null) { http.Response.StatusCode = 403; http.Response.Close(); return; }

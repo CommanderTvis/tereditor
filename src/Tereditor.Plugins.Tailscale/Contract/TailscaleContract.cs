@@ -10,9 +10,11 @@ public sealed record TailscaleDecision(string Id, bool Allow);
 public sealed record TailscaleRevoke(string Id);
 public sealed record TailscaleDevice(string Id, string Name, string User, string Code, string? Note = null);
 public sealed record TailscaleStatus(string Detail, string? HostName, IReadOnlyList<TailscaleDevice> Pending, IReadOnlyList<TailscaleDevice> Approved);
+/// <summary>All that discovery tells a device that is not paired.</summary>
 public sealed record TailscaleHostInfo(string Name);
 /// <summary>The host's answer to a pairing request; <see cref="Problem"/> tells an approved device why the host cannot serve it.</summary>
 public sealed record TailscalePairReply(string State, string? Address = null, string? Problem = null);
+/// <summary>Where a paired device connects. Token is the device's own secret: pairing never hands out the host's session token.</summary>
 public sealed record TailscaleConnection(string Address, string Token);
 public sealed record TailscaleRemembered(string Host, string Token);
 public sealed record TailscalePeer(string Name, string Address);

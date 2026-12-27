@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace Tereditor.Plugins.Tailscale.Host;
 
+/// <summary>A remembered grant, kept in plugin state: a hash of the device's secret, never the secret, bound to its Tailscale node.</summary>
 internal sealed record ApprovedDevice(string Hash, string NodeId, string Name, string User);
 internal sealed record PendingDevice(ApprovedDevice Device, DateTimeOffset Expires, bool Rejected = false);
 
@@ -56,6 +57,7 @@ internal sealed class PairingRegistry(IReadOnlyList<ApprovedDevice> restored, Ac
                 approved.Add(id, entry.Device);
                 pending.Remove(id);
             }
+            // Kept until it expires, so the device's polling cannot ask again.
             else pending[id] = entry with { Rejected = true };
         }
     }
@@ -65,6 +67,7 @@ internal sealed class PairingRegistry(IReadOnlyList<ApprovedDevice> restored, Ac
         lock (gate)
         {
             if (!approved.TryGetValue(id, out var revoked)) return;
+            // One row on screen stands for a node, so revoking it drops every secret of that node.
             var next = approved.Values.Where(device => device.NodeId != revoked.NodeId).ToArray();
             save(next);
             foreach (var key in approved.Values.Where(device => device.NodeId == revoked.NodeId).Select(device => device.Hash).ToArray()) approved.Remove(key);

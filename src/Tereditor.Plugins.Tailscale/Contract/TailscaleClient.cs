@@ -18,6 +18,7 @@ public sealed class TailscaleClient : IDisposable
     private readonly Func<string, CancellationToken, Task<Uri>> bootstrap;
     private readonly Func<CancellationToken, Task<IReadOnlyList<TailscalePeer>>> peers;
 
+    // The pairing secret must reach the resolved tailnet address only: no redirect and no proxy may carry it elsewhere.
     public TailscaleClient() : this(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false }, BootstrapAsync) { }
 
     /// <summary>Uses a client-owned embedded network rather than the system Tailscale installation.</summary>
@@ -85,6 +86,7 @@ public sealed class TailscaleClient : IDisposable
             switch (reply.State)
             {
                 case "approved":
+                    // The secret goes on to this endpoint, so it must be on the very address that was asked.
                     if (!Uri.TryCreate(reply.Address, UriKind.Absolute, out var endpoint) || endpoint.Scheme != "http" || endpoint.UserInfo.Length > 0 || endpoint.AbsolutePath != "/" ||
                         endpoint.Query.Length > 0 || endpoint.Fragment.Length > 0 || !IPAddress.TryParse(endpoint.Host, out var ip) || !TailscaleCli.IsTailnetAddress(ip) || endpoint.Host != uri.Host)
                         throw new IOException("The host returned an invalid Tailscale endpoint.");

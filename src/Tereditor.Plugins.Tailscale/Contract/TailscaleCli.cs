@@ -7,6 +7,9 @@ namespace Tereditor.Plugins.Tailscale;
 
 public static class TailscaleCli
 {
+    /// <summary>
+    /// Tailscale's own ranges, which are also Headscale's defaults; other Headscale prefixes are not supported. Pairing trusts no other address.
+    /// </summary>
     public static bool IsTailnetAddress(IPAddress address)
     {
         var bytes = address.GetAddressBytes();

@@ -3,6 +3,7 @@ namespace Tereditor.Plugins.Tailscale;
 /// <summary>
 /// A self-hosted control server, such as Headscale, for the nodes tereditor runs itself (Android and the browser).
 /// None means Tailscale's own server. Only an https origin is accepted: the scheme, host and port, nothing else.
+/// No auth key is offered or stored: sign-in always goes through the browser.
 /// </summary>
 public static class TailscaleControlServer
 {
@@ -12,7 +13,8 @@ public static class TailscaleControlServer
     /// <summary>The setting's file beside the node's state directory (Android) and its local storage key (browser).</summary>
     public const string FileName = "tailscale-control-server";
 
-    /// <summary>The marker kept with a node's identity: which control server that identity belongs to.</summary>
+    /// <summary>The marker kept with a node's identity: which control server that identity belongs to.
+    /// An identity is never reused with another server: it is deleted before the node starts when the two differ.</summary>
     public const string MarkerName = "tereditor-control-server";
 
     /// <summary>The documentation section that tells a Headscale owner how to let the browser page connect.</summary>
@@ -24,6 +26,8 @@ public static class TailscaleControlServer
     /// Whether the browser screen should test that the page can reach the control server. Only a Headscale server is
     /// tested, and only while the node is offline with no sign-in page and no pending approval: Tailscale's own server
     /// and a node that already has an address or a sign-in page keep today's behavior.
+    /// The node itself gives no signal: when <c>/key</c> sends no <c>Access-Control-Allow-Origin</c> (Headscale 0.29.5 sends none and has no
+    /// setting for it) it stays in <c>NeedsLogin</c> with no sign-in page and no error.
     /// </summary>
     public static bool ShouldCheckReach(Uri? server, bool online, string? authUrl, string state) =>
         server is not null && !online && string.IsNullOrEmpty(authUrl) && state != "NeedsMachineAuth";
@@ -42,6 +46,7 @@ public static class TailscaleControlServer
     /// <summary>
     /// Reads what the user typed. Empty means Tailscale's own server (<paramref name="server"/> null, no problem).
     /// Otherwise the result is the normalized https origin, or <paramref name="problem"/> says what is wrong.
+    /// Plain http is refused because sign-in must not travel in clear, and the https browser page could not reach such a server.
     /// </summary>
     public static bool TryParse(string? text, out Uri? server, out string? problem)
     {
