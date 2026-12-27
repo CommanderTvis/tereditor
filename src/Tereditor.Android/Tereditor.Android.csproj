@@ -118,6 +118,15 @@
     <Publicize Include="Avalonia.Android:Avalonia.Android.AvaloniaView._root" />
     <Publicize Include="Avalonia.Android:Avalonia.Android.AvaloniaView.Dispose" />
   </ItemGroup>
+  <!--
+    The Android SDK regenerates the manifest when a property it lists in obj/.../build.props changes, and the version is not
+    one of them: an incremental build would keep the old versionCode.
+  -->
+  <Target Name="TrackVersionCode" BeforeTargets="_CreatePropertiesCache">
+    <ItemGroup>
+      <_PropertyCacheItems Include="ApplicationVersion=$(ApplicationVersion)" />
+    </ItemGroup>
+  </Target>
   <!-- The terminal state, Tailscale and Merman libraries, built with the checkout's NDK for each packaged ABI. -->
   <ItemGroup>
     <NativeAbi Include="arm64-v8a;x86_64" />
