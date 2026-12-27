@@ -8,7 +8,9 @@ namespace Tereditor.Plugins.Lsp.IntelliJ;
 /// <summary>
 /// The server's own licensing protocol (<c>jetbrains/licensing/*</c>): the last pushed state per session, its projection for clients,
 /// the hold on language answers while there is no license, and the actions that change the license. The server does all the licensing
-/// work and owns the license store; this only carries it.
+/// work and alone reads and writes the license store, which belongs to the operating-system user; this only carries it. The build is
+/// licensed through the protocol, so an exit code says nothing about the license. Tests use a fake server: only the user may touch the
+/// real store.
 /// </summary>
 internal static class IntelliJLicensing
 {
@@ -17,6 +19,7 @@ internal static class IntelliJLicensing
     internal const string DeclinedPage = "Failed to open the sign-in page";
     private static readonly string[] EnvironmentVariables = ["INTELLIJ_SERVER_LICENSE", "INTELLIJ_SERVER_LICENSE_FILE", "JETBRAINS_LICENSE_SERVER"];
 
+    // licensingUi makes the server push whole license states, stop its own warnings and open the sign-in page with window/showDocument.
     internal static readonly IReadOnlyList<string> ClientCapabilities = ["licensingUi"];
 
     /// <summary>How long each request waits; sign-in and license-server authorization outlast the server's own five minutes in the browser.</summary>
@@ -59,7 +62,8 @@ internal static class IntelliJLicensing
                 tracker.Discovered = true;
                 _ = Task.Run(async () =>
                 {
-                    // A server holding no license looks for one in the environment, Toolbox or a product key file, once.
+                    // A server holding no license looks for one in the environment, Toolbox or a product key file, once. This is the only
+                    // license request made without a user action: never start a trial or a sign-in on its own.
                     try { await session.RequestAsync(Prefix + "discovery/autoActivate", new JsonObject(), CancellationToken.None, Timeouts.Medium); }
                     catch (Exception error) when (error is IOException or OperationCanceledException or TimeoutException) { }
                 });
@@ -77,6 +81,7 @@ internal static class IntelliJLicensing
         JsonObject view;
         lock (tracker.Gate)
         {
+            // A server that never pushes a state is not held.
             if (tracker.State is null) return;
             view = Project(tracker.State);
             view["busy"] = tracker.Busy;

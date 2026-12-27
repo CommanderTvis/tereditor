@@ -14,6 +14,7 @@ internal static class IntelliJDistribution
 {
     internal const string Version = "263.7084.0";
 
+    /// <summary>Where the pinned SHA-256 values come from: JetBrains' catalog for its official Neovim client.</summary>
     internal const string CatalogSource = "https://github.com/JetBrains/intellij-lsp.nvim/blob/main/lua/intellij-lsp/server_bundles.lua";
 
     /// <summary>The platforms with a pinned bundle.</summary>
@@ -79,8 +80,9 @@ internal static class IntelliJDistribution
     }
 
     /// <summary>
-    /// After a managed build installed, removes older managed builds of this platform beside it and their <c>.expired</c> markers.
+    /// After a managed build installed, removes older managed builds of this platform beside it and the <c>.expired</c> markers earlier versions left.
     /// Never touches a user-selected installation, the installed build or one a session in this process runs from; failures are ignored.
+    /// Sessions of another tereditor process are unknown here, so their build can be removed.
     /// </summary>
     internal static void PruneSuperseded(string installed, string platform)
     {
@@ -121,6 +123,7 @@ internal static class IntelliJDistribution
         var environment = new Dictionary<string, string?> { ["IJ_LAUNCHER_DEBUG"] = null, ["INTELLIJ_DATA_SHARING"] = sharing, ["INTELLIJ_REGION"] = region };
         foreach (var (name, value) in IntelliJLicenseMount.Prepare(installation.SessionDirectory)) environment[name] = value;
         if (IntelliJLicenseMount.Current is { } mounted) Console.Error.WriteLine("tereditor: IntelliJ license mount: " + mounted.Kind + ". " + mounted.Message);
+        // The server expects the first 16 lowercase hex digits of the SHA-256 of EULA.txt.
         return new(Path.Combine(root, "bin", OperatingSystem.IsWindows() ? "intellij-server.exe" : "intellij-server"),
             ["--stdio", "--system-path", installation.SessionDirectory, "--eula", actual[..16]])
         {

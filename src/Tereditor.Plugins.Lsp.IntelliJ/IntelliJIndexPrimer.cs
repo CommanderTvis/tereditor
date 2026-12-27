@@ -7,7 +7,8 @@ namespace Tereditor.Plugins.Lsp.IntelliJ;
 /// opened from another checkout is reused as is and only changed files are indexed again. A RocksDB copy missing a file is
 /// not recovered by the server, so the copy is taken only from an index no file of which changed for a while, and kept
 /// only when the source is unchanged afterwards. The copy waits in the target's state directory until its first launch
-/// claims it, so it is removed with that session like any other index.
+/// claims it, so it is removed with that session like any other index. Copying the system directory instead, without the
+/// per-workspace index, gains nothing: its shared index is empty.
 /// </summary>
 internal static class IntelliJIndexPrimer
 {
