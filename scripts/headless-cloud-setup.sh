@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs the headless tereditor binary without Docker and registers it as an MCP server for Claude Code.
-# Made for the setup script of a cloud environment on claude.ai/code. See docs/headless-cloud.md.
+# Made for the setup script of a cloud environment on claude.ai/code. See https://commandertvis.github.io/tereditor/docs/#headless-cloud.
 # It downloads tereditor-headless-nightly-linux-<x64|arm64>.tar.gz from the nightly GitHub release and checks it against the release's SHA256SUMS.
 # Environment: TEREDITOR_HEADLESS_SHA256 (pin the archive's sha256 out of band; the script fails if the download differs, and needs no SHA256SUMS),
 # TEREDITOR_HEADLESS_URL_BASE (where the archive and SHA256SUMS are, default the nightly release; for mirrors and tests),
@@ -52,7 +52,7 @@ register_mcp() {
 }
 
 # configure_timeouts: MCP_TIMEOUT (how long Claude Code waits for a server to connect, default 30 s) in the user settings env block. A value the user already set stays.
-# MCP_TOOL_TIMEOUT stays at its default of about 28 hours. Whether a cloud session reads this file is not documented; the environment's own variables are the documented place, see docs/headless-cloud.md.
+# MCP_TOOL_TIMEOUT stays at its default of about 28 hours. Whether a cloud session reads this file is not documented; the environment's own variables are the documented place, see https://commandertvis.github.io/tereditor/docs/#headless-cloud.
 configure_timeouts() {
   if merge_json "$config_dir/settings.json" '.env = ((.env // {}) | .MCP_TIMEOUT //= "300000")'; then echo "headless-cloud-setup: MCP_TIMEOUT in $config_dir/settings.json"; fi
 }

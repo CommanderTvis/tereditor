@@ -1,6 +1,5 @@
 #!/usr/bin/env dotnet
-// `scripts/mise run plugins:demo`: tereditor on a throwaway profile, to try external plugins (docs/plugins.md, Try the
-// demo). A new folder in the temp directory holds the profile (Developer Mode on, the stress and hello samples copied in,
+// `scripts/mise run plugins:demo`: tereditor on a throwaway profile, to try external plugins (website/docs/content/plugins.xml). A new folder in the temp directory holds the profile (Developer Mode on, the stress and hello samples copied in,
 // their folder added and both on) and an empty workspace; the app starts on it through `run dev`, so ~/.tereditor is not
 // touched. The checks' build stages the samples, and its --plugin-demo-seed makes the demo as the --plugin-demo check does.
 // Arguments go to the app.

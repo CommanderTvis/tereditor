@@ -168,10 +168,10 @@ python3 -m http.server -d artifacts/site
 Assembles the GitHub Pages site into `artifacts/site` (`scripts/tasks/site.cs`). The home page is one designed page,
 `src/Tereditor.Browser/pages/site/index.html`, with its stylesheet `site.css`, its script `site.js` (Copy buttons and the
 current outline entry), the self-hosted IBM Plex Sans fonts and
-`404.html`; edit those files to change the site. The page takes its text from README.md and docs/install.md by hand, so
+`404.html`; edit those files to change the site. The page takes its text from README.md and the documentation by hand, so
 update it when they change. The task fills `<!-- outline -->` with links to every `h2` and `h3` in `main`, so each needs
 an `id` (`data-outline` gives a different label). In the page, write repository paths as they are in the repository: images (such as
-`docs/screenshots/...`) are copied next to the page, links to other repository files go to GitHub, and the task fails on
+`website/docs/images/...`) are copied next to the page, links to other repository files go to GitHub, and the task fails on
 a path that does not exist, a URL attribute it cannot check, or a font the stylesheet cannot find.
 The task also checks and builds the documentation (`website/docs`, with the pinned bun) into `docs/`; the page links to a topic
 as `docs/#topic-id`, and an id that does not exist fails the task.
@@ -385,7 +385,7 @@ icon, the client under `usr/lib/tereditor`) written as a squashfs image behind t
 (`scripts/tool` installs both from checksummed releases). Neither FUSE nor a display is needed to build it. On another host
 `TEREDITOR_APPDIR_ONLY=1 scripts/mise run package:linux [linux-arm64]` publishes the Linux client only on a Linux host of the same architecture, and stops at
 `artifacts/linux/AppDir`. `scripts/mise run check:packaged -- --linux` unpacks the image with the runtime's own
-`--appimage-extract` (the image for the host's architecture), stages the checks beside a copy of that payload and runs the Linux gate. See [docs/linux.md](../docs/linux.md).
+`--appimage-extract` (the image for the host's architecture), stages the checks beside a copy of that payload and runs the Linux gate. See [Linux](https://commandertvis.github.io/tereditor/docs/#install-linux).
 
 `dmg [output-path]` requires macOS and the existing app bundle. It creates a
 compressed disk image with an Applications shortcut, defaulting to

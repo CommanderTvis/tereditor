@@ -150,7 +150,7 @@ internal static partial class HostLaunchChecks
             var link = System.Text.RegularExpressions.Regex.Matches(command, @"https://[^\s)]+").Single().Value;
             Require(link == Raw + "scripts/" + file && File.Exists(Path.Combine(FindRepo(), link[Raw.Length..])), "The command must download a script of this repository: " + command);
             Require(!command.Contains('\n') && Script(file).Contains("#   " + command + "\n"), file + " names the page's command: " + command);
-            Require(File.ReadAllText(Path.Combine(FindRepo(), "docs", "remote.md")).Contains(command), "docs/remote.md names the page's command: " + command);
+            Require(System.Net.WebUtility.HtmlDecode(File.ReadAllText(Path.Combine(FindRepo(), "website", "docs", "content", "use", "remote.xml"))).Contains(command), "The documentation names the page's command: " + command);
         }
     }
 

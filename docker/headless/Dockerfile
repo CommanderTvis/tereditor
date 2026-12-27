@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# The headless tereditor image: `tereditor-headless mcp` over stdio. docs/headless.md is the user's page.
+# The headless tereditor image: `tereditor-headless mcp` over stdio. https://commandertvis.github.io/tereditor/docs/#headless is the user's page.
 #
 # tereditor-headless is a NativeAOT binary (NativeAot.props). Linux links with the host's clang, so every
 # publish runs under scripts/mise, from a Linux or a macOS host. CI publishes outside Docker, once per architecture, and

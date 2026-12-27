@@ -1,7 +1,7 @@
 <Project>
   <!--
     The tereditor plugin SDK. Import it in a plugin's project, after setting TereditorRoot to a tereditor checkout you built
-    (scripts/mise run build): docs/plugins.md, "Write your own plugin".
+    (scripts/mise run build): website/docs/content/plugins/reference.xml.
 
     It references the assemblies the plugin runner shares with every plugin (the plugin API, the UI kit, Avalonia, SkiaSharp)
     from the runner's build output, without copying them, so your build output holds only your own assemblies, your

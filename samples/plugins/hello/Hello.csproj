@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    The sample external plugin (docs/plugins.md): one assembly with a host half and a UI half. Its build output is a plugin
+    The sample external plugin (website/docs/content/plugins.xml): one assembly with a host half and a UI half. Its build output is a plugin
     folder Developer Mode loads: the manifest, this assembly and its assets. Outside this repository, set TereditorRoot to
     your tereditor checkout instead of the relative import's default.
   -->

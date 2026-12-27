@@ -21,7 +21,7 @@ namespace Tereditor.Checks;
 
 /// <summary>
 /// <c>--developer-mode</c>: the sample plugin (samples/plugins/hello, both halves in one assembly) loads from a folder the
-/// user added, in its own process, only while Developer Mode is on (docs/plugins.md). Off, nothing of it runs. On, its
+/// user added, in its own process, only while Developer Mode is on (website/docs/content/plugins.xml). Off, nothing of it runs. On, its
 /// methods, channel, settings, state file and agent tool round-trip through its process; a broken manifest and a missing
 /// assembly are reported; a slow method times out without holding anything else; a crashed process fails the plugin and a
 /// restart starts a new one; Reload restarts it only when its files changed; the switch, the folders and the plugin's

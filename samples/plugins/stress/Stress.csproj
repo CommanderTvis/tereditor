@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    A sample external plugin that exercises the plugin runtime (docs/plugins.md): a panel with many kinds of controls,
+    A sample external plugin that exercises the plugin runtime (website/docs/content/plugins.xml): a panel with many kinds of controls,
     and buttons that make the plugin misbehave on purpose, so you can see that tereditor stays usable and says what
     happened. Build it and add its output folder in Developer Mode; never ship it.
   -->

@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   # The gate cases marked slow (Gate.Case(..., slow: true)): the language server cases that ci.yml's merge gate leaves out
-  # (docs/develop/agent-reference.md, Gate options). ci.yml runs --lane merge; this runs the rest, so nothing is left unrun.
+  # (website/docs/content/develop/checks.xml). ci.yml runs --lane merge; this runs the rest, so nothing is left unrun.
   slow-cases:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -271,7 +271,7 @@ jobs:
         with:
           name: appimage-arm64
 
-  # The headless host as one archive per architecture, for the cloud setup script (docs/headless-cloud.md). The publish and its
+  # The headless host as one archive per architecture, for the cloud setup script (website/docs/content/use/headless.xml). The publish and its
   # NativeAOT gate are the ones container.yml runs for the image, and the archive holds the same files the image holds in
   # /opt/tereditor. Like the ARM64 AppImage this does not gate the release: the release job attaches what exists.
   headless:

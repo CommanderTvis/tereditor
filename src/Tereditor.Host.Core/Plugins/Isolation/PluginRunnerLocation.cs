@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace Tereditor.Host.Core.Plugins.Isolation;
 
 /// <summary>
-/// Where a shipping host finds the plugin runner and the .NET runtime it starts on (Developer Mode, docs/plugins.md). The
+/// Where a shipping host finds the plugin runner and the .NET runtime it starts on (Developer Mode, website/docs/content/plugins.xml). The
 /// runner is a framework-dependent JIT program, staged as <c>plugin-runner/</c> beside the host's own files; the host
 /// itself may be NativeAOT, so the runtime is looked for rather than taken from this process.
 /// </summary>

@@ -12,7 +12,7 @@ Work that is still open.
   token, though the Playground guide names Google and JetBrains AI.
 - Runtime async is off, because .NET 11.0.0 has defects in it: a possible heap corruption, memory leaks and a lost
   local. Turn it back on after .NET 11.0.1, once that release's notes show the fixes.
-  [Building](docs/develop/building.md#runtime-async)
+  [Runtime async](website/docs/content/develop/platform.xml)
 - External plugins run only in Developer Mode, unsandboxed. They cannot use most of the host API yet (terminals,
   workspaces, Git, language servers, routes), the packages do not ship the plugin runner, and the browser and Android
   apps do not show an external plugin's UI half.
@@ -48,7 +48,7 @@ Nobody has recorded a run of these on the real system. Automated checks cover pa
 - The browser client in Safari and Firefox, with keyboards outside macOS, on a Retina screen, with the notification permission
   prompt and behind an HTTPS proxy.
 - The browser checks since their latest changes. CI runs them only when started by hand.
-  [Check reference](docs/develop/agent-reference.md)
+  [Check reference](website/docs/content/develop/checks.xml)
 - Android beyond a short try on one phone: a full pass, QR scanning, other keyboards, TalkBack, plugin panels and HTTPS hosts.
 - Tailscale pairing between real devices, from Android and the browser: sign-in, approval, reconnect and revoke.
   Whether pairing should keep a listener of its own beside the shared one is still open.

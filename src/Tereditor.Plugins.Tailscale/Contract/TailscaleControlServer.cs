@@ -18,7 +18,7 @@ public static class TailscaleControlServer
     public const string MarkerName = "tereditor-control-server";
 
     /// <summary>The documentation section that tells a Headscale owner how to let the browser page connect.</summary>
-    public const string BrowserDocsUrl = "https://github.com/CommanderTvis/tereditor/blob/main/docs/tailscale.md#let-the-browser-page-reach-your-headscale-server";
+    public const string BrowserDocsUrl = "https://commandertvis.github.io/tereditor/docs/#remote-headscale-browser";
 
     private const int MaximumLength = 512;
 

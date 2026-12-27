@@ -43,7 +43,7 @@ if (command == "languages")
     using var output = new StreamWriter(frames) { AutoFlush = true };
     // The fourth column is empty, or says the server needs the user's agreement to its terms before first use.
     foreach (var spec in servers)
-        output.WriteLine($"{spec.Id}\t{spec.Name}\t{string.Join(' ', spec.Extensions)}\t{(spec.TermsAsync is null ? "" : $"needs the user's agreement to its terms first ({spec.TermsTitle}); a call returns the terms, then the tool accept_terms records the user's yes. See docs/headless.md")}");
+        output.WriteLine($"{spec.Id}\t{spec.Name}\t{string.Join(' ', spec.Extensions)}\t{(spec.TermsAsync is null ? "" : $"needs the user's agreement to its terms first ({spec.TermsTitle}); a call returns the terms, then the tool accept_terms records the user's yes. See https://commandertvis.github.io/tereditor/docs/#headless-languages")}");
     return 0;
 }
 

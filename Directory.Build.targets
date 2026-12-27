@@ -3,7 +3,7 @@
   <!--
     Runtime async (.NET 11): the runtime suspends and resumes Task and ValueTask methods itself instead of running
     compiler state machines. It is off, because 11.0.0 has known defects in such methods: a possible GC heap corruption,
-    native memory leaks and a local lost in unoptimized code (docs/develop/building.md, Runtime async). Turn it back on by
+    native memory leaks and a local lost in unoptimized code (website/docs/content/develop/platform.xml). Turn it back on by
     changing the default below to true. It then covers every build that runs on CoreCLR or NativeAOT. Mono cannot execute
     such methods, so the Browser head and the libraries it references (TereditorMono) never get it. Set here, after each
     project, so a project's own Features cannot change it.

@@ -198,7 +198,7 @@ internal static class BrowserTailscaleChecks
             blockedText.Contains(origin, StringComparison.Ordinal) && blockedText.Contains(TailscaleControlServer.Label, StringComparison.Ordinal) &&
             !blockedText.Contains("443", StringComparison.Ordinal), "The message names the page origin and the label, and skips port 443 when the address already uses it.");
         Require(TailscaleControlServer.BlockedText(custom, origin).Contains("port 443", StringComparison.Ordinal), "Another port gets the port 443 note.");
-        Require(TailscaleControlServer.BrowserDocsUrl.EndsWith("/docs/tailscale.md#let-the-browser-page-reach-your-headscale-server", StringComparison.Ordinal), "The link points at the documentation section.");
+        Require(TailscaleControlServer.BrowserDocsUrl.EndsWith("/docs/#remote-headscale-browser", StringComparison.Ordinal), "The link points at the documentation topic.");
         Require(TailscaleControlServer.ShouldCheckReach(server, false, "", "NeedsLogin") && TailscaleControlServer.ShouldCheckReach(server, false, null, "NoState"), "A Headscale node with no sign-in page gets the check.");
         Require(!TailscaleControlServer.ShouldCheckReach(null, false, "", "NeedsLogin") && !TailscaleControlServer.ShouldCheckReach(server, true, "", "Running") &&
             !TailscaleControlServer.ShouldCheckReach(server, false, "https://headscale.example.com/register/1", "NeedsLogin") && !TailscaleControlServer.ShouldCheckReach(server, false, "", "NeedsMachineAuth"),

@@ -1,12 +1,12 @@
 # Continuation log
 
 Recent task outcomes that a later session may need to continue: what landed, what was checked, and what was not.
-Durable facts belong in a comment at the code they protect or in `docs/`, and open work is in [STATUS.md](STATUS.md).
+Durable facts belong in a comment at the code they protect or in `website/docs`, and open work is in [STATUS.md](STATUS.md).
 Code is the source of truth.
 
 Rules for adding to it: one short entry per landed task (heading `## YYYY-MM-DD — topic`, at most about ten lines:
 what changed, checks run, what was not verified). Keep roughly the last twenty entries; when adding one, delete the
-oldest, and delete any entry whose facts have moved into the code, `docs/` or STATUS.md or that a later entry supersedes. No
+oldest, and delete any entry whose facts have moved into the code, `website/docs` or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
 ## 2026-12-27 — Shuffled check runs no longer hang
@@ -15,7 +15,7 @@ With `--order-seed`, host cases ran after the headless setup and waited under Av
 
 ## 2026-12-27 — Zoomable documentation on the website
 
-`website/docs` holds the documentation as XML; `scripts/mise run site:build` checks it, builds it with the pinned bun and puts it under `docs/` of the site, and the home page links to its topics. A page starts as one sentence and every click adds detail; `tereditor.md` beside it is the same text for agents. Diagrams stay only where connections are the point. Checked locally: types, content, site build, headless Chrome at 1200 and 390 px. Open: the old `docs/` folder is still there because code, scripts and AGENTS.md point to it; screenshots from a Mac and an Android phone are missing (`shot:` comments in the XML); the plugin pages change once the packages include the plugin runner.
+`website/docs` holds the documentation as XML; `scripts/mise run site:build` checks it, builds it with the pinned bun and puts it under `docs/` of the site, and the home page links to its topics. A page starts as one sentence, every click adds detail, and each sentence says something on its own; `tereditor.md` beside it is the same text for agents. The old `docs/` folder is gone; a missing link in old commits or issues has its text there. Diagrams stay only where connections are the point. `terms.xml` explains uncommon words under the pointer. Checked locally: types, content, site build, headless Chrome at 1200 and 390 px. Open: screenshots from a Mac and an Android phone are missing (`shot:` comments in the XML); the plugin pages change once the packages include the plugin runner.
 
 ## 2026-12-27 — Trust gaps: JDK consent, copied venv, device secret
 

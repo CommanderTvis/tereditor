@@ -212,7 +212,7 @@ description = "Build the desktop app from source and run it in Release (TEREDITO
 run = "dotnet run --file scripts/tasks/dev.cs --"
 
 [tasks."plugins:demo"]
-description = "Run the desktop app on a throwaway profile with Developer Mode on and the stress and hello sample plugins running (docs/plugins.md)"
+description = "Run the desktop app on a throwaway profile with Developer Mode on and the stress and hello sample plugins running (website/docs/content/plugins.xml)"
 run = "dotnet run --file scripts/tasks/plugins-demo.cs --"
 
 [tasks.native]

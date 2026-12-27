@@ -1,6 +1,6 @@
 # tereditor instructions
 
-C# solution (`Tereditor.slnx`): Avalonia workbench over a transport-independent host, with builtin plugins. Detail on demand: `docs/develop/setup.md` (what the repo provisions versus what the machine needs), `docs/develop/agent-reference.md` (project map, host-change layers, workbench partials, state and terminal details, check modes, artifact paths), `scripts/README.md`, `STATUS.md`, `context-log.md` (latest entries for continuation state), `gotchas.md` if present.
+C# solution (`Tereditor.slnx`): Avalonia workbench over a transport-independent host, with builtin plugins. Detail on demand: `website/docs/content/develop/` (the developer documentation as XML: `setup.xml` what the repo provisions versus what the machine needs, `code.xml` project map and workbench partials, `change.xml` host-change layers and state, `checks.xml` check modes, `build.xml` builds and artifacts), `scripts/README.md`, `STATUS.md`, `context-log.md` (latest entries for continuation state), `gotchas.md` if present.
 
 ## Hard rules
 
@@ -23,7 +23,7 @@ C# solution (`Tereditor.slnx`): Avalonia workbench over a transport-independent 
 - Keep user state in `~/.tereditor`, not project directories. Shareable project config is the exception: the project's `.tereditor/` as TOML (`language.toml`, `instructions.toml`; each parsing type in `src/Tereditor.Host.Core` documents its schema).
 - Keep settings, presets, workspace labels, project list/recents and workspace lifecycle in host state (`IHostStateService`): change them through the host and update the UI on broadcast (`HostSync.cs`), never by writing a local copy.
 - Static UI layouts, styles and templates go in compiled `.axaml`; dynamic docking and host/interaction wiring go in C#. Edit authored design sources (`src/Tereditor.UI/Rendering/Design`), not generated C#.
-- Shared UI sources must compile for Android and Browser: desktop-only code goes under `#if !ANDROID && !BROWSER` or in files those projects exclude (see `docs/develop/agent-reference.md`).
+- Shared UI sources must compile for Android and Browser: desktop-only code goes under `#if !ANDROID && !BROWSER` or in files those projects exclude (see `website/docs/content/develop/code.xml`).
 - Codex and Claude Code terminal integrations are in scope, so are chat modes over Claude Code's stream-json, Pi's RPC mode and the Agent Client Protocol (ACP, early support), sharing one chat view (no other embedded AI chat UI); Pi has early support (its side pane reads Pi's files and runs `pi install|remove`; a pinned Pi can be downloaded through the Runtimes plugin) and omp basic (early) support (a pinned omp can be downloaded and run on the Runtimes plugin's Bun the same way), and Model providers keeps their API keys. Every agent's Account tab names the model provider it runs under.
 
 ## User-facing text
@@ -40,9 +40,9 @@ C# solution (`Tereditor.slnx`): Avalonia workbench over a transport-independent 
 - Threading gates fail every build of `src/`: blocking task waits and `Thread.Sleep`, `ContinueWith` or `StartNew` without a scheduler, `async void` outside event handlers. An allowed site states its reason; rules and forms: `src/Tereditor.Analyzers`.
 - Packages: nuget.org only (`nuget.config`; `scripts/README.md`, NuGet packages). Locked restore; each project's `packages.lock.json` is committed (Android and Browser are not locked). Change packages with `scripts/mise run restore:update`; versions are pinned in `Directory.Packages.props`.
 - Format touched files: `dotnet format Tereditor.slnx --no-restore --include <files>`, then verify the whole solution with `scripts/mise run format` before committing: a scoped `--include` verify misses whitespace and final-newline errors that CI (whole-solution `--verify-no-changes`) reports. Style comes from the checked-in `.editorconfig`.
-- Checks: `dotnet run --project tests/Tereditor.Checks -c Release [-- <mode>]`. Mode list: `docs/develop/agent-reference.md`; add a mode in `tests/Tereditor.Checks/Program.cs` when a change has none.
+- Checks: `dotnet run --project tests/Tereditor.Checks -c Release [-- <mode>]`. Mode list: `website/docs/content/develop/checks.xml`; add a mode in `tests/Tereditor.Checks/Program.cs` when a change has none.
 - Browser WASM and Android build separately from `Tereditor.slnx` (`scripts/mise run browser`, `scripts/mise run android`).
-- A build target of a project that has a `.csproj` in its directory runs file-based scripts with `dotnet run --file <script>`, never `dotnet run <script>`: the latter runs the project itself, which re-enters the target without end (`docs/develop/building.md`, Memory).
+- A build target of a project that has a `.csproj` in its directory runs file-based scripts with `dotnet run --file <script>`, never `dotnet run <script>`: the latter runs the project itself, which re-enters the target without end (`website/docs/content/develop/build.xml`, Memory).
 - Agents never run `scripts/mise run native` and never launch the app: that task is the user's own NativeAOT build, it bypasses the `queue-heavy` compile queue and needs several GB.
 - Documentation-only edits need whitespace and path verification, not a build or the gate.
 - A UI (headless Avalonia) check never runs inside an async check that `Program.cs` blocks on with `GetResult()`: Avalonia installs its own synchronization context, so later awaits wait on a dispatcher nobody pumps and the run hangs. Call UI checks from the mode's branch in `Program.cs`, after the headless setup.
