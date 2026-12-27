@@ -72,7 +72,10 @@ public sealed class RemoteStateAdapter : IHostStateService, IDisposable
             Changes = changes.Select(change => new StateChangeMessage { Kind = change.Kind, Key = change.Key, Value = change.Value }).ToList()
         }, Context(cancellationToken)));
 
-    /// <summary>Ends with an exception when the transport drops; the caller resubscribes and receives a fresh snapshot.</summary>
+    /// <summary>
+    /// Ends with an exception when the transport drops; the caller resubscribes and receives a fresh snapshot. An
+    /// <see cref="ObjectDisposedException"/> means the channel is gone for good, so the caller must stop instead.
+    /// </summary>
     public async IAsyncEnumerable<HostState> WatchAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         await foreach (var reply in service.WatchAsync(new(), Context(cancellationToken, stream: true)).WithCancellation(cancellationToken).ConfigureAwait(false))

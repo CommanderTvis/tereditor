@@ -7,7 +7,7 @@ using Tereditor.Plugins.Isolation;
 namespace Tereditor.Host.Client;
 
 /// <summary>
-/// External plugins' UI halves on a remote host (Plugin API spec, UI halves): each session is one surface call
+/// External plugins' UI halves on a remote host: each session is one surface call
 /// (<c>IPluginRpc.SurfaceAsync</c>) that carries the plugin's calls on this client's context and every surface it shows.
 /// A dropped connection is resumed for up to <see cref="Grace"/>, and the session goes on where it was: numbered
 /// messages either side missed are sent again, and every surface repaints from a keyframe.
@@ -27,7 +27,7 @@ public sealed class RemoteIsolatedUIHost : IIsolatedUIHost, IDisposable
 
     internal IPluginRpc Service { get; }
 
-    /// <summary>How long a session whose connection dropped keeps trying to resume before it ends.</summary>
+    /// <summary>How long a session whose connection dropped keeps trying to resume before it ends. Equal to the host's <c>PluginSurfaceSessions.Grace</c>: the host drops the session after that.</summary>
     public TimeSpan Grace { get; init; } = TimeSpan.FromSeconds(20);
 
     internal CallContext Context(CancellationToken cancellationToken) => new(new CallOptions(

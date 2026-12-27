@@ -10,6 +10,7 @@ namespace Tereditor.Host.Client;
 /// <summary>Typed host calls over a shared, reconnectable WebSocket connection.</summary>
 public sealed class RpcChannel : IRpcClient, IDisposable
 {
+    // The key holds the transport registration, so an ordinary or a replacement route never shares a private network's connection.
     private static readonly Dictionary<(string Address, RpcTransports.Registration? Transport), Connection> connections = [];
     private readonly (string Address, RpcTransports.Registration? Transport) key;
     private readonly Connection connection;
@@ -43,6 +44,7 @@ public sealed class RpcChannel : IRpcClient, IDisposable
                 return await Replay<TRequest, TReply>(method, request, context);
             return await Once<TRequest, TReply>(method, request, context);
         }
+        // A failure without a known code stays an RpcException: that is how a caller tells a named failure from a failed call.
         catch (RpcException error) when (error.Trailers.GetValue(HostHeaders.ErrorCode) is { } name && Enum.TryParse<Abstractions.HostErrorCode>(name, out var code))
         { throw new Abstractions.HostException(code, error.Status.Detail); }
     }
@@ -142,6 +144,7 @@ public sealed class RpcChannel : IRpcClient, IDisposable
                 if (peer?.IsAlive == true) return peer;
                 if (peer is not null) await peer.DisposeAsync();
                 http?.Dispose(); http = null;
+                // A registered route is exclusive: a failed dial fails the call and never falls back to an ordinary socket.
                 if (transport?.Dial is { } dial)
                 {
                     var target = new UriBuilder(address) { Path = "/rpc", Query = "", Fragment = "" }.Uri;

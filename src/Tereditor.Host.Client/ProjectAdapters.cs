@@ -73,6 +73,7 @@ public sealed partial class RemoteProjectAdapter : IProjectServices, IDisposable
     // The host keeps no per-client session: each call names the workspace this adapter opened last.
     private volatile string root = "";
 
+    // The default deadline must stay above the host's budget for network Git (GitRepository.Budget in Core, 55 s). Then the host's error, which names the ref, arrives before a bare deadline.
     private CallContext Context(CancellationToken ct, bool stream = false, TimeSpan? deadline = null)
     {
         var headers = new Metadata { { "authorization", $"Bearer {token}" } };

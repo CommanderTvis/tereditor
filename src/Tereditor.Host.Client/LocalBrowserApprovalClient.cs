@@ -23,6 +23,7 @@ public static class LocalBrowserApprovalClient
     public static async Task<string> RequestAsync(Uri address, CancellationToken cancellationToken = default, string? pairingCode = null)
     {
         if (!IsLoopback(address)) throw new ArgumentException("App approval requires a loopback host.", nameof(address));
+        // The caller owns the deadline: the app's prompt may stay open for two minutes, longer than HttpClient's default timeout.
         using var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
         using var body = string.IsNullOrWhiteSpace(pairingCode) ? null : JsonContent.Create(new LocalBrowserPairingRequest(pairingCode.Trim()), LocalBrowserApprovalJson.Default.LocalBrowserPairingRequest);
         using var response = await client.PostAsync(new Uri(address, "/browser/connect"), body, cancellationToken);

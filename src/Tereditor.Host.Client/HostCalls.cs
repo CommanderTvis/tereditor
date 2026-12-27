@@ -37,7 +37,10 @@ public sealed class HostConnection
     /// <summary>Raised after <see cref="Status"/> changes, on the reporting thread.</summary>
     public event Action? Changed;
 
-    /// <summary>Called by the owner of the host subscription when it starts or stops delivering.</summary>
+    /// <summary>
+    /// Called by the owner of the host subscription when it starts or stops delivering. That state watch is the only signal
+    /// that the host is reachable, so no other call reports here.
+    /// </summary>
     public void Report(bool connected)
     {
         lock (gate)
@@ -84,7 +87,8 @@ public static class HostRequest
     /// <summary>
     /// Until disposed, remote project and state calls started by this flow wait this long for their reply
     /// instead of the adapter's deadline. For a call the host answers only after a person acts; an
-    /// embedded host has no deadline to replace.
+    /// embedded host has no deadline to replace. Only raise the wait: below the host's own budgets, a bare deadline hides
+    /// the host's error.
     /// </summary>
     public static IDisposable WithTimeout(TimeSpan value)
     {
