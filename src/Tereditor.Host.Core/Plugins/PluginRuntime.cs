@@ -17,6 +17,7 @@ namespace Tereditor.Host.Core.Plugins;
 /// The host's plugin runtime: builtin and discovered plugins in one registry, converged on their settings by a
 /// serialized reconciler, and served to clients (methods, channels, the file read), to terminals (environment,
 /// prefill, MCP tools, routes) and to each other (dependencies). It runs where the host runs.
+/// Nothing here loads an external assembly, which keeps the host publishable as NativeAOT: an external plugin runs in a process of its own.
 /// </summary>
 public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
 {
@@ -452,6 +453,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
             foreach (var entry in order)
             {
                 var wanted = Enabled(entry, settings, Seams.Kind);
+                // A failed plugin waits for the user's retry or switch-off, so a crash never becomes a retry storm.
                 if (entry is { State: PluginStatus.Failed } && !wanted) (entry.State, entry.Reason) = (PluginStatus.Disabled, null);
                 if (entry.State is not (PluginStatus.Active or PluginStatus.Refused) &&
                     (entry.Manifest.UnavailableOn.Contains(Seams.Kind) || Seams.Kind == HostKind.Headless && entry.Manifest.Headless != HeadlessSupport.Yes))
@@ -473,6 +475,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
         {
             if (Volatile.Read(ref disposed) != 0) break;
             if (!desired[entry.Id] || entry.State is PluginStatus.Active or PluginStatus.Failed or PluginStatus.Refused) continue;
+            // Checked again against the live registry: a dependency can have failed earlier in this same pass.
             string? broken;
             lock (gate)
                 broken = entry.Manifest.DependsOn.Select(dependency => registry.Get(dependency.Id))
@@ -518,6 +521,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
         return executable switch { "bun" => settings.BunPath, "uv" => settings.UvPath, "java" => settings.JdkPath, _ => "" };
     }
 
+    // An explicit stored switch wins, so a builtin's changed default needs no migration.
     private static bool Enabled(PluginEntry entry, IReadOnlyDictionary<string, JsonElement> settings, HostKind kind) =>
         settings.TryGetValue(entry.Id, out var space) && space.ValueKind == JsonValueKind.Object && space.TryGetProperty("enabled", out var flag)
             ? flag.ValueKind == JsonValueKind.True
@@ -754,6 +758,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
         HostState? previous = null;
         try
         {
+            // Must not resume on the starting context: a window closing synchronously on the UI thread waits for this loop to end.
             await foreach (var state in Seams.State.WatchStoredAsync(lifetime.Token).ConfigureAwait(false))
             {
                 Suspend(previous, state);
@@ -863,6 +868,8 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
         lock (gate) return registry.Get(pluginId)?.Module?.Contract.Channels.FirstOrDefault(declared => declared.Name == channel)?.PayloadType is { } type ? PluginJson.TypeInfo(type) : null;
     }
 
+    // Registers at once, before the first item is read, and never replays. Works for a disabled plugin too, so a subscription survives a
+    // disable and enable.
     public IAsyncEnumerable<object?> SubscribeAsync(PluginSubscription subscription, CancellationToken cancellationToken = default)
     {
         lock (gate)
@@ -1249,7 +1256,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
 
     private static JsonObject Schema(Type type)
     {
-        // A parameter's [Description] is what the agent reads about it.
+        // A parameter's [Description] is what the agent reads about it, taken from the generated metadata's attribute provider, which the trimmer keeps.
         var schema = PluginJson.TypeInfo(type).GetJsonSchemaAsNode(new JsonSchemaExporterOptions
         {
             TreatNullObliviousAsNonNullable = true,
@@ -1339,7 +1346,8 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
     internal void SetAgentRecord(TerminalRef terminal, TerminalAgentRecord? record)
     {
         Seams.State.SetTerminalAgent(terminal, record);
-        // A running agent's reported session is this host's: its lock tells every other tereditor not to resume it.
+        // A running agent's reported session is this host's: its lock tells every other tereditor not to resume it. It stays
+        // after the agent exits, as long as the tab keeps its record.
         var agents = Seams.State.AgentSessions;
         _ = Ownership(() =>
         {

@@ -27,7 +27,8 @@ public static class PluginDiscovery
 
     /// <summary>
     /// Lists every directory under each root. A missing root is skipped; a symbolic link is refused rather
-    /// than followed; an unreadable or invalid manifest is a refused entry rather than a silent skip. A root that holds a
+    /// than followed, since it could bring in any directory, a project's checkout included; an unreadable or
+    /// invalid manifest is a refused entry rather than a silent skip. A root that holds a
     /// manifest itself is one plugin (a folder the user added, such as a plugin's build output), and its id need not match
     /// the folder's name, since the user named that folder.
     /// </summary>

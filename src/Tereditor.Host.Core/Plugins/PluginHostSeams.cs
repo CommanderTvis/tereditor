@@ -78,8 +78,8 @@ public sealed record PluginHostSeams
     public IReadOnlyList<(PluginManifest Manifest, PluginHostModule? Host)> Builtins { get; init; } = BuiltinPlugins.All;
 
     /// <summary>
-    /// The isolated runtime: null in <c>App.cs</c> and <c>RemoteServer.Create</c>, where an enabled external plugin is
-    /// refused, and set only by the checks until external plugins are switched on.
+    /// The isolated runtime external plugins run in while Developer Mode is on; the app, the remote host and the headless host set it. Null
+    /// refuses them, as in a browser tab.
     /// </summary>
     public Isolation.PluginIsolation? Isolation { get; init; }
 

@@ -82,7 +82,8 @@ using Tereditor.Plugins.Visualize.Host;
 
 namespace Tereditor.Host.Core.Plugins;
 
-/// <summary>The plugins that ship with the host, each a manifest and its host half (null for a manifest-only plugin).</summary>
+/// <summary>The plugins that ship with the host, each a manifest and its host half (null for a manifest-only plugin). Every read makes new
+/// modules: they hold state, so two hosts in one process must never share one.</summary>
 public static class BuiltinPlugins
 {
     public static IReadOnlyList<(PluginManifest Manifest, PluginHostModule? Host)> All => Create(null);

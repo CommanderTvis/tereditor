@@ -175,6 +175,7 @@ internal sealed class WorkspaceEnvironmentEdit : IWorkspaceEnvironmentEdit
 /// <summary>
 /// Resolves each workspace's environment off the caller's thread, shares a resolution already running, and keeps the
 /// last good result so a shell that cannot wait for a slow tool still starts with the previous environment.
+/// It lives in the host, not in the Env plugin that owns the order of steps, because terminals start before any plugin UI loads.
 /// </summary>
 internal sealed class EnvironmentResolutions(Func<string, CancellationToken, Task<ResolvedEnvironment>> resolve,
     Action<string> warn, CancellationToken lifetime, Action<string, ResolvedEnvironment>? completed = null)

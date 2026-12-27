@@ -8,7 +8,7 @@ using Tereditor.Plugins.Isolation;
 
 namespace Tereditor.Host.Core.Plugins;
 
-// External plugins in the isolated runtime (Security.SPEC.md): one runner process per activation, owned by its
+// External plugins in the isolated runtime: one runner process per activation, owned by its
 // activation tables from spawn, failed by the next pass when it exits on its own.
 public sealed partial class PluginRuntime : IIsolatedUIHost
 {

@@ -7,11 +7,24 @@ using Tomlyn;
 namespace Tereditor.Host.Core.Plugins;
 
 /// <summary>
-/// The project's instruction-section choices, <c>.tereditor/instructions.toml</c> under the project root
-/// (<see cref="Version"/> 1): only a disable-list of section identifiers, so a project never stores instruction text and a
-/// change to the enabled plugins can never leave it invalid. Unknown identifiers are kept and ignored; sections not listed
-/// are on. Reading never throws: a broken file disables nothing and is reported.
+/// The project's instruction-section choices, <c>.tereditor/instructions.toml</c> under the project root, committed and
+/// shared with the team: only a disable-list of section identifiers, so a project never stores instruction text and a
+/// change to the enabled plugins can never leave it invalid.
+/// <code>
+/// version = 1
+/// disabled = [
+///   "core.workspaces",
+///   "plugin.visualize.visualize",
+/// ]
+/// </code>
 /// </summary>
+/// <remarks>
+/// <c>version</c> must be 1. <c>disabled</c> is an array of at most 512 identifiers: <c>core.&lt;id&gt;</c> for a section of the host,
+/// <c>plugin.&lt;plugin&gt;.&lt;id&gt;</c> for a plugin's, of at most 160 characters from <c>a-z 0-9 . _ -</c>. Sections not listed are on, and an
+/// identifier no current section has is kept. Reading never throws. Another version, invalid TOML, a <c>disabled</c> that is no
+/// array, more identifiers or a file over 64 KiB ignores the whole file; a malformed identifier is ignored alone; both are reported.
+/// A rewrite keeps other top-level keys but not comments, and a file with any problem is never rewritten.
+/// </remarks>
 internal static class ProjectInstructionsFile
 {
     internal const int Version = 1;

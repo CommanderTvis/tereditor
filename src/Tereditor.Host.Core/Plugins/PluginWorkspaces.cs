@@ -44,6 +44,7 @@ public sealed partial class PluginRuntime
     }
 
     // The host publishes a project's workspace list after creating or removing one, and labels on rename.
+    // A branch switch changes neither, so it raises no WorkspaceUpdated.
     private async Task WorkspaceEventsAsync(HostState previous, HostState state)
     {
         var events = new List<WorkspaceEvent>();

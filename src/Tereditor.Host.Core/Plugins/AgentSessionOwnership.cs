@@ -11,6 +11,7 @@ namespace Tereditor.Host.Core.Plugins;
 /// a live process whose command line names the session id (a Claude, Codex or omp started by any tereditor, or by hand),
 /// and a lock file per session in a machine-wide directory every tereditor process of the user shares, whatever its
 /// state directory (<c>TEREDITOR_STATE_DIR</c> separates profiles and dev builds, which still share the agents' homes).
+/// The locks are not in those homes, because tereditor does not write there.
 /// A lock names the host process that holds it (pid and start time); one whose process is gone is stale and ignored.
 /// Every member does file or process I/O: call it off the UI thread.
 /// </summary>
@@ -74,7 +75,7 @@ public sealed partial class AgentSessionOwnership(string? directory = null)
             if (viaInstance != 0) return new(SessionOwnerKind.Instance, running.Pid, Started(running), running.Tty, Command(running), LockTab(path), false);
             // No live tereditor above it: tereditor's own if it is the agent this tab recorded, or left behind when its
             // instance stopped if a dead holder's lock remains, or the topmost ancestor is a shell that was orphaned to init
-            // with a terminal.
+            // with a terminal. Windows tells no terminal, so there only the first two count.
             var top = byPid.GetValueOrDefault(chain[^1]);
             var orphanedShell = top is not null && top.Ppid <= 1 && top.Tty is not ("" or "?" or "??") && IsShell(top.Arguments);
             var leftBehind = isRecorded || File.Exists(path) || orphanedShell;

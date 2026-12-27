@@ -80,6 +80,7 @@ internal sealed partial class PluginHostContext(PluginRuntime runtime, PluginEnt
     public void Tool(PluginToolDefinition definition)
     {
         if (!Live) return;
+        // Throws for a parameters type no JSON context covers, which fails the activation instead of the first call.
         PluginJson.TypeInfo(definition.ParametersType);
         if (runtime.ToolClash(definition.Name, tables) is { } owner)
         {

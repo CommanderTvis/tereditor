@@ -11,8 +11,8 @@ using RunnerProcess = Tereditor.Plugins.Isolation.ChildProcess;
 namespace Tereditor.Host.Core.Plugins.Isolation;
 
 /// <summary>
-/// The isolated runtime's seam (Security.SPEC.md): null in shipping compositions, set only by the checks until external
-/// plugins are switched on. With it, an enabled external plugin with only a UI half runs in its own runner process.
+/// How this host runs external plugins: each enabled one, host half and UI half, in a runner process of its own while Developer Mode is on.
+/// <see cref="PluginRunnerLocation.Seam"/> is what the shipping hosts use.
 /// </summary>
 public sealed record PluginIsolation
 {
@@ -24,7 +24,7 @@ public sealed record PluginIsolation
 
     /// <summary>
     /// Whether external plugins need the platform sandbox. None is applied yet, so a seam that requires one refuses
-    /// them; only the checks run them unconfined.
+    /// them; the shipping hosts require none, because the user turned Developer Mode on for plugins they trust.
     /// </summary>
     public bool RequireSandbox { get; init; } = true;
 
