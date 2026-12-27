@@ -9,7 +9,7 @@ namespace Tereditor.UI.State;
 /// <summary>
 /// The app's subscription to its host's shared state. Every window of the app reads it; changes
 /// round-trip through the host and apply only when its snapshot arrives, so all clients converge.
-/// A dropped subscription resubscribes and rehydrates from the host's current snapshot.
+/// A dropped subscription resubscribes and rehydrates from the host's current snapshot, which is complete, so no missed event is replayed.
 /// </summary>
 public sealed class SharedState : IDisposable
 {

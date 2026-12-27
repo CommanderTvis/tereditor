@@ -40,9 +40,9 @@ public sealed class Preferences
     public bool ChangesOutline { get; set; } = true;
     /// <summary>Whether a changes review's file outline shows folders (Tree) instead of a flat list; shared by every window.</summary>
     public bool ChangesOutlineTree { get; set; }
-    /// <summary>The local terminal renderer: composited Metal texture or Skia cells.</summary>
+    /// <summary>The local terminal renderer: composited Metal texture or Skia cells. Never shared through the host, since what can be drawn differs per client.</summary>
     public string TerminalRenderer { get; set; } = OperatingSystem.IsMacOS() ? Terminal.TerminalRenderers.Texture : Terminal.TerminalRenderers.Skia;
-    /// <summary>macOS: turn on secure keyboard entry while a focused terminal reads a password, as Ghostty's macos-auto-secure-input.</summary>
+    /// <summary>macOS: turn on secure keyboard entry while a focused terminal reads a password, as Ghostty's macos-auto-secure-input. It concerns this machine's keyboard, so it is not a host setting.</summary>
     public bool SecureInputForPasswords { get; set; } = true;
     /// <summary>A single click previews into the group's reusable slot; off, every open keeps its tab.</summary>
     public bool PreviewTabs { get; set; } = true;
@@ -65,7 +65,10 @@ public sealed class Preferences
     /// <summary>How two tabs first shown together are arranged: <c>horizontal</c> columns or <c>vertical</c> rows.</summary>
     public string DefaultPaneDirection { get; set; } = "horizontal";
 
-    /// <summary>Properties the host shares; the profile writes them only until they migrate to host state.</summary>
+    /// <summary>
+    /// Properties the host shares; the profile writes them only until they migrate to host state. The other mirrored ones (tab width,
+    /// line numbers, accent) are still written, but every host snapshot overwrites them.
+    /// </summary>
     internal static readonly string[] Shared =
     [
         nameof(Theme), nameof(ThemeMode), nameof(SystemThemePair), nameof(FileLineWidth), nameof(FileLineWidthBounded),
@@ -171,6 +174,7 @@ public sealed class ProfileStore
         this.persist = persist;
         path = Path.Combine(directory, "profile.json");
         if (read is null && Unwritten.TryGetValue(path, out var unwritten)) unwritten.Flush();
+        // Source-generated metadata, in the bytes the reflection serializer wrote before it: older profiles must keep loading.
         writing = new JsonSerializerOptions
         {
             WriteIndented = true,
@@ -246,6 +250,7 @@ public sealed class ProfileStore
         }
     }
 
+    // A remote host's paths may be another OS's, so a path is absolute by any OS's rules, not by this machine's.
     private static bool ValidPath(string? value) => HostPaths.IsAbsolute(value);
 
     private static void NormalizeWindow(WindowProfile window)
