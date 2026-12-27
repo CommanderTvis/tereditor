@@ -7,7 +7,8 @@ namespace Tereditor.Host.Core;
 
 /// <summary>
 /// Checks submodules out in a workspace, one job per workspace, in the background. A new workspace gets them from the copies on
-/// this disk and never from the network; a clone and the user's own click use Git's <c>submodule update</c>.
+/// this disk and never from the network; a clone and the user's own click use Git's <c>submodule update</c>. The status travels
+/// with the workspace's file changes, so every window shows it and any of them can cancel.
 /// </summary>
 internal static partial class SubmoduleCheckouts
 {

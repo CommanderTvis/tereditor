@@ -8,7 +8,8 @@ internal static class SubmodulePush
 {
     /// <summary>
     /// Says which submodules a push to <paramref name="remote"/> would record at a commit that no remote of the submodule has; null when there is none.
-    /// As in Git, a submodule that is not checked out, lacks the commit or knows no remote branch is not judged.
+    /// As in Git, a submodule that is not checked out, lacks the commit or knows no remote branch is not judged,
+    /// and one inside another is judged when that one is pushed.
     /// </summary>
     internal static async Task<string?> MissingAsync(string root, string remote, CancellationToken ct)
     {

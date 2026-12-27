@@ -60,7 +60,7 @@ public sealed partial class ProjectServices
 
     /// <summary>
     /// Moves a folder that is or holds a submodule with <c>git mv</c>, which keeps the links between the folder, its Git directory and
-    /// <c>.gitmodules</c>; a plain move breaks all three. False when no submodule is involved and an ordinary move is right.
+    /// <c>.gitmodules</c>; a plain move breaks all three. Git stages such a move. False when no submodule is involved and an ordinary move is right.
     /// </summary>
     private static async Task<bool> MoveWithSubmodulesAsync(string currentRoot, string from, string to, CancellationToken cancellationToken)
     {

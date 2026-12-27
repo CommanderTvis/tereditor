@@ -232,7 +232,6 @@ internal static class Submodules
     internal static Task<GitRepository.Probe> InGitDirectoryAsync(string gitDirectory, CancellationToken ct, params string[] args) =>
         GitRepository.ProbeAsync(gitDirectory, ct, ["--git-dir=.", "--work-tree=.", .. args]);
 
-    /// <summary>The Git directories of submodules kept below <paramref name="gitDirectory"/>, also those whose folder is gone. Links are not followed.</summary>
     /// <summary>
     /// The working tree of a submodule whose Git directory is <paramref name="gitDirectory"/>. Git names the Git directory itself as the main
     /// worktree of such a repository, because the way back is only in its configuration. Null for every other folder. Reads files, runs nothing.
@@ -284,6 +283,7 @@ internal static class Submodules
         }
     }
 
+    /// <summary>The Git directories of submodules kept below <paramref name="gitDirectory"/>, also those whose folder is gone. Links are not followed.</summary>
     internal static IReadOnlyList<string> StoredGitDirectories(string gitDirectory)
     {
         var found = new List<string>();
@@ -306,7 +306,8 @@ internal static class Submodules
 
     /// <summary>
     /// What deleting the linked worktree at <paramref name="path"/> would lose inside its submodules, one text per submodule: files
-    /// not committed, commits no remote and no other checkout has, stashes. Empty when nothing would be lost.
+    /// not committed, commits no remote and no other checkout has, stashes. Empty when nothing would be lost. Ignored files are not
+    /// looked at, as Git does not for the worktree itself.
     /// </summary>
     internal static async Task<IReadOnlyList<string>> UnsavedAsync(string projectRoot, string path, CancellationToken ct)
     {

@@ -76,6 +76,7 @@ internal static class GitMetadata
     /// <summary>
     /// A digest of the repository state the targets cover, from file sizes and modification times only: equal digests
     /// mean no ref, HEAD, index or configuration moved. Null outside a repository. Costs one stat per loose ref; it reads no file content.
+    /// A submodule that keeps its Git directory in its own folder is not covered.
     /// </summary>
     internal static long? Fingerprint(string? gitDirectory, string? commonDirectory)
     {
