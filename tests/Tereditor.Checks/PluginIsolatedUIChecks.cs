@@ -128,7 +128,7 @@ internal static class PluginIsolatedUIChecks
             "Without the isolation seam an enabled external plugin is refused as before.");
         Require(await Enabled("developer-off", Seam(runner), Id, developer: false) is { Status: PluginStatus.Refused, Reason: PluginRuntime.DeveloperModeOff },
             "With Developer Mode off an enabled external plugin is refused, saying how to turn it on.");
-        Require(await Enabled("no-runner", Seam(runner) with { Runner = null }, Id) is { Status: PluginStatus.Refused, Reason: "This build has no plugin runner." },
+        Require(await Enabled("no-runner", Seam(runner) with { Runner = null }, Id) is { Status: PluginStatus.Refused, Reason: { } missing } && missing == Seam(runner).NoRunner,
             "A seam without a runner refuses external plugins, saying so.");
         await RefusalOffTheGate(Path.Combine(directory, "gate"), runner);
         Require(await Enabled("sandbox", Seam(runner) with { RequireSandbox = true }, Id) is { Status: PluginStatus.Refused, Reason: "This host cannot sandbox external plugins yet." },
