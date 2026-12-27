@@ -1,15 +1,15 @@
-<topic id="develop-setup">
+<topic id="develop-setup" name="Set up">
   <say>Run <c>scripts/mise run build</c> after you install Git 2.36 and your system's C++ tools. The first task downloads every other pinned tool.</say>
   <steps>
     <fact>You install only Git 2.36 or newer and the few things your system needs.</fact>
     <fact>Run <c>scripts/mise run build</c>. On Windows, run <c>scripts\mise.cmd run build</c>.</fact>
     <fact>Run the app with <c>scripts/mise run dev</c>. Agents never launch the app.</fact>
   </steps>
-  <topic id="develop-setup-all">
+  <topic id="develop-setup-all" name="Every system">
     <say>Every system needs Git 2.36 or newer on <c>PATH</c>.</say>
     <fact>The build fetches pinned sources with it, and the app needs <c>git worktree list -z</c>.</fact>
   </topic>
-  <topic id="develop-setup-macos">
+  <topic id="develop-setup-macos" name="macOS">
     <say>A macOS build needs the Xcode command-line tools and the Metal Toolchain.</say>
     <fact>For <c>build</c>, <c>dev</c>, <c>package:macos</c> and <c>check:terminal</c>. <c>bash</c> and <c>curl</c> come with the system.</fact>
     <code lang="shellscript" label="Terminal">
@@ -19,21 +19,21 @@
     <fact><c>xcrun clang</c> builds the Merman and notification libraries and links the NativeAOT app and host in <c>package:macos</c>. <c>xcrun --sdk macosx</c> supplies the SDK for Zig. <c>codesign</c> and <c>hdiutil</c> sign the bundle and make the <c>dmg</c>.</fact>
     <fact>The Metal Toolchain compiles the Metal shaders of libghostty. No installed Ghostty app is required.</fact>
   </topic>
-  <topic id="develop-setup-linux">
+  <topic id="develop-setup-linux" name="Linux">
     <say>A Linux build needs <c>bash</c>, <c>curl</c>, <c>tar</c>, <c>patch</c> and <c>shasum</c>, and packaging also needs <c>clang</c>.</say>
     <fact>The build also needs a POSIX <c>sh</c>.</fact>
     <fact>To run the app you need glibc 2.35 or newer (Ubuntu 22.04 or newer), an X11 or XWayland session, <c>libX11</c>, <c>libXcursor</c>, <c>libXrandr</c>, <c>libXi</c>, <c>fontconfig</c> and a GL or software Skia stack.</fact>
     <fact>Package the AppImage on a computer of the target architecture. NativeAOT links with the system clang: install <c>clang</c> and <c>zlib1g-dev</c> on Ubuntu.</fact>
     <fact><c>TEREDITOR_APPDIR_ONLY=1</c> only assembles the AppDir, on any host.</fact>
   </topic>
-  <topic id="develop-setup-windows">
+  <topic id="develop-setup-windows" name="Windows">
     <say>A Windows build needs Git, PowerShell and Visual Studio's C++ build tools with a Windows SDK.</say>
     <fact>Windows 10 1809 or later, or Windows 11, x64 or ARM64. It also needs <c>tar.exe</c>.</fact>
     <fact>Install Visual Studio 2022 or its Build Tools with the C++ tools for your architecture (<c>Microsoft.VisualStudio.Component.VC.Tools.x86.x64</c> or <c>.ARM64</c>) and a Windows SDK.</fact>
     <fact>The first build compiles the Mermaid library (<c>TereditorMermaid.dll</c>) from source with the pinned Rust. The result is cached by its inputs. Zig compiles the other native libraries.</fact>
     <fact>You cannot build Android on Windows: the pinned NDK has no Windows archive.</fact>
   </topic>
-  <topic id="develop-setup-android">
+  <topic id="develop-setup-android" name="Android">
     <say>Android builds run on macOS or Linux, and mise installs the Android SDK, JDK, NDK and Rust for you.</say>
     <fact>The .NET <c>android</c> workload installs on first use.</fact>
     <fact>The task installs <c>platforms;android-37.0</c>, <c>build-tools;37.0.0</c> and <c>platform-tools</c> into the pinned SDK and records the SDK license from a pinned hash, so it never asks you to accept it.</fact>
@@ -41,7 +41,7 @@
     <fact>Set <c>ANDROID_HOME</c> only to use another SDK: the task installs nothing into it. Set <c>JAVA_HOME</c> only to use another JDK 17 or 21.</fact>
     <fact>You need a device or an emulator for <c>scripts/mise run android run</c>.</fact>
   </topic>
-  <topic id="develop-setup-mise">
+  <topic id="develop-setup-mise" name="mise">
     <say><c>scripts/mise</c> uses your own mise, or downloads a pinned one, and mise installs the pinned tools on first use.</say>
     <fact>A mise on <c>PATH</c>, in Homebrew or in <c>~/.local/bin</c> runs with your own configuration. It must meet <c>min_version</c> in <c>mise.toml</c>.</fact>
     <fact>The downloaded release is checksum-verified, and CI uses it too.</fact>
@@ -56,7 +56,7 @@
       <row><cell>appimagetool and the AppImage runtime (<c>appimagetool</c>, <c>appimage-runtime</c>)</cell><cell><c>mise.toml</c></cell><cell><c>package:linux</c></cell></row>
     </table>
   </topic>
-  <topic id="develop-setup-fetched">
+  <topic id="develop-setup-fetched" name="Caches">
     <say>Build caches and fetched sources live in <c>~/.cache/tereditor</c>, outside the checkout and shared by all of them.</say>
     <fact>It fetches Ghostty sources and Zig packages pinned by commit or checksum (a mirror archive, else upstream), and Go for the Android Tailscale bridge.</fact>
     <fact><c>TEREDITOR_CACHE_DIR</c> moves them. On Windows they are in <c>%LOCALAPPDATA%\tereditor\cache</c>. Nothing goes into a <c>.tools</c> folder in the repo.</fact>

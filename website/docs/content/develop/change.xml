@@ -1,6 +1,6 @@
-<topic id="develop-change">
+<topic id="develop-change" name="Make a change">
   <say>Change shared state through the host, keep the UI thread free, and take a host feature through every layer.</say>
-  <topic id="develop-change-host">
+  <topic id="develop-change-host" name="Host features">
     <say>A host feature needs a public API, a host implementation, a wire contract, a server adapter and a client adapter.</say>
     <fact><c>Host.*</c> is short for <c>src/Tereditor.Host.*</c>. Domain records belong in Abstractions, serialized DTOs in Protocol. Keep both adapters consistent with the public API and check local and remote parity.</fact>
     <steps>
@@ -26,23 +26,23 @@
     </topic>
     </steps>
   </topic>
-  <topic id="develop-change-state">
+  <topic id="develop-change-state" name="Shared state">
     <say>Change shared state through the host, and update the UI only when the host broadcasts it.</say>
     <fact>Settings, presets, workspace labels, projects and workspace lifecycle go through <c>IHostStateService</c>. <c>HostSync.cs</c> applies the broadcast: never write a local copy.</fact>
   </topic>
-  <topic id="develop-change-settings">
+  <topic id="develop-change-settings" name="Where settings live">
     <say>Your settings live in <c>~/.tereditor</c>, and shared project settings in the project's <c>.tereditor/</c> TOML files.</say>
     <fact>Your state is in <c>state.json</c> and <c>profile.json</c>, never in the project.</fact>
     <fact>The project files are <c>language.toml</c>, <c>instructions.toml</c>, <c>workspace.toml</c> and <c>mcp.toml</c>, each with <c>version = 1</c> and a 64 KiB limit. The type that parses each one documents its schema.</fact>
     <fact>Plugin settings are a JSON object per plugin in the host state.</fact>
   </topic>
-  <topic id="develop-change-ui">
+  <topic id="develop-change-ui" name="UI code">
     <say>Static UI goes in <c>.axaml</c> with <c>x:DataType</c>, and dynamic docking and wiring stay in C#.</say>
     <fact>This applies to new or changed panels, cards and dialogs. <c>Rendering/ToastCard.axaml</c> is the model: compiled XAML plus a small code-behind.</fact>
     <fact>Do not convert panels you did not touch.</fact>
     <fact>Edit the authored design sources in <c>src/Tereditor.UI/Rendering/Design</c>, not the generated C#. <c>check -- --design --write</c> regenerates it.</fact>
   </topic>
-  <topic id="develop-change-thinkrail">
+  <topic id="develop-change-thinkrail" name="ThinkRail">
     <say>Tereditor is the only maintained line: do not port or sync code from ThinkRail.</say>
     <fact><a href="https://github.com/CommanderTvis/tereditor/blob/main/NOTICE">NOTICE</a> lists the files adapted from it.</fact>
   </topic>

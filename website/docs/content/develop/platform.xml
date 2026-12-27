@@ -1,6 +1,6 @@
-<topic id="develop-platform">
+<topic id="develop-platform" name=".NET limits">
   <say>.NET 11 and NativeAOT set the limits: runtime async stays off and nothing uses reflection.</say>
-  <topic id="develop-platform-dotnet">
+  <topic id="develop-platform-dotnet" name=".NET version">
     <say>Every project targets .NET 11 (SDK 11.0.100), and x64 builds need an x86-64-v2 CPU.</say>
     <fact>It is a standard-term release: support ends on 2028-11-14.</fact>
     <fact>x86-64-v2 means SSE4.2 and POPCNT. Windows ARM64 needs LSE. Apple silicon is unaffected.</fact>
@@ -10,7 +10,7 @@
     <fact>A watched folder that is deleted or moved stops its <c>FileSystemWatcher</c>. Host watchers start again when it returns (<c>WorkspaceWatches</c> in <c>src/Tereditor.Host.Core</c>).</fact>
     <fact>The browser client publishes with <c>Microsoft.NET.Sdk.WebAssembly</c> and runs on one thread: the threaded runtime corrupts its heap (<a href="https://github.com/dotnet/runtime/issues/137903">#137903</a>). <c>Tereditor.Browser.csproj</c> says what threads need.</fact>
   </topic>
-  <topic id="develop-platform-async">
+  <topic id="develop-platform-async" name="Runtime async">
     <say>Runtime async is off, because .NET 11.0.0 has defects in such methods.</say>
     <fact><c>TereditorRuntimeAsync</c> in <c>Directory.Build.targets</c> defaults to <c>false</c>.</fact>
     <fact>The defects: a <c>ref struct</c> local with object fields kept across a suspension can corrupt the GC heap (<a href="https://github.com/dotnet/runtime/issues/136000">#136000</a>), native memory leaks (<a href="https://github.com/dotnet/runtime/pull/137437">#137437</a>), and unoptimized code can lose a local across <c>await</c> (<a href="https://github.com/dotnet/runtime/issues/137356">#137356</a>, open, milestone 12.0).</fact>
@@ -20,7 +20,7 @@
     <fact>Browser WASM runs on Mono, which cannot run these methods. It and its libraries build with <c>TereditorMono</c> into <c>bin/mono</c> and <c>obj/mono</c>.</fact>
     <fact>When it is on: <c>async void</c> and async iterators keep state machines, custom <c>SynchronizationContext</c> continuations can take one extra thread-pool hop (<a href="https://github.com/dotnet/runtime/issues/137351">#137351</a>), and the compiler does not report a <c>Span</c> or <c>ref struct</c> local used across <c>await</c>, which loses the value (<a href="https://github.com/dotnet/roslyn/issues/86469">roslyn#86469</a>). Do not write one.</fact>
   </topic>
-  <topic id="develop-platform-aot">
+  <topic id="develop-platform-aot" name="NativeAOT">
     <say>The app and both hosts are NativeAOT, so a trim or AOT warning fails the build.</say>
     <fact><c>NativeAot.props</c> holds the publish settings. <c>PackagedBinaries</c> in the checks says what the packaged gate requires. See <a href="https://github.com/CommanderTvis/tereditor/blob/main/scripts/README.md">scripts/README.md</a>.</fact>
     <fact>Every <c>src</c> project except the Android and Browser heads, <c>Tereditor.Plugins.Runner</c>, the isolation generator and <c>Tereditor.Analyzers</c> sets <c>IsAotCompatible</c>, so a new IL2xxx or IL3xxx warning fails the build. An analyzer build plus NativeAOT publishes of the remote host and the app are the authority.</fact>
@@ -30,7 +30,7 @@
     <fact>Two traps the analyzers cannot see: XAML compiled to reflection bindings (<c>--conformance</c> fails on <c>x:CompileBindings="False"</c> or <c>ReflectionBinding</c> under <c>src/</c>), and a collection expression that picks a generic <c>Add&lt;T&gt;</c> needing dynamic code, such as a <c>JsonArray</c> of <c>JsonObject</c>. Only a NativeAOT publish finds the second.</fact>
     <fact>The browser hybrid AOT build is no evidence: it silences trim warnings and keeps the interpreter.</fact>
   </topic>
-  <topic id="develop-platform-ios">
+  <topic id="develop-platform-ios" name="iOS">
     <say>There is no iOS build, and one must still load extension assemblies it did not ship with.</say>
     <fact>A fixed catalog compiled into the app must not replace that quietly.</fact>
     <fact>Bundled code runs precompiled and extension code runs in an interpreter, since iOS allows no JIT. Extensions reach only the platform-neutral C# host contract, never iOS APIs. That limits the API but is no sandbox.</fact>

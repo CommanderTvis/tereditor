@@ -8,7 +8,7 @@ import { diagram } from "./diagram.ts";
 import { type Arrow, type Block, type Inline, plain, type Topic } from "./model.ts";
 import { code, type Language, languageOf, languages } from "./highlight.ts";
 
-const limits = { first: 150, fact: 340, parts: 14, row: 4, arrow: 28, meaning: 200 };
+const limits = { first: 150, fact: 340, parts: 14, row: 4, arrow: 28, meaning: 200, name: 26 };
 
 interface Node { name: string; attributes: Record<string, string>; children: (Node | string)[]; file: string; line: number }
 
@@ -125,24 +125,27 @@ export function read(entry: string, base: string, repository: string, lenient = 
     return false;
   });
 
-  function topic(node: Node): Topic {
+  function topic(node: Node, step = false): Topic {
     if (node.attributes.src) {
       allow(node, "src");
       if (node.children.length > 0) fail(node, "A topic from another file has no content of its own.");
       const other = parse(resolve(dirname(node.file), node.attributes.src), node);
       if (other && other.name !== "topic" && other.name !== "fact") fail(other, "A file holds one <topic>.");
-      return other ? topic(other) : { id: "", say: ["?"], body: [] };
+      return other ? topic(other, step) : { id: "", say: ["?"], body: [] };
     }
     if (node.name === "fact") {
-      allow(node, "id");
+      allow(node, "id", "name");
+      const name = node.attributes.name;
       const id = node.attributes.id ?? `${relative(base, node.file).replace(/^content\/|\.xml$/g, "")}:${node.line}`;
       claim(id, node);
       const say = inline(node);
       if (plain(say).length > limits.fact) fail(node, `A fact has at most ${limits.fact} characters, this one has ${plain(say).length}.`);
-      return { id, say, body: [] };
+      return { id, ...(name ? { name } : {}), say, body: [] };
     }
-    allow(node, "id");
-    const id = need(node, "id");
+    allow(node, "id", "name");
+    const id = need(node, "id"), name = node.attributes.name;
+    if (step && name) fail(node, "A step has its number and needs no name.");
+    if (!step && need(node, "name").length > limits.name) fail(node, `A name has at most ${limits.name} characters.`);
     if (id && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) fail(node, `The id "${id}" may hold lowercase letters, digits and hyphens.`);
     claim(id, node);
     let say: Inline[] | undefined;
@@ -159,7 +162,7 @@ export function read(entry: string, base: string, repository: string, lenient = 
     if (body.length === 0) fail(node, "There is nothing to zoom into: make it a <fact>, or add what belongs under it.");
     const count = body.reduce((sum, item) => sum + (item.kind === "topic" ? 1 : 0), 0);
     if (count > limits.parts) fail(node, `"${id}" has ${count} parts. Group them: a reader sees at most ${limits.parts} at once.`);
-    return { id, say, body };
+    return { id, ...(name ? { name } : {}), say, body };
   }
 
   function claim(id: string, node: Node) {
@@ -178,7 +181,7 @@ export function read(entry: string, base: string, repository: string, lenient = 
   function block(node: Node): Block[] {
     switch (node.name) {
       case "topic": case "fact": return [{ kind: "topic", topic: topic(node) }];
-      case "steps": allow(node); return [{ kind: "steps", topics: elements(node).map(topic) }];
+      case "steps": allow(node); return [{ kind: "steps", topics: elements(node).map(child => topic(child, true)) }];
       case "code": {
         allow(node, "label", "src", "lang");
         const named = node.attributes.lang as Language | undefined;
@@ -195,7 +198,7 @@ export function read(entry: string, base: string, repository: string, lenient = 
         allow(node);
         const rows: Topic[][] = [], arrows: Arrow[] = [];
         for (const child of elements(node)) {
-          if (child.name === "row") { allow(child); rows.push(elements(child).map(topic)); }
+          if (child.name === "row") { allow(child); rows.push(elements(child).map(box => topic(box))); }
           else if (child.name === "arrow") {
             allow(child, "from", "to");
             const label = child.children.length > 0 ? plain(inline(child)) : "";

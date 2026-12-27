@@ -1,4 +1,4 @@
-<topic id="task">
+<topic id="task" name="Give an agent a task">
   <say>Write a task in Start work and an agent does it in a new workspace, and its tab shows when it needs you.</say>
   <steps>
     <topic id="task-start">
@@ -10,38 +10,38 @@
       <say>Start work asks where the agent works, from which branch, under what name, with which agent, and what to do.</say>
       <fact>Every field except the task has a value already.</fact>
       <image src="../../images/task-start-work.png" alt="The Start work dialog" />
-      <topic id="task-where">
+      <topic id="task-where" name="Where it works">
         <say>New worktree gives the task its own folder and branch, and Project folder works in your checkout.</say>
         <fact>Project folder has no isolation.</fact>
         <fact>A project without Git offers only the folder.</fact>
         <fact>With several projects open, the desktop app lets you pick the project in this dialog.</fact>
       </topic>
-      <topic id="task-base">
+      <topic id="task-base" name="Base branch">
         <say>The new branch starts from the default branch of <c>origin</c> unless you pick another one.</say>
         <fact>Tereditor fetches that branch first. Without it, the new branch starts from the branch of your project folder.</fact>
         <fact>You can search local and remote branches.</fact>
         <image src="../../images/task-branch-picker.png" alt="Picking the base branch" />
       </topic>
-      <topic id="task-name">
+      <topic id="task-name" name="Name">
         <say>Tereditor suggests a name such as <c>workspace-1</c> that you can replace, and makes the branch name from it.</say>
         <fact>If you keep the suggestion, the agent's first title can rename the workspace and the branch.</fact>
         <fact>Your name becomes lowercase with hyphens. If that branch exists, a number is added.</fact>
         <fact>Workspaces are stored under <c>~/.tereditor/worktrees</c>, not inside your project.</fact>
       </topic>
-      <topic id="task-agent">
+      <topic id="task-agent" name="Agent">
         <say>Under Start in a terminal with, choose an agent, Terminal for a shell, or Nothing.</say>
         <fact>Your default agent is selected if you set one. Otherwise Nothing is selected, and you pick one.</fact>
         <fact>A greyed out choice tells you why when you point at it.</fact>
         <fact>The command and its arguments are shown, and you can edit them.</fact>
         <fact>An agent set to Chat opens a chat instead, unless you edit the command.</fact>
       </topic>
-      <topic id="task-prompt">
+      <topic id="task-prompt" name="Task">
         <say>Write the task in the task box and press <key>Enter</key>, and the agent starts with it.</say>
         <fact>The box is active once an agent is chosen.</fact>
         <fact><key>Shift+Enter</key> starts a new line.</fact>
         <fact>You can paste up to eight images, each up to 8 MB. Remove takes one out again.</fact>
       </topic>
-      <topic id="task-create">
+      <topic id="task-create" name="Start">
         <say>Create, or Start for the project folder, opens the workspace and starts the agent with your task.</say>
         <fact>If Git refuses, a notice says Couldn't create workspace and gives Git's reason.</fact>
         <fact><see ref="ready-worktrees">A new worktree can bring along the files Git ignores</see>.</fact>
@@ -51,23 +51,23 @@
       <say>Answer and interrupt the agent in its terminal or chat, and watch its tab to see how it is doing.</say>
       <image src="../../images/task-tab-status.png" alt="Tabs of agents that work, wait and are done" />
       <fact id="task-working">A spinner on a Claude Code or chat tab, or a small ring on a Codex or Antigravity terminal, means the agent is working.</fact>
-      <topic id="task-blocked">
+      <topic id="task-blocked" name="It needs you">
         <say>An amber dot or a warning sign on a tab means the agent asks a question or for permission.</say>
         <fact>Claude Code and chat tabs show the amber dot, Codex and Antigravity terminals the warning sign.</fact>
         <fact>After you answer, the agent goes back to work.</fact>
       </topic>
-      <topic id="task-done">
+      <topic id="task-done" name="It is done">
         <say>A green dot on a terminal tab means the turn is done, and a chat tab just drops its busy mark.</say>
         <fact>Then <see ref="review">look at the changes</see>.</fact>
       </topic>
       <fact id="task-failed">If a Claude Code turn fails, its tab shows a red dot.</fact>
-      <topic id="task-unread">
+      <topic id="task-unread" name="News in Projects">
         <say>A dot on a workspace in Projects means an agent there finished, failed or waits for you.</say>
         <fact>Point at the dot to see which.</fact>
         <fact>Right-click the workspace to choose Mark as read or Mark as unread.</fact>
         <image src="../../images/task-unread.png" alt="Workspaces with unread marks" />
       </topic>
-      <topic id="task-notify">
+      <topic id="task-notify" name="Notifications">
         <say>While no tereditor window has focus, a notification says that an agent needs you, finished or failed.</say>
         <fact>Turn it off in Settings › Notifications.</fact>
         <fact>Notifications work on macOS, Linux and in the browser. The Windows and Android apps have none.</fact>
@@ -79,7 +79,7 @@
     </topic>
     <fact><see ref="review">Review what changed</see>, then ask for more or commit.</fact>
   </steps>
-  <topic id="terminal-or-chat">
+  <topic id="terminal-or-chat" name="Terminal or chat">
     <say>An agent runs in a terminal with its own interface, or in a chat that tereditor draws.</say>
     <fact>A chat shows replies, tool calls, diffs and permission questions as cards.</fact>
     <table>
@@ -95,17 +95,17 @@
     <fact>Choose terminal or chat under Presentation on the agent's settings page.</fact>
     <fact>Find text in a chat with <key>⌘F</key> (<key>Ctrl+F</key> on Windows and Linux). It also searches tool output and thinking, and opens what was folded.</fact>
     <fact>In the find bar, <key>Enter</key> goes to the next match, <key>Shift+Enter</key> to the previous one, and <key>Escape</key> closes it. Edit › Find in Chat opens it too.</fact>
-    <topic id="task-chat-cards">
+    <topic id="task-chat-cards" name="Cards in a chat">
       <say>A Claude Code chat shows a workflow, a monitor or a code mode script as one card.</say>
       <fact>A workflow or monitor card shows its name, description, status and result, and a workflow also its phases. When it finishes, the same card updates.</fact>
       <fact>A code mode card is titled by the script's description. Open it to see the code, the log, the returned value and any error, each with a copy button.</fact>
       <fact>A wait for events is one quiet line. Open it to see the events and go back to each script.</fact>
     </topic>
   </topic>
-  <topic id="resume">
+  <topic id="resume" name="Resume a session">
     <say>Right-click an agent's button to continue its last session or pick an older one.</say>
     <fact>After a restart, a tab offers to resume its session.</fact>
-    <topic id="task-resume-menu">
+    <topic id="task-resume-menu" name="Button menu">
       <say>An agent's button menu can continue or resume a session, and the Codex menu can also fork one.</say>
       <fact>Claude Code has Continue the last conversation, Resume a session, Resume as a new session and Teleport a session here.</fact>
       <fact>Codex can continue, resume or fork a session.</fact>
@@ -113,7 +113,7 @@
       <fact>On Android, tap the button to open the menu.</fact>
       <image src="../../images/task-resume-menu.png" alt="The menu that continues or resumes a session" />
     </topic>
-    <topic id="task-resume-restart">
+    <topic id="task-resume-restart" name="After a restart">
       <say>After a restart, a session comes back when you choose Resume on its tab, and Start fresh begins a new one.</say>
       <fact>A tab that ran Claude Code, Codex, Pi or omp says which session was there.</fact>
       <fact>If the session is open somewhere else, tereditor does not start it a second time. It says where, and may offer Quit that process and resume.</fact>

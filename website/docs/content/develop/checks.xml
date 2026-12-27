@@ -1,7 +1,7 @@
-<topic id="develop-checks">
+<topic id="develop-checks" name="Checks">
   <say>Run the check mode for your change with <c>-- --mode</c>, then the whole gate once, with no arguments.</say>
   <fact>The checks are one executable, not an xUnit project. Modes and cases are in <c>tests/Tereditor.Checks/Program.cs</c>.</fact>
-  <topic id="develop-checks-run">
+  <topic id="develop-checks-run" name="Run the checks">
     <say><c>dotnet run --project tests/Tereditor.Checks -c Release -- --terminals</c> runs one mode, and no argument runs all.</say>
     <code lang="shellscript" label="Terminal">
     dotnet run --project tests/Tereditor.Checks -c Release -- --terminals
@@ -15,10 +15,10 @@
     <fact>Modes that open a real window take focus, so developers must not run them locally. The dispatch-only <c>slow.yml</c> runs <c>--native-terminal</c> and <c>--native-texture</c>; the other <c>--native-*</c> modes are run by hand on a spare macOS.</fact>
     <fact>A UI check never runs inside an async check that <c>Program.cs</c> blocks on with <c>GetResult()</c>, or the run hangs. Call UI checks from the mode branch in <c>Program.cs</c>, after the headless setup.</fact>
   </topic>
-  <topic id="develop-checks-modes">
+  <topic id="develop-checks-modes" name="Check modes">
     <say>Every part of tereditor has its own check modes, and <c>-- --mode</c> runs one of them.</say>
     <fact>Run one with <c>dotnet run --project tests/Tereditor.Checks -c Release -- &lt;mode&gt;</c>.</fact>
-    <topic id="develop-modes-agents">
+    <topic id="develop-modes-agents" name="Agents">
       <say>Check agent plugins, chats and providers with modes such as <c>--claude-code</c>, <c>--acp</c> and <c>--providers</c>.</say>
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
@@ -41,7 +41,7 @@
         <row><cell><c>--air-gateway</c></cell><cell>The Air Gateway plugin: detection of <c>central</c>, launch contributions, access sources, migration of the old namespace, the host seam over plugin RPC, and its UI (settings, access switching, the header's credits item).</cell></row>
       </table>
     </topic>
-    <topic id="develop-modes-plugins">
+    <topic id="develop-modes-plugins" name="Plugins and Settings">
       <say>Check the plugin runtime and Settings with <c>--plugins</c>, <c>--developer-mode</c> and <c>--plugins-settings</c>.</say>
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
@@ -66,7 +66,7 @@
         <row><cell><c>--discord</c></cell><cell>The Discord plugin: presence decisions, IPC against a fake Discord, and status and redaction over WebSocket RPC.</cell></row>
       </table>
     </topic>
-    <topic id="develop-modes-language">
+    <topic id="develop-modes-language" name="Languages and headless">
       <say>Check language servers with <c>--lsp</c> and <c>--lsp-ui</c>, and headless tereditor with <c>--headless</c>.</say>
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
@@ -94,7 +94,7 @@
         <row><cell><c>--headless</c></cell><cell>The headless host as a child process: JSON-RPC lines only on stdout, logs on stderr, initialize, tools/list, overlapping tool calls over the fake language server, a 2 MB request, EOF and SIGTERM exit 0, bad workspace or state directory exit 2, and no UI or web package in its restore graph.</cell></row>
       </table>
     </topic>
-    <topic id="develop-modes-forges">
+    <topic id="develop-modes-forges" name="Forges">
       <say>Check forges with <c>--forge</c>, <c>--github</c> and <c>--gitea</c>, which use fake <c>gh</c> and <c>tea</c> programs.</say>
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
@@ -110,7 +110,7 @@
         <row><cell><c>--two-forges</c></cell><cell>One repository on GitHub and Forgejo with fake <c>gh</c> and <c>tea</c>: two remotes, two URLs, a pushurl, insteadOf, a branch on the second remote, a remote and a login added later, a failing <c>tea</c>; then a project with submodules on both forges (requests, hostile ids, changes); then the Forge pane's choices, default, failure and late lines, submodules, links and PNGs (<c>two-forges/*.png</c>). <c>--forge</c> runs the pane half too.</cell></row>
       </table>
     </topic>
-    <topic id="develop-modes-git">
+    <topic id="develop-modes-git" name="Git and review">
       <say>Check Git, changes and review with <c>--git-host</c>, <c>--changes</c> and <c>--review</c>.</say>
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
@@ -132,7 +132,7 @@
         <row><cell><c>--submodules-ui</c></cell><cell>Changes rows, groups, the page of a changed commit and the push question. A window over real repositories with submodules: the "not checked out" mark and its menu, nothing fetched on opening, a failing check-out named with one button, progress that moves on in one notice; pictures at 300 and 640 px in both themes (<c>RENDER</c> paths). Gate case <c>submodules-ui</c>.</cell></row>
       </table>
     </topic>
-    <topic id="develop-modes-files">
+    <topic id="develop-modes-files" name="Files and documents">
       <say>Check files and documents with <c>--files</c>, <c>--documents</c>, <c>--editor</c> and <c>--markdown</c>.</say>
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
@@ -167,7 +167,7 @@
         <row><cell><c>--file-link-position</c></cell><cell>A file opened at <c>path:line[:col]</c> puts the caret there, including a <c>.json</c> file whose tab shows the tree.</cell></row>
       </table>
     </topic>
-    <topic id="develop-modes-terminals">
+    <topic id="develop-modes-terminals" name="Terminals">
       <say>Check terminals with <c>--terminals</c>, <c>--ghostty-skia</c> and <c>--shell-integration</c>.</say>
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
@@ -188,7 +188,7 @@
         <row><cell><c>--shell-integration</c></cell><cell>Shell integration scripts: OSC 133 prompt marks and OSC 7 directory locally and remotely, the host's command phase and exit codes; a CI matrix job (<c>terminals</c>).</cell></row>
       </table>
     </topic>
-    <topic id="develop-modes-native">
+    <topic id="develop-modes-native" name="Real windows">
       <say>The <c>--native-*</c> modes open real windows on macOS, and <c>--packaged</c> checks a built package.</say>
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
@@ -205,7 +205,7 @@
         <row><cell><c>--packaged</c></cell><cell>The shipped NativeAOT binaries under <c>check:packaged</c>: payload, native libraries, the remote host and, on Linux, the terminal relay. Without a package only the relay half runs. Gate case <c>packaged-binaries</c>.</cell></row>
 </table>
     </topic>
-    <topic id="develop-modes-ui">
+    <topic id="develop-modes-ui" name="Workbench">
       <say>Check the workbench with <c>--ui</c>, layout with <c>--dock-input</c>, and controls with <c>--shared-controls</c>.</say>
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
@@ -251,7 +251,7 @@
         <row><cell><c>--companion-layout</c></cell><cell>Where a terminal's and a chat's parts sit around the companion: narrow and wide, open and closed, one and several items; the splitter, crossing the stacking limit with one resize, one ×, focus, double click, the "+N" menu and scroll position; renders in <c>artifacts/companion-layout</c>.</cell></row>
       </table>
     </topic>
-    <topic id="develop-modes-host">
+    <topic id="develop-modes-host" name="Host and sync">
       <say>Check host state, sync and remote access with <c>--host-state</c>, <c>--sync</c> and <c>--reconnect</c>.</say>
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
@@ -292,7 +292,7 @@
         <row><cell><c>--state-change-waits</c></cell><cell>No check blocks the UI thread on a host state change: use <c>StateWrites.Wait</c>, <c>Task.Run</c> or a thread of its own, or write <c>// Not on the dispatcher: &lt;reason&gt;</c>. Also a gate case.</cell></row>
       </table>
     </topic>
-    <topic id="develop-modes-ui-surfaces">
+    <topic id="develop-modes-ui-surfaces" name="Agent drawings and forms">
       <say>Check Blueprint with <c>--blueprint</c>, Visualize with <c>--visualize</c>, and A2UI with <c>--a2ui-render</c>.</say>
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
@@ -308,7 +308,7 @@
         <row><cell><c>--visualize-selection</c></cell><cell>Visualize diagrams: SVG and flowchart text is selectable, follows zoom, copies; themes; a detached diagram redraws elsewhere.</cell></row>
       </table>
     </topic>
-    <topic id="develop-modes-performance">
+    <topic id="develop-modes-performance" name="Performance">
       <say>Memory and benchmark modes such as <c>--memory-soak</c> and <c>--rendering-bench</c> measure.</say>
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
@@ -322,7 +322,7 @@
         <row><cell><c>--switch-latency</c></cell><cell>Wall-clock p90 of a workspace switch (100 ms, <c>TEREDITOR_SWITCH_BUDGET_MS</c>); not in CI, <c>--workspace-switch</c> counts host calls instead.</cell></row>
       </table>
     </topic>
-    <topic id="develop-modes-repo">
+    <topic id="develop-modes-repo" name="Source tree">
       <say>Repository guards such as <c>--conformance</c>, <c>--spelling</c> and <c>--threading-gates</c> check the source tree.</say>
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
@@ -344,7 +344,7 @@
       </table>
     </topic>
   </topic>
-  <topic id="develop-checks-cases">
+  <topic id="develop-checks-cases" name="Cases without a mode">
     <say>A few gate cases, such as <c>terminal-memory-guard</c>, have no mode: run them with <c>--case &lt;name&gt;</c>.</say>
     <table>
       <row><cell>Case</cell><cell>Covers</cell></row>
@@ -354,7 +354,7 @@
       <row><cell><c>deleted-folders</c></cell><cell>A deleted project or workspace folder ends its shells and servers only after the grace period, and a returned folder comes back. Skipped on Windows.</cell></row>
     </table>
   </topic>
-  <topic id="develop-checks-gate">
+  <topic id="develop-checks-gate" name="The gate">
     <say>The argument-free run is the gate, and CI splits it into three shards of fast cases.</say>
     <fact>Focused modes <c>--sync</c>, <c>--workspaces</c> and <c>--terminals</c> are CI jobs of their own.</fact>
     <table>
@@ -370,28 +370,28 @@
     <fact>The slow cases are <c>language-services</c>, <c>language-editor</c>, <c>language-on-demand</c>, <c>language-refactoring</c>, <c>language-exit</c>, <c>language-limits</c>, <c>lsp-settings</c> and <c>lsp-dependencies</c>. A break in them shows in the nightly, not on the merge. <c>language-stall</c>, <c>language-catalog</c> and <c>language-limits-ui</c> stay in the merge gate.</fact>
     <fact><c>tests/Tereditor.Checks/Runner.cs</c> owns these options, the idle-sleep assertion and interrupt cleanup.</fact>
   </topic>
-  <topic id="develop-checks-coverage">
+  <topic id="develop-checks-coverage" name="CI coverage">
     <say><c>ci-coverage</c> fails unless every mode is a gate case, a workflow step or an exemption with a reason.</say>
     <fact>The <c>ci-coverage</c> case (also in <c>--conformance</c>) compares the mode names with the table in <c>CiCoverageChecks.cs</c>. A mode with no entry, a stale entry, a case nothing registers or a job that does not mention its mode fails the gate. So does a workflow that loses its <c>--lane</c>.</fact>
-    <topic id="develop-coverage-mode">
+    <topic id="develop-coverage-mode" name="New mode">
       <say>Add the mode in <c>Program.cs</c> and record its CI answer in <c>CiCoverageChecks.cs</c>.</say>
       <fact>A focused mode with no case is never run.</fact>
     </topic>
-    <topic id="develop-coverage-case">
+    <topic id="develop-coverage-case" name="Gate case">
       <say>Make a mode a gate case if its checks are cheap.</say>
       <fact><c>ci.yml</c> runs gate cases in the merge lane. Cases marked <c>slow: true</c> run nightly and in <c>slow.yml</c>.</fact>
     </topic>
-    <topic id="develop-coverage-job">
+    <topic id="develop-coverage-job" name="Workflow step">
       <say>Give a platform-specific or slow mode its own workflow step.</say>
       <fact>The workflow file must contain that step.</fact>
     </topic>
-    <topic id="develop-coverage-exempt">
+    <topic id="develop-coverage-exempt" name="Exemption">
       <say>A mode that fits neither needs an exemption with its reason.</say>
       <fact>Exempt modes include real windows (<c>--native-*</c>), benchmarks and measurements, wall-clock budgets (<c>--switch-latency</c>, <c>--workspace-create-stall</c>), missing tools or artifacts (<c>--lsp-real</c>, <c>--lsp-real-csharp</c>, <c>--native-fsevents</c>, <c>--android-package</c>, <c>--headscale</c>, <c>--omp-real</c>), and fixture children.</fact>
     </topic>
     <fact>The table pins a decision per mode. It does not prove that the cases run every line, so extend the case when you extend the mode.</fact>
   </topic>
-  <topic id="develop-checks-add">
+  <topic id="develop-checks-add" name="New gate case">
     <say>Put a new gate case after the last one, and add its name to the end of <c>gate-cases.txt</c>.</say>
     <fact><c>gate-cases.txt</c> is in <c>tests/Tereditor.Checks</c>. A case in <c>UiChecks.cs</c> is never last, because more cases of <c>Program.cs</c> run after it.</fact>
     <fact>Shards deal cases by position (<c>ordinal % shards</c>), so appending moves no earlier case. <c>ci-coverage</c> fails when the code and the file disagree.</fact>
@@ -400,7 +400,7 @@
     <fact>A gate case must close every window it opens. One left open fails the case.</fact>
     <fact>The gate gives each case the synchronization context of the place it is written, in any order, and puts back the context, the working folder and the environment after it. A case restores static state itself.</fact>
   </topic>
-  <topic id="develop-checks-results">
+  <topic id="develop-checks-results" name="Results">
     <say>Results are <c>START</c> and <c>END</c> log lines, TRX files with <c>TEREDITOR_CHECKS_RESULTS</c>, and CI summaries.</say>
     <fact><c>--order-seed</c> prints <c>ORDER SEED &lt;n&gt;</c>. Every case prints <c>START &lt;name&gt;</c> before it runs and <c>END &lt;name&gt;: passed in &lt;s&gt;</c> after. A check that provokes an expected error says <c>EXPECTED:</c>.</fact>
     <fact><c>TEREDITOR_CHECKS_RESULTS=&lt;dir&gt;</c> makes each gate process write <c>checks-&lt;k&gt;of&lt;N&gt;.trx</c> there (written by <c>TestResults.cs</c>): name, outcome, duration, message, stack trace and last output. Skipped cases are not listed, and focused modes write none.</fact>
@@ -409,14 +409,14 @@
     <fact>A case still running after 10 minutes (15 for slow ones, or <c>TEREDITOR_CHECKS_CASE_LIMIT</c> seconds) fails as hung. The runner prints <c>HUNG &lt;case&gt;</c> and saves processes and managed stacks as <c>hung-&lt;case&gt;-&lt;pid&gt;.txt</c> in the result folder.</fact>
     <fact>To see these behaviors: set <c>TEREDITOR_CHECKS_FIXTURE_CASES=3</c> with <c>TEREDITOR_CHECKS_FIXTURE_FAIL=c1</c> or <c>TEREDITOR_CHECKS_FIXTURE_HANG=c1</c>.</fact>
   </topic>
-  <topic id="develop-checks-fixtures">
+  <topic id="develop-checks-fixtures" name="Fixtures">
     <say>Check fixtures live in an OS temp folder that is deleted at exit, unless <c>TEREDITOR_CHECKS_KEEP=1</c>.</say>
     <fact>Everything goes through <c>CheckRoot</c> (<c>tests/Tereditor.Checks/CheckRoot.cs</c>): one <c>tereditor-checks-&lt;pid&gt;-&lt;id&gt;</c> folder per process, never in the checkout. It is deleted after failures and Ctrl-C too.</fact>
     <fact><c>TEREDITOR_CHECKS_ROOT</c> names another parent. A failed gate keeps its root (path printed, listed in <c>.bench/checks-failed-fixtures.txt</c>) until the next successful run.</fact>
     <fact>Each run first deletes roots of dead processes older than an hour and old <c>.bench/check-fixture-*</c> folders. <c>--check-root</c> proves this.</fact>
     <fact>Fixture Git repos run unsigned under <c>IsolatedGit.ForProcess</c>. A signing prompt during checks is a harness bug.</fact>
   </topic>
-  <topic id="develop-checks-facts">
+  <topic id="develop-checks-facts" name="Where checks are">
     <say>Host, layout and UI checks are in <c>ProjectChecks.cs</c>, <c>LayoutChecks.cs</c> and <c>UiChecks.cs</c>.</say>
     <fact><c>E2E/E2eWorkspace.cs</c> has shared input and fixture helpers (<c>NewWindow()</c> opens a second window of the same app). <c>E2E/CutProxy.cs</c> drops and restores one remote client connection.</fact>
     <fact>Browser acceptance is <c>scripts/mise run browser check</c>. <c>node tests/Tereditor.Browser.Checks/restty-lifecycle.mjs --require-hardware --require-memory-return</c> checks repeated Restty teardown and GPU allocations. It needs built browser vendor assets.</fact>

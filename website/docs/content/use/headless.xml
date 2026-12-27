@@ -1,9 +1,9 @@
-<topic id="headless">
+<topic id="headless" name="Without a window">
   <say>Headless tereditor gives an agent definitions, references, errors, renames and formatting for one project over MCP, with no window.</say>
   <fact>It needs no account, no sign-in and no editor on screen.</fact>
   <fact>Your agent, such as Claude Code, starts it and calls its tools.</fact>
   <fact>It starts a language server when a call needs one and passes the answer back. Each server is downloaded on first use and kept in a cache.</fact>
-  <topic id="headless-cloud">
+  <topic id="headless-cloud" name="Claude Code on the web">
     <say>In Claude Code on the web, one setup script pasted into the cloud environment gives every new session the tools.</say>
     <fact>You add nothing to your repository.</fact>
     <steps>
@@ -22,7 +22,7 @@
           download.jetbrains.com
           download-cdn.jetbrains.com
         ]]></code>
-        <topic id="headless-cloud-domains">
+        <topic id="headless-cloud-domains" name="Which domains">
           <say>C# needs the .NET and NuGet domains, Kotlin and IntelliJ need JetBrains', and most other languages need GitHub.</say>
           <fact><b>Allow package managers</b> already allows the package registries. If you clear it, add them yourself.</fact>
           <table>
@@ -55,7 +55,7 @@
         <fact>If your first message finds no tools, check again before the real task.</fact>
       </topic>
     </steps>
-    <topic id="headless-cloud-changes">
+    <topic id="headless-cloud-changes" name="What the script does">
       <say>The script installs <c>tereditor-headless</c> without Docker or a login and registers it as the MCP server <c>tereditor</c> for your user.</say>
       <fact>It downloads one archive for the machine's processor and checks its checksum.</fact>
       <fact>It needs <c>curl</c>, <c>jq</c> and <c>tar</c>.</fact>
@@ -68,7 +68,7 @@
       <fact>A <c>tereditor</c> entry in your repository's <c>.mcp.json</c> wins over this one. Remove it, or give it <c>alwaysLoad</c> too.</fact>
       <fact>A second run changes nothing. A failed download or a wrong checksum stops the script.</fact>
     </topic>
-    <topic id="headless-cloud-pin">
+    <topic id="headless-cloud-pin" name="Fixed version">
       <say>The script takes the newest nightly build, unless you give it a dated release and the archive's checksum.</say>
       <fact>With both set, it installs exactly the file you checked or fails.</fact>
       <code lang="shellscript" label="Add before the curl line"><![CDATA[
@@ -78,7 +78,7 @@
       <fact>The archives are <c>tereditor-headless-nightly-linux-x64.tar.gz</c> and <c>…-linux-arm64.tar.gz</c>. Without a pinned checksum, the script checks against the release's <c>SHA256SUMS</c>.</fact>
       <fact><c>TEREDITOR_HEADLESS_URL_BASE</c> can also point at your own mirror.</fact>
     </topic>
-    <topic id="headless-cloud-variables">
+    <topic id="headless-cloud-variables" name="Options">
       <say>Options such as <c>TEREDITOR_LOG=1</c> go into the environment's <b>Environment variables</b>, one <c>KEY=value</c> per line.</say>
       <fact>The setup script does not see these variables. Put what it needs into the script.</fact>
       <code lang="shellscript" label="Environment variables"><![CDATA[
@@ -91,14 +91,14 @@
       <fact>A committed <see ref="headless-switches"><c>.tereditor/mcp.toml</c></see> works too. The server starts in your repository.</fact>
       <fact>Without a repository it serves <c>/home/user</c>. Use paths such as <c>demo/Shapes.cs</c>, or set <c>TEREDITOR_ROOT=/home/user/demo</c>.</fact>
     </topic>
-    <topic id="headless-cloud-cache">
+    <topic id="headless-cloud-cache" name="Saved setup">
       <say>A setup that finishes in about five minutes is saved, and later sessions start from that copy instead of running it again.</say>
       <fact>It runs the script again when you change the script or the allowed domains, and after about two days.</fact>
       <fact>The first download can be slow. If setup takes too long, remove <c>TEREDITOR_WARM=1</c>. The first C# call then downloads the tools inside the session.</fact>
       <fact>A call log lives on the machine and goes away with it. Ask Claude to print it, or to commit it on the session's branch.</fact>
     </topic>
   </topic>
-  <topic id="headless-container">
+  <topic id="headless-container" name="Docker">
     <say>The image <c>ghcr.io/commandertvis/tereditor:nightly</c> runs the server with Docker: add it to your agent's <c>.mcp.json</c>.</say>
     <fact>The image runs on Linux on x64 and ARM64.</fact>
     <fact>The container sees your project folder and keeps its downloads in a volume.</fact>
@@ -116,7 +116,7 @@
       }
     ]]></code>
     <fact><c>-i</c> lets the server talk to your agent. <c>--init</c> lets it shut down cleanly.</fact>
-    <topic id="headless-container-warm">
+    <topic id="headless-container-warm" name="Download ahead">
       <say>Run the image with <c>warm</c> once, so your agent does not wait for language tools to download on first use.</say>
       <fact>Without it, the first use of a language takes from under two minutes to several.</fact>
       <fact>Name the languages you need, or none for C#.</fact>
@@ -127,14 +127,14 @@
       <fact>The ids are <c>csharp</c>, <c>typescript</c>, <c>python</c>, <c>css</c>, <c>shell</c>, <c>php</c>, <c>clangd</c>, <c>kotlin</c> and <c>java</c>.</fact>
       <fact>A second run returns at once. A failure prints the reason and exits with code 2.</fact>
     </topic>
-    <topic id="headless-container-cache">
+    <topic id="headless-container-cache" name="Keep the cache">
       <say>Keep the <c>/cache</c> volume: it holds the downloaded tools and accepted terms, and without it every run starts from nothing.</say>
       <fact>The volume also holds the settings.</fact>
       <fact>Offline runs with <c>--network none</c> work only after a run with the same volume downloaded what the project needs.</fact>
       <fact>Your project is mounted with write access, so renames and formatting can change files. Git accepts a checkout that another user owns.</fact>
       <fact>The container runs as user 1654. A folder you mount as <c>/cache</c> must be writable for it.</fact>
     </topic>
-    <topic id="headless-container-apple">
+    <topic id="headless-container-apple" name="Apple container">
       <say>With Apple <c>container</c>, drop <c>--init</c>, use absolute paths and mount a writable folder as the cache.</say>
       <fact>Make the folder writable for the container's user.</fact>
       <code lang="shellscript" label="Terminal"><![CDATA[
@@ -154,7 +154,7 @@
         }
       ]]></code>
     </topic>
-    <topic id="headless-container-tags">
+    <topic id="headless-container-tags" name="Fixed version">
       <say>The <c>nightly</c> tag moves with each build, so pin a <c>sha-</c> tag or the digest if the image must not change.</say>
       <fact>A <c>sha-</c> tag ends with the short commit.</fact>
       <fact>For an exact pin, use the digest.</fact>
@@ -164,12 +164,12 @@
       ]]></code>
       <fact>Then put <c>ghcr.io/commandertvis/tereditor@sha256:…</c> in <c>.mcp.json</c>.</fact>
     </topic>
-    <topic id="headless-container-cloud">
+    <topic id="headless-container-cloud" name="In the cloud">
       <say>In a cloud session, use the setup script: pulling the image at connect time can take longer than Claude Code waits.</say>
       <fact>If you use Docker there anyway, pull the image in the setup script and set <c>MCP_TIMEOUT=300000</c>.</fact>
     </topic>
   </topic>
-  <topic id="headless-binary">
+  <topic id="headless-binary" name="Without Docker">
     <say>On Linux or a Mac with Apple silicon, unpack <c>tereditor-headless</c> from the nightly release and point <c>.mcp.json</c> at it.</say>
     <fact>Get it from the <a href="https://github.com/CommanderTvis/tereditor/releases/tag/nightly">nightly release</a>. Linux builds are for x64 and ARM64.</fact>
     <code label=".mcp.json"><![CDATA[
@@ -186,12 +186,12 @@
     ]]></code>
     <fact>The archives are <c>tereditor-headless-nightly-linux-x64.tar.gz</c>, <c>…-linux-arm64.tar.gz</c> and <c>…-macos-arm64.tar.gz</c>. Keep the files of the folder together.</fact>
     <fact>Set <c>TEREDITOR_TOOLCHAINS=managed</c>, so the servers use only what tereditor downloads. Without it, C# looks for .NET on your PATH.</fact>
-    <topic id="headless-binary-load">
+    <topic id="headless-binary-load" name="Load tools at once">
       <say>Set <c>"alwaysLoad": true</c> so the tools are in the first prompt; Claude Code drops a server slower than <c>MCP_TIMEOUT</c>, 30 seconds.</say>
       <fact>Claude Code starts MCP servers in the background.</fact>
       <fact>Use it only for a server that starts within seconds, such as the installed program.</fact>
     </topic>
-    <topic id="headless-binary-commands">
+    <topic id="headless-binary-commands" name="Commands">
       <say><c>mcp</c> serves an agent, <c>warm</c> downloads tools, <c>languages</c> lists languages and <c>check-config</c> shows your settings.</say>
       <fact><c>mcp</c> is the default.</fact>
       <image src="../../images/headless-languages.png" alt="The list of languages the program serves" />
@@ -206,7 +206,7 @@
       <fact>Settings and downloads live in <c>~/.tereditor/headless</c>. Set <c>TEREDITOR_STATE_DIR</c> to move them.</fact>
     </topic>
   </topic>
-  <topic id="headless-tools">
+  <topic id="headless-tools" name="Tools">
     <say>Your agent gets six <c>lsp_</c> tools, and only renames, quick fixes and formatting change your project, after a preview.</say>
     <fact>The tools that write stay inside the project.</fact>
     <table>
@@ -221,7 +221,7 @@
     <fact>Claude Code names them <c>mcp__tereditor__lsp_navigate</c> and so on, after the name you gave the server.</fact>
     <fact>The list of tools is there at once, also on a fresh machine.</fact>
     <fact>A language that is still downloading answers <c>initializing</c>. That is not an empty result, so the agent has to call again.</fact>
-    <topic id="headless-paths">
+    <topic id="headless-paths" name="Folder">
       <say>One server serves one folder, set by <c>--workspace</c>, else <c>TEREDITOR_ROOT</c>, else where it started; paths outside are refused.</say>
       <fact>Tools take paths inside it, relative or absolute.</fact>
       <fact>If your project is one level down and a path is missing, the answer suggests it: <c>Did you mean demo/Shapes.cs?</c></fact>
@@ -229,7 +229,7 @@
       <fact>Patterns such as <c>src/**/*.ts</c> and addresses of dependency sources are passed on as they are.</fact>
     </topic>
   </topic>
-  <topic id="headless-languages">
+  <topic id="headless-languages" name="Languages">
     <say>C#, TypeScript, Python, Java and more work with nothing installed; Go, Rust and others that need your toolchain are desktop only.</say>
     <fact>Their tools are downloaded and checked against a fixed checksum.</fact>
     <table>
@@ -249,13 +249,13 @@
     <fact>After the first download, later runs on the same cache need no network. The JavaScript-based servers need no Node or npm.</fact>
     <fact>Kotlin checks single files without a JDK. Importing a Gradle or Maven project for Kotlin needs a JDK on the machine. Java needs none, also for that import.</fact>
     <fact>On Linux ARM64, C and C++ work only in the container image, which carries clangd. The downloaded program has none for that processor.</fact>
-    <topic id="headless-languages-runtimes">
+    <topic id="headless-languages-runtimes" name="Runtimes">
       <say><c>TEREDITOR_TOOLCHAINS</c> chooses runtimes such as .NET from your <c>path</c> or <c>managed</c> downloads; the image uses <c>managed</c>.</say>
       <fact>A third value, <c>managed-then-path</c>, tries the downloads first.</fact>
       <fact><c>TEREDITOR_MANAGED_CACHE</c>, an absolute path, moves those copies.</fact>
       <fact><c>TEREDITOR_OFFLINE=1</c> stops their download. A server that needs a missing one fails at once and names it.</fact>
     </topic>
-    <topic id="headless-languages-missing">
+    <topic id="headless-languages-missing" name="Desktop only">
       <say>Go, Rust, Scala, Ruby, R, PowerShell, Swift and Dart are desktop only, because tereditor cannot download their toolchains.</say>
       <fact>Air Context is not available without a window either.</fact>
       <table>
@@ -270,17 +270,17 @@
       </table>
     </topic>
   </topic>
-  <topic id="headless-intellij">
+  <topic id="headless-intellij" name="IntelliJ">
     <say>For Java and Kotlin you can opt in to JetBrains' IntelliJ server if you accept its terms and own a license.</say>
     <fact>Without a window there is no free trial.</fact>
-    <topic id="headless-intellij-takeover">
+    <topic id="headless-intellij-takeover" name="When it takes over">
       <say>Once accepted, started and licensed, IntelliJ answers Java and Kotlin; until then the usual servers answer and say why.</say>
       <fact>The Eclipse Java server then does not start.</fact>
       <fact>Ask the agent to call <c>lsp_status</c> with operation <c>servers</c>. The IntelliJ row says whether your license was found and accepted.</fact>
       <fact>To try again after a failure, use <c>lsp_status</c> with operation <c>retry</c>.</fact>
       <fact>If your project needs a certain JDK, give the server one with <c>lsp_status</c> operation <c>configure</c> and the <c>projectJdk</c> setting.</fact>
     </topic>
-    <topic id="headless-intellij-ask">
+    <topic id="headless-intellij-ask" name="Download">
       <say>Set <c>TEREDITOR_PREFETCH=intellij</c> to download the IntelliJ server, about 380 MB; nothing in it runs before you agree.</say>
       <fact>The download comes from JetBrains and runs in the background.</fact>
       <code lang="shellscript" label="In the Docker args, before the image name"><![CDATA[
@@ -293,7 +293,7 @@
           ghcr.io/commandertvis/tereditor:nightly warm intellij
       ]]></code>
     </topic>
-    <topic id="headless-intellij-terms">
+    <topic id="headless-intellij-terms" name="Terms">
       <say>tereditor never accepts JetBrains' terms for you: your agent shows them and records your answer with <c>accept_terms</c>.</say>
       <fact>After the download, the agent gets the full terms with the tool <c>accept_terms</c> and only the server name.</fact>
       <fact>It shows them to you and asks your region and whether usage statistics go to JetBrains.</fact>
@@ -303,7 +303,7 @@
       <fact>The tool works only with the exact checksum of the downloaded terms. Nothing technical stops an agent from calling it without asking you, so read what it reports.</fact>
       <fact>If your agent's program can show a question, tereditor asks you itself with Accept and Decline. After Decline it does not ask again in that run.</fact>
       <fact>Your yes is saved with the server's state. With a cache volume it survives restarts. A new server version or new terms ask again.</fact>
-      <topic id="headless-intellij-env">
+      <topic id="headless-intellij-env" name="Without questions">
         <say><c>TEREDITOR_ACCEPT_TERMS=intellij</c>, <c>INTELLIJ_REGION</c> and <c>INTELLIJ_DATA_SHARING</c> accept the terms when the server starts.</say>
         <fact>If one is missing or has an unknown value, the server says why in its log output.</fact>
         <table>
@@ -314,7 +314,7 @@
         </table>
       </topic>
     </topic>
-    <topic id="headless-intellij-license">
+    <topic id="headless-intellij-license" name="License">
       <say>Put your IntelliJ IDEA offline activation code, from account.jetbrains.com, in a folder and mount it at <c>/license</c>.</say>
       <fact>To get the code, open Licenses on the site, choose yours and download a code for offline activation.</fact>
       <fact>The download is a zip, and it can stay one.</fact>
@@ -332,7 +332,7 @@
       <fact>The server copies the code to a private file in its state folder and never writes into <c>/license</c>. The code is never logged. Do not share a container that holds it.</fact>
     </topic>
   </topic>
-  <topic id="headless-switches">
+  <topic id="headless-switches" name="Turn tools off">
     <say><c>.tereditor/mcp.toml</c> in your project turns tools off or limits their operations; without it all six are on and nothing is logged.</say>
     <code label=".tereditor/mcp.toml"><![CDATA[
       version = 1
@@ -352,7 +352,7 @@
       enabled = false
     ]]></code>
     <fact>A tool that is off is not listed to the agent. A removed operation is refused when called, but the tool's description still names it.</fact>
-    <topic id="headless-switches-rules">
+    <topic id="headless-switches-rules" name="Mistakes in the file">
       <say>A wrong key, type or operation in <c>mcp.toml</c> stops the server with exit code 2; an unknown tool name only warns.</say>
       <fact>The message names the file, line and key.</fact>
       <fact><c>disable</c> wins over <c>allow</c>.</fact>
@@ -364,7 +364,7 @@
         <row><cell><c>lsp_rename</c> and <c>lsp_format</c></cell><cell><c>preview</c>, <c>apply</c></cell></row>
       </table>
     </topic>
-    <topic id="headless-arms">
+    <topic id="headless-arms" name="Variants">
       <say>An arm is a named <c>[arms.name]</c> variant in <c>mcp.toml</c> that you pick per run with <c>--arm</c> or <c>TEREDITOR_ARM</c>.</say>
       <fact>An arm holds its own <c>tools</c> and <c>log</c> settings, which replace the top-level keys.</fact>
       <fact>A name the file does not define is an error.</fact>
@@ -377,7 +377,7 @@
         tools.disable = ["lsp_navigate", "lsp_diagnostics", "lsp_status",
                          "lsp_code_actions", "lsp_rename", "lsp_format"]
       ]]></code>
-      <topic id="headless-precedence">
+      <topic id="headless-precedence" name="What wins">
         <say>Flags win over environment variables, which win over the selected arm, then the top of the file, then the defaults.</say>
         <fact>An empty variable counts as unset.</fact>
         <table>
@@ -396,7 +396,7 @@
       <image src="../../images/headless-check-config.png" alt="check-config prints the settings of one arm as JSON" />
     </topic>
   </topic>
-  <topic id="headless-log">
+  <topic id="headless-log" name="Call log">
     <say>Turn on the call log, off by default, to record each tool call's duration, errors and answer size, one file per run.</say>
     <code label=".tereditor/mcp.toml"><![CDATA[
       [log]
@@ -409,7 +409,7 @@
     <fact><c>meta</c> has no arguments and no answers. <c>args</c> adds arguments, each cut at 500 characters. <c>full</c> adds answers up to <c>max_result_chars</c>.</fact>
     <fact>Files are named after the session, such as <c>20261227T120000Z-a1b2c3.jsonl</c>. The path is printed to the server's error output.</fact>
     <fact>Keep logs out of Git: add <c>.tereditor/runs/</c> to <c>.git/info/exclude</c>, or set <c>TEREDITOR_RUNS_DIR</c> to another folder.</fact>
-    <topic id="headless-log-lines">
+    <topic id="headless-log-lines" name="Log lines">
       <say>Each log line is one JSON event: a <c>start</c> with the settings, a <c>call</c> for each tool call and an <c>end</c> with totals.</say>
       <fact>The <c>start</c> line also has the version.</fact>
       <image src="../../images/headless-call-log.png" alt="Lines of a call log" />
@@ -424,7 +424,7 @@
         <row><cell><c>args</c>, <c>result</c></cell><cell>Present only at the higher levels</cell></row>
       </table>
     </topic>
-    <topic id="headless-compare">
+    <topic id="headless-compare" name="Measure the effect">
       <say>To see if the tools help, run one task once per arm, with and without them, and compare results, time and cost.</say>
       <fact>Commit one file with the two arms and start each run with <c>claude --mcp-config &lt;file&gt; --strict-mcp-config</c>.</fact>
       <fact>The log shows how the run with tools used them.</fact>
@@ -455,7 +455,7 @@
       ]]></code>
     </topic>
   </topic>
-  <topic id="headless-blueprint">
+  <topic id="headless-blueprint" name="Blueprint">
     <say><c>blueprint_check</c>, off by default, checks Blueprint plan files; turn it on with <c>--enable-tools blueprint</c>.</say>
     <fact>It is off by default in the desktop app too.</fact>
     <fact><c>TEREDITOR_TOOLS_ENABLE=blueprint</c> or <c>enable = ["blueprint"]</c> under <c>[tools]</c> also turn it on. With Docker, put <c>"-e", "TEREDITOR_TOOLS_ENABLE=blueprint"</c> before the image name.</fact>
@@ -463,7 +463,7 @@
     <fact>The tool lists the controls with their values and names each problem with its line. It changes nothing. With <c>reference: true</c> it returns the full format, so the agent can write one.</fact>
     <fact>The switch applies to one run.</fact>
   </topic>
-  <topic id="headless-trouble">
+  <topic id="headless-trouble" name="If it does not work">
     <say>If the tools do not work, a server has usually not connected, a domain is blocked or a setting is wrong; its error output says which.</say>
     <table>
       <row><cell>You see</cell><cell>Do this</cell></row>

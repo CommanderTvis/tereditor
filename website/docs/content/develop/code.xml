@@ -1,31 +1,31 @@
-<topic id="develop-code">
+<topic id="develop-code" name="Code map">
   <say>The app is in <c>src/</c>, one project for each part, the checks are in <c>tests/</c>, and the host never depends on the UI.</say>
   <fact>The host works next to the files and the client draws them.</fact>
-  <topic id="develop-code-layers">
+  <topic id="develop-code-layers" name="Layers">
     <say>The UI calls the host through interfaces, directly when embedded and over WebSocket RPC when remote.</say>
     <map>
       <row>
-        <topic id="develop-code-ui">
+        <topic id="develop-code-ui" name="UI">
           <say>The UI is <c>Tereditor.UI</c>, and Android and Browser compile it too.</say>
           <fact>The desktop workbench is <c>src/Tereditor.UI</c>. The heads are <c>src/Tereditor.Android</c> and <c>src/Tereditor.Browser</c>.</fact>
         </topic>
       </row>
       <row>
-        <topic id="develop-code-client">
+        <topic id="develop-code-client" name="Client">
           <say><c>Host.Client</c> calls the host directly or by RPC.</say>
           <fact><c>Host.Client</c> holds direct local adapters and WebSocket RPC proxies with the same interfaces. Embedded mode uses no sockets and no serialization.</fact>
         </topic>
-        <topic id="develop-code-abstractions">
+        <topic id="develop-code-abstractions" name="Interfaces">
           <say><c>Host.Abstractions</c> declares the host's interfaces.</say>
           <fact>It also holds the domain records, and no transport code.</fact>
         </topic>
       </row>
       <row>
-        <topic id="develop-code-remote">
+        <topic id="develop-code-remote" name="Server">
           <say><c>Host.Remote</c> serves the host over WebSocket.</say>
           <fact>It is a Kestrel host with authentication and RPC adapters. <c>Host.Protocol</c> holds the wire contracts.</fact>
         </topic>
-        <topic id="develop-code-core">
+        <topic id="develop-code-core" name="Core">
           <say><c>Host.Core</c> runs files, Git, terminals and plugins.</say>
           <fact>It also does projects, worktrees and PTY terminals.</fact>
         </topic>
@@ -39,9 +39,9 @@
     <fact>References: Abstractions references only the plugin API root. Core references Abstractions, the plugin API host entry, plugin isolation and the host halves of builtin plugins. Client references Abstractions, Protocol and isolation. Remote references Core and Protocol.</fact>
     <fact>UI references Core, Client, Remote (MCP and plugin loopback, optional RPC listener), Scintilla and Ghostty.Avalonia. Checks reference UI and Remote. No host project has a UI dependency. Remoteness is an adapter choice, never a mandatory local daemon.</fact>
   </topic>
-  <topic id="develop-code-map">
+  <topic id="develop-code-map" name="Projects">
     <say>Each project under <c>src/</c> has one job, and tests, samples and scripts sit beside it.</say>
-    <topic id="develop-code-host">
+    <topic id="develop-code-host" name="Host projects">
       <say>The <c>Tereditor.Host.*</c> projects and <c>Tereditor.Wire</c> make up the host, its wire protocol and its adapters.</say>
       <table>
         <row><cell>Path (<c>src/</c>)</cell><cell>What it is</cell></row>
@@ -55,7 +55,7 @@
         <row><cell><c>Tereditor.Host.Headless</c></cell><cell>The host tools of one workspace as a stdio MCP server, with call log and <c>.tereditor/mcp.toml</c> switches. See <see ref="develop-headless">headless</see>.</cell></row>
       </table>
     </topic>
-    <topic id="develop-code-plugin-base">
+    <topic id="develop-code-plugin-base" name="Plugin projects">
       <say>Plugins build on <c>Tereditor.Plugins.Api</c> and the UI kit, and external plugins run in their own runner process.</say>
       <table>
         <row><cell>Path (<c>src/</c>)</cell><cell>What it is</cell></row>
@@ -66,7 +66,7 @@
         <row><cell><c>Tereditor.Plugins.UI.Kit</c></cell><cell>Controls shared by the app and plugin UI halves: <c>Ui</c> brushes, fonts and primitives, <c>DialogWindow</c>, Markdown, the Scintilla editor frame, Mermaid. References no <c>Tereditor.Host.*</c>, <c>Tereditor.UI</c> or plugin API project.</cell></row>
       </table>
     </topic>
-    <topic id="develop-code-plugin-agents">
+    <topic id="develop-code-plugin-agents" name="Agent plugins">
       <say>Agent plugins share host, UI and chat code in the <c>Plugins.Agent.*</c> and <c>Plugins.Chat</c> projects.</say>
       <table>
         <row><cell>Path (<c>src/</c>)</cell><cell>What it is</cell></row>
@@ -78,7 +78,7 @@
         <row><cell><c>Tereditor.Plugins.Providers</c>, <c>.OpenAi</c>, <c>.Bedrock</c>, <c>.Vertex</c>, <c>.AirGateway</c></cell><cell>Model providers (provider list, keys, model source of each agent), OpenAI key and Codex sign-in, Amazon Bedrock, Google Vertex AI, Air Gateway.</cell></row>
       </table>
     </topic>
-    <topic id="develop-code-plugin-rest">
+    <topic id="develop-code-plugin-rest" name="Other plugins">
       <say>Forges, language servers, environments, Review and other tools are each a builtin plugin under <c>src/</c>.</say>
       <table>
         <row><cell>Path (<c>src/</c>)</cell><cell>What it is</cell></row>
@@ -89,7 +89,7 @@
       </table>
       <fact>Each plugin owns its contract, host and UI halves, assets and license.</fact>
     </topic>
-    <topic id="develop-code-libs">
+    <topic id="develop-code-libs" name="UI and libraries">
       <say>The workbench is <c>src/Tereditor.UI</c>, and the editor, terminal, A2UI and threading rules are separate libraries.</say>
       <table>
         <row><cell>Path (<c>src/</c>)</cell><cell>What it is</cell></row>
@@ -111,7 +111,7 @@
         <row><cell><c>Tereditor.Analyzers</c></cell><cell>The threading gates every <c>src</c> project builds with: banned blocking calls, CA2008, the <c>async void</c> rule, allowlist rules (<c>Rules.cs</c>).</cell></row>
       </table>
     </topic>
-    <topic id="develop-code-tests">
+    <topic id="develop-code-tests" name="Tests, samples and scripts">
       <say>Checks are in <c>tests/</c>, sample plugins in <c>samples/plugins/</c>, and every task is in <c>mise.toml</c> and <c>scripts/</c>.</say>
       <table>
         <row><cell>Path</cell><cell>What it is</cell></row>
@@ -134,7 +134,7 @@
       <fact><c>docker/headless/Dockerfile</c> builds the headless image.</fact>
     </topic>
   </topic>
-  <topic id="develop-code-workbench">
+  <topic id="develop-code-workbench" name="Window class">
     <say>The window class is split into files by concern in <c>src/Tereditor.UI</c>, such as <c>FileTree.cs</c> and <c>GitPanels.cs</c>.</say>
     <table>
       <row><cell>File</cell><cell>Responsibility</cell></row>
@@ -172,34 +172,34 @@
       <row><cell><c>BranchList.cs</c></cell><cell>Title-bar branch popover: local branches, worktrees, deletion, Fetch.</cell></row>
     </table>
   </topic>
-  <topic id="develop-code-composition">
+  <topic id="develop-code-composition" name="Windows">
     <say>One app-owned <c>Workbench</c> creates every window and shares the profile and host state between them.</say>
     <fact><c>src/Tereditor.UI/Program.cs</c> and <c>App.cs</c> compose this <c>Workbench</c> (profile, <c>SharedState</c>, terminal factory, per-window project session factory). <c>WorkbenchWindow</c> owns one window, <c>DockSurface</c> renders docking, and <c>LayoutSession</c> applies transitions to <c>LayoutState</c>.</fact>
     <fact>Embedded mode uses direct adapters. <c>Workbench.Listener</c> can also serve the same host remotely without moving local adapters onto RPC. <c>LoopbackServer</c> serves terminal-authenticated MCP and plugin routes, starts lazily and must be used off the UI thread.</fact>
     <fact>Center document and terminal tabs live in Projects on desktop, Android and browser. Left and right tool strips remain. There is no bottom dock and no other center tab strip. New workspaces create no terminals by themselves.</fact>
     <fact>Android tab labels leave touch gestures to the Projects scroller. Each tab has an Open button that selects and reveals it. Keep the two separate.</fact>
-    <topic id="develop-code-state">
+    <topic id="develop-code-state" name="State files">
       <say>The host keeps settings and projects in <c>state.json</c>, and the app keeps window preferences in <c>profile.json</c>.</say>
       <fact>Host state (<c>IHostStateService</c>) holds settings, keymap presets, workspace labels, project list, recents and workspace lifecycle. Local state is <c>~/.tereditor/state.json</c>. A remote host keeps its own in <c>TEREDITOR_STATE_DIR</c>.</fact>
       <fact><c>ProfileStore</c> owns <c>~/.tereditor/profile.json</c>: app preferences (interface size, page zoom, hidden files, terminal renderer), one <c>Windows</c> entry per window, rail expansion, plugin UI preferences per endpoint and Git selections per workspace.</fact>
       <fact>The diff comparison target is host state (<c>HostState.DiffBase</c>). Persist target, scope and selected commit, and reload commit catalogs from Git. Commit listing is its own host operation: never fetch a full working-tree snapshot to fill it.</fact>
       <fact>External plugins install under <c>&lt;stateDir&gt;/plugins/&lt;id&gt;/</c> with a <c>tereditor-plugin.json</c> manifest. Checks use isolated profile folders.</fact>
     </topic>
-    <topic id="develop-code-terminals">
+    <topic id="develop-code-terminals" name="Terminals">
       <say>The host owns each shell, so it outlives windows, and terminal views only attach to it.</say>
       <fact>Settings selects the Metal texture renderer (default on macOS) or Skia as the fallback. Local Metal tabs call the app-owned PTY service directly, with no relay, socket or RPC in the data path. Remote Metal tabs run the <c>--terminal-relay</c> child.</fact>
       <fact>Skia tabs attach to the host service and draw through <c>GhosttySkiaView</c>. Read-only views apply the holder grid before the first replay. Android watched fonts fit 10 to 13 DIP without resizing or owning the terminal.</fact>
       <fact>Windows and Android use libghostty-vt with Skia. The browser uses Restty. Windows natives come from <c>scripts/build-ghostty-windows.cs</c>.</fact>
       <fact>Closing a terminal tab ends its session. Recorded screens are under the profile <c>terminals</c> folder and clipboard images under <c>clipboard</c>. Headless checks pass a factory that runs plain-text PTY sessions. Disposing a renderer detaches its client.</fact>
     </topic>
-    <topic id="develop-code-drawing">
+    <topic id="develop-code-drawing" name="Drawing">
       <say>Skia draws the workbench and the Scintilla editor, and Merman draws Mermaid diagrams without JavaScript.</say>
       <fact>On macOS, Ghostty Metal textures are composed into the Skia view without copying frames to the CPU. Text files open in Scintilla, and Markdown source shares its dirty, save and conflict lifecycle.</fact>
       <fact>Merman is a native Rust renderer that shows vector SVGs.</fact>
       <fact>Theme manifests are in <c>src/Tereditor.UI/Assets/Themes</c>. <c>Rendering/Themes.cs</c> owns them. <c>Ui.Apply</c> writes shared brushes and then raises <c>Ui.ThemeChanged</c> for surfaces that bake colors (Mermaid, Scintilla, Ghostty).</fact>
     </topic>
   </topic>
-  <topic id="develop-code-platforms">
+  <topic id="develop-code-platforms" name="Android and browser">
     <say>UI code must compile for Android and the browser: put desktop-only code under <c>#if !ANDROID &amp;&amp; !BROWSER</c>.</say>
     <fact>Android compiles <c>src/Tereditor.UI</c> under the same assembly name, with no project reference. Put desktop-only host-serving code under <c>#if !ANDROID</c> or in a file the Android project excludes (<c>Program.cs</c>, <c>Terminal/LoopbackTerminals.cs</c>, <c>Panels/HostSettings.cs</c>).</fact>
     <fact>The browser compiles the same sources with <c>BROWSER</c>, WebSocket RPC and no embedded host or PTY.</fact>

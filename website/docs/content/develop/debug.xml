@@ -1,7 +1,7 @@
-<topic id="develop-debug">
+<topic id="develop-debug" name="Debug and measure">
   <say>Use <c>scripts/mise run instrumented-native</c> for memory and traces, and the code intelligence log for freezes.</say>
   <fact>Agents never run the profiling builds.</fact>
-  <topic id="develop-debug-instrumented">
+  <topic id="develop-debug-instrumented" name="Instrumented build">
     <say><c>scripts/mise run instrumented-native</c> builds an app with symbols for memory questions.</say>
     <code lang="shellscript" label="Terminal">
     scripts/mise run instrumented-native [--no-run] [--print] [--malloc-stack-logging]
@@ -10,7 +10,7 @@
     <fact><c>--malloc-stack-logging</c> starts it with <c>MallocStackLogging=1</c>, which costs memory and speed. The app strips <c>MallocStack*</c> from the environment of processes it starts.</fact>
     <fact><c>scripts/mise run memory-footprint</c> runs this build with chosen <c>TEREDITOR_MEMORY_*</c> switches and prints a table per run. See "Memory switches" in <a href="https://github.com/CommanderTvis/tereditor/blob/main/scripts/README.md">scripts/README.md</a>.</fact>
   </topic>
-  <topic id="develop-debug-attach">
+  <topic id="develop-debug-attach" name=".NET tools">
     <say>Attach <c>dotnet-counters</c>, <c>dotnet-trace</c> and <c>dotnet-gcdump</c> to the running NativeAOT app.</say>
     <code lang="shellscript" label="Install once">
     dotnet tool install dotnet-counters --tool-path ~/.tereditor/diag-tools
@@ -35,7 +35,7 @@
     </code>
     <fact><c>dotnet-dump</c> does not work on NativeAOT, and there is no live-object histogram by type: use the allocation sampling of <c>dotnet-trace</c>.</fact>
   </topic>
-  <topic id="develop-debug-freeze">
+  <topic id="develop-debug-freeze" name="Freezes">
     <say>Find a freeze in <c>~/.tereditor/logs/code-intelligence.log</c>: search for <c>ui-lag</c> and unfinished calls.</say>
     <steps>
       <fact>Search for <c>ui-lag</c>. It means the UI thread stalled.</fact>

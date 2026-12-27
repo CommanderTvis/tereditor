@@ -1,14 +1,14 @@
-<topic id="code">
+<topic id="code" name="Read and edit code">
   <say>Click a file in your project to edit it, with search, code features, and readable views of Markdown and PDF.</say>
 
-  <topic id="code-files">
+  <topic id="code-files" name="Files">
     <say>Files shows your project as a tree and marks each changed file with a letter.</say>
     <fact>Click a folder to open it.</fact>
     <image src="../../images/code-files.png" alt="The Files pane with change letters on files and dots on folders" />
     <fact><c>M</c> means modified, <c>A</c> added, <c>R</c> renamed, <c>U</c> untracked. A folder with changes has a dot.</fact>
     <fact>Switch from All to Changed at the top to list only the changed files. The button on the right collapses all folders.</fact>
     <fact>Files that Git ignores are dimmed. The <c>.git</c> folder is hidden. A chain of folders with one folder each shows as one row.</fact>
-    <topic id="code-files-actions">
+    <topic id="code-files-actions" name="File actions">
       <say>Right-click in Files to create, rename, move, copy or trash files and folders.</say>
       <fact>The menu has New file…, New folder…, Rename…, Move…, Copy…, Move to Trash…, Copy relative path and Copy absolute path.</fact>
       <fact>A desktop app with local files can also show a file in your file manager.</fact>
@@ -22,7 +22,7 @@
     </topic>
   </topic>
 
-  <topic id="code-tabs">
+  <topic id="code-tabs" name="Preview tabs">
     <say>One click previews a file in a reusable tab, and a double click keeps it open.</say>
     <fact>The preview tab has its name in italics.</fact>
     <fact>Your first edit also keeps the tab.</fact>
@@ -32,16 +32,16 @@
     <fact>Press <key>⌘N</key> or <key>Ctrl+N</key> for an empty untitled file. It is written to disk only when you choose Save As…</fact>
   </topic>
 
-  <topic id="code-find">
+  <topic id="code-find" name="Find">
     <say><key>⌘P</key> finds a file, <key>⌘⇧F</key> searches all files, <key>⌘F</key> searches the open one. Use <key>Ctrl</key> on Windows and Linux.</say>
-    <topic id="code-find-file">
+    <topic id="code-find-file" name="Find a file">
       <say><key>⌘P</key>, or <key>Ctrl+P</key> on Windows and Linux, opens a file when you type a few letters of its name.</say>
       <fact>Use the arrows and <key>Enter</key> to open a match, and <key>Escape</key> to get the tree back.</fact>
       <image src="../../images/code-go-to-file.png" alt="Go to file results in the Files pane" />
       <fact>Letters only have to be in order. Add a slash to match the whole path, such as <c>src/main</c>.</fact>
       <fact>In the Changed view it searches only the changed files. It shows at most 200 matches.</fact>
     </topic>
-    <topic id="code-find-text">
+    <topic id="code-find-text" name="Search all files">
       <say><key>⌘⇧F</key>, or <key>Ctrl+Shift+F</key> on Windows and Linux, searches all files for plain text, ignoring case.</say>
       <fact>Matching lines are grouped by file. Click one to open the file at that line.</fact>
       <image src="../../images/code-search.png" alt="Search in workspace with matches grouped by file" />
@@ -49,14 +49,14 @@
       <fact>It skips files that Git ignores, binary files and files over 512 KB. It stops at 200 matches.</fact>
       <fact>It reads files on disk, so it does not see unsaved edits.</fact>
     </topic>
-    <topic id="code-find-inside">
+    <topic id="code-find-inside" name="Search one file">
       <say><key>⌘F</key>, or <key>Ctrl+F</key> on Windows and Linux, searches the open file, and <key>Enter</key> goes to the next match.</say>
       <fact><key>Shift+Enter</key> goes to the previous match, and <key>Escape</key> closes the bar.</fact>
       <fact>It also works in Markdown and EPUB. It ignores case and has no replace.</fact>
     </topic>
   </topic>
 
-  <topic id="code-editor">
+  <topic id="code-editor" name="Editor">
     <say>Save with <key>⌘S</key>, or <key>Ctrl+S</key> on Windows and Linux, and set font, indent and wrapping in Settings › Editor.</say>
     <fact>Settings › Editor has the font and its size, line height, Indent with, Indent size, line numbers, soft wrap and line width.</fact>
     <fact>A <c>.editorconfig</c> file wins over your indentation settings. A file's own clear indentation also wins, unless you turn that off.</fact>
@@ -65,11 +65,11 @@
     <fact>Select lines and right-click to <see ref="context">mention them to Claude Code</see>.</fact>
   </topic>
 
-  <topic id="code-save">
+  <topic id="code-save" name="When an agent edits too">
     <say>When an agent changes a file you are editing, your unsaved text stays and is not overwritten without asking.</say>
     <fact id="code-save-change">Tereditor notices when a file changes on disk, for example because an agent edits it.</fact>
     <fact id="code-save-clean">With no unsaved edits, the tab then shows the new text.</fact>
-    <topic id="code-save-dirty">
+    <topic id="code-save-dirty" name="Unsaved edits">
       <say>With unsaved edits, a banner warns you, and Save offers Compare, Overwrite file, Reload from disk or Cancel.</say>
       <image src="../../images/code-conflict.png" alt="The dialog that appears when you save a file that changed on disk" />
       <table>
@@ -86,9 +86,9 @@
     <fact>Files over 64 MiB cannot be opened, and very long text is not shown. Markdown files are limited to 8 MiB.</fact>
   </topic>
 
-  <topic id="code-intelligence">
+  <topic id="code-intelligence" name="Code intelligence">
     <say>Tereditor starts a language server when you open a source file, so you can jump around code and see errors.</say>
-    <topic id="code-intelligence-actions">
+    <topic id="code-intelligence-actions" name="Go to declaration">
       <say><key>⌘</key>-click a name, or <key>Ctrl</key>-click on Windows and Linux, to go to its declaration. Right-click for more.</say>
       <fact>The right-click menu has the other actions once the server runs.</fact>
       <table>
@@ -105,13 +105,13 @@
       <fact>Change shortcuts in Settings › Keymap.</fact>
       <fact>The editor has no rename symbol, quick fix or format command. <see ref="code-agents">Ask an agent</see> for those.</fact>
     </topic>
-    <topic id="code-intelligence-hover">
+    <topic id="code-intelligence-hover" name="Errors and types">
       <say>Errors and warnings are underlined in the editor, and hovering a name shows its type and documentation.</say>
       <image src="../../images/code-hover.png" alt="A hover card and an underlined error in the editor" />
       <fact>Language features work in files up to about one million characters.</fact>
       <fact>Code from a dependency opens read-only.</fact>
     </topic>
-    <topic id="code-languages">
+    <topic id="code-languages" name="Languages">
       <say>JavaScript, Python, C#, Go, Rust, Java and more work, with servers that tereditor downloads when first needed.</say>
       <fact>Some servers need a tool of yours, and Dart and Swift use your SDK.</fact>
       <table>
@@ -132,7 +132,7 @@
       <fact>If you have no Bun or JDK, tereditor asks before it downloads one.</fact>
       <fact>For Dart and Swift, turn on Use the executable on PATH instead of the managed installation in Settings › Code Intelligence.</fact>
       <fact>Each server is a plugin. Turn one off in Settings › Plugins.</fact>
-      <topic id="code-languages-intellij">
+      <topic id="code-languages-intellij" name="IntelliJ">
         <say>For Java and Kotlin you can choose IntelliJ: free for 30 days, then it needs an IDEA Ultimate subscription.</say>
         <fact>Choose IntelliJ under Java / Kotlin provider in Settings › Code Intelligence, click Apply and accept its terms.</fact>
         <fact>Start free trial and Enter activation code… are in the server's settings. Open them with the gear beside the server in the Code Intelligence pane.</fact>
@@ -141,7 +141,7 @@
         <fact>A host without a window has no trial and needs a license. See <see ref="headless">headless</see>.</fact>
       </topic>
     </topic>
-    <topic id="code-servers">
+    <topic id="code-servers" name="If a server fails">
       <say>When a language server fails, the Code Intelligence pane shows why and lets you click Retry.</say>
       <fact>Start, stop or retry the servers of your project there, and read their logs.</fact>
       <image src="../../images/code-intelligence-pane.png" alt="The Code Intelligence pane with one running and one failed server" />
@@ -152,7 +152,7 @@
       </steps>
       <fact>Server settings are in Settings › Code Intelligence. There you can also point to your own executable, or turn all language features off.</fact>
       <fact>Idle servers stop to save memory and start again when needed. Set the limits in Settings › Code Intelligence.</fact>
-      <topic id="code-servers-shared">
+      <topic id="code-servers-shared" name="Share server options">
         <say>Commit <c>.tereditor/language.toml</c> to share server options with your team. Your own settings still win.</say>
         <code label=".tereditor/language.toml">
           version = 1
@@ -168,7 +168,7 @@
     </topic>
   </topic>
 
-  <topic id="code-markdown">
+  <topic id="code-markdown" name="Markdown">
     <say>A Markdown file opens as a formatted page. Switch to Source to edit it, or Split to see both.</say>
     <image src="../../images/code-markdown.png" alt="A Markdown file in Split view with its outline" />
     <fact>Outline lists the headings. In Split, Follow cursor keeps the preview at the line you edit. Split needs a wide enough pane.</fact>
@@ -176,13 +176,13 @@
     <fact>A very large Markdown file, over about one million characters, opens as source only.</fact>
   </topic>
 
-  <topic id="code-formats">
+  <topic id="code-formats" name="Other formats">
     <say>PDFs, pictures, CSV, JSON and notebooks open in their own views, and EPUB books open with a plugin.</say>
-    <topic id="code-pdf">
+    <topic id="code-pdf" name="PDF">
       <say>A PDF opens beside your code, reloads when it changes and lets you copy text, but it has no search.</say>
       <fact>Zoom with the buttons, a pinch, or <key>⌘</key> or <key>Ctrl</key> with the wheel.</fact>
     </topic>
-    <topic id="code-epub">
+    <topic id="code-epub" name="EPUB">
       <say>To read EPUB books, turn on the EPUB Reader plugin in Settings › Plugins and open the file.</say>
       <fact>Contents shows the table of contents. Read by scrolling, or page by page with the arrow keys or <key>Space</key>.</fact>
     </topic>
@@ -197,10 +197,10 @@
     <fact>Switch views with the buttons above the file. To edit JSON or CSV, choose Source.</fact>
   </topic>
 
-  <topic id="code-agents">
+  <topic id="code-agents" name="The same for agents">
     <say>Your agents use the same language servers as you, so they can look up code instead of guessing.</say>
     <fact id="code-agents-you">In the editor, you ask the language servers of your workspace when you hover, navigate or look at errors.</fact>
-    <topic id="code-agents-agent">
+    <topic id="code-agents-agent" name="What agents can do">
       <say>Through tereditor's tools, agents find usages, read errors, and preview and apply renames and fixes.</say>
       <fact>They also find definitions, implementations, symbols and callers.</fact>
       <fact>After Claude Code edits a file, it hears about the errors in that file from the servers already running.</fact>
@@ -209,7 +209,7 @@
     <fact>Claude Code also knows which file and lines you selected. See <see ref="context">context</see>.</fact>
   </topic>
 
-  <topic id="code-air-context">
+  <topic id="code-air-context" name="Search by meaning">
     <say>With JetBrains Air Context, agents search your code by meaning. It is off by default and sends code to JetBrains.</say>
     <fact>An agent can ask where something is done without knowing the names.</fact>
     <steps>

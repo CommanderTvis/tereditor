@@ -1,25 +1,25 @@
-<topic id="develop-extend">
+<topic id="develop-extend" name="Extend tereditor">
   <say>Extend tereditor with plugins, a new forge, keymap actions or tools for agents.</say>
   <fact>To write a plugin from the outside, see <see ref="plugins">Plugins</see>.</fact>
-  <topic id="develop-extend-forge">
+  <topic id="develop-extend-forge" name="New forge">
     <say>A new forge is one plugin: its host half answers <c>ForgeMethods</c> and its UI half describes the forge.</say>
     <fact>The host half registers a <c>RepoHostProvider</c> and answers every <c>ForgeMethods</c> method. <c>remotes</c> uses <c>RepoHostRemotesAsync</c> and <c>RepoHostSubmoduleRemotesAsync</c>, keeps remotes whose provider is the plugin id, throws a plain reason when it cannot know, and publishes <c>RemotesChanged</c> when sign-ins change.</fact>
     <fact>Other methods turn the workspace and remote into a folder with <c>RepoHostFolderAsync</c>. Fetch through <c>ForgeAnswers</c>. Avatars live in <c>ForgeAvatarStore</c>.</fact>
     <fact>The UI half builds a <c>ForgeDefinition</c>, registers its document scheme with <c>ForgeUI.Document</c>, <c>Closed</c> and <c>WebPage</c>, and passes <c>ForgeUI.Pane</c> and <c>ForgeUI.OpenLinkAsync</c> to the repository host registration.</fact>
     <fact><c>tests/Tereditor.ForgeFixture.UI</c> is the example (<c>check -- --forge</c>).</fact>
   </topic>
-  <topic id="develop-extend-keymap">
+  <topic id="develop-extend-keymap" name="Keymap actions">
     <say>A plugin can add keymap actions, which you bind in Settings › Keymap like any other.</say>
     <fact>An action has an id within the plugin, a title, a group, optional default shortcuts for macOS and other platforms, and a command.</fact>
     <fact>Bindings live in the keymap preset. A custom preset that never mentions an action uses the plugin default.</fact>
     <fact>They appear under Plugins there. Your shortcuts stay while the plugin is off and work again when it is on.</fact>
   </topic>
-  <topic id="develop-extend-plugins">
+  <topic id="develop-extend-plugins" name="External plugins">
     <say>External plugins run only with Developer Mode on, from folders you add or <c>&lt;stateDir&gt;/plugins/</c>.</say>
     <fact>A plugin under <c>&lt;stateDir&gt;/plugins</c> is in a subfolder named by its id.</fact>
     <fact>Removing a plugin folder unloads its plugins. Turning Developer Mode off stops them all.</fact>
   </topic>
-  <topic id="develop-extend-mcp">
+  <topic id="develop-extend-mcp" name="Tools for agents">
     <say>Agents get tools to manage workspaces and processes and to query language servers.</say>
     <fact><c>workspace_create</c> makes a workspace and does not move the agent terminal. <c>set_title</c> titles the tab and names an unnamed generated workspace and branch.</fact>
     <fact><c>workspace_delete</c> refuses a dirty or locked checkout and never removes Default or another workspace.</fact>
@@ -28,13 +28,13 @@
     <fact><c>lsp_status</c> shows the language servers, starts them and lists their declared capabilities.</fact>
     <fact><c>lsp_navigate</c> does definitions, references, implementations, symbols and call hierarchies. <c>lsp_diagnostics</c> filters by path or glob and minimum severity. <c>lsp_code_actions</c>, <c>lsp_rename</c> (also moves a file or folder and fixes imports) and <c>lsp_format</c> preview before writing and stay inside the workspace.</fact>
   </topic>
-  <topic id="develop-extend-integrations">
+  <topic id="develop-extend-integrations" name="Agent configs">
     <say>Tereditor starts each agent with its own config: model files, settings and profiles.</say>
     <fact>Pi chat runs <c>pi --mode rpc</c>. For model providers, tereditor writes Pi's and omp's models files and Claude Code's settings file, which ask a small helper for the key. Codex runs the helper itself.</fact>
     <fact>Claude Code starts with an extra <c>--settings</c> file that points at the Anthropic-compatible endpoint. A user <c>--settings</c> stops the launch. omp with MCP on uses a <c>tereditor</c> omp profile.</fact>
     <fact>direnv runs <c>direnv allow</c> in a new worktree only when its <c>.envrc</c> is identical to the one already allowed in Default.</fact>
   </topic>
-  <topic id="develop-extend-platform">
+  <topic id="develop-extend-platform" name="Platform details">
     <say>AppImages are signed, new worktrees use reflinks where possible, and remote connections are not encrypted.</say>
     <fact>The signature is GPG. Reflinks need a file system such as btrfs or XFS.</fact>
     <fact>Android uses the wide layout from 600 × 480 dp, or 600 × 360 dp on a tablet or external monitor.</fact>

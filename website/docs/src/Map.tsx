@@ -18,7 +18,7 @@ export function MapView({ rows, arrows, wide, children }: { rows: Topic[][]; arr
     const boxes = [...element.querySelectorAll<HTMLElement>(":scope > .row > .box")];
     const draw = () => {
       setLines(route(measure(boxes), arrows, element.clientWidth));
-      const box = boxes[0]!, y = box.offsetTop + Math.min(box.offsetHeight / 2, 24);
+      const box = boxes[0]!, y = box.offsetTop + Math.min(box.offsetHeight / 2, 20);
       setFirst(last => last.x === box.offsetLeft && last.y === y ? last : { x: box.offsetLeft, y });
     };
     draw();

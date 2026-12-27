@@ -114,8 +114,9 @@ const TopicView = memo(function TopicView({ topic, root }: { topic: Topic; root?
           if ((event.nativeEvent as PointerEvent).pointerType === "touch" && (event.target as Element).closest(".term")) return;
           actions.zoom(topic, !open);
         } : undefined}>
+        {topic.name && <b className="name">{topic.name}</b>}
         <span className="say"><Words inline={topic.say} /></span>
-        {more && <span className="end">{"\xa0"}<button type="button" aria-expanded={open} aria-label={(open ? "Less about: " : "More about: ") + plain(topic.say)}
+        {more && <span className="end">{"\xa0"}<button type="button" aria-expanded={open} aria-label={(open ? "Less about: " : "More about: ") + (topic.name ?? plain(topic.say))}
           onClick={() => actions.zoom(topic, !open)}
           onKeyDown={event => {
             if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
@@ -222,7 +223,7 @@ function names(topics: Topics, opened: Open, recent: string, deep: number): stri
   const found = topics.get(recent);
   const way = found ? [...found.path, found.topic].map(topic => topic.id) : [];
   const open = [...way, ...opened].filter(id => opened.has(id)).map(id => topics.get(id)!);
-  return ["One sentence", ...Array.from({ length: deep }, (_, level) => plain(open.find(({ path }) => path.length === level)?.topic.say ?? []))];
+  return ["One sentence", ...Array.from({ length: deep }, (_, level) => { const topic = open.find(({ path }) => path.length === level)?.topic; return topic?.name ?? plain(topic?.say ?? []); })];
 }
 
 function Slider({ names, at, hold, release }: { names: string[]; at: number; hold(level: number): void; release(level: number): void }) {
@@ -329,7 +330,7 @@ export function Everything({ topic }: { topic: Topic }) {
     : "strong" in part ? <strong key={at}>{words(part.strong)}</strong>
     : "term" in part ? part.text[0]
     : <a key={at} href={"see" in part ? "#all-" + part.see : part.href}>{words(part.text)}</a>);
-  return <li id={"all-" + topic.id}>{words(topic.say)}
+  return <li id={"all-" + topic.id}>{topic.name && <><b>{topic.name}</b><br /></>}{words(topic.say)}
     {topic.body.length > 0 && <ul>{topic.body.map((block, at) => block.kind === "topic" ? <Everything key={at} topic={block.topic} />
       : block.kind === "map" ? <li key={at}><ul>{block.rows.flat().map(box => <Everything key={box.id} topic={box} />)}</ul></li>
       : block.kind === "steps" ? <li key={at}><ol>{block.topics.map(step => <Everything key={step.id} topic={step} />)}</ol></li>

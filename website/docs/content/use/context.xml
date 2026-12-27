@@ -1,7 +1,7 @@
-<topic id="context">
+<topic id="context" name="See your agent's context">
   <say>The Agent pane shows what your agent loads before you type, and lets you change most of it.</say>
 
-  <topic id="context-pane">
+  <topic id="context-pane" name="Agent pane">
     <say>The Agent pane on the right shows each agent's Context, Settings, Capabilities and Account tabs.</say>
     <fact>Show the right side with <key>⌘J</key>, or <key>Ctrl+J</key> on Windows and Linux, and select its Agent tab.</fact>
     <fact>Click a chip to pick the agent, then pick a tab.</fact>
@@ -17,7 +17,7 @@
     <fact>A chip appears for each agent you can use. The gear after the chips opens the plugin settings, where you turn agents on.</fact>
   </topic>
 
-  <topic id="context-loaded">
+  <topic id="context-loaded" name="What is loaded">
     <say>The Context tab lists what a new Claude Code session loads, with each token count and the total.</say>
     <fact>The list has your instruction files, memory, system prompt, built-in tools, MCP tools and skills.</fact>
     <image src="../../images/context-tokens.png" alt="Claude Code's context with the token cost of each file, tool group and skill" />
@@ -26,7 +26,7 @@
     <fact>A dash means there is no number for that row.</fact>
     <fact>Files are marked by where they come from, such as user, project or local. Click a path to open the file. A file that another file imports hangs under it.</fact>
     <fact>Rules in <c>.claude/rules</c> are marked ALWAYS or ON DEMAND. An on-demand rule says which files make Claude load it.</fact>
-    <topic id="context-trim">
+    <topic id="context-trim" name="Save tokens">
       <say>To save tokens, right-click a tool, skill or MCP server on the Context tab and choose Turn off.</say>
       <fact>You review the change to your Claude Code settings before it is written.</fact>
       <image src="../../images/context-turn-off.png" alt="The menu that turns a skill off" />
@@ -38,11 +38,11 @@
     </topic>
   </topic>
 
-  <topic id="context-instructions">
+  <topic id="context-instructions" name="Instructions">
     <say>The Context tab can add missing CLAUDE.md files, and shows the instructions tereditor gives the agent.</say>
     <fact>Tereditor's instructions tell the agent about your workspace.</fact>
     <fact>For Claude Code, press Add CLAUDE.md, Add CLAUDE.local.md or Add a rule. You see the new file as a change to review first.</fact>
-    <topic id="context-sections">
+    <topic id="context-sections" name="Tereditor's instructions">
       <say>Untick a section of tereditor's instructions to leave it out of new sessions in this project.</say>
       <fact>Click the entry called tereditor's instructions to see its sections.</fact>
       <fact>The choice is saved in <c>.tereditor/instructions.toml</c>.</fact>
@@ -54,7 +54,7 @@
     </topic>
   </topic>
 
-  <topic id="context-settings">
+  <topic id="context-settings" name="Settings">
     <say>The Settings tab shows your Claude Code settings, and you review each change as a diff.</say>
     <fact>Each key your files set is shown in plain words, with the file it comes from.</fact>
     <image src="../../images/claude-code-settings.png" alt="Changing permissions.defaultMode: the allowed values as choices and a Review the change button" />
@@ -78,12 +78,12 @@
     <fact>Only Claude Code changes are shown as a diff. Codex saves at once, and the Pi, omp and Antigravity panes only show settings.</fact>
   </topic>
 
-  <topic id="context-capabilities">
+  <topic id="context-capabilities" name="Capabilities">
     <say>The Capabilities tab lists MCP servers, plugins, skills and hooks. Press + or a row's menu to change them.</say>
     <fact>The tab also lists plugin marketplaces and subagents, and each row says where it comes from.</fact>
     <image src="../../images/context-capabilities.png" alt="The Capabilities tab and its menu for adding things" />
     <fact>A tereditor tools row shows the tools tereditor gives the agent. Click the count to see them all.</fact>
-    <topic id="context-add">
+    <topic id="context-add" name="Add one">
       <say>To add an MCP server, skill, hook or plugin, fill in a form and review the diff before it is saved.</say>
       <fact>In the form, press Review the change, then pick the file.</fact>
       <fact>Uninstalling or moving a plugin, and marketplace actions, show the exact Claude Code command first. It runs only when you press Run it, or Run both for a move.</fact>
@@ -91,14 +91,14 @@
       <fact>A secret you type into the form is written to a configuration file. Better let the server read it from an environment variable.</fact>
       <fact>A row's menu can turn it off, remove it, uninstall a plugin, or move a plugin or skill between you and the project.</fact>
     </topic>
-    <topic id="context-mcp">
+    <topic id="context-mcp" name="MCP sign-in">
       <say>An MCP server's row says when it needs a sign-in. Choose Sign in… to open your browser.</say>
       <fact id="context-mcp-waiting">Tereditor waits up to 10 minutes for you to sign in to an MCP server. Cancel sign-in stops it.</fact>
-      <topic id="context-mcp-connected">
+      <topic id="context-mcp-connected" name="After sign-in">
         <say>After you sign in, the MCP server connects and Claude Code keeps the sign-in.</say>
         <fact>The menu now offers Reconnect and Turn off.</fact>
       </topic>
-      <topic id="context-mcp-failed">
+      <topic id="context-mcp-failed" name="If sign-in fails">
         <say>If an MCP sign-in fails or takes too long, the server's row says why.</say>
         <fact>Try Sign in… or Reconnect again.</fact>
         <fact>Some services do not let apps register themselves, and then Claude Code cannot sign in.</fact>
@@ -110,7 +110,7 @@
     </topic>
   </topic>
 
-  <topic id="context-account">
+  <topic id="context-account" name="Account">
     <say>The Account tab shows who is signed in, your plan and usage limits, or a Sign in button.</say>
     <fact>For Claude Code and Codex, it also shows when your limits reset and the program version.</fact>
     <image src="../../images/context-signed-out.png" alt="The Account tab before you sign in" />
@@ -126,11 +126,11 @@
     <fact>With Air Gateway, its account and credits replace yours. See <see ref="agents">agents and models</see>.</fact>
   </topic>
 
-  <topic id="context-others">
+  <topic id="context-others" name="Other agents">
     <say>Codex, Pi, omp, Antigravity and others get the same four tabs, with what each program offers.</say>
     <fact>Antigravity and other ACP agents are mostly read-only.</fact>
 
-    <topic id="context-codex">
+    <topic id="context-codex" name="Codex">
       <say>For Codex, you can edit settings, add AGENTS.md files, and see MCP servers, hooks and usage.</say>
       <fact>Context lists the AGENTS.md files with their sizes, in bytes rather than tokens.</fact>
       <image src="../../images/context-codex-settings.png" alt="Codex settings in the Agent pane" />
@@ -138,7 +138,7 @@
       <fact>In Settings, click a value and press Save, or add one of the documented keys. It is written right away, with no diff.</fact>
       <fact>Remove deletes a key at once.</fact>
       <fact>Until Codex trusts the project, it ignores the project's <c>.codex/config.toml</c>. The tab says so.</fact>
-      <topic id="context-codex-hooks">
+      <topic id="context-codex-hooks" name="Codex status">
         <say>To see when Codex is done, press Install next to "tereditor status hooks" on Capabilities.</say>
         <fact>Then run <c>/hooks</c> in Codex once to trust them, and refresh. Until then Codex skips them.</fact>
       </topic>
@@ -147,7 +147,7 @@
       <fact>Remaining usage limits are shown for ChatGPT accounts only.</fact>
     </topic>
 
-    <topic id="context-pi">
+    <topic id="context-pi" name="Pi">
       <say>The Pi plugin, off at first, shows what Pi loads and lets you add or remove its packages.</say>
       <fact>Pi support is early.</fact>
       <fact>The pane lists instruction files, settings, MCP servers, packages, skills, extensions, prompt templates and the project's trust.</fact>
@@ -159,7 +159,7 @@
       <fact>The Account tab shows the model provider, project trust and version. It has no Sign in button.</fact>
     </topic>
 
-    <topic id="context-omp">
+    <topic id="context-omp" name="omp">
       <say>The omp plugin, off at first, shows omp's context files, installs plugins and copies your sign-in.</say>
       <fact>Context lists files with estimated tokens. A file another one overrides says shadowed.</fact>
       <fact>The pane also lists plugins and extension files, and the omp version.</fact>
@@ -170,7 +170,7 @@
       <fact>The pane only shows settings. Change them in Settings › omp.</fact>
     </topic>
 
-    <topic id="context-antigravity">
+    <topic id="context-antigravity" name="Antigravity">
       <say>Tereditor shows Antigravity's files, settings, account and usage, but changes no setting.</say>
       <fact>The pane needs the ACP plugin, which is off at first. Turn it on in Settings › Plugins.</fact>
       <fact>For chats, also install Google Antigravity in Settings › ACP.</fact>
@@ -179,7 +179,7 @@
       <fact>To turn skills, hooks or servers on or off, edit Antigravity's files. Change settings in its <c>settings.json</c>.</fact>
     </topic>
 
-    <topic id="context-acp">
+    <topic id="context-acp" name="ACP agents">
       <say>With the ACP plugin on, each other installed agent gets a chip, and its chats can use your MCP servers.</say>
       <fact>The tabs of such a chip show what tereditor knows about the agent.</fact>
       <fact>On Capabilities, add an MCP server, or sign in to a remote one from its menu.</fact>
@@ -190,7 +190,7 @@
     </topic>
   </topic>
 
-  <topic id="context-code-mode">
+  <topic id="context-code-mode" name="Code mode">
     <say>Code mode makes Claude Code call tools from JavaScript scripts. Turn it on in Settings › Claude Code.</say>
     <fact>Without code mode, Claude calls its tools one at a time.</fact>
     <fact>Code mode is experimental and off at first.</fact>

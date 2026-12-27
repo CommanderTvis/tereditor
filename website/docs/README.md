@@ -25,6 +25,7 @@ One XML file holds one `<topic>`. A topic is a short sentence and what a reader 
 - `<map>` is a diagram whose boxes zoom where they stand: each `<row>` holds one to four topics or facts, then `<arrow from="id" to="id">label</arrow>` joins them. Without an arrow it is a list, and the build says so. A box can hold a map of its own. Use it when a statement is best explained by how its parts relate; use `<mermaid>` for a picture with nothing to zoom into. `content/architecture.xml` is an example.
 - In a sentence: `<c>` code, `<key>` a key, `<b>`, `<a href>` a web link, `<see ref="id">` a link to another topic.
 - `content/terms.xml` explains words a programmer may not know. The page underlines each one with dots, once in a sentence, and shows its meaning under the pointer, with the focus or on a tap. Write the word as usual; the build finds it.
+- `name="…"` is a headline of at most 26 characters above the sentence, for a reader who skims. Every topic has one except a step; a fact needs one only as a box of a map. It names the subject, and the sentence still says the main fact on its own. It need not repeat what the topics around it already say: under "Codex" the name is "Settings".
 - A topic has at most 14 parts. A sentence with nothing under it is a `<fact>`, not a topic.
 
 The build refuses anything else and names the file and line. `tereditor.md` beside the page is the same documentation as plain Markdown for agents; the page shows its address. A topic longer than 40,000 characters becomes an index that links one `{id}.md` for each topic under it.

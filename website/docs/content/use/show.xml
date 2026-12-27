@@ -1,8 +1,8 @@
-<topic id="show">
+<topic id="show" name="Drawings and forms">
   <say>An agent can draw diagrams, compare options and ask you to fill in a form, in a pane beside its terminal or chat.</say>
   <fact>You answer a form by clicking.</fact>
   <fact>For bigger plans, turn on the Blueprint plugin and edit the plan together with the agent.</fact>
-  <topic id="show-ask">
+  <topic id="show-ask" name="Ask for one">
     <say>Ask in plain words, such as "draw this", and the first drawing or form opens a pane beside the agent by itself.</say>
     <fact>For example: "Draw how a request travels through this project" or "Compare three ways to store sessions".</fact>
     <image src="../../images/show-diagram-beside-terminal.png" alt="A diagram in the pane beside an agent's terminal" />
@@ -11,36 +11,36 @@
     <fact>The close button closes the pane, and it stays closed. The row at the top of the agent's tab opens it again.</fact>
     <fact>In a narrow window the pane sits below the agent.</fact>
   </topic>
-  <topic id="show-draw">
+  <topic id="show-draw" name="Drawings">
     <say>An agent draws a Mermaid diagram, SVG picture, formatted document or comparison, one drawing for each agent tab.</say>
     <fact>A new drawing replaces the one before it.</fact>
-    <topic id="show-compare">
+    <topic id="show-compare" name="Comparisons">
       <say>A comparison shows options side by side with pros and cons, and marks the one the agent suggests as Recommended.</say>
       <fact>Each option also has a name, a short description and sometimes a diagram.</fact>
       <fact>A wide pane shows two columns, a narrow one shows one.</fact>
       <image src="../../images/show-comparison.png" alt="A comparison of three options with one marked Recommended" />
     </topic>
-    <topic id="show-diagram">
+    <topic id="show-diagram" name="Move and zoom">
       <say>Drag a diagram to move it, pinch or use its buttons to zoom, and right-click it to copy its text or source.</say>
       <fact>You can also zoom with the wheel while you hold <key>⌘</key> (macOS) or <key>Ctrl</key> (elsewhere).</fact>
       <image src="../../images/show-diagram-menu.png" alt="The right-click menu of a diagram" />
       <fact>A diagram inside a comparison, a document or a form also has a Full screen button.</fact>
     </topic>
     <fact id="show-select">Select text in a drawing or form and ask about "this": the agent knows what you selected.</fact>
-    <topic id="show-draw-safe">
+    <topic id="show-draw-safe" name="Failed drawings">
       <say>If a new drawing fails to draw, the last good one stays on screen and the agent is told what to fix.</say>
       <fact>Resume an agent session, and its last drawing comes back. The agent can also remove its drawing, and then it stays gone.</fact>
       <fact>Where tereditor cannot draw Mermaid diagrams, the diagram says so.</fact>
     </topic>
   </topic>
-  <topic id="show-forms">
+  <topic id="show-forms" name="Forms">
     <say>An agent can show a form with choices, fields, sliders and buttons, so you click instead of typing a long answer.</say>
     <fact>A form can also hold checkboxes, dates, tabs and pictures.</fact>
     <fact>Forms use <a href="https://a2ui.org">A2UI</a> 1.0 and its basic catalog. Version 0.9 is not accepted.</fact>
     <fact>Tereditor draws the controls in its own style.</fact>
     <image src="../../images/show-form.png" alt="A form from an agent with choices, a text field and a button" />
     <image src="../../images/agent-visualization.png" alt="A demo screen from an agent with tabs, formatted text, a table, code and a diagram, and Preview, Source and close buttons at the top" />
-    <topic id="show-forms-pane">
+    <topic id="show-forms-pane" name="Where forms appear">
       <say>Forms and the drawing share one scrolling column, and an "Updated:" button leads to changes out of sight.</say>
       <fact>The column stays on the item you are using.</fact>
       <image src="../../images/show-updated.png" alt="The button that leads to what changed out of sight" />
@@ -50,19 +50,19 @@
     <fact>Forms stay while the agent's tab is open, also after a restart. Closing that tab removes them.</fact>
     <fact>In a chat, a form can also appear directly in the conversation.</fact>
   </topic>
-  <topic id="show-answers">
+  <topic id="show-answers" name="Your answers">
     <say>Press a button in a form and the agent gets your answer. It can read what you type even before you press.</say>
-    <topic id="show-answers-now">
+    <topic id="show-answers-now" name="Sent at once">
       <say>An agent that waits for your answer, sits at an empty prompt or is an idle chat gets your button press at once.</say>
       <fact>A chat that is working gets the press into the running turn.</fact>
       <fact>An agent added through ACP stops its turn and runs your press first.</fact>
     </topic>
-    <topic id="show-answers-wait">
+    <topic id="show-answers-wait" name="Sent later">
       <say>A button press waits while a terminal agent works, or while any agent asks you something, and is sent afterward.</say>
       <image src="../../images/show-waiting-press.png" alt="A note that a button press is waiting, with a Discard button" />
       <fact>Discard drops the presses that wait. Dismiss only closes a note.</fact>
     </topic>
-    <topic id="show-answers-unsent">
+    <topic id="show-answers-unsent" name="Not sent">
       <say>If the prompt holds your text or Tereditor cannot read the agent, it types your button press there for you to send.</say>
       <fact>Your own unsent text is never sent for you. In a chat, the press goes as its own message and your draft stays in the box.</fact>
       <fact>Tereditor also only types the press for other terminal agents, and when the agent's tab is not open in this window.</fact>
@@ -71,29 +71,29 @@
     <fact>Terminals of Claude Code, Codex and Antigravity, and chats, can have a button press sent for you.</fact>
     <fact>Only your own clicks are sent. A form cannot press its own buttons.</fact>
   </topic>
-  <topic id="show-safety">
+  <topic id="show-safety" name="Safety">
     <say>Drawings and forms cannot run code, and a link opens only after you see its address and choose Open.</say>
     <image src="../../images/show-link-question.png" alt="The question before a link opens" />
     <fact>Only <c>http</c> and <c>https</c> links open.</fact>
-    <topic id="show-safety-media">
+    <topic id="show-safety-media" name="Web images">
       <say>A web image loads only after you click Load image, while files from your project show at once, up to 10 MB.</say>
       <fact>To load all web images, turn on Settings › Visualize › Always load web images.</fact>
       <image src="../../images/show-web-image.png" alt="A web image that waits for your click" />
       <fact>Video and audio show as a card with an Open button. Tereditor does not play them.</fact>
     </topic>
   </topic>
-  <topic id="show-off">
+  <topic id="show-off" name="Turn it off">
     <say>Turn off Visualize in Settings › Plugins, and agents get no drawing or form tools.</say>
     <fact>While Visualize is off, no pane opens and forms in chats show as plain text.</fact>
     <fact>Turn Visualize on again at any time, without a restart. Forms that agents made before are still there.</fact>
-    <topic id="show-off-missing">
+    <topic id="show-off-missing" name="If nothing shows">
       <say>If no drawing or form shows up, check that Visualize is on and that the agent gets Tereditor's tools.</say>
       <fact>Codex, omp and Antigravity have a setting for the tools on their settings pages.</fact>
       <fact>Start a new agent session after you change that setting.</fact>
       <fact>Tereditor cannot give its tools to Codex on Windows.</fact>
     </topic>
   </topic>
-  <topic id="show-blueprint">
+  <topic id="show-blueprint" name="Blueprint plans">
     <say>With Blueprint on, Claude Code or Codex writes a plan in BLUEPRINT.md, and you change its decisions by clicking.</say>
     <fact>Blueprint is off by default. Turn it on in Settings › Plugins.</fact>
     <fact><c>BLUEPRINT.md</c> is ordinary Markdown that you can read anywhere and keep in Git.</fact>
@@ -138,7 +138,7 @@
         <image src="../../images/show-blueprint-changes.png" alt="The list of what the agent changed" />
       </topic>
     </steps>
-    <topic id="show-blueprint-more">
+    <topic id="show-blueprint-more" name="Return to a plan">
       <say>Open BLUEPRINT.md from the files to get the plan back, with the agent's session continued when it can be.</say>
       <fact>The Outline button lists the headings, and Open raw source opens the file in the editor.</fact>
       <fact>If a control does not show, the pane gives the reason in its place. Ask the agent to run its blueprint check, which lists each problem with its line number.</fact>

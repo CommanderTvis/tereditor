@@ -23,6 +23,8 @@ export interface Arrow { from: string; to: string; label?: string }
 
 export interface Topic {
   id: string;
+  /** A headline of a few words above the sentence. */
+  name?: string;
   /** One short sentence. It stays where it is. */
   say: Inline[];
   /** What the reader finds under the sentence after zooming in. */

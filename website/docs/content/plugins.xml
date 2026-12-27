@@ -1,8 +1,8 @@
-<topic id="plugins">
+<topic id="plugins" name="Make your own plugin">
   <say>Your agent can write a plugin that adds what you miss, and you do not have to read any code.</say>
   <fact>Describe what you want in your own words. The agent writes the plugin and builds it.</fact>
   <fact>A plugin is a separate folder on your own computer. You add its path in tereditor's settings. You do not fork tereditor or change its code.</fact>
-  <topic id="plugins-start">
+  <topic id="plugins-start" name="First plugin">
     <say>You get the source once, describe your idea to an agent, and add the folder it built in Settings › Plugins.</say>
     <steps>
       <topic id="plugins-checkout">
@@ -36,30 +36,30 @@
       <fact>To change something, ask the agent, let it build again, and click Reload at the top of the page.</fact>
     </steps>
   </topic>
-  <topic id="plugins-ideas">
+  <topic id="plugins-ideas" name="What a plugin can add">
     <say>A plugin can add panes, settings, file viewers and header buttons, and give tools to your agents.</say>
-    <topic id="plugins-ui-half">
+    <topic id="plugins-ui-half" name="What you see">
       <say>A plugin's UI half draws what you see: side tools, settings and viewers.</say>
       <fact>It can also open your own file types and add buttons to the header.</fact>
       <image src="../images/plugins-hello.png" alt="The Hello sample plugin with its counter in a side tool" />
     </topic>
-    <topic id="plugins-host-half">
+    <topic id="plugins-host-half" name="Work in your project">
       <say>A plugin's host half works next to your project: it may read files and start programs.</say>
       <fact>It also remembers its own state between runs.</fact>
     </topic>
-    <topic id="plugins-tools">
+    <topic id="plugins-tools" name="Tools for agents">
       <say>Every agent that has tereditor's tools can call the tools a plugin adds.</say>
       <fact>They are MCP tools, and the host half offers them.</fact>
     </topic>
     <fact>Either half may be missing. A plugin with only a tool for agents needs no UI half.</fact>
-    <topic id="plugins-limits">
+    <topic id="plugins-limits" name="Limits">
       <say>Your own plugins cannot use terminals, workspaces, Git, language servers, menus, commands or prompts yet.</say>
       <fact>Calling one of these fails with a message that names it.</fact>
       <fact>The Android and browser apps do not show a plugin's UI half. The plugin itself still runs on the host.</fact>
       <fact>The plugin API may change with any version. Then rebuild the plugin, or ask your agent to adapt it.</fact>
     </topic>
   </topic>
-  <topic id="plugins-trouble">
+  <topic id="plugins-trouble" name="If it does not work">
     <say>If a plugin does not work, its card in Settings › Plugins says what is wrong.</say>
     <fact>Log on the card shows what the plugin wrote. Copy it to your agent.</fact>
     <fact>A crash stops only that plugin. Retry on its card starts it again.</fact>
@@ -67,7 +67,7 @@
     <fact>If the card says the plugin runner is missing, you are not using the app you built from source.</fact>
     <fact>To see two working plugins without touching your own settings, run <c>scripts/mise run plugins:demo</c>.</fact>
   </topic>
-  <topic id="plugins-safety">
+  <topic id="plugins-safety" name="Safety">
     <say>Only add plugins you trust: a plugin can read your files and run programs.</say>
     <fact>There is no sandbox and no permission question. It is like any program you start.</fact>
   </topic>

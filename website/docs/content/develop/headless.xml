@@ -1,7 +1,7 @@
-<topic id="develop-headless">
+<topic id="develop-headless" name="Headless tereditor">
   <say>Headless tereditor is an MCP server with no window, built in <c>src/Tereditor.Host.Headless</c> and serving one workspace.</say>
   <fact>What users can do with it is in <see ref="headless">Headless</see>.</fact>
-  <topic id="develop-headless-design">
+  <topic id="develop-headless-design" name="Design">
     <say>It is built on the host core alone, with no web server, UI or terminals, and its stdout carries only protocol frames.</say>
     <fact>The binary is <c>tereditor-headless</c>. It references no Kestrel and no Avalonia.</fact>
     <fact><c>Console.Out</c> goes to stderr, so a library print cannot corrupt the stream. No wrapper script sits around the binary.</fact>
@@ -14,7 +14,7 @@
     <fact>Plugin tools are read per request, so a plugin turned off stops at once. State lives in <c>TEREDITOR_STATE_DIR</c>, else <c>~/.tereditor/headless</c>. It must be a folder, or language services turn off.</fact>
     <fact>On stdin end, SIGTERM or SIGINT it closes the call log, stops plugins and then language servers, and exits 0.</fact>
   </topic>
-  <topic id="develop-headless-commands">
+  <topic id="develop-headless-commands" name="Commands">
     <say><c>mcp</c> (the default) serves an agent, <c>warm</c> installs servers, <c>check-config</c> prints settings, <c>languages</c> lists servers.</say>
     <code lang="shellscript" label="Terminal">
     tereditor-headless mcp|check-config [--workspace &lt;dir&gt;] [--arm &lt;name&gt;] [--disable-tools &lt;a,b&gt;] [--enable-tools blueprint]
@@ -27,14 +27,14 @@
     scripts/mise x -- dotnet run --project src/Tereditor.Host.Headless -c Release -- mcp --workspace /path/to/project
     </code>
   </topic>
-  <topic id="develop-headless-config">
+  <topic id="develop-headless-config" name="Configuration">
     <say><c>.tereditor/mcp.toml</c> configures it, and an arm, environment variables and flags override the file, in that order.</say>
     <fact>The file holds <c>version = 1</c>, <c>[tools]</c>, <c>[log]</c> and <c>[arms.&lt;name&gt;]</c>.</fact>
     <fact>A tool table takes <c>enabled</c>, and <c>operations</c> to narrow <c>lsp_navigate</c>, <c>lsp_code_actions</c>, <c>lsp_rename</c>, <c>lsp_format</c> or <c>lsp_status</c>. <c>[log]</c> takes <c>enabled</c>, <c>level</c>, <c>dir</c>, <c>max_result_chars</c> and <c>max_file_kb</c>.</fact>
     <fact>An unknown key is an error with file and line. An unknown tool name is only a warning.</fact>
     <fact>Log lines have <c>ts</c>, <c>session</c>, <c>arm</c>, and for calls <c>seq</c>, <c>tool</c>, <c>operation</c>, <c>durationMs</c>, <c>isError</c>, <c>resultChars</c>, <c>resultLines</c>, <c>error</c>. <c>start</c> has <c>version</c>, <c>configHash</c>, <c>toolsOffered</c>, <c>config</c>. <c>end</c> has <c>calls</c>, <c>errors</c>, <c>totalMs</c>.</fact>
   </topic>
-  <topic id="develop-headless-protocol">
+  <topic id="develop-headless-protocol" name="Protocol">
     <say>It speaks one JSON-RPC message per line on stdin and stdout, and <c>tools/list</c> answers at once and never changes.</say>
     <fact>Because the list never changes, also on a cold start, <c>tools.listChanged</c> is false.</fact>
     <fact>The protocol version is the client's when it is <c>2024-11-05</c>, <c>2025-03-26</c> or <c>2025-06-18</c>, else <c>2025-06-18</c>.</fact>
@@ -42,7 +42,7 @@
     <fact>A bundled plugin server is <c>mcp__plugin_&lt;plugin&gt;_&lt;server&gt;__&lt;tool&gt;</c>. In <c>.mcp.json</c> and user entries the highest scope wins as a whole entry (local, project, user).</fact>
     <fact><c>scripts/headless-cloud-setup.sh</c> adds the entry with <c>claude mcp add-json --scope user</c>, else merges <c>~/.claude.json</c> with <c>jq</c>, with <c>TEREDITOR_TOOLCHAINS=managed</c> and <c>alwaysLoad</c>.</fact>
   </topic>
-  <topic id="develop-headless-ship">
+  <topic id="develop-headless-ship" name="Downloads">
     <say>It ships as NativeAOT archives with each nightly and as the image <c>ghcr.io/commandertvis/tereditor</c>.</say>
     <fact><c>docker/headless/Dockerfile</c> builds a small chiseled image with git, ICU and tzdata, a non-root user (uid 1654), a <c>/cache</c> volume, <c>/workspace</c> as the working directory where you mount the project, and <c>ENTRYPOINT</c> the binary with <c>CMD ["mcp"]</c>.</fact>
     <code lang="shellscript" label="Build from a checkout">
@@ -52,7 +52,7 @@
     <fact><c>container.yml</c> publishes the image, only after <c>scripts/container-smoke.cs</c> gets MCP answers. The archives are <c>tereditor-headless-&lt;rid&gt;.tar.gz</c>.</fact>
     <fact>Pinned runtimes are checksummed downloads: Bun for the JavaScript servers, the .NET SDK for Roslyn, Temurin JDK 21 and Eclipse JDT LS for Java. The install log is <c>/cache/home/.tereditor/logs/code-intelligence.log</c> (<c>host.runtime-install</c>, <c>host.server-install</c>, <c>host.install-command</c>).</fact>
   </topic>
-  <topic id="develop-headless-check">
+  <topic id="develop-headless-check" name="Checks">
     <say>The <c>--headless</c> mode of the checks covers the server's child process, framing and exit codes.</say>
     <fact>The gate has more headless cases: list them with <c>--list-cases</c>.</fact>
   </topic>

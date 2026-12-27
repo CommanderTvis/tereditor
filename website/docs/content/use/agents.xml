@@ -1,8 +1,8 @@
-<topic id="agents">
+<topic id="agents" name="Choose an agent">
   <say>Tereditor runs Claude Code, Codex, Pi, omp, Google Antigravity, Freehand and ACP agents, each a plugin you turn on in Settings › Plugins.</say>
   <fact>After you turn an agent on, start it in a workspace. It uses its own sign-in, and some agents can use your API key from <see ref="agents-models">Model providers</see> instead.</fact>
   <image src="../../images/agents-plugins.png" alt="The Agents group in Settings, Plugins, with a switch for each agent" />
-  <topic id="agents-compare">
+  <topic id="agents-compare" name="Terminal or chat">
     <say>Codex and omp run only in a terminal, ACP agents only as a chat, and Claude Code, Pi, Antigravity and Freehand can do both.</say>
     <table>
       <row><cell>Agent</cell><cell>Runs as</cell><cell>Program</cell><cell>Notes</cell></row>
@@ -18,7 +18,7 @@
     <fact>Turning off a plugin also turns off the plugins that need it. Turning it on again brings them back.</fact>
     <fact>Of these agents, only Pi runs in the browser Playground, as a chat.</fact>
   </topic>
-  <topic id="agents-claude">
+  <topic id="agents-claude" name="Claude Code">
     <say>Claude Code runs in a terminal or a chat after you install <c>claude</c> and turn on its plugin in Settings › Plugins.</say>
     <steps>
       <fact>Install Claude Code so that <c>claude</c> works in a terminal.</fact>
@@ -26,7 +26,7 @@
       <fact>Open a workspace and press the Claude Code button. Right-click it for more ways to start.</fact>
       <fact>If you are not signed in, open the Account tab of the Claude Code pane and press Sign in.</fact>
     </steps>
-    <topic id="agents-claude-settings">
+    <topic id="agents-claude-settings" name="Settings">
       <say>Settings › Claude Code picks terminal (the default) or chat, the model and the permission mode.</say>
       <fact>These settings apply to every start. The chat view has history, attachments and review.</fact>
       <image src="../../images/agents-claude-settings.png" alt="Claude Code settings with the Terminal and Chat choice" />
@@ -47,7 +47,7 @@
       <fact>Right-click the Claude Code button and choose In code mode (experimental) for one session in it.</fact>
       <fact>A resumed session gets back its code mode setting. A <c>CLAUDE_CODE_EXPERIMENTAL_CODE_MODE</c> that you set yourself is left alone.</fact>
     </topic>
-    <topic id="agents-claude-account">
+    <topic id="agents-claude-account" name="Account">
       <say>The Account tab of the Claude Code pane shows your usage and lets you sign in.</say>
       <fact>The tab also shows the version of Claude Code.</fact>
       <fact>Sign in opens a page in your browser. You can use an Anthropic Console account instead.</fact>
@@ -56,7 +56,7 @@
       <fact>The same pane has Context, Settings and Capabilities tabs. They show what a new session loads and let you change it.</fact>
     </topic>
   </topic>
-  <topic id="agents-codex">
+  <topic id="agents-codex" name="Codex">
     <say>Codex runs in a terminal after you install <c>codex</c> and turn on its plugin in Settings › Plugins.</say>
     <steps>
       <fact>Install Codex so that <c>codex</c> works in a terminal.</fact>
@@ -64,11 +64,11 @@
       <fact>Press the Codex button in a workspace.</fact>
       <fact>If you are not signed in, open the Account tab of the Codex pane and press Sign in.</fact>
     </steps>
-    <topic id="agents-codex-start">
+    <topic id="agents-codex-start" name="Start options">
       <say>Right-click the Codex button to continue, resume or fork a session, choose a sandbox, search the web or add arguments.</say>
       <image src="../../images/agents-codex-menu.png" alt="The right-click menu of the Codex button" />
     </topic>
-    <topic id="agents-codex-settings">
+    <topic id="agents-codex-settings" name="Settings">
       <say>Settings › Codex sets the launch command, default model, permissions and what tereditor adds to new sessions.</say>
       <fact>Give sessions tereditor's tools adds tereditor's tools to every session you start. This does not work on Windows.</fact>
       <fact>Start with IDE context turns on <c>/ide</c>, so Codex sees what you have open.</fact>
@@ -76,7 +76,7 @@
     </topic>
     <fact>On a remote host, signing in shows a one-time code that you type on the sign-in page.</fact>
   </topic>
-  <topic id="agents-pi">
+  <topic id="agents-pi" name="Pi">
     <say>Pi, in early support, runs as a chat (the default) or in a terminal, from your own <c>pi</c> or a copy tereditor downloads.</say>
     <steps>
       <fact>In Settings › Plugins, turn on Pi.</fact>
@@ -84,7 +84,7 @@
       <fact>Press the Pi button in a workspace.</fact>
     </steps>
     <image src="../../images/agents-pi-settings.png" alt="Pi settings with the choice of Pi program and of chat or terminal" />
-    <topic id="agents-pi-chat">
+    <topic id="agents-pi-chat" name="Chat">
       <say>The Pi chat shows replies, thinking and tool calls, and lets you change the model and resume earlier sessions.</say>
       <fact>You can change the thinking level there too.</fact>
       <image src="../../images/agents-pi-chat.png" alt="A Pi chat with a tool call and the model picker" />
@@ -93,14 +93,14 @@
       <fact>Pi asks no permission before it uses a tool. Questions from Pi extensions appear as cards in the chat.</fact>
       <fact>Rewind and fork are not available in a Pi chat.</fact>
     </topic>
-    <topic id="agents-pi-pane">
+    <topic id="agents-pi-pane" name="Pane">
       <say>The Pi pane lists what a new session loads, such as instruction files, skills, packages and MCP servers, and your project trust.</say>
       <fact>The list also has extensions and prompt templates.</fact>
       <fact>On the Capabilities tab, + adds a package and a package's menu removes it. Tereditor asks before it installs, because packages run code on your computer.</fact>
       <fact>Change trust with <c>/trust</c> in a Pi chat.</fact>
     </topic>
   </topic>
-  <topic id="agents-omp">
+  <topic id="agents-omp" name="omp">
     <say>omp, in early support, runs in a terminal with tereditor's tools after you turn on its plugin in Settings › Plugins.</say>
     <fact>The omp pane shows the context files that omp reads.</fact>
     <steps>
@@ -108,7 +108,7 @@
       <fact>In Settings › omp, choose System command for your own <c>omp</c> from <a href="https://omp.sh/">omp.sh</a>, or Managed, pinned and press Download.</fact>
       <fact>Press the omp button. Right-click it to continue the last session or resume another.</fact>
     </steps>
-    <topic id="agents-omp-profile">
+    <topic id="agents-omp-profile" name="Profile">
       <say>With tereditor's tools on, omp uses a separate <c>tereditor</c> profile, so your default omp profile stays as it is.</say>
       <fact>The <c>tereditor</c> profile has its own sign-in, settings and sessions.</fact>
       <fact>To copy your sign-in, open the omp pane and press Use my omp sign-in in tereditor.</fact>
@@ -116,7 +116,7 @@
     </topic>
     <fact>Settings › omp also has Model, Approval mode, Run with the advisor, and Use omp's own code intelligence.</fact>
   </topic>
-  <topic id="agents-antigravity">
+  <topic id="agents-antigravity" name="Google Antigravity">
     <say>Google Antigravity, in early support, runs as a chat or a terminal once you turn on the ACP plugin, and signs in by itself.</say>
     <fact>The Antigravity plugin itself is on at first. Antigravity also picks its models itself.</fact>
     <steps>
@@ -125,7 +125,7 @@
       <fact>For its own screen, install <a href="https://antigravity.google/docs/install">agy</a> and choose Terminal under Presentation in Settings › Google Antigravity.</fact>
       <fact>Press the Antigravity button in a workspace.</fact>
     </steps>
-    <topic id="agents-antigravity-terminal">
+    <topic id="agents-antigravity-terminal" name="Terminal">
       <say>An Antigravity terminal can use tereditor's tools and your editor selection, with <c>agy</c> 1.6.0 or later, not yet on Windows.</say>
       <fact>Settings › Google Antigravity sets the program, model, reasoning effort and mode for new terminals. It also turns the tools on or off.</fact>
       <fact>Tereditor adds the tools through a folder of its own. Your Antigravity files and project stay as they are. Antigravity may ask you to trust that folder.</fact>
@@ -136,7 +136,7 @@
     <fact>In a chat, <c>/usage</c> shows your quota. Check usage on the Account tab asks the program for it.</fact>
     <fact>Antigravity cannot use your providers from Model providers.</fact>
   </topic>
-  <topic id="agents-freehand">
+  <topic id="agents-freehand" name="Freehand">
     <say>Freehand, in early support, runs on macOS and Linux, in a terminal or a chat, and it runs every command without asking.</say>
     <fact>Freehand has no sandbox and no approval prompt.</fact>
     <fact>Freehand runs in a home folder that tereditor keeps, so you sign in there once or use a model provider.</fact>
@@ -150,7 +150,7 @@
     <fact>A project's own <c>AGENTS.md</c> and skills load only in a folder you trust. Freehand asks only in a terminal, so start it there once before you chat.</fact>
     <fact>On Windows, run it inside WSL.</fact>
   </topic>
-  <topic id="agents-acp">
+  <topic id="agents-acp" name="ACP agents">
     <say>Turn on the ACP plugin to chat with any agent that speaks the Agent Client Protocol, installed from a list or added by you.</say>
     <steps>
       <fact>In Settings › Plugins, turn on ACP.</fact>
@@ -158,27 +158,27 @@
       <fact>Press New ACP chat in a workspace.</fact>
     </steps>
     <image src="../../images/agents-acp-settings.png" alt="The ACP settings page with installed and available agents" />
-    <topic id="agents-acp-install">
+    <topic id="agents-acp-install" name="Install">
       <say>An agent from the ACP list runs with your access, so tereditor shows its source and command and asks you to confirm.</say>
       <fact>Before you confirm, you also see the version and the checks, for each version.</fact>
       <fact>A matching checksum shows the file is the one listed. It does not show that the agent is safe.</fact>
       <fact>Agents that come as packages run on Bun or uv from the Runtimes plugin, which asks before it downloads them.</fact>
       <fact>Claude and Pi adapters are marked Not recommended, because tereditor supports those agents directly.</fact>
-      <topic id="agents-acp-custom">
+      <topic id="agents-acp-custom" name="Your own agent">
         <say>Add custom agent in Settings › ACP runs your own agent from a command, arguments, environment and working folder.</say>
         <fact>The form also asks for a name. Environment lines look like <c>NAME=value</c>.</fact>
         <fact>A blank working folder means the workspace.</fact>
         <image src="../../images/agents-acp-add.png" alt="The form that adds your own ACP agent" />
       </topic>
     </topic>
-    <topic id="agents-acp-default">
+    <topic id="agents-acp-default" name="Default agent">
       <say>Tick Start this agent when the New ACP chat button is clicked to choose it; right-click the button for the others.</say>
       <fact>The box is in the agent's pane in Settings › ACP.</fact>
       <fact>With no default, the button asks which agent to start, or starts the only one.</fact>
       <fact>Untick Offer this agent to hide it from the button and the Agent pane.</fact>
       <fact>You can also set the mode that new chats of an agent start in.</fact>
     </topic>
-    <topic id="agents-acp-signin">
+    <topic id="agents-acp-signin" name="Sign in">
       <say>Each ACP agent signs in by itself: press Run in terminal on its page, then Check again. Tereditor never asks for a password.</say>
       <fact>The agent's page lists Signs in with: the sign-ins it can use.</fact>
       <fact>The list shows names of variables and files that exist, never their values. It cannot tell which one the agent used.</fact>
@@ -192,12 +192,12 @@
     <fact>A red mark on an agent means its program is missing or its last start failed.</fact>
     <fact>ACP agents are not available in the browser Playground.</fact>
   </topic>
-  <topic id="agents-models">
+  <topic id="agents-models" name="Your own model">
     <say>Add your API key or cloud account in Settings › Plugins › Model providers, then pick it as an agent's Model source.</say>
     <image src="../../images/agents-providers.png" alt="The Model providers page with a list of providers" />
     <image src="../../images/agents-model-source.png" alt="The Model source choice on an agent's settings page" />
     <fact id="agents-models-agent">Without a choice under Model source, an agent uses its own sign-in. That choice is called Use the agent's own provider.</fact>
-    <topic id="agents-models-key">
+    <topic id="agents-models-key" name="API key">
       <say>An API key for a listed provider or your own one can power an agent, and the key never appears in the command.</say>
       <steps>
         <fact>In Model providers, pick a provider and paste the key. Get an API key opens the provider's page.</fact>
@@ -208,13 +208,13 @@
       <fact>For another, press Add a custom provider: a name, an address, a key if it needs one, and the APIs it speaks.</fact>
       <fact>A saved key is never shown again. A Claude subscription sign-in does not work here. Use a Claude Console key.</fact>
     </topic>
-    <topic id="agents-models-cloud">
+    <topic id="agents-models-cloud" name="Bedrock and Vertex AI">
       <say>Claude Code can run on Amazon Bedrock or Google Vertex AI with your own cloud sign-in, not yet on Windows.</say>
       <fact>Bedrock: give a region such as <c>us-east-1</c> and an optional AWS profile. Sign in first, for example with <c>aws sso login</c>.</fact>
       <fact>Vertex: give the Google Cloud project id and a region. Sign in first with <c>gcloud auth application-default login</c>.</fact>
       <fact>Tereditor stores no secret for Bedrock or Vertex.</fact>
     </topic>
-    <topic id="agents-models-air">
+    <topic id="agents-models-air" name="JetBrains AI">
       <say>Claude Code, Codex and Pi can use JetBrains AI through JetBrains Air Gateway and its Central command-line tool.</say>
       <steps>
         <fact>Turn on the Air Gateway plugin and install the Central tool, version 1.4.0 or later. Tereditor shows the command but does not run it.</fact>
@@ -224,7 +224,7 @@
       <fact>Switching the access source there changes it for every program on your computer that uses Central.</fact>
       <fact>An agent whose command you changed yourself keeps that command and does not use Air Gateway.</fact>
     </topic>
-    <topic id="agents-models-matrix">
+    <topic id="agents-models-matrix" name="What fits which agent">
       <say>Claude Code takes Anthropic-style APIs, Codex takes OpenAI Responses, Pi, omp and Freehand take both kinds.</say>
       <fact>An agent sees only providers that speak an API it understands. Each provider page says which agents it Works with.</fact>
       <table>
@@ -237,18 +237,18 @@
         <row><cell>Antigravity, other ACP agents</cell><cell>Their own sign-in only</cell></row>
       </table>
     </topic>
-    <topic id="agents-models-openai">
+    <topic id="agents-models-openai" name="ChatGPT account">
       <say>For Codex you can sign in with ChatGPT: the button on the OpenAI provider page runs <c>codex login</c> in a terminal.</say>
       <fact>The OpenAI page also keeps an API key.</fact>
     </topic>
-    <topic id="agents-models-fail">
+    <topic id="agents-models-fail" name="If it cannot start">
       <say>If the chosen Model source cannot work, the agent does not start and tereditor says why.</say>
       <fact>Fix the provider, or choose Use the agent's own provider, so no agent runs on another account by surprise.</fact>
       <fact>If your Claude Code command already has <c>--settings</c>, remove it or clear the Model source.</fact>
       <fact>If the key helper is missing, save the key again in Model providers.</fact>
     </topic>
   </topic>
-  <topic id="agents-permissions">
+  <topic id="agents-permissions" name="Permissions">
     <say>Pi and Freehand never ask before they act; other agents ask according to their mode, so check it before you leave one alone.</say>
     <table>
       <row><cell>Agent</cell><cell>Asks you</cell><cell>How to change it</cell></row>
@@ -260,7 +260,7 @@
       <row><cell>Freehand</cell><cell>Never</cell><cell>Nothing to change</cell></row>
       <row><cell>ACP agents</cell><cell>When the agent asks</cell><cell>The mode in the chat</cell></row>
     </table>
-    <topic id="agents-permissions-claude">
+    <topic id="agents-permissions-claude" name="Claude Code">
       <say>Claude Code asks according to its permission mode; a blank setting keeps Claude Code's own default.</say>
       <fact>The list of modes comes from your installed Claude Code.</fact>
       <table>
@@ -272,7 +272,7 @@
         <row><cell>Don't ask</cell><cell>Refuses anything you have not allowed before.</cell></row>
         <row><cell>Bypass permissions</cell><cell>Skips every check. Use it only in a sandbox with no internet.</cell></row>
       </table>
-      <topic id="agents-permissions-card">
+      <topic id="agents-permissions-card" name="In a chat">
         <say>In a chat, a permission request appears above the input box, and you answer with a click or a number key.</say>
         <fact>The card shows what Claude wants to do.</fact>
         <fact>Some requests can be allowed from now on. Pick the place for that with the left and right arrows.</fact>
@@ -280,15 +280,15 @@
         <fact>For a plan, you choose Yes, and auto-accept, or Yes, and manually approve edits.</fact>
       </topic>
     </topic>
-    <topic id="agents-permissions-codex">
+    <topic id="agents-permissions-codex" name="Codex">
       <say>Codex follows your own configuration, or a sandbox you choose in Settings › Codex or in the button's right-click menu.</say>
       <fact>The choices are Use Codex configuration, a sandbox (read-only, workspace-write or danger-full-access), or Workspace write with approval on request.</fact>
     </topic>
-    <topic id="agents-permissions-omp">
+    <topic id="agents-permissions-omp" name="omp">
       <say>omp asks according to Approval mode in Settings › omp: always-ask, always-ask-cached, write or yolo.</say>
       <fact>A blank Approval mode keeps omp's own setting.</fact>
     </topic>
-    <topic id="agents-permissions-acp">
+    <topic id="agents-permissions-acp" name="ACP agents">
       <say>An ACP agent can work in your workspace; a chat shows each permission it asks for and writes to risky files always ask.</say>
       <fact>The agent can read and write files and run commands there.</fact>
       <fact>Risky files are those that can run code later: Git hooks, shell start files, MCP and editor settings.</fact>

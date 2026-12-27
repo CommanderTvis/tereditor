@@ -27,6 +27,7 @@ button:focus-visible, .slider input:focus-visible { outline: 3px solid currentCo
 main { min-height: 70vh; padding-bottom: 40vh; touch-action: pan-y; outline: none; }
 /* One size at every level: the tree lines show what belongs to what. */
 .topic > p { margin: 0; padding: 5px 0; max-width: 75ch; font-size: 1.0625rem; line-height: 26px; }
+.name { display: block; font-size: .875rem; font-weight: 600; line-height: 20px; }
 .zooms { cursor: zoom-in; }
 .zooms:has(button[aria-label^="Less"]) { cursor: zoom-out; }
 .zooms:hover > .say { text-decoration: underline; text-decoration-color: var(--rule); text-decoration-thickness: 2px; text-underline-offset: .22em; }
@@ -42,6 +43,9 @@ main { min-height: 70vh; padding-bottom: 40vh; touch-action: pan-y; outline: non
 .part::before { top: 0; bottom: 0; border-left-width: 1px; }
 .part:last-child::before { bottom: auto; height: var(--elbow); }
 .part::after { top: var(--elbow); width: 17px; border-top-width: 1px; }
+/* The branch points at the headline where there is one. */
+.part:has(> .topic > p > .name) { --elbow: 15px; }
+.topic > p:has(> .name) { padding-bottom: 9px; }
 /* The branch of a map ends at its first box, wherever that stands. */
 .part[data-kind="map"] { --before: 26px; padding-left: var(--before); }
 .part[data-kind="map"]::after, .part[data-kind="map"]:last-child::before { display: none; }
@@ -111,6 +115,7 @@ td, th { padding-right: 20px; vertical-align: top; overflow-wrap: normal; }
   .topic > p button { width: 26px; height: 26px; }
   .inside { --elbow: 21px; padding-left: 4px; }
   .part { padding-left: 20px; }
+  .part:has(> .topic > p > .name) { --elbow: 18px; }
   .part::after, .rail { width: 13px; }
   .part[data-kind="map"] { --before: 20px; }
   .row, .map[data-labeled] > .row { flex-direction: column; align-items: stretch; gap: 60px; }

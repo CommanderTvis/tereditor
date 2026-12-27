@@ -25,12 +25,15 @@ function block(item: Block, level: number): string {
   }
 }
 
-const inside = (topic: Topic): string => [words(topic.say), ...topic.body.map(item => item.kind === "topic" ? "- " + indent(inside(item.topic), "  ").trimStart() : block(item, 9))].filter(Boolean).join("\n\n");
+/** A topic's sentence after its headline. */
+const line = (topic: Topic) => (topic.name ? topic.name + ": " : "") + words(topic.say);
+
+const inside = (topic: Topic): string => [line(topic), ...topic.body.map(item => item.kind === "topic" ? "- " + indent(inside(item.topic), "  ").trimStart() : block(item, 9))].filter(Boolean).join("\n\n");
 
 export function topicText(topic: Topic, level = 1): string {
   if (topic.body.length === 0) return "- " + words(topic.say);
   if (level > 5) return "- " + indent(inside(topic), "  ").trimStart();
-  return ["#".repeat(level) + " " + words(topic.say), ...topic.body.map(item => block(item, level + 1))].filter(Boolean).join("\n\n");
+  return ["#".repeat(level) + " " + (topic.name ?? words(topic.say)), topic.name ? words(topic.say) : "", ...topic.body.map(item => block(item, level + 1))].filter(Boolean).join("\n\n");
 }
 
 /** An agent's fetch cuts long files, so a longer text is split. */
@@ -46,11 +49,11 @@ export function agentFiles(root: Topic, base: string): Map<string, string> {
   const add = (topic: Topic): void => {
     const whole = topicText(topic);
     if (whole.length <= longest) { files.set(topic.id + ".md", whole); return; }
-    files.set(topic.id + ".md", ["# " + words(topic.say), "This is an index. Open the file of the subject you need.", ...topic.body.map(item => {
+    files.set(topic.id + ".md", ["# " + (topic.name ?? words(topic.say)), topic.name ? words(topic.say) : "", "This is an index. Open the file of the subject you need.", ...topic.body.map(item => {
       if (item.kind !== "topic" || item.topic.body.length === 0) return block(item, 2);
       add(item.topic);
       const inner = item.topic.body.flatMap(part => part.kind === "topic" && part.topic.body.length > 0 ? [part.topic] : []);
-      return [`- ${words(item.topic.say)} ${address(item.topic)}`, ...inner.map(part => "  - " + words(part.say) + (files.has(part.id + ".md") ? " " + address(part) : ""))].join("\n");
+      return [`- ${line(item.topic)} ${address(item.topic)}`, ...inner.map(part => "  - " + line(part) + (files.has(part.id + ".md") ? " " + address(part) : ""))].join("\n");
     })].filter(Boolean).join("\n\n"));
   };
   add(root);

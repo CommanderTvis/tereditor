@@ -1,6 +1,6 @@
-<topic id="develop-variables">
+<topic id="develop-variables" name="Environment variables">
   <say>Environment variables change the build, the app, headless tereditor and the checks.</say>
-  <topic id="develop-variables-build">
+  <topic id="develop-variables-build" name="Build">
     <say><c>TEREDITOR_CONFIGURATION=Debug</c> makes a Debug build, and <c>TEREDITOR_CACHE_DIR</c> moves the caches.</say>
     <table>
       <row><cell>Variable</cell><cell>What it does</cell></row>
@@ -11,7 +11,7 @@
       <row><cell><c>TEREDITOR_CONNECT_HOST</c></cell><cell>Hostname or IP that <c>scripts/mise run host</c> advertises, without a port.</cell></row>
     </table>
   </topic>
-  <topic id="develop-variables-app">
+  <topic id="develop-variables-app" name="App and host">
     <say><c>TEREDITOR_PROFILE</c>, <c>TEREDITOR_STATE_DIR</c> and <c>TEREDITOR_BIND</c> move your state and set up the host.</say>
     <table>
       <row><cell>Variable</cell><cell>What it does</cell></row>
@@ -31,7 +31,7 @@
       <row><cell><c>THINKRAIL_MCP_URL</c></cell><cell>Set by tereditor in a terminal: the address of its MCP server for that terminal.</cell></row>
     </table>
   </topic>
-  <topic id="develop-variables-headless">
+  <topic id="develop-variables-headless" name="Headless">
     <say><c>TEREDITOR_TOOLS_DISABLE</c>, <c>TEREDITOR_LOG</c> and <c>TEREDITOR_OFFLINE</c> set up headless tereditor.</say>
     <table>
       <row><cell>Variable</cell><cell>What it does</cell></row>
@@ -45,7 +45,7 @@
       <row><cell><c>TEREDITOR_ACCEPT_TERMS</c></cell><cell>Records the user's agreement to the terms of named servers.</cell></row>
     </table>
   </topic>
-  <topic id="develop-variables-checks">
+  <topic id="develop-variables-checks" name="Checks">
     <say><c>TEREDITOR_CHECKS_KEEP=1</c> keeps check fixtures, and <c>TEREDITOR_TEST_GIT_SOURCE</c> adds Git cases.</say>
     <table>
       <row><cell>Variable</cell><cell>What it does</cell></row>

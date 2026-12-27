@@ -1,6 +1,6 @@
-<topic id="plugin-reference">
+<topic id="plugin-reference" name="Plugin API">
   <say>A plugin is a folder with a manifest and .NET assemblies, run in its own process through the plugin API.</say>
-  <topic id="plugin-rules">
+  <topic id="plugin-rules" name="Rules">
     <say>Never block the UI thread, declare every JSON type in the contract, and use the kit's controls and brushes.</say>
     <fact>A plugin is a folder with <c>tereditor-plugin.json</c> and the .NET assemblies it names. It runs in a process of its own on the .NET 11 runtime.</fact>
     <fact>The host half derives from <c>PluginHostModule</c>, the UI half from <c>PluginUIModule</c>. Both return the same <c>PluginContract</c>, and both may live in one assembly.</fact>
@@ -14,7 +14,7 @@
     <fact>Settings cannot have a field named <c>enabled</c>. Tereditor does not check settings, so give every field a default.</fact>
     <fact>Build the UI in code. Compiled XAML also needs the <c>Avalonia</c> package at the version in <c>Directory.Packages.props</c>.</fact>
   </topic>
-  <topic id="plugin-today">
+  <topic id="plugin-today" name="What works today">
     <say>Your plugin gets its own methods, tools, settings and views, but not tereditor's terminals, Git or menus yet.</say>
     <fact>Both halves get their own channels, state files, assets and log. The UI half adds side tools, settings sections, file viewers, header items and notifications.</fact>
     <fact>Terminals, workspaces and their files, Git, language servers, environments, agent launch, prompts, HTTP routes, menus and commands throw <c>NotSupportedException</c> naming the member.</fact>
@@ -22,7 +22,7 @@
     <fact>You can drag text out of a plugin on your own computer. Copying and dragging out from a remote host do not work yet.</fact>
     <fact>Settings are JSON that tereditor does not check. Settings and state files stay when a plugin is turned off or replaced.</fact>
   </topic>
-  <topic id="plugin-where">
+  <topic id="plugin-where" name="Where it runs">
     <say>Your plugin runs in a source-built desktop app and its remote hosts, not yet in the downloaded packages.</say>
     <fact>A source build stages the runner in <c>plugin-runner/</c> beside the program, and <c>scripts/mise run native</c> publishes it there (beside the <c>.app</c> on macOS).</fact>
     <fact><c>TEREDITOR_PLUGIN_RUNNER</c> names a runner you built instead. The runner needs the .NET 11 runtime, found through <c>DOTNET_ROOT</c> first, then the usual places.</fact>
@@ -30,7 +30,7 @@
     <fact>Android and browser apps connected to a host run the host half but do not show the UI half. The browser Playground runs no external plugins.</fact>
     <fact>The UI half draws in the plugin's process. Pixels travel through shared memory on your computer and as compressed tiles from a remote host.</fact>
   </topic>
-  <topic id="plugin-project">
+  <topic id="plugin-project" name="Project file">
     <say>A plugin is a class library that imports <c>Tereditor.Plugin.props</c>, and its build output is the plugin folder.</say>
     <code label="MyPlugin.csproj"><![CDATA[
       <Project Sdk="Microsoft.NET.Sdk">
@@ -46,7 +46,7 @@
     <fact>Then add <c>samples/plugins/hello/bin/Release/net11.0</c> as a plugin folder.</fact>
     <fact>The build fails if tereditor itself was not built in the same configuration. Build it with <c>scripts/mise run build</c>.</fact>
   </topic>
-  <topic id="plugin-manifest">
+  <topic id="plugin-manifest" name="Manifest">
     <say><c>tereditor-plugin.json</c> names the plugin, its assemblies and what it contributes, in camelCase.</say>
     <fact>A field tereditor does not know is an error.</fact>
     <code src="samples/plugins/hello/tereditor-plugin.json" />
@@ -61,64 +61,64 @@
       <row><cell><c>contributes.sideTools</c></cell><cell>The side tools of the UI half. <c>requiresGit</c> hides one where there is no Git repository.</cell></row>
       <row><cell><c>contributes.fileViewers</c></cell><cell>Files the viewers open, by <c>extensions</c> without the dot and by <c>names</c>. Set <c>read</c> to <c>none</c> if the viewer reads the file itself.</cell></row>
     </table>
-    <topic id="plugin-manifest-types">
+    <topic id="plugin-manifest-types" name="Manifest fields">
       <say>The source types <c>PluginManifest</c> and its parts list every manifest field.</say>
       <api src="src/Tereditor.Plugins.Api/PluginManifest.cs" types="PluginManifest PluginDependency PluginContributions PluginToolSide PluginSideToolContribution PluginFileRead PluginFileViewerContribution" />
     </topic>
   </topic>
-  <topic id="plugin-example">
+  <topic id="plugin-example" name="Sample">
     <say>The Hello sample offers an agent tool and shows a counter that it remembers.</say>
-    <topic id="plugin-example-contract">
+    <topic id="plugin-example-contract" name="Contract">
       <say><c>HelloContract</c> names the method and channel that both halves share.</say>
       <code src="samples/plugins/hello/HelloContract.cs" />
     </topic>
-    <topic id="plugin-example-host">
+    <topic id="plugin-example-host" name="Host half">
       <say><c>HelloHost</c> offers agents a tool and keeps the counter.</say>
       <code src="samples/plugins/hello/HelloHost.cs" />
     </topic>
-    <topic id="plugin-example-ui">
+    <topic id="plugin-example-ui" name="UI half">
       <say><c>HelloUI</c> shows the counter in a side tool and adds to it.</say>
       <code src="samples/plugins/hello/HelloUI.cs" />
     </topic>
     <fact>The Stress sample in <c>samples/plugins/stress</c> shows many controls: text input, lists, menus, sliders, dragging, the clipboard and animation.</fact>
   </topic>
-  <topic id="plugin-api-contract">
+  <topic id="plugin-api-contract" name="Contract">
     <say><c>PluginContract</c> declares the methods, channels and settings, with their JSON types.</say>
     <api src="src/Tereditor.Plugins.Api/PluginContract.cs" />
     <api src="src/Tereditor.Plugins.Api/PluginJson.cs" />
   </topic>
-  <topic id="plugin-api-host">
+  <topic id="plugin-api-host" name="Host half">
     <say>The host half gets <c>PluginHostContext</c> to answer methods, publish, offer tools and keep state.</say>
     <api src="src/Tereditor.Plugins.Api.Host/PluginHostContext.cs" />
   </topic>
-  <topic id="plugin-api-tools">
+  <topic id="plugin-api-tools" name="Tools for agents">
     <say>A plugin offers agents MCP tools with <c>PluginTool</c>.</say>
     <api src="src/Tereditor.Plugins.Api/PluginTool.cs" />
   </topic>
-  <topic id="plugin-api-ui">
+  <topic id="plugin-api-ui" name="UI half">
     <say>The UI half gets <c>PluginUIContext</c> to register views and call its own host half.</say>
     <api src="src/Tereditor.Plugins.Api.UI/PluginUIContext.cs" />
   </topic>
-  <topic id="plugin-api-registrations">
+  <topic id="plugin-api-registrations" name="Registrations">
     <say>The UI half registers side tools, file viewers, settings sections, header items and actions.</say>
-    <topic id="plugin-api-viewers">
+    <topic id="plugin-api-viewers" name="Viewers and settings">
       <say>Register file viewers, documents and settings sections with these records.</say>
       <api src="src/Tereditor.Plugins.Api.UI/PluginUIRegistrations.cs" types="FileViewerProps FileViewerRegistration PluginDocumentProps PluginDocumentRegistration PluginDocumentMenuEntry SettingsSectionRegistration" />
     </topic>
-    <topic id="plugin-api-side-tools">
+    <topic id="plugin-api-side-tools" name="Side tools">
       <say>Register side tools, header items, companions and page slots with these records.</say>
       <api src="src/Tereditor.Plugins.Api.UI/PluginUIRegistrations.cs" types="SideToolRegistration HeaderItemRegistration CompanionRegistration CompanionItemStatus CompanionItem UiSlots UiPages SlotSectionRegistration" />
     </topic>
-    <topic id="plugin-api-actions">
+    <topic id="plugin-api-actions" name="Tabs and launchers">
       <say>Register tab decorations, terminal accessories and agent launchers with these records.</say>
       <api src="src/Tereditor.Plugins.Api.UI/PluginUIRegistrations.cs" types="TabDecoration TabRef TerminalTabRef PluginDocumentTabRef ToolTabRef FileTabRef TerminalAccessoryRegistration AgentLauncher" />
-      <topic id="plugin-api-action-types">
+      <topic id="plugin-api-action-types" name="Actions">
         <say>Register actions on workspaces, projects, files and terminals with these records.</say>
         <api src="src/Tereditor.Plugins.Api.UI/PluginUIRegistrations.cs" types="WorkspaceActionRegistration WorkspaceScopedActionRegistration ProjectScopedActionRegistration FileActionTarget FileActionRegistration TerminalTabActionRegistration KeymapActionRegistration" />
       </topic>
     </topic>
   </topic>
-  <topic id="plugin-api-kit">
+  <topic id="plugin-api-kit" name="Controls">
     <say>The <c>Ui</c> kit gives ready controls that follow the theme.</say>
     <api src="src/Tereditor.Plugins.UI.Kit/Ui.cs" />
   </topic>

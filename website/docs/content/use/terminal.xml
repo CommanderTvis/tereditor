@@ -1,13 +1,13 @@
-<topic id="terminal">
+<topic id="terminal" name="Terminals">
   <say>Terminals run in any workspace, side by side, and their shells keep running when you switch away.</say>
   <image src="../../images/terminal-overview.png" alt="Two terminals side by side, listed under their workspace in Projects" />
-  <topic id="terminal-open">
+  <topic id="terminal-open" name="Open">
     <say>Click New terminal in this group, under your workspace's tabs in Projects, to open a shell there.</say>
     <fact>The shell starts in the workspace folder. If you open it from a terminal that reported its folder, it starts there instead.</fact>
     <image src="../../images/terminal-new-button.png" alt="The New terminal button under a workspace's tabs" />
     <fact>Shells report their folder through <see ref="terminal-integration">shell integration</see>.</fact>
     <fact>Tabs are named Terminal 1, Terminal 2 and so on. To rename one, right-click it and choose Rename…</fact>
-    <topic id="terminal-split">
+    <topic id="terminal-split" name="Side by side">
       <say>Right-click a tab and choose Group with to show up to four terminals side by side or in rows.</say>
       <fact>You can also drag a tab onto the middle of another tab.</fact>
       <image src="../../images/terminal-group-menu.png" alt="The terminal tab menu with Group with" />
@@ -16,12 +16,12 @@
       <fact>Drag the divider to resize. To put a terminal in a side area, use Split in its menu, or Move to pane.</fact>
     </topic>
   </topic>
-  <topic id="terminal-copy">
+  <topic id="terminal-copy" name="Copy and paste">
     <say>Copy and paste with <key>⌘C</key> and <key>⌘V</key> on macOS, or <key>Ctrl+Shift+C</key> and <key>Ctrl+Shift+V</key> on Windows and Linux.</say>
     <fact>A program that supports safe paste never runs pasted lines by itself.</fact>
     <fact>Right-click opens no menu. A program that uses the mouse gets the click.</fact>
     <fact>On a touch screen, hold a word to select it, drag, then lift to get Copy, Paste and Select All.</fact>
-    <topic id="terminal-images">
+    <topic id="terminal-images" name="Paste an image">
       <say>Pasting an image saves it as a PNG and types its quoted path, so agents such as Claude Code can read it.</say>
       <image src="../../images/terminal-image-paste.png" alt="A pasted image turned into a quoted file path" />
       <fact>The file is kept in <c>~/.tereditor/clipboard</c>. From a phone or the browser, the image is sent to the host computer first.</fact>
@@ -29,21 +29,21 @@
     </topic>
     <fact>A program in the terminal can copy text to your clipboard. Only on macOS can it also read the clipboard, after you confirm.</fact>
   </topic>
-  <topic id="terminal-drag">
+  <topic id="terminal-drag" name="Drag a path">
     <say>Drag a workspace, project or file onto a terminal to type its full path. Nothing runs until you press Enter.</say>
     <fact>You drag workspaces and projects from Projects, and files from Files.</fact>
     <fact>The path is quoted when needed.</fact>
     <fact>Dragging into the message box of a chat pastes the path too.</fact>
     <image src="../../images/terminal-drag-file.png" alt="Dragging a file from Files onto a terminal" />
     <fact>Dragging needs a mouse or trackpad. On a phone, use Copy path.</fact>
-    <topic id="terminal-attach">
+    <topic id="terminal-attach" name="Give an agent a file">
       <say>Files from your file manager drop onto a terminal that runs an agent such as Claude Code, not a plain shell.</say>
       <fact>Codex terminals take dropped files too.</fact>
       <fact>On a remote host the files are uploaded first.</fact>
       <fact>Agent terminals also have an attach file chip below them. It can take a file from this device, the host or the workspace.</fact>
     </topic>
   </topic>
-  <topic id="terminal-links">
+  <topic id="terminal-links" name="Links">
     <say><key>⌘</key>-click, or <key>Ctrl</key>-click on Windows and Linux, opens a link, file path or commit hash from the output.</say>
     <fact>Web addresses open in your browser, file paths in the editor, and commit hashes show their changes.</fact>
     <image src="../../images/terminal-link-hover.png" alt="A file path underlined for a modifier click" />
@@ -52,37 +52,37 @@
     <fact>On Windows, only absolute paths become links.</fact>
     <fact>Links that a program marks as hyperlinks work too.</fact>
   </topic>
-  <topic id="terminal-history">
+  <topic id="terminal-history" name="Jump between prompts">
     <say><key>⌘↑</key> and <key>⌘↓</key> jump between prompts, or <key>Ctrl+Shift+↑</key> and <key>Ctrl+Shift+↓</key> on Windows and Linux. Terminals have no find bar.</say>
     <fact>Scroll with the wheel, or drag a selection past the edge.</fact>
     <fact>To search the output, pipe it to a tool such as <c>grep</c>, or ask your agent.</fact>
-    <topic id="terminal-integration">
+    <topic id="terminal-integration" name="Click and select">
       <say>With zsh, bash or fish 4, a click moves the cursor in your command line, and you can select one command's output.</say>
       <fact>Hold <key>⌘</key> (<key>Ctrl</key> on Windows and Linux) and triple-click to select one command's output.</fact>
       <fact>Turn it on or off in Settings › Terminal › Shell integration. It applies to terminals you open afterwards.</fact>
       <fact>The bash that comes with macOS, <c>/bin/bash</c>, is left as it is. PowerShell has no shell integration.</fact>
     </topic>
   </topic>
-  <topic id="terminal-close">
+  <topic id="terminal-close" name="Undo close">
     <say>Click Undo within 5 seconds to reopen a closed terminal. Its programs keep running meanwhile.</say>
     <fact>On macOS, <key>⌘Z</key> and <key>⌘⇧T</key> reopen it too.</fact>
     <image src="../../images/terminal-undo-close.png" alt="Undo after closing a terminal" />
     <fact>On Windows and Linux, a focused terminal keeps the reopen shortcuts for itself.</fact>
     <fact>Change the time in Settings › Terminal › Undo close: Off, 5 seconds, 15 seconds or 1 minute.</fact>
     <fact>Closing a tab that still runs a program asks first. On Android it always asks.</fact>
-    <topic id="terminal-exit">
+    <topic id="terminal-exit" name="When the shell ends">
       <say>A terminal tab closes when its shell ends, unless you set it to stay in Settings › Terminal.</say>
       <fact>Under When the shell exits, Keep the tab with an exit notice keeps the last output and exit code.</fact>
       <fact>A tab whose shell fails right after it starts always stays.</fact>
       <fact>Quitting tereditor ends the shells it runs on your computer.</fact>
     </topic>
   </topic>
-  <topic id="terminal-devices">
+  <topic id="terminal-devices" name="Several devices">
     <say>Several devices can watch one terminal live. One types, and Take over moves the typing to yours.</say>
     <image src="../../images/terminal-take-over.png" alt="A terminal held elsewhere with the Take over button" />
     <fact id="terminal-devices-shell">The shell runs on the host computer and keeps running when devices come and go.</fact>
     <fact id="terminal-devices-holder">The shell uses the size of the typing device's window.</fact>
-    <topic id="terminal-devices-watcher">
+    <topic id="terminal-devices-watcher" name="Read-only view">
       <say>While another device types, you see the terminal read-only, with a Take over button under it.</say>
       <fact>The bar with the button says that the terminal is in use.</fact>
       <fact>If someone took the terminal from you, the button says Take it back.</fact>
@@ -90,14 +90,14 @@
     </topic>
     <fact>See <see ref="remote">remote access</see> to connect a phone or another computer.</fact>
   </topic>
-  <topic id="terminal-password">
+  <topic id="terminal-password" name="Passwords">
     <say>While a terminal asks for a password on macOS, other apps cannot read your keys, and a lock shows.</say>
     <fact>It works in the focused terminal, for prompts such as those of <c>sudo</c> or <c>ssh</c>.</fact>
     <!-- shot: terminal-secure-input.png | a macOS terminal at a sudo password prompt with the lock icon in its top right corner | The lock shows while a password is typed -->
     <fact>It ends when the prompt ends or you leave the terminal. Global shortcuts of other apps do not work meanwhile.</fact>
     <fact>Turn it off in Settings › Terminal › Secure input for password prompts (macOS).</fact>
   </topic>
-  <topic id="terminal-shells">
+  <topic id="terminal-shells" name="Shell">
     <say>A new terminal runs the shell in <c>SHELL</c>, or zsh, <c>sh</c> or PowerShell when <c>SHELL</c> is not set.</say>
     <fact>On macOS and Linux it is a login shell, so your usual profile loads.</fact>
     <table>
@@ -109,31 +109,31 @@
     <fact>If the shell cannot start, the tab says why and offers Retry. Check that the folder exists and that your shell runs.</fact>
     <fact>Project tools and variables are applied to new shells. See <see ref="environments">environments</see>.</fact>
   </topic>
-  <topic id="terminal-keys">
+  <topic id="terminal-keys" name="Shortcuts">
     <say>Tereditor takes <key>⌘</key> shortcuts on macOS, and <key>Ctrl+W</key> deletes a word in a terminal on Windows and Linux.</say>
     <fact>On macOS, all other keys go to the shell.</fact>
-    <topic id="terminal-option">
+    <topic id="terminal-option" name="Option key">
       <say><key>Option</key> types special characters on macOS until you turn on Option key acts as Alt in Settings › Terminal.</say>
       <fact><key>Option+←</key>, <key>Option+→</key> and <key>Option+Backspace</key> move and delete by word either way.</fact>
     </topic>
-    <topic id="terminal-phone-keys">
+    <topic id="terminal-phone-keys" name="Android keys">
       <say>On Android, a row above the keyboard adds Esc, Tab, Ctrl, Alt, arrows, Home, End and paging keys.</say>
       <fact>The paging keys are PgUp and PgDn, and the row shows while the keyboard is open.</fact>
       <!-- shot: terminal-android-keys.png | Android client terminal with the soft keyboard up and the extra key row (Esc, Tab, Ctrl, Alt, arrows) | The extra key row on Android -->
     </topic>
   </topic>
-  <topic id="terminal-look">
+  <topic id="terminal-look" name="Text size">
     <say>A pinch, or <key>⌘</key> or <key>Ctrl</key> with the wheel, changes one terminal's text size until tereditor restarts.</say>
     <fact>Pinching works on a trackpad and on an Android screen.</fact>
     <fact>The font is JetBrains Mono and the colors follow your app theme. You cannot change the terminal font.</fact>
-    <topic id="terminal-renderer">
+    <topic id="terminal-renderer" name="Renderer">
       <say>On macOS, terminals draw with Metal. Pick Skia in Settings › Terminal › Terminal renderer if Metal fails you.</say>
       <fact>Open shells keep running when you change it.</fact>
       <fact>If Metal fails, tereditor switches to Skia on its own.</fact>
       <fact>Windows, Linux and Android always use Skia.</fact>
     </topic>
   </topic>
-  <topic id="terminal-chips">
+  <topic id="terminal-chips" name="Chips">
     <say>Chips below a terminal show its tools, such as <c>mise</c>, and for agents the folder, model and token usage.</say>
     <fact>Agent terminals also have an attach file button among their chips.</fact>
     <fact>Point at a chip to learn more.</fact>
@@ -141,14 +141,14 @@
     <fact>Click the gear after the last chip, Choose chips, to hide some chips or Show all. Your choice applies to every terminal.</fact>
     <fact>A terminal with nothing to show has no chips and no gear.</fact>
   </topic>
-  <topic id="terminal-alerts">
+  <topic id="terminal-alerts" name="Bell and progress">
     <say>A bell or a progress report marks a terminal's tab, and programs can send you desktop notifications.</say>
     <fact>The bell mark stays until you look. Set what the bell does in Settings › Terminal › Bell.</fact>
     <fact>The bell can also ask for attention while tereditor is in the background (on macOS the Dock icon bounces), and play the system sound.</fact>
     <fact>Turn on Desktop notifications from programs to hear from a program while its terminal is out of view.</fact>
     <fact>The <see ref="memory-guard">memory guard</see> can stop a program that uses too much memory, and says so above the terminal.</fact>
   </topic>
-  <topic id="terminal-restore">
+  <topic id="terminal-restore" name="Kept output">
     <say>Shells keep running when you switch away, and tereditor shows their last 64 KB of output again.</say>
     <fact>Change this in Settings › Terminal › Output to keep, from Off to 1 MB. A larger value uses more memory.</fact>
     <fact>Agent sessions can be picked up again after a restart. See <see ref="resume">resuming</see>.</fact>

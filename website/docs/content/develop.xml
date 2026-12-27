@@ -1,4 +1,4 @@
-<topic id="develop">
+<topic id="develop" name="Work on tereditor">
   <say>Tereditor is one C# solution that you build with one command, <c>scripts/mise run build</c>.</say>
   <fact><c>Tereditor.slnx</c> holds an Avalonia workbench over a host that does not depend on the UI, with builtin plugins. <c>scripts/mise tasks</c> lists every other task.</fact>
   <topic src="develop/setup.xml" />

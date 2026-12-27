@@ -1,18 +1,18 @@
-<topic id="tereditor">
+<topic id="tereditor" name="What it is">
   <say>Tereditor is a workbench where you and your coding agents work on the same code.</say>
   <fact>Agents work in terminals and chats. Around them you see their files, changes, plans, tools and everything they know.</fact>
   <image src="../images/desktop-workbench.png" alt="The tereditor workbench: projects and agent worktrees on the left, a Claude Code terminal and its task board in the center, the file tree and the Claude Code context pane on the right" />
-  <topic id="why">
+  <topic id="why" name="Why not a terminal">
     <say>Your agent can show you forms, diagrams and its whole context, which a plain terminal cannot.</say>
-    <topic id="know-your-harness">
+    <topic id="know-your-harness" name="Your agent's context">
       <say>You see everything your agent has loaded, and how many tokens each item costs you.</say>
       <fact>That is its instructions, memory, tools and skills. You can turn most of them off or change them.</fact>
     </topic>
-    <topic id="many-agents">
+    <topic id="many-agents" name="Many agents at once">
       <say>Several agents can work at once, because each gets its own copy of the project.</say>
       <fact>The copy is a Git worktree with its own branch, so nobody overwrites anybody.</fact>
     </topic>
-    <topic id="no-lock-in">
+    <topic id="no-lock-in" name="No lock-in">
       <say>You can use Claude Code, Codex, Pi, omp, Google Antigravity or any agent that speaks ACP.</say>
       <fact>Each runs with its own account or with your own API key, so you choose the model too.</fact>
     </topic>
