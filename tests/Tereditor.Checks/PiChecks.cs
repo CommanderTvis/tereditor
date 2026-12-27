@@ -233,6 +233,12 @@ internal static class PiChecks
         Require(header.Model == "fake/m2", "A model change is confirmed by Pi before the header shows it.");
         header = await session.SetEffortAsync("low");
         Require(header.Effort == "low", "A thinking-level change is reflected.");
+        // A host restart starts the draft over, but a client that stayed open ignores a revision that is not newer than its own.
+        for (var index = 0; index < 5; index++) session.SetDraft("draft " + index, "desk");
+        var seen = session.SetDraft("draft last", "desk").Revision;
+        await Task.Delay(20);
+        await using (var restarted = new PiChatSession("ws", "chat1", _ => { }, _ => { }, (_, _) => { }))
+            Require(restarted.SetDraft("after restart", "phone").Revision > seen, "A draft written after a host restart is newer than every one before it.");
         await session.CloseAsync();
         Require(session.Header.Status == ChatStatus.Exited, "Closing ends the child.");
 

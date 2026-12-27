@@ -20,6 +20,10 @@ internal sealed partial class PiChatSession
     private long draftRevision;
     private string? draftOrigin;
 
+    // Drafts live in memory only, but a client that stays open over a host restart drops any revision that is not newer than the
+    // last one it saw. The clock keeps a new session's revisions above an earlier one's.
+    private long NextRevision() => Math.Max(draftRevision + 1, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+
     private ChatDraft DraftNow()
     {
         lock (gate) return new ChatDraft(draftText, draftRevision) { Origin = draftOrigin };
@@ -29,7 +33,7 @@ internal sealed partial class PiChatSession
     {
         lock (gate)
         {
-            if (text != draftText) { draftText = text; draftRevision++; draftOrigin = clientId; PublishDraft(); }
+            if (text != draftText) { draftText = text; draftRevision = NextRevision(); draftOrigin = clientId; PublishDraft(); }
             return DraftNow();
         }
     }
@@ -40,7 +44,7 @@ internal sealed partial class PiChatSession
         {
             if (draftText.Length == 0) return;
             draftText = "";
-            draftRevision++;
+            draftRevision = NextRevision();
             draftOrigin = clientId;
             PublishDraft();
         }
@@ -95,7 +99,7 @@ internal sealed partial class PiChatSession
                 lock (gate)
                 {
                     var text = PiFolder.Str(request, "text");
-                    if (text != draftText) { draftText = text; draftRevision++; draftOrigin = "extension"; PublishDraft(); }
+                    if (text != draftText) { draftText = text; draftRevision = NextRevision(); draftOrigin = "extension"; PublishDraft(); }
                 }
                 return;
             default:
