@@ -2,7 +2,7 @@
   <say>A plugin is a folder with a manifest and .NET assemblies, run in its own process through the plugin API.</say>
   <topic id="plugin-rules" name="Rules">
     <say>Never block the UI thread, declare every JSON type in the contract, and use the kit's controls and brushes.</say>
-    <fact>A plugin is a folder with <c>tereditor-plugin.json</c> and the .NET assemblies it names. It runs in a process of its own on the .NET 11 runtime.</fact>
+    <fact>A plugin is a folder with <c>tereditor-plugin.json</c> and the .NET assemblies it names. It runs in a process of its own on the .NET 11 runtime that the app brings.</fact>
     <fact>The host half derives from <c>PluginHostModule</c>, the UI half from <c>PluginUIModule</c>. Both return the same <c>PluginContract</c>, and both may live in one assembly.</fact>
     <fact>Requests and channels carry JSON without reflection. Name every type of a method, channel, setting, state file or tool in a <c>JsonSerializerContext</c> and give it to the contract.</fact>
     <fact>Name a <c>PluginJson.EnumConverter</c> for each enum. Anonymous objects do not work. A type you leave out fails with an error that names it.</fact>
@@ -23,10 +23,10 @@
     <fact>Settings are JSON that tereditor does not check. Settings and state files stay when a plugin is turned off or replaced.</fact>
   </topic>
   <topic id="plugin-where" name="Where it runs">
-    <say>Your plugin runs in a source-built desktop app and its remote hosts, not yet in the downloaded packages.</say>
-    <fact>A source build stages the runner in <c>plugin-runner/</c> beside the program, and <c>scripts/mise run native</c> publishes it there (beside the <c>.app</c> on macOS).</fact>
-    <fact><c>TEREDITOR_PLUGIN_RUNNER</c> names a runner you built instead. The runner needs the .NET 11 runtime, found through <c>DOTNET_ROOT</c> first, then the usual places.</fact>
-    <fact>Headless tereditor runs only plugins whose manifest says <c>"headless": "yes"</c>, and only their host half.</fact>
+    <say>Your plugin runs in every desktop app and its remote hosts, on a runner that brings its own .NET 11.</say>
+    <fact>The runner is in the <c>plugin-runner</c> folder beside the program, in <c>Contents/Resources</c> on macOS and in <c>client</c> in the Windows ZIP.</fact>
+    <fact><c>TEREDITOR_PLUGIN_RUNNER</c> names another runner. Only a runner from a source build needs an installed .NET 11, found through <c>DOTNET_ROOT</c> first.</fact>
+    <fact>The headless archives and image have no runner. A headless tereditor with one runs only plugins whose manifest says <c>"headless": "yes"</c>, and only their host half.</fact>
     <fact>Android and browser apps connected to a host run the host half but do not show the UI half. The browser Playground runs no external plugins.</fact>
     <fact>The UI half draws in the plugin's process. Pixels travel through shared memory on your computer and as compressed tiles from a remote host.</fact>
   </topic>
@@ -34,17 +34,15 @@
     <say>A plugin is a class library that imports <c>Tereditor.Plugin.props</c>, and its build output is the plugin folder.</say>
     <code label="MyPlugin.csproj"><![CDATA[
       <Project Sdk="Microsoft.NET.Sdk">
-        <PropertyGroup>
-          <TereditorRoot>/path/to/tereditor</TereditorRoot>
-        </PropertyGroup>
-        <Import Project="$(TereditorRoot)/sdk/plugins/Tereditor.Plugin.props" />
+        <Import Project="/path/to/Tereditor.Plugin.props" />
       </Project>
     ]]></code>
-    <code lang="shellscript" label="Build, in the plugin's folder">/path/to/tereditor/scripts/mise x -- dotnet build -c Release</code>
+    <fact>Settings › Plugins shows that path while Developer Mode is on. An AppImage keeps a copy of the SDK in <c>~/.tereditor/plugin-sdk</c>.</fact>
+    <code lang="shellscript" label="Build, in the plugin's folder">dotnet build -c Release</code>
     <fact>Put <c>tereditor-plugin.json</c>, and an <c>assets</c> folder if there is one, beside the project file. The build copies them.</fact>
-    <code lang="shellscript" label="Build the Hello sample, in the tereditor folder">scripts/mise x -- dotnet build samples/plugins/hello -c Release</code>
+    <code lang="shellscript" label="Build the Hello sample, in a source checkout">scripts/mise x -- dotnet build samples/plugins/hello -c Release</code>
     <fact>Then add <c>samples/plugins/hello/bin/Release/net11.0</c> as a plugin folder.</fact>
-    <fact>The build fails if tereditor itself was not built in the same configuration. Build it with <c>scripts/mise run build</c>.</fact>
+    <fact>In a source checkout, build tereditor first with <c>scripts/mise run build</c>, in the same configuration.</fact>
   </topic>
   <topic id="plugin-manifest" name="Manifest">
     <say><c>tereditor-plugin.json</c> names the plugin, its assemblies and what it contributes, in camelCase.</say>

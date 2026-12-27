@@ -3,33 +3,32 @@
   <fact>Describe what you want in your own words. The agent writes the plugin and builds it.</fact>
   <fact>A plugin is a separate folder on your own computer. You add its path in tereditor's settings. You do not fork tereditor or change its code.</fact>
   <topic id="plugins-start" name="First plugin">
-    <say>You get the source once, describe your idea to an agent, and add the folder it built in Settings › Plugins.</say>
+    <say>You install the .NET 11 SDK, describe your idea to an agent, and add the folder it built in Settings › Plugins.</say>
     <steps>
-      <topic id="plugins-checkout">
-        <say>Get the tereditor source and build it once. You will not change it.</say>
-        <fact>Your plugin is built against this source, but stays in its own folder. Run these commands once. <see ref="develop-setup">What your computer needs first</see> depends on its system.</fact>
-        <code lang="shellscript" label="Terminal">
-          git clone https://github.com/CommanderTvis/tereditor
-          cd tereditor
-          scripts/mise run build
-        </code>
-        <fact>The downloaded app cannot run your own plugins yet. Use the app you built: <c>scripts/mise run dev</c> starts it.</fact>
+      <topic id="plugins-sdk">
+        <say>Install the <a href="https://dotnet.microsoft.com/download/dotnet/11.0">.NET 11 SDK</a>. You do not need tereditor's source code.</say>
+        <fact>The SDK only builds your plugin. The desktop app brings its own .NET to run it.</fact>
+      </topic>
+      <topic id="plugins-path">
+        <say>In Settings › Plugins, turn on Developer Mode and copy the path under Plugin SDK.</say>
+        <fact>It is the path of <c>Tereditor.Plugin.props</c>, the file that your plugin's project imports. It is on your computer.</fact>
       </topic>
       <topic id="plugins-ask">
-        <say>Tell your agent what you want, and give it this address.</say>
+        <say>Tell your agent what you want, and give it this address and the copied path.</say>
         <fact>Make an empty folder, start an agent in it, and paste this. The address holds the plugin documentation as plain text, written for agents.</fact>
         <code label="Prompt">
           Write a tereditor plugin in this folder.
           Read https://commandertvis.github.io/tereditor/docs/plugins.md first.
-          The tereditor source is in /path/to/tereditor. Start from samples/plugins/hello.
+          The plugin SDK file is /path/to/Tereditor.Plugin.props.
+          Start from the sample in samples/plugins/hello of github.com/CommanderTvis/tereditor.
           Build it, and tell me the folder to add to tereditor.
 
           What it should do: a side tool that lists the TODO comments of my project.
         </code>
       </topic>
       <topic id="plugins-add">
-        <say>In tereditor on your computer, add the plugin's folder in Settings › Plugins.</say>
-        <fact>Turn on Developer Mode there, and paste the path under Plugin folders. It is the one your agent built, usually <c>bin/Release/net11.0</c>.</fact>
+        <say>Add the folder your agent built under Plugin folders in Settings › Plugins.</say>
+        <fact>The folder is usually <c>bin/Release/net11.0</c>.</fact>
         <image src="../images/plugins-developer-mode.png" alt="The Plugins page with Developer Mode on and a plugin folder added" />
       </topic>
       <fact>Turn the plugin on in the list. A new plugin always starts off.</fact>
@@ -64,8 +63,8 @@
     <fact>Log on the card shows what the plugin wrote. Copy it to your agent.</fact>
     <fact>A crash stops only that plugin. Retry on its card starts it again.</fact>
     <fact>Tereditor stops a plugin that uses more than 2 GB of memory, or whose UI half does not answer for 15 seconds.</fact>
-    <fact>If the card says the plugin runner is missing, you are not using the app you built from source.</fact>
-    <fact>To see two working plugins without touching your own settings, run <c>scripts/mise run plugins:demo</c>.</fact>
+    <fact>If the card says the plugin runner is missing, install tereditor again. A headless server has no runner.</fact>
+    <fact>In a source checkout, <c>scripts/mise run plugins:demo</c> shows two working plugins without touching your own settings.</fact>
   </topic>
   <topic id="plugins-safety" name="Safety">
     <say>Only add plugins you trust: a plugin can read your files and run programs.</say>

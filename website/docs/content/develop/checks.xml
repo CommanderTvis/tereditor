@@ -53,7 +53,7 @@
         <row><cell><c>--review-plugin</c></cell><cell>Review plugin: legacy tool id migration, layouts, off removes the tool, Review pane retention.</cell></row>
         <row><cell><c>--settings-navigation</c></cell><cell>The real Settings view with every builtin section: reachability, folding, saved size, trimmed labels. Also a gate case.</cell></row>
         <row><cell><c>--plugin-channel</c></cell><cell>The plugin channel and runner process: codec, protocol violations, the real <c>Tereditor.PluginRunner</c> (<c>probe echo</c>, <c>probe avalonia-private</c>). Also a gate case; CI runs it on Linux, Windows and macOS. Skips the runner part when self-contained.</cell></row>
-        <row><cell><c>--developer-mode</c></cell><cell>Developer Mode with the sample plugin <c>samples/plugins/hello</c>: off and on, restart, reload, persistence and Settings. Also a gate case. Skips when self-contained.</cell></row>
+        <row><cell><c>--developer-mode</c></cell><cell>Developer Mode with the sample plugin <c>samples/plugins/hello</c>: off and on, restart, reload, persistence, Settings and where the host finds its runner. Also a gate case. Skips when self-contained.</cell></row>
         <row><cell><c>--plugin-shared-frames</c></cell><cell>Shared-memory frames for an in-process client: caps, slots, resize, kill and restart. Also a gate case. Skips when self-contained.</cell></row>
         <row><cell><c>--plugin-stress</c></cell><cell>The <c>samples/plugins/stress</c> and <c>hello</c> samples side by side: controls, clipboard, drag, frame rates (<c>METRIC</c> lines), and each misbehave button with recovery. <c>TEREDITOR_STRESS_SHOTS=&lt;folder&gt;</c> saves pictures. Also a gate case. Skips when self-contained.</cell></row>
         <row><cell><c>--plugin-demo</c></cell><cell>The demo that <c>scripts/mise run plugins:demo</c> starts: both samples run and show in the workbench. Also a gate case. Skips when self-contained.</cell></row>
@@ -202,7 +202,7 @@
         <row><cell><c>--native-editor-find</c></cell><cell>macOS only, by hand: Find in the native editor in a real window.</cell></row>
         <row><cell><c>--native-fsevents</c></cell><cell>macOS only: FSEvents watcher hygiene through the probe that <c>scripts/mise run check:fsevents</c> builds and injects.</cell></row>
         <row><cell><c>--linux</c></cell><cell>Under <c>check:packaged</c> on Linux: the shipped binaries, then the Linux host and UI checks (PTY, copy-on-write clone, native libraries).</cell></row>
-        <row><cell><c>--packaged</c></cell><cell>The shipped NativeAOT binaries under <c>check:packaged</c>: payload, native libraries, the remote host and, on Linux, the terminal relay. Without a package only the relay half runs. Gate case <c>packaged-binaries</c>.</cell></row>
+        <row><cell><c>--packaged</c></cell><cell>The shipped NativeAOT binaries under <c>check:packaged</c>: payload, native libraries, the remote host, the Hello sample on the packaged runner with .NET hidden and, on Linux, the terminal relay. Without a package only the relay half runs. Gate case <c>packaged-binaries</c>.</cell></row>
 </table>
     </topic>
     <topic id="develop-modes-ui" name="Workbench">
