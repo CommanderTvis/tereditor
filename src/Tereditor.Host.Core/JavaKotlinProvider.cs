@@ -10,7 +10,10 @@ public sealed partial class HostStateStore
     internal static bool IsProviderChoice(string value) =>
         value == "standard" || Language.LanguageServers.Known(value)?.Spec.Replaces is { Count: > 0 };
 
-    /// <summary>The host-wide choice from older per-workspace ones: a replacing server chosen in every workspace that configured it.</summary>
+    /// <summary>
+    /// The host-wide choice from older per-workspace ones: a replacing server chosen in every workspace that configured it. No choice or
+    /// conflicting ones mean <c>standard</c>, so the migration never makes a separately licensed server run where the user did not choose it.
+    /// </summary>
     private void MigrateJavaKotlinProvider()
     {
         if (state.Settings.JavaKotlinProvider.Length > 0) return;

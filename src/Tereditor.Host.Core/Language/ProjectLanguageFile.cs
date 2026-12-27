@@ -12,12 +12,24 @@ namespace Tereditor.Host.Core.Language;
 /// The project's portable language-server choices, <c>.tereditor/language.toml</c> under the project root
 /// (<see cref="Version"/> 1). Only the portable options are read from it; host-specific ones stay in host state.
 /// Reading never throws: a malformed file or entry becomes a diagnostic and the affected entries are ignored.
+/// <code>
+/// version = 1                 # required
+/// [servers.python]            # one table per catalog server id, with the keys in Portable
+/// autoStart = true
+/// [servers.python.settings.python.analysis]
+/// typeCheckingMode = "strict"
+/// </code>
+/// The keys have the names and types of <see cref="WorkspaceLanguageOptions"/>, and <c>${workspaceFolder}</c> expands the same way. TOML has no
+/// null, so the file cannot hold one. The team commits this file: it must hold no secrets and no absolute host paths.
+/// The format grows only by optional keys, which older versions ignore and preserve. An incompatible change gets a new file,
+/// <c>language_v2.toml</c>, written only when the user saves, and leaves this one untouched for older versions.
 /// </summary>
 internal static class ProjectLanguageFile
 {
     internal const int Version = 1;
     internal const int MaximumBytes = ProjectToml.MaximumBytes;
     internal static readonly string[] Portable = ["autoStart", "arguments", "buildTool", "compilationDatabasePath", "compilerFlags", "includePaths", "initializationOptions", "settings"];
+    /// <summary>Workspace options that name something on one host, so they stay in host state and are reported when found in the file.</summary>
     internal static readonly string[] Local = ["installationPath", "projectJdk", "useForJavaAndKotlin"];
     /// <summary>Keys that would choose or enable an executable. A project file can never carry them; they stay in host state and are reported when found.</summary>
     internal static readonly string[] HostOnly = ["command", "executable", "program", "path", "allowPath", "usePath", "managed", "preferManaged", "disabled"];

@@ -8,6 +8,10 @@ namespace Tereditor.Host.Core;
 public sealed partial class HostStateStore
 {
     private readonly SemaphoreSlim agentLanguageStarts = new(1, 1);
+    /// <summary>
+    /// Reads or changes the project's autostart list, or starts its servers before an agent launches (<c>prepareAgent</c>). A server that fails
+    /// to start is only logged, because it must never keep the agent from launching.
+    /// </summary>
     internal async ValueTask<LanguageResult> ProjectLanguageAutostartAsync(LanguageRequest request, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();

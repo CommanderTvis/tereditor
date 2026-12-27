@@ -7,6 +7,10 @@ namespace Tereditor.Host.Core;
 
 public sealed partial class HostStateStore
 {
+    /// <summary>
+    /// One server's saved configuration in one workspace, a file of its own. These files are authoritative over state.json: an older build that
+    /// rewrites state.json drops the language fields it does not know, and the saved configuration must survive that.
+    /// </summary>
     internal sealed record LanguageMetadata(string Workspace, string Server, string Configuration);
 
     private string? LanguageMetadataPath(string workspace, string server) => DirectoryPath is null ? null :
@@ -19,6 +23,8 @@ public sealed partial class HostStateStore
         {
             var values = state.WorkspaceLanguages.ToDictionary();
             var root = Path.Combine(DirectoryPath, "language", "workspaces");
+            // Only 64-hex folders hold these records. Servers keep their own state beside them in 24-hex folders, and JSON found there
+            // (PowerShell's session.json) is not a broken record of ours.
             if (Directory.Exists(root))
                 foreach (var directory in Directory.EnumerateDirectories(root).Where(path => Path.GetFileName(path) is { Length: 64 } name && name.All(Uri.IsHexDigit)))
                     foreach (var file in Directory.EnumerateFiles(directory, "*.json", SearchOption.TopDirectoryOnly))
