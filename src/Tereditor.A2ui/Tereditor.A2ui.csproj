@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- No UI, host or plugin dependency: the plugins that draw surfaces, the Avalonia renderer and the checks share it. -->
   <ItemGroup>
     <InternalsVisibleTo Include="Tereditor.Checks" />
   </ItemGroup>

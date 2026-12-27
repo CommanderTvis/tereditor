@@ -6,9 +6,15 @@ using System.Text.Json.Nodes;
 namespace Tereditor.A2ui;
 
 /// <summary>Constants of the A2UI v1.0 protocol and the bounds this client puts on what an agent may send.</summary>
+/// <remarks>
+/// The engine handles JSON as nodes only: the NativeAOT, browser and Android builds cannot serialize by reflection.
+/// </remarks>
 public static class A2uiProtocol
 {
-    /// <summary>The only protocol version accepted. 0.9.x messages are refused with a clear error.</summary>
+    /// <summary>
+    /// The only protocol version accepted. 0.9.x differs on the wire (<c>call</c> and <c>path</c> keys, a theme, checks that
+    /// return a bool), so it is refused with a clear error and never reinterpreted.
+    /// </summary>
     public const string Version = "1.0";
 
     /// <summary>The media type of A2UI content (a JSON array of messages, one message, or JSON Lines).</summary>

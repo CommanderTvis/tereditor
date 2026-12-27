@@ -202,7 +202,10 @@ public sealed class A2uiEvaluator(IReadOnlyDictionary<string, A2uiCatalog> catal
         return state.Value?.DeepClone();
     }
 
-    /// <summary>The wire checks on a call's literal arguments, applied when a component arrives: (argument, reason) or null.</summary>
+    /// <summary>
+    /// The wire checks on a call's literal arguments, applied when a component arrives: (argument, reason) or null. They do
+    /// not run at evaluation, where the protocol coerces values instead of refusing them.
+    /// </summary>
     public static (string Argument, string Message)? CheckArguments(A2uiFunctionDef definition, JsonObject args)
     {
         foreach (var (key, value) in args)

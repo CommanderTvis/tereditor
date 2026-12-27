@@ -275,6 +275,7 @@ public sealed class A2uiSession : IA2uiEffects
     private bool Write(A2uiSurface surface, string path, JsonNode? value, bool notify)
     {
         var tokens = JsonPointer.Parse(path);
+        // The protocol refuses these keys in a path: they reach the prototype in renderers written in JavaScript.
         if (tokens.Any(token => token is "__proto__" or "constructor" or "prototype"))
             throw new A2uiException("ValidationError", "DATA_ERROR", $"The path '{path}' uses a reserved key (__proto__).");
         if (value is not null && A2uiProtocol.Depth(value) > A2uiProtocol.MaxDepth) throw A2uiException.Expression("The value nests too deeply.");
