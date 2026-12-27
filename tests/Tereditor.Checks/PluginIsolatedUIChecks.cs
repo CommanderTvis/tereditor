@@ -77,6 +77,35 @@ internal static class PluginIsolatedUIChecks
         StartTimeout = PluginChannelChecks.Patience,
     };
 
+    /// <summary>Looking for the runner reads the disk, and the UI thread reads the roster: the look must not hold the runtime's lock.</summary>
+    private static async Task RefusalOffTheGate(string root, PluginChannelChecks.RunnerLaunch runner)
+    {
+        Install(Path.Combine(root, "plugins"));
+        var state = new HostStateStore(root);
+        using var found = new ManualResetEventSlim();
+        await using var runtime = new PluginRuntime(new PluginHostSeams
+        {
+            StateDirectory = root,
+            State = state,
+            Builtins = [],
+            Isolation = Seam(runner) with { DotnetRoot = () => { found.Wait(); return runner.DotnetRoot; } },
+            Log = (_, _, _) => { }
+        });
+        try
+        {
+            await runtime.Start();
+            var enabling = Task.Run(async () => await state.ChangeAsync([HostStateChange.Setting("developer-mode", "true"), HostStateChange.PluginEnabled(Id, true)]));
+            // The look is held all this time, so a pass that holds the lock for it stops the first read after it begins.
+            for (var clock = System.Diagnostics.Stopwatch.StartNew(); clock.Elapsed < TimeSpan.FromSeconds(2); await Task.Delay(20))
+                Require(await Task.WhenAny(Task.Run(() => runtime.RunnerPid(Id)), Task.Delay(TimeSpan.FromSeconds(10))) is Task<int?>, "Looking for the runner holds the plugin runtime's lock.");
+            found.Set();
+            await enabling;
+        }
+        finally { found.Set(); }
+        await runtime.Schedule();
+        Require((await runtime.ListAsync()).Single(entry => entry.Id == Id).Status == PluginStatus.Active, "The plugin starts once its runner is found.");
+    }
+
     private static async Task Refusals(string directory, PluginChannelChecks.RunnerLaunch runner)
     {
         async Task<PluginRosterEntry> Enabled(string name, PluginIsolation? seam, string id, bool developer = true)
@@ -101,6 +130,7 @@ internal static class PluginIsolatedUIChecks
             "With Developer Mode off an enabled external plugin is refused, saying how to turn it on.");
         Require(await Enabled("no-runner", Seam(runner) with { Runner = null }, Id) is { Status: PluginStatus.Refused, Reason: "This build has no plugin runner." },
             "A seam without a runner refuses external plugins, saying so.");
+        await RefusalOffTheGate(Path.Combine(directory, "gate"), runner);
         Require(await Enabled("sandbox", Seam(runner) with { RequireSandbox = true }, Id) is { Status: PluginStatus.Refused, Reason: "This host cannot sandbox external plugins yet." },
             "A seam that needs a sandbox refuses external plugins until one exists.");
         var host = await Enabled("host-half", Seam(runner), "outsider");

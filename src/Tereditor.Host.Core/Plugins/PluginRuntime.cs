@@ -74,7 +74,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
             terminals.SessionClosed = OnSessionClosed;
         }
         Seams.State.ResumeAnswered += OnResumeAnswered;
-        // The runner's .NET runtime is looked for once, here, rather than in the first pass under the runtime's lock.
+        // The runner's .NET runtime is looked for once, here, so the first pass waits less for it.
         if (Seams.Isolation is { } isolation) _ = Task.Run(isolation.Runtime);
         // Nothing is ended at start-up: strays an earlier instance left are only logged, and offered when their session is resumed.
         _ = Task.Run(() =>
@@ -444,6 +444,10 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
         IReadOnlyList<PluginEntry> order, cycle;
         Dictionary<string, bool> desired = [];
         var settings = Seams.State.Current.PluginSettings;
+        PluginEntry[] external;
+        lock (gate) external = [.. registry.All.Where(entry => entry.Origin == PluginOrigin.External && Enabled(entry, settings, Seams.Kind))];
+        // Looks for the runner on disk, so it runs outside the gate that UI reads take. An entry added meanwhile is asked by its activation.
+        var refusals = external.ToDictionary(entry => entry, ExternalRefusal);
         lock (gate)
         {
             (order, cycle) = registry.TopologicalOrder();
@@ -464,7 +468,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
                 desired[entry.Id] = wanted && blocker is null;
                 if (wanted && blocker is not null && entry.State is not (PluginStatus.Active or PluginStatus.Failed))
                     (entry.State, entry.Reason, entry.PassRefused) = (PluginStatus.Refused, blocker, true);
-                else if (wanted && entry.Origin == PluginOrigin.External && ExternalRefusal(entry) is { } refusal)
+                else if (wanted && refusals.GetValueOrDefault(entry) is { } refusal)
                 {
                     desired[entry.Id] = false;
                     (entry.State, entry.Reason, entry.PassRefused) = (PluginStatus.Refused, refusal, true);
@@ -494,11 +498,12 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
         {
             if (desired.GetValueOrDefault(entry.Id) || entry.State != PluginStatus.Active && entry.Activation is null) continue;
             await DeactivateAsync(entry, userDisabled: !Enabled(entry, settings, Seams.Kind));
+            var refused = entry.Origin == PluginOrigin.External && Enabled(entry, settings, Seams.Kind) ? ExternalRefusal(entry) : null;
             lock (gate)
                 if (entry.State == PluginStatus.Disabled && Enabled(entry, settings, Seams.Kind) &&
                     entry.Manifest.DependsOn.Select(dependency => Blocker(dependency, desired)).FirstOrDefault(reason => reason is not null) is { } blocker)
                     (entry.State, entry.Reason, entry.PassRefused) = (PluginStatus.Refused, blocker, true);
-                else if (entry is { State: PluginStatus.Disabled, Origin: PluginOrigin.External } && Enabled(entry, settings, Seams.Kind) && ExternalRefusal(entry) is { } refusal)
+                else if (entry.State == PluginStatus.Disabled && refused is { } refusal)
                     (entry.State, entry.Reason, entry.PassRefused) = (PluginStatus.Refused, refusal, true);
             Publish();
         }
