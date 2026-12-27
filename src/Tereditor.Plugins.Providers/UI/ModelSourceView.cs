@@ -11,7 +11,7 @@ namespace Tereditor.Plugins.Providers.UI;
 /// <summary>
 /// The model source control an agent's settings page embeds: the agent's own provider (the default, tereditor does not step in) or
 /// one of the providers the user added that speaks an API the agent accepts. The choice is recorded in this plugin's own state.
-/// For Pi, omp, Codex and Claude Code the choice is live: the agent starts with that provider. The other agents do not take it yet.
+/// For Pi, omp, Codex, Claude Code and Freehand the choice is live: the agent starts with that provider. The other agents do not take it yet.
 /// </summary>
 internal sealed class ModelSourceView : StackPanel
 {

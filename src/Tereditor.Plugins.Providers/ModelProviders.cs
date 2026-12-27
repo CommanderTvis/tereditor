@@ -38,7 +38,10 @@ public sealed record ProviderOAuth(bool Allowed, string? Flow = null, string? Ve
     public bool Overridable { get; init; }
 }
 
-/// <summary>The sign-in policy per vendor.</summary>
+/// <summary>
+/// The sign-in policy per vendor. Anthropic and Google forbid the use of their subscription sign-ins in other apps, so neither may become
+/// allowed or overridable here. For a vendor marked overridable, no way to mark it exists yet.
+/// </summary>
 public static class ProviderOAuthPolicy
 {
     /// <summary>OpenAI's "Sign in with ChatGPT" for open-source and locally hosted apps.</summary>
@@ -123,7 +126,10 @@ public sealed record ProviderDefinition(string Id, string Name, ProviderGroup Gr
 /// <param name="Auth">The credential kind used. A key is preferred.</param>
 public sealed record ProviderOffer(AgentModelApi Agent, ProviderApi Provider, ModelAuthKind Auth);
 
-/// <summary>Decides which providers an agent is offered. Pure; the agent's side comes from the roster, the provider's from its definition.</summary>
+/// <summary>
+/// Decides which providers an agent is offered. Pure; the agent's side comes from the roster, the provider's from its definition. There is no
+/// proxy that translates between APIs, so an agent and a provider with no API in common never match.
+/// </summary>
 public static class ProviderMatching
 {
     /// <summary>
@@ -197,7 +203,10 @@ public static class ProviderOrder
     };
 }
 
-/// <summary>The providers that need only an endpoint and a key, bundled as data. Documented endpoints; none of them carries code.</summary>
+/// <summary>
+/// The providers that need only an endpoint and a key, bundled as data. Documented endpoints; none of them carries code. Links are https with no
+/// query or tracking part and were checked on 2026-11-25. One that cannot be checked is left out.
+/// </summary>
 public static class BundledProviders
 {
     private static readonly IReadOnlyList<ModelAuthKind> Key = [ModelAuthKind.ApiKey];

@@ -29,7 +29,10 @@ public static partial class BedrockPlatform
     [GeneratedRegex("^[A-Za-z0-9._-]{1,64}$")]
     private static partial Regex ProfilePattern();
 
-    /// <summary>A plain sentence saying what is missing or wrong in <paramref name="settings"/>; null when the provider can be offered.</summary>
+    /// <summary>
+    /// A plain sentence saying what is missing or wrong in <paramref name="settings"/>; null when the provider can be offered. The patterns are
+    /// strict because the values become variables on a shell's launch line.
+    /// </summary>
     /// <param name="settings">The settings.</param>
     public static string? Problem(BedrockSettings settings)
     {

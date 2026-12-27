@@ -10,7 +10,10 @@ public sealed record OpenAiSettings;
 /// <summary>What the OpenAI component says and runs. The key goes through Model providers; the sign-in is Codex's own.</summary>
 public static class OpenAiProvider
 {
-    /// <summary>The provider row this plugin's component works on: the bundled OpenAI API, which speaks the Responses API Codex takes.</summary>
+    /// <summary>
+    /// The provider row this plugin's component works on: the bundled OpenAI API, which speaks the Responses API Codex takes. A contributed
+    /// provider cannot take a bundled id, so this plugin contributes no provider of its own, only the component.
+    /// </summary>
     public const string ProviderId = "openai";
 
     /// <summary>What the Sign in action runs in a terminal. tereditor runs no sign-in flow of its own and keeps no token.</summary>

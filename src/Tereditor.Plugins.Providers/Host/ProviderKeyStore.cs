@@ -6,6 +6,7 @@ namespace Tereditor.Plugins.Providers.Host;
 /// The one place model provider keys live: <c>&lt;state&gt;/providers/keys/&lt;id&gt;</c>, a directory only the owner can enter holding
 /// one file per provider, each readable by its owner only and replaced whole through a temporary file. A key goes in once and is
 /// never read back by tereditor: an agent gets it from the <c>provider-key</c> helper, which prints it to its caller's standard output.
+/// The <c>mcp</c> directory beside <c>keys</c> is not this store's: it holds the MCP servers' sign-ins (Agent.Host's <c>McpTokenStore</c>).
 /// </summary>
 internal sealed class ProviderKeyStore(string root)
 {

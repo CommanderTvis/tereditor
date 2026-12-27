@@ -29,7 +29,10 @@ public static partial class VertexPlatform
     [GeneratedRegex("^[a-z0-9-]{2,32}$")]
     private static partial Regex RegionPattern();
 
-    /// <summary>A plain sentence saying what is missing or wrong in <paramref name="settings"/>; null when the provider can be offered.</summary>
+    /// <summary>
+    /// A plain sentence saying what is missing or wrong in <paramref name="settings"/>; null when the provider can be offered. The patterns are
+    /// strict because the values become variables on a shell's launch line.
+    /// </summary>
     /// <param name="settings">The settings.</param>
     public static string? Problem(VertexSettings settings)
     {

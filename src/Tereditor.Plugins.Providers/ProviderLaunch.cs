@@ -107,7 +107,7 @@ public static class ProviderLaunch
         if (row.Provider.WiredAgents.Contains(ClaudeAgent)) return null;
         if (row.Provider.Apis.Any(api => api.Kind is ModelApiKinds.Bedrock or ModelApiKinds.Vertex && api.Auth.Contains(ModelAuthKind.Platform)))
         {
-            // A launch line a Windows shell reads gets no variables.
+            // A launch line a Windows shell reads gets no variables, so Claude Code would start on the user's own account instead.
             if (windows) return Blocked("Claude Code runs on a cloud platform only in a POSIX shell for now. Choose its own provider.");
             return row.Provider.Environment.Count == 0 ? Blocked("The chosen cloud platform has no settings yet. Fill them in Settings › Plugins › Model providers.")
                 : new() { Environment = row.Provider.Environment };
@@ -120,6 +120,7 @@ public static class ProviderLaunch
             : new()
             {
                 Arguments = ["--settings", path],
+                // Claude Code may not merge two --settings, so the user's own one blocks the launch instead of dropping either.
                 ConflictingArguments = ["--settings"],
                 ConflictReason = "The Claude command has its own --settings, so the model source cannot apply. Remove it or clear the source."
             };
@@ -129,6 +130,7 @@ public static class ProviderLaunch
     /// Freehand takes a provider on its command line (<c>--provider</c>, <c>--api-base</c>, <c>--api-key-env</c>, <c>--model</c>; Freehand 0.1.5 <c>cli.py</c>),
     /// before its command, for the terminal and for <c>freehand acp</c> alike. The OpenAI Responses API is preferred, then Anthropic Messages, then OpenAI Chat.
     /// The key variable is always named (one per provider), so Freehand never falls back to a key of its own for this endpoint; for a keyless provider it stays unset.
+    /// Freehand reads a key only from a variable or its own <c>auth.json</c>, so it is the one agent whose key reaches a process environment.
     /// OpenAI Chat needs a model: the source's, else the provider's first; the Freehand page's model, placed later on the line, wins.
     /// </summary>
     private static AgentLaunchContribution? ForFreehand(ModelProvidersReport? report)

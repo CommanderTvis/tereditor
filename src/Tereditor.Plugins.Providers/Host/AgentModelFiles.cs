@@ -18,7 +18,7 @@ internal sealed class AgentModelFiles(ProviderKeyStore keys, string stateRoot, s
     public const string ClaudeCode = ProviderLaunch.ClaudeAgent;
 
     // Providers an agent already knows by id, from the provider tables of Pi (docs/providers.md) and omp (https://omp.sh/docs/providers): the file only
-    // redirects the endpoint and gives the key. Any other provider needs a list of models, which tereditor cannot write yet.
+    // redirects the endpoint and gives the key. Any other provider is written as a generic entry with a list of models (see Write).
     private static readonly string[] PiKnown = ["anthropic", "openai", "openrouter", "deepseek", "mistral", "groq", "xai", "cerebras", "fireworks"];
     private static readonly string[] OmpKnown = [.. PiKnown, "together"];
 
@@ -26,7 +26,10 @@ internal sealed class AgentModelFiles(ProviderKeyStore keys, string stateRoot, s
 
     public static bool Handles(string agentId) => agentId is Pi or Omp or ClaudeCode;
 
-    /// <summary>The agent directory Pi runs with once a model source is chosen; it holds no other file than <c>models.json</c>.</summary>
+    /// <summary>
+    /// The agent directory Pi runs with once a model source is chosen; tereditor writes no other file than <c>models.json</c> there. Pi then
+    /// keeps its sessions in it and does not read the sign-in of the user's own agent directory.
+    /// </summary>
     public string PiAgentDirectory => Path.Combine(stateRoot, "providers", "pi", "agent");
 
     public string OmpAgentDirectory => Path.Combine(
@@ -98,7 +101,8 @@ internal sealed class AgentModelFiles(ProviderKeyStore keys, string stateRoot, s
 
     /// <summary>
     /// Claude Code's settings: <c>apiKeyHelper</c> is the helper command, never a key, and <c>env</c> gives the endpoint. A provider that needs
-    /// no key gets a placeholder bearer token, because Claude Code refuses to start without a credential.
+    /// no key gets a placeholder bearer token, because Claude Code refuses to start without a credential. The settings' <c>env</c> wins over an
+    /// <c>ANTHROPIC_BASE_URL</c> the user's own command sets.
     /// </summary>
     internal static string ClaudeJson(ProviderDefinition provider, ProviderApi api, string keyCommand) =>
         "{\n" + (provider.NeedsKey ? "  \"apiKeyHelper\": " + Json(keyCommand) + ",\n" : "") +
