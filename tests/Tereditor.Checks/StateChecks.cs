@@ -351,6 +351,8 @@ internal static class StateChecks
             using var legacy = new RemoteStateAdapter(new Uri(oldHost.Address), "state-test");
             var shake = await legacy.GetHandshakeAsync();
             Require(shake.ProtocolVersion == 0 && !HostCapabilities.Supports(shake.ProtocolVersion, 1), "A host without the handshake reports version 0.");
+            using var olderProject = new RemoteProjectAdapter(new Uri(oldHost.Address), "state-test");
+            Require(await olderProject.GetWorkspaceSizeAsync(root) is null && await olderProject.GetBranchStatusAsync(false) is null, "An older host offers no workspace size and no branch status.");
         }
         Console.WriteLine("PASS host handshake matches locally and remotely, rejects bad tokens and maps an older host to version 0");
 

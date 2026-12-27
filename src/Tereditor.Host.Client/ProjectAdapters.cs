@@ -250,7 +250,10 @@ public sealed partial class RemoteProjectAdapter : IProjectServices, IDisposable
 
     public async ValueTask<BranchStatus?> GetBranchStatusAsync(bool fresh, CancellationToken cancellationToken = default)
     {
-        var reply = await service.GetBranchStatusAsync(new() { Fresh = fresh }, Context(cancellationToken, deadline: TimeSpan.FromMinutes(1)));
+        BranchStatusReply reply;
+        try { reply = await service.GetBranchStatusAsync(new() { Fresh = fresh }, Context(cancellationToken, deadline: TimeSpan.FromMinutes(1))); }
+        // A host that predates the operation has no status to offer.
+        catch (RpcException error) when (error.StatusCode == StatusCode.Unimplemented) { return null; }
         if (!reply.Found) return null;
         var review = reply.Review is { } found
             ? new PullRequest(found.Number, found.Title, found.Url, found.State, found.Draft, found.Checks, found.Review, found.Mergeability, found.MergeMethods.ToArray(), found.SameRepository, found.Unpushed, found.Behind)
@@ -317,7 +320,11 @@ public sealed partial class RemoteProjectAdapter : IProjectServices, IDisposable
     }
 
     public async ValueTask<long?> GetWorkspaceSizeAsync(string path, CancellationToken cancellationToken = default)
-        => await service.GetWorkspaceSizeAsync(new() { Path = path }, Context(cancellationToken)) is { Known: true } reply ? reply.Bytes : null;
+    {
+        try { return await service.GetWorkspaceSizeAsync(new() { Path = path }, Context(cancellationToken)) is { Known: true } reply ? reply.Bytes : null; }
+        // A host that predates the operation has no size to offer.
+        catch (RpcException error) when (error.StatusCode == StatusCode.Unimplemented) { return null; }
+    }
 
     public async ValueTask<IReadOnlyList<Submodule>> ListSubmodulesAsync(CancellationToken cancellationToken = default)
     {
