@@ -17,7 +17,7 @@ To use it in a cloud session of Claude Code on the web, see [headless-cloud.md](
 }
 ```
 
-That is the exact snippet for Docker. With the Blueprint tool, add `"-e", "TEREDITOR_TOOLS_ENABLE=blueprint"` before the image name. With Apple `container` use a host directory for the cache, because it has no named volumes in this form, and make it writable by uid 1000:
+That is the exact snippet for Docker. With the Blueprint tool, add `"-e", "TEREDITOR_TOOLS_ENABLE=blueprint"` before the image name. With Apple `container` use a host directory for the cache, because it has no named volumes in this form, and make it writable by uid 1654:
 
 ```sh
 mkdir -p ~/.cache/tereditor && chmod 777 ~/.cache/tereditor
@@ -52,7 +52,7 @@ Use `-i` so the server can talk to your agent, and `--init` so it shuts down cle
 - The headless archives for the cloud setup script are pinned by day instead, see [headless-cloud.md](headless-cloud.md).
 - To pin the image, use the digest: `docker pull ghcr.io/commandertvis/tereditor:nightly` then `docker inspect --format '{{index .RepoDigests 0}}' ghcr.io/commandertvis/tereditor:nightly`, and put `ghcr.io/commandertvis/tereditor@sha256:...` in the config.
 - The `/cache` volume holds the downloaded runtimes and language servers, and the state. The first run downloads them. Keep the volume to avoid that. A run with `--network none` works only after a run with the same volume has downloaded what the project needs.
-- The workspace mount is read-write. The container user has uid 1000. Git accepts a checkout owned by another user.
+- The workspace mount is read-write. The container user has uid 1654. Git accepts a checkout owned by another user.
 
 ## Run it from a build
 
@@ -175,6 +175,10 @@ Not available in headless, because the server needs a toolchain that the machine
 They are desktop-only for now. Air Context is not available in headless. Kotlin analyses a single file without a JDK; importing a Gradle or Maven project with Kotlin needs a JDK on the machine. Java needs none: tereditor downloads a JDK into the cache and uses it, also for a Maven or Gradle import.
 
 With `TEREDITOR_TOOLCHAINS=managed` (the image sets it) the servers use only the runtimes tereditor downloads. Outside the image, set it to `managed` too, or tereditor looks for .NET on your PATH. The JavaScript-based servers need no Node or npm.
+
+- `TEREDITOR_TOOLCHAINS` says where runtimes such as .NET come from: `path` (your PATH), `managed` (only the copies tereditor downloads) or `managed-then-path`.
+- `TEREDITOR_MANAGED_CACHE` is an absolute path for those copies.
+- `TEREDITOR_OFFLINE=1` stops their download. A start that needs a missing one fails at once and names it.
 
 ## The IntelliJ server (opt-in)
 

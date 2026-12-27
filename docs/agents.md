@@ -64,13 +64,31 @@ project folder itself. Agents can create them too.
 <img src="screenshots/start-work.png" alt="The Start work dialog with New worktree selected, a project picker, a base branch of origin/main, a workspace name, the Claude Code command and a box for what to work on" width="520">
 
 New workspaces can start with git-ignored paths such as `node_modules` cloned from the Default workspace. List them in
-`.tereditor/workspace.toml` at the project root.
+`.tereditor/workspace.toml` at the project root:
+
+```toml
+version = 1
+
+[clone]
+include = ["node_modules", "**/obj"]
+```
+
+`*` and `?` match inside one folder name, and `**` matches across folders. A name without `/` matches at any depth. An `exclude`
+list next to `include` wins over it. Changes affect new workspaces only.
+
+## Turn off instruction sections
+
+tereditor adds instruction sections to each agent session. To turn one off for a project, use the agent's Context tab. tereditor
+saves the choice in `.tereditor/instructions.toml` in the project's main checkout. Commit the file to share it with your team.
+It holds `version = 1` and a list of section ids, for example `disabled = ["core.workspaces"]`. Sections not listed stay on.
+If the file has an error, tereditor reports it and does not change it. Running sessions keep the text they started with.
 
 ## Processes
 
 The Processes pane (Ctrl/Cmd+Alt+Shift+P) lists language servers, AI agents and the processes they started as a tree,
 with CPU and memory for each row. Select a row and choose Stop selected, or choose Stop group. The project's processes
-show by default; turn on All projects to see every project's.
+show by default; turn on All projects to see every project's. CPU is the percentage of one core, so a program that uses
+several cores can show more than 100%. Memory is what Activity Monitor shows on macOS and the working set elsewhere.
 
 The memory guard protects your machine from runaway programs in terminals. It is off until you turn it on in Settings > Processes. Each terminal can have its own limit: select it in the Processes pane and choose Memory limit for this terminal…. macOS has no out-of-memory killer, and a
 compiler or test run can take the whole machine down. The guard watches each terminal's programs.
@@ -203,6 +221,18 @@ Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.co
 - You can choose a model, a reasoning effort and a mode (accept-edits, auto or plan) for new terminals. tereditor never skips permission questions for you.
 - The Agent pane works the same for the chat and the terminal, with Check usage on the Account tab.
 
+## Freehand (Early support)
+
+[Freehand](https://github.com/microsoft/FreeHand) runs in a terminal or as an ACP chat. Turn on the ACP plugin first, then Freehand
+(Settings › Plugins). It runs on macOS and Linux, not on Windows.
+
+- Freehand runs every command without asking. It has no sandbox and no approval prompt.
+- tereditor gives Freehand its own home folder in tereditor's data. Sign in once there: start Freehand and type `/login`. tereditor
+  does not use or change your own `~/.freehand`.
+- A project's `AGENTS.md` and skills load only in a folder you trust. Freehand asks for that only in a terminal, so start it
+  there once before you use the chat.
+- Use the `freehand` you installed, or press Download in Settings › Freehand to get the pinned copy.
+
 ## Pi
 
 [Pi](https://github.com/earendil-works/pi) has early support. It opens as a chat tab by default.
@@ -240,3 +270,5 @@ their own accounts.
   that should use it. Other agents are not offered it. It applies to terminals and chats you start afterwards.
 - The JetBrains (Air Gateway) provider in Settings › Plugins › Model providers shows Central's sign-in, credits and access sources.
 - tereditor starts each agent through your own Central CLI and does not change the agents' own configuration.
+- An agent with a custom command in its settings keeps that command and does not run through Air Gateway.
+- Switching the AI access source affects every app that uses Central on your computer.

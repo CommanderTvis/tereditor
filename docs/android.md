@@ -7,6 +7,8 @@ settings, plugins and shells stay on the host.
 
 - Browse files, edit code and review changes.
 - Use the host's terminals and agents.
+- Share a file, a screenshot or text from another app to tereditor. It goes to the next Claude Code or Codex terminal that is
+  ready. One share holds up to 64 MB.
 - Close the app or lose the connection, and the work keeps running on the host.
 
 ## Layout
@@ -37,6 +39,8 @@ Choose one of three ways on the connect screen.
 3. By hand. Enter the host's address and token. The port is 54123 when none is given.
 
 The app remembers the host and connects by itself on the next launch. Settings › Host › Disconnect forgets the token.
+If the host does not answer for 45 seconds while the app is open, the app returns to the connect screen. The address and token
+stay filled in.
 
 <img src="screenshots/desktop-host-pairing.png" alt="Desktop Host settings with the listener running and a QR code for pairing a phone" width="640">
 

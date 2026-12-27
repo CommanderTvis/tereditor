@@ -51,7 +51,11 @@ Windows (PowerShell):
 irm https://raw.githubusercontent.com/CommanderTvis/tereditor/main/scripts/host.ps1 | iex
 ```
 
-The host prints its address and a pairing code. Enter both in the page and leave the token blank. The code works once, for five minutes.
+The host prints its address and a pairing code. Enter both in the page and leave the token blank. The code works once, for five minutes. Press Enter in the host's terminal for a new one.
+
+Pairing works only when the host listens on this computer (the default, `127.0.0.1`). A paired page stays connected while you use it. It must pair again after one hour without use, after 12 hours, or when the host restarts. Without `TEREDITOR_TOKEN`, only paired browsers can connect. Set a token to connect with the desktop or Android app.
+
+If you host the browser client yourself, set `TEREDITOR_BROWSER_ORIGINS` to its exact address, for example `https://editor.example.com`. Separate several addresses with commas. The host can also serve the client itself: set `TEREDITOR_BROWSER_ROOT` to the folder of the built client.
 
 The script downloads the nightly build, checks it against `SHA256SUMS` and starts the host. Ctrl+C stops it. Run the command again to start the installed host. To get a newer nightly, uninstall it first. Builds exist for Apple silicon Macs, and for Linux and Windows on x64 and ARM64.
 
@@ -80,6 +84,16 @@ It stops the host and removes the install folder. Then it asks whether to delete
 
 Remote connections are not encrypted by themselves, so use an encrypted network such as Tailscale. To skip addresses and
 tokens entirely, see [Pair over Tailscale](tailscale.md).
+
+## Playground
+
+Open Playground on the browser's connect screen needs no host and no account. The project, its Git history, the terminal and Pi all
+run in the browser tab.
+
+- Files, Git history and API keys stay in this browser's storage. A reload keeps them. Clearing site data deletes them.
+- The terminal is a simulated shell. It has no node and no npm.
+- Pi and the shell can read every file in the tab.
+- Claude Code and Codex need a host.
 
 ## See also
 

@@ -3,7 +3,7 @@
 ## Get started
 
 1. Open a project with **+** in Projects or ⌘O (Ctrl+O on other platforms). It opens on its Project Home.
-2. Create a workspace with ⌘N, or work in the project folder.
+2. Create a workspace with ⌘⌥N (Ctrl+Alt+N on other platforms), or work in the project folder.
 3. Click a folder's name in Files to expand it. Single-click a file to preview it, and double-click or press Enter to
    keep it in a tab.
 4. Use Changes to review diffs.
@@ -70,15 +70,42 @@
 
 ## Terminals
 
-- Each new workspace opens a terminal in the bottom panel. Add more from a pane's + menu.
-- ⌘⇧J shows and hides the bottom panel, even from inside a terminal.
-- Option acts as Alt on U.S. layouts, as in Ghostty, so Option+Backspace deletes a word.
+- Open a terminal from a pane's + menu.
+- Option types special characters. To use it as Alt, turn on Option key acts as Alt in Settings › Terminal (macOS).
+- Closed a tab by mistake? Press ⌘⇧T or ⌘Z (Ctrl+Shift+T or Ctrl+Z on other platforms) within 5 seconds. A terminal comes back with its shell
+  still running. Change the time under Undo close in Settings › Terminal.
+- When a shell exits, its tab closes, unless the shell failed right after it started. To keep such tabs, choose Keep the tab with
+  an exit notice in Settings › Terminal.
+- If another client uses a terminal, you see it live but cannot type. Choose Take over to use it here.
+- On macOS, tereditor turns on secure keyboard entry while a focused terminal asks for a password. Turn it off in
+  Settings › Terminal.
+- Shell integration works in zsh and in bash 4 or later. fish 4 marks its own prompts. The bash that comes with macOS (3.2)
+  gets no integration.
 - ⌘V pastes an image as a quoted file path. The PNG file is saved under `~/.tereditor/clipboard`.
 - Quitting the app ends local shells.
 - Change the terminal renderer in Settings without restarting your shells. If Metal rendering fails, the app
   switches to Skia and keeps the shell running.
 
 See [Terminal rendering](terminal.md) for how terminals draw.
+
+## Language servers
+
+Share language server settings with your team: put them in `.tereditor/language.toml` in the project and commit the file.
+
+```toml
+version = 1
+
+[servers.python]
+autoStart = true
+[servers.python.settings.python.analysis]
+typeCheckingMode = "strict"
+```
+
+- Each server can have `autoStart`, `arguments`, `buildTool`, `compilationDatabasePath`, `compilerFlags`, `includePaths`,
+  `initializationOptions` and `settings`. `${workspaceFolder}` stands for the workspace folder.
+- Your own settings on this computer win over the file. The file cannot choose which program runs. Do not put secrets or
+  absolute paths in it.
+- To turn language servers off for one run, start tereditor with `TEREDITOR_LSP_DISABLE=1`.
 
 ## Agents and remote
 

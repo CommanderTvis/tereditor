@@ -143,7 +143,10 @@ A plugin has two halves, and either may be left out:
   host half with `context.RequestAsync` and listens to its channels with `context.Subscribe`. It is drawn in the
   plugin's process with Skia, and tereditor shows the pixels: through shared memory when the plugin runs on your own
   computer, and as compressed tiles from a remote host. Your input goes back to the plugin. Use the UI kit's controls
-  and brushes (`Ui`) to follow the theme, or draw your own control, as the sample's sketch does.
+  and brushes (`Ui`) to follow the theme, or draw your own control, as the sample's sketch does. A color you write as a
+  literal does not follow the theme. If you draw outside the kit's brushes, draw again on `Ui.ThemeChanged`: subscribe
+  when your control attaches and unsubscribe when it detaches. State the `Placement` of every menu and flyout, and use
+  `Ui.Segment` for a switch between options.
 
 The two halves share a contract (`PluginContract`): the method and channel names, the settings type and a wire
 version. Both may live in one assembly, as in the sample.
