@@ -46,6 +46,7 @@ public sealed partial class WorkbenchWindow
         {
             var catalog = commit is not null
                 ? await Task.Run(async () => await session.ListCommitsAsync(selectedComparison, token), token) : scopeCommits ?? [];
+            // Looked up by itself, not in the catalog: a plugin's graph can select a commit of another branch or one past the menu's limit.
             var resolved = commit is not null ? await Task.Run(async () => await session.GetCommitAsync(commit.Sha, token), token) : null;
             if (token.IsCancellationRequested || request != projectRequest || selectedComparison != comparison || selectedScope != changeScope || commit?.Sha != selectedCommit?.Sha) return;
             if (commit is not null && resolved is null)
@@ -123,6 +124,7 @@ public sealed partial class WorkbenchWindow
         SyncPluginTools();
         var openMenu = toolContent.GetValueOrDefault("changes")?.GetLogicalDescendants().OfType<Button>()
             .Select(button => button.ContextMenu).FirstOrDefault(menu => menu?.IsOpen == true);
+        // Redrawing would close an open scope or comparison menu under the pointer, so the redraw waits for it.
         if (openMenu is not null)
         {
             if (gitPanelMenu is null)

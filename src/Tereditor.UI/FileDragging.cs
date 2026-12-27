@@ -63,6 +63,7 @@ public sealed partial class WorkbenchWindow
             var entry = DragEntry(e.Source);
             var folder = entry?.Tag is ProjectFile file ? file.IsDirectory ? file.Path : HostPaths.Parent(file.Path) : "";
             var source = e.DataTransfer.TryGetValue(WorkspaceFileFormat);
+            // A drag from another workbench names a path on its own host, which means nothing here, so it is refused.
             var valid = WorkspaceMounted && !switchingWorkspace && !progress.Busy && (source is null ? e.DataTransfer.Contains(DataFormat.File)
                 : ReferenceEquals(source.Owner, workbench) && source.Root == workspaceRoot && CanDropPath(source.Path, folder));
             var copy = e.KeyModifiers.HasFlag(OperatingSystem.IsMacOS() ? KeyModifiers.Alt : KeyModifiers.Control);

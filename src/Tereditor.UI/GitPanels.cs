@@ -108,6 +108,7 @@ public sealed partial class WorkbenchWindow
         toolbarFrame.IsVisible = ChangesGitControlsShown;
         Ui.Place(panel, toolbarFrame);
         var changes = ScopedChanges();
+        // Not answered yet, failed and answered are three states: only a snapshot that arrived may say the working tree is clean.
         if (gitLoading || gitError is not null)
         {
             var message = Ui.Note(gitError ?? "Loading Git…", Ui.Hint, 12);
@@ -346,6 +347,7 @@ public sealed partial class WorkbenchWindow
             numbers.Children.Add(Ui.Text("−" + change.Removed, Ui.Danger, 12));
         }
         Ui.Place(row, numbers, 0, 2);
+        // The directory column gives way completely before the file name loses a pixel; the path ends 8 px before the counts.
         row.SizeChanged += (_, _) =>
         {
             path.MaxWidth = Math.Max(0, row.Bounds.Width - numbers.DesiredSize.Width - 8);

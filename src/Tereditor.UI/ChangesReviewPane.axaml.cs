@@ -15,6 +15,7 @@ using Tereditor.UI.Rendering;
 
 namespace Tereditor.UI;
 
+/// <summary>What the review remembers for this run only. Keeping a change marks it reviewed; it never writes to Git.</summary>
 internal sealed class ChangesReviewState
 {
     internal readonly HashSet<string> Viewed = [];

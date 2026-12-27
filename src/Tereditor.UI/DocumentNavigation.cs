@@ -5,7 +5,9 @@ namespace Tereditor.UI;
 public sealed partial class WorkbenchWindow
 {
     private sealed record Navigation(string Workspace, string Group, long Stamp, long Project);
+    // One clock per center group, read when a navigation is requested: a slow read whose group has navigated since is stale.
     private readonly Dictionary<string, long> navigationClocks = [];
+    // The one open in progress for a file: the second click of a double click joins it, so preview and keep become one placement.
     private sealed class BrowseFlight(Navigation navigation, bool keep)
     {
         internal Navigation Navigation = navigation;
@@ -30,6 +32,7 @@ public sealed partial class WorkbenchWindow
         }
         var flight = new BrowseFlight(navigation, keep);
         browseFlights.Add(identity, flight);
+        // The double-click window: a preview is placed only after it, so a second click can still turn it into a kept tab.
         var settle = Task.Delay(250, lifetime.Token);
         try
         {
@@ -40,6 +43,7 @@ public sealed partial class WorkbenchWindow
             if (!flight.Keep) await settle;
             if (flight.Navigation.Project != projectRequest || flight.Navigation.Workspace != workspaceRoot) return;
             var destination = AcceptNavigation(flight.Navigation);
+            // A superseded preview is dropped. A superseded keep was asked for on purpose, so its tab still opens, in the background.
             if (destination is null && !flight.Keep) return;
             documents[key] = document;
             Layout.Open(tab, flight.Keep, destination ?? flight.Navigation.Group,
@@ -102,6 +106,7 @@ public sealed partial class WorkbenchWindow
         var leaves = Layout.State.Center.Leaves().ToArray();
         if (leaves.Contains(request.Group))
             return navigationClocks.GetValueOrDefault(request.Group) == request.Stamp ? request.Group : null;
+        // The group was closed meanwhile: the document opens in the focused one.
         var destination = leaves.Contains(Layout.View.FocusedCenter) ? Layout.View.FocusedCenter : leaves[0];
         AdvanceNavigation(destination);
         return destination;

@@ -15,7 +15,8 @@ namespace Tereditor.UI;
 
 /// <summary>
 /// Go to file in the Files pane: a filter box under the header row and a flat list of the files whose path matches,
-/// shown in place of the tree, which stays untouched underneath. All asks the host (<see cref="IProjectServices.FindFilesAsync"/>);
+/// shown in place of the tree, which stays untouched underneath: the tree lists folders one at a time as they open and
+/// remembers which are open, so filtering it would miss files and lose that state. All asks the host (<see cref="IProjectServices.FindFilesAsync"/>);
 /// Changed ranks the window's Git snapshot in memory by the same rule (<see cref="FileNameMatch"/>).
 /// </summary>
 public sealed partial class WorkbenchWindow

@@ -226,6 +226,7 @@ public sealed partial class WorkbenchWindow
         create.Name = "CreateProjectMenu";
         menu.Items.Add(create);
         menu.Items.Add(Ui.IconMenu("Open project…", () => _ = PickProjectAsync(), ActionIcon.OpenFolder));
+        // Always offered: a remote client cannot tell which machine a system picker would open on.
         menu.Items.Add(Ui.Menu(remote ? "Enter host path…" : "Enter path…", () => _ = EnterHostPathAsync(null)));
         var clone = Ui.IconMenu("Clone repository…", CloneProject, ActionIcon.Clone);
         clone.Name = "CloneProjectMenu";
@@ -495,6 +496,7 @@ public sealed partial class WorkbenchWindow
             // The snapshot describes the project the creation started in; a window that moved on meanwhile keeps its own.
             if (request == projectRequest) git = snapshot;
             removedWorkspaces.Remove(choice.Path);
+            // HEAD is not a branch to compare with: saved, it would hide the commits the workspace makes.
             if (choice.Base.Length > 0 && choice.Base != "HEAD") profile.Data.GitSelections[choice.Path] = new(choice.Base, "All changes", null);
             if (choice.Name is { } name) await state.ChangeAsync(HostStateChange.Label(choice.Path, name));
             await OpenWorkspaceAsync(choice.Path, false);

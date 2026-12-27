@@ -17,7 +17,8 @@ public sealed partial class WorkbenchWindow
     private readonly HashSet<string> changedPaths = [];
     // Document keys whose file is gone from disk; the tab keeps its last content and says so.
     private readonly HashSet<string> deletedDocuments = [];
-    // One request per shown document: a newer read of it supersedes the older, so content never falls back.
+    // One request per shown document: a newer read of it supersedes the older, so content never falls back. Canceling a read is
+    // safe, since the host only reads bytes or runs read-only Git for it.
     private readonly Dictionary<string, LatestRequest> documentRequests = [];
     private DispatcherTimer? watchDebounce;
     private DateTime watchPendingSince;
@@ -88,6 +89,8 @@ public sealed partial class WorkbenchWindow
                         if (request != projectRequest || directory != workspaceRoot || !WorkspaceMounted || cancellationToken.IsCancellationRequested) return;
                         if (changes.Submodules is { } submodules) ShowSubmoduleCheckout(submodules);
                         var paths = changes.Paths;
+                        // The first batch says the watch is in place. A write between a document's first read and that moment raised no event,
+                        // so every open document is read again, as after a reconnect.
                         if (ready || restored || changes.Rescan)
                             paths = paths.Concat(Layout.State.Workspaces.GetValueOrDefault(directory)?.Documents.Values
                                 .SelectMany(items => items).Where(tab => tab.Kind is "file" or "markdown" or "viewer").Select(tab => tab.Path) ?? []).Distinct().ToArray();

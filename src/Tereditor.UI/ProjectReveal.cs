@@ -12,7 +12,8 @@ public sealed partial class WorkbenchWindow
 
     private void WireProjectReveal() => LocationChanged += () => { if (ObserveActiveProject()) UpdateRailSelection(); };
 
-    /// <summary>The rail's rows of a project, Default first and then the others newest created first.</summary>
+    /// <summary>The rail's rows of a project, Default first and then the others newest created first. Never sorted by activity,
+    /// so rows do not move while you work.</summary>
     private IReadOnlyList<WorkspaceRecord> RailOrder(string project)
     {
         ObserveActiveProject();
