@@ -27,7 +27,10 @@ internal sealed class RuntimeConsentPrompts(IPluginUIContext context) : IDisposa
 
     // No download size: the pins hold none.
     internal static string Message(RuntimeAsk ask) =>
-        $"A plugin needs {ask.Name} {ask.Version} to run. It is not on this computer. tereditor can download it now. Nothing is downloaded until you say yes.";
+        $"A plugin needs {Label(ask)} to run. It is not on this computer. tereditor can download it now. Nothing is downloaded until you say yes.";
+
+    // The JDK's name ends with its major version, which its full version repeats.
+    private static string Label(RuntimeAsk ask) => ask.Kind == "jdk" ? "Temurin JDK " + ask.Version : ask.Name + " " + ask.Version;
 
     private async ValueTask AnswerAsync(RuntimeAsk ask, bool download) =>
         Apply(await context.RequestAsync(RuntimesContract.Answer, new RuntimeAnswerParams(ask.Kind, download)));

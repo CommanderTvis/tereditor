@@ -62,6 +62,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
         Seams.State.PluginDependents = Cascade;
         Seams.State.LanguageServerSource = LanguageServerSpecs;
         Seams.State.RuntimesEnabled = () => RuntimesAllowed();
+        Seams.State.RuntimeConsentRequired = RuntimeConsentRequiredAsync;
         Seams.State.RuntimePin = RuntimePin;
         if (Seams.Terminals is { } terminals)
         {
@@ -510,6 +511,16 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
         PluginEntry? entry;
         lock (gate) entry = registry.Get(Tereditor.Plugins.Runtimes.RuntimesPlugin.Id);
         return entry is null || Enabled(entry, Seams.State.Current.PluginSettings, Seams.Kind);
+    }
+
+    // A host with a screen asks before every runtime download. The plugin that asks starts with the others, so a request made at launch waits for them.
+    private async Task<bool> RuntimeConsentRequiredAsync(CancellationToken token)
+    {
+        lock (gate)
+            if (Seams.Kind == HostKind.Headless || registry.Get(Tereditor.Plugins.Runtimes.RuntimesPlugin.Id) is null) return false;
+        await started.WaitAsync(token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        token.ThrowIfCancellationRequested();
+        return true;
     }
 
     // The program the user pinned for bun or uv in Settings > Runtimes for tooling.

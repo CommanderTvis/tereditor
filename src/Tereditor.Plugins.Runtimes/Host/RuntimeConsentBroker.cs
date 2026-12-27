@@ -13,7 +13,7 @@ internal sealed class RuntimeConsentBroker(Action<RuntimeConsents> publish)
     private readonly Dictionary<RuntimeKind, (RuntimeAsk Ask, TaskCompletionSource<bool> Answer)> pending = [];
     private readonly HashSet<RuntimeKind> declined = [];
 
-    internal static string Id(RuntimeKind kind) => kind == RuntimeKind.Bun ? "bun" : "uv";
+    internal static string Id(RuntimeKind kind) => kind switch { RuntimeKind.Bun => "bun", RuntimeKind.Uv => "uv", _ => "jdk" };
 
     internal async ValueTask<bool> AskAsync(RuntimeOffer offer, CancellationToken token)
     {

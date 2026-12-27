@@ -6,6 +6,9 @@ public sealed partial class LanguageService
 {
     internal Func<RuntimeOffer, CancellationToken, ValueTask<bool>>? RuntimeConsent { set => servers.RuntimeConsent = value; }
 
+    /// <summary>Whether a runtime must not be downloaded while nobody can ask the user.</summary>
+    internal Func<CancellationToken, Task<bool>> RuntimeConsentRequired { init => servers.RuntimeConsentRequired = value; }
+
     /// <summary>Whether the Runtimes for tooling plugin may download a runtime.</summary>
     internal Func<bool> RuntimesEnabled { init => servers.RuntimesEnabled = value; }
 

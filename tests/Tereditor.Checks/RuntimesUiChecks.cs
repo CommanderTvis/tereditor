@@ -167,6 +167,7 @@ internal static class RuntimesUiChecks
         Require(shown.Count == 1, "the same waiting download does not show a second prompt");
         prompts.Apply(new([bun, new("uv", "uv", "0.13.9")]));
         Require(shown.Count == 2 && prompts.Shown == 2, "a second runtime gets its own prompt");
+        Require(RuntimeConsentPrompts.Message(new("jdk", "Temurin JDK 21", "21.0.13")).Contains("needs Temurin JDK 21.0.13 to run", StringComparison.Ordinal), "the JDK's prompt names its version once");
         prompts.Apply(new([new("uv", "uv", "0.13.9")]));
         Require(shown[0].Disposed[0] && !shown[1].Disposed[0] && prompts.Shown == 1, "an answer from another client takes the prompt down here");
         shown[1].Prompt.Actions[1].RunAsync().AsTask().GetAwaiter().GetResult();

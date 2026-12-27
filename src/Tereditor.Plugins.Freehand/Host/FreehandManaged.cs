@@ -41,7 +41,7 @@ internal static class FreehandProcess
 
 /// <summary>
 /// The pinned Freehand that tereditor downloads (<see cref="FreehandLaunch.PinnedVersion"/>), only after a click on Download. uv comes from Runtimes
-/// for tooling (the user's pin, its own copy or PATH, downloaded with the usual consent). It installs the wheel at its pinned URL, which uv checks against
+/// for tooling (the user's pin, its own copy or PATH, downloaded without a second question, since the click asked for it). It installs the wheel at its pinned URL, which uv checks against
 /// <see cref="FreehandLaunch.WheelSha256"/>, into <c>managed/&lt;version&gt;</c> with a Python it downloads there (<c>--managed-python</c>), so nothing
 /// outside the folder is used later. Freehand does not pin its dependencies; uv resolves them as of <see cref="FreehandLaunch.ExcludeNewer"/>.
 /// A copy counts once its marker file is written, after the program ran; a failed or canceled download deletes the folder.
@@ -57,6 +57,20 @@ internal sealed class FreehandManaged(string root, Func<string, CancellationToke
     private string VersionDirectory => Path.Combine(root, FreehandLaunch.PinnedVersion);
     public string ProgramPath => Path.Combine(VersionDirectory, "bin", FreehandLaunch.Executable);
     private string MarkerPath => Path.Combine(VersionDirectory, MarkerFile);
+
+    /// <summary>uv for the download the user clicked: one that is there, else the pinned copy from Runtimes, which the same click allows. A failure is an unavailable answer.</summary>
+    public static async Task<RuntimeResolution> ResolveUvAsync(IPluginHostContext context, string folder, CancellationToken token)
+    {
+        var uv = (await context.RuntimeStatusAsync(token)).FirstOrDefault(status => status.Kind == RuntimeKind.Uv);
+        // With Runtimes off nothing is downloaded, and the resolution below says so.
+        if (uv is { Source: null, Downloadable: true })
+            try { await context.DownloadRuntimeAsync(RuntimeKind.Uv, token); }
+            catch (Exception problem) when (problem is IOException or HttpRequestException or InvalidDataException or UnauthorizedAccessException)
+            {
+                return RuntimeResolution.Unavailable(RuntimeKind.Uv, "uv could not be downloaded: " + problem.Message);
+            }
+        return await context.ResolveRuntimeAsync(RuntimeKind.Uv, folder, token);
+    }
 
     /// <summary>The version downloaded and checked: the pinned one, or empty.</summary>
     public string InstalledVersion()

@@ -156,8 +156,9 @@ internal static class RuntimesChecks
     {
         var bunArchive = Archive("bun-fake", "bun");
         var uvArchive = Archive("uv-fake", "uv");
-        ManagedRuntimes.UsePins([Pin("bun", bunArchive), Pin("uv", uvArchive)]);
-        var source = new FakeSource { Bodies = { ["bun-"] = bunArchive, ["uv-"] = uvArchive } };
+        var jdkArchive = JdkArchive("", 21);
+        ManagedRuntimes.UsePins([Pin("bun", bunArchive), Pin("uv", uvArchive), Pin("jdk", jdkArchive)]);
+        var source = new FakeSource { Bodies = { ["bun-"] = bunArchive, ["uv-"] = uvArchive, ["jdk-"] = jdkArchive } };
         using var http = new HttpClient(source);
         var workspace = Path.Combine(root, "consent-workspace");
         Directory.CreateDirectory(workspace);
@@ -181,6 +182,32 @@ internal static class RuntimesChecks
         Require(accepted is { Available: true, Source: RuntimeSource.Downloaded } && asked.Count == 2 && source.Requests == 1, "A yes downloads the runtime once.");
         await servers.ResolveRuntimeAsync(RuntimeKind.Bun, workspace, default);
         Require(asked.Count == 2 && source.Requests == 1, "A runtime that is installed is not asked about again.");
+
+        // Every kind the host can download asks, on both ways to it: a plugin's request and a language server's dependency.
+        yes = false;
+        // An empty PATH: the machine's own uv or JDK would answer without a download.
+        Env("PATH", without);
+        Env("JAVA_HOME", null);
+        foreach (var kind in Enum.GetValues<RuntimeKind>())
+        {
+            var each = new LanguageServers(Path.Combine(root, "consent-" + kind), null, http) { RuntimeConsent = servers.RuntimeConsent };
+            asked.Clear();
+            var before = source.Requests;
+            Require(!(await each.ResolveRuntimeAsync(kind, workspace, default)).Available && asked is [var one] && one.Kind == kind && source.Requests == before, $"{kind} was downloaded for a plugin without asking.");
+            Require(await each.ProvideToolAsync(LanguageServers.ExecutableOf(kind), workspace, default) is null && asked.Count == 2 && asked[1].Kind == kind && source.Requests == before, $"{kind} was downloaded for a language server without asking.");
+            await each.DownloadRuntimeAsync(kind, default);
+            Require(asked.Count == 2 && source.Requests == before + 1, $"Download now asked again for {kind}.");
+        }
+
+        // While the plugin that asks is not there, a host that must ask downloads nothing; one that never asks (headless) downloads.
+        var silent = new LanguageServers(Path.Combine(root, "consent-silent"), null, http) { RuntimeConsentRequired = _ => Task.FromResult(true) };
+        var requests = source.Requests;
+        var unasked = await silent.ResolveRuntimeAsync(RuntimeKind.Bun, workspace, default);
+        Require(!unasked.Available && unasked.Message.Contains("cannot ask you", StringComparison.Ordinal) && source.Requests == requests, "A runtime was downloaded while nobody could ask: " + unasked.Message);
+        silent.RuntimeConsentRequired = _ => Task.FromResult(false);
+        Require((await silent.ResolveRuntimeAsync(RuntimeKind.Bun, workspace, default)).Available, "A host that never asks must download.");
+        Env("PATH", without + ":/usr/bin:/bin");
+        await ConsentAtLaunch(root, without);
         Console.WriteLine("PASS a missing runtime asks before it downloads; Not now downloads nothing; PATH and installed copies are never asked about");
 
         // The plugin side: one question for concurrent requests, a remembered No, Download now forgets it, closing answers No.
@@ -190,6 +217,14 @@ internal static class RuntimesChecks
         var first = broker.AskAsync(offer, default).AsTask();
         var second = broker.AskAsync(offer, default).AsTask();
         Require(published.Count == 1 && published[0].Pending is [{ Kind: "bun", Name: "Bun", Version: "1.4.4" }] && broker.Snapshot().Pending.Count == 1, "Two requests for one runtime must share one question.");
+        foreach (var kind in Enum.GetValues<RuntimeKind>())
+        {
+            var alone = new RuntimeConsentBroker(_ => { });
+            var question = alone.AskAsync(new(kind, "x", "1"), default).AsTask();
+            Require(RuntimesHost.Parse(alone.Snapshot().Pending.Single().Kind) == kind, $"The question about {kind} names another runtime.");
+            alone.Close();
+            await question;
+        }
         var other = broker.AskAsync(new(RuntimeKind.Uv, "uv", "0.13.9"), default).AsTask();
         Require(published.Count == 2 && published[1].Pending.Count == 2, "A second runtime gets its own question.");
         broker.Answer(RuntimeKind.Bun, false);
@@ -202,6 +237,37 @@ internal static class RuntimesChecks
         broker.Close();
         Require(!await other && broker.Snapshot().Pending.Count == 0, "Closing the plugin answers open questions with No.");
         Console.WriteLine("PASS one question per runtime, a remembered Not now, and Download now clears it");
+    }
+
+    private sealed class SlowHost(Task gate) : PluginHostModule
+    {
+        public override Tereditor.Plugins.Api.PluginContract Contract => Tereditor.Plugins.Env.EnvContract.Contract;
+        public override async ValueTask<PluginDisposer?> ActivateAsync(IPluginHostContext context) { await gate; return null; }
+    }
+
+    // A request made while the plugins still start waits for the one that asks, and then asks.
+    private static async Task ConsentAtLaunch(string root, string path)
+    {
+        var directory = Path.Combine(root, "consent-launch");
+        Directory.CreateDirectory(directory);
+        Env("PATH", path);
+        var state = new HostStateStore(directory);
+        var gate = new TaskCompletionSource();
+        await using var runtime = new PluginRuntime(new PluginHostSeams { StateDirectory = directory, State = state, Builtins = [(Tereditor.Plugins.Env.EnvContract.Manifest, new SlowHost(gate.Task)), (RuntimesPlugin.Manifest, new RuntimesHost())] });
+        var starting = runtime.Start();
+        var request = state.Languages.ResolveRuntimeAsync(RuntimeKind.Jdk, directory, default);
+        await Task.Delay(100);
+        Require(!request.IsCompleted, "A request at launch did not wait for the plugin that asks.");
+        gate.SetResult();
+        await starting;
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        RuntimeConsents waiting;
+        do waiting = Tereditor.Plugins.Api.PluginJson.Convert<RuntimeConsents>(await runtime.CallAsync(new(RuntimesPlugin.Id, "consents", new RuntimesStatusParams(), "check"), limit.Token));
+        while (waiting.Pending.Count == 0);
+        Require(waiting.Pending is [{ Kind: "jdk" }], "The request at launch did not ask about the JDK.");
+        await runtime.CallAsync(new(RuntimesPlugin.Id, "answer", new RuntimeAnswerParams("jdk", false), "check"), limit.Token);
+        Require((await request.WaitAsync(limit.Token)) is { Available: false } no && no.Message.Contains("Not now", StringComparison.Ordinal), "Not now for the JDK did not end the request.");
+        await state.StopLanguagesAsync();
     }
 
     // A tar.gz like Temurin's: one top folder with the JDK's files, the macOS layout when home is "Contents/Home".

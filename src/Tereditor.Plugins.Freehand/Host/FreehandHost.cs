@@ -42,7 +42,7 @@ public sealed class FreehandHost : PluginHostModule
         var state = State ?? context.StateDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".tereditor");
         var windows = Windows ?? OperatingSystem.IsWindows();
         var home = new FreehandHome(state);
-        var managed = new FreehandManaged(FreehandLaunch.ManagedPath(state), async (folder, token) => await context.ResolveRuntimeAsync(RuntimeKind.Uv, folder, token), context.TrackRuntimeProcess);
+        var managed = new FreehandManaged(FreehandLaunch.ManagedPath(state), (folder, token) => FreehandManaged.ResolveUvAsync(context, folder, token), context.TrackRuntimeProcess);
         var listed = new ConcurrentDictionary<string, IReadOnlyList<string>>();
         context.ExternalFiles(workspaceId => listed.GetValueOrDefault(workspaceId, []));
         // tereditor rewrites its instruction file, so it opens for reading only.

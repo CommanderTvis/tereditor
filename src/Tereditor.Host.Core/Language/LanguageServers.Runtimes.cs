@@ -67,12 +67,25 @@ internal sealed partial class LanguageServers
     /// <summary>Asks the user before a runtime that Runtimes for tooling provides is downloaded for a plugin's request; null (a host without a screen, or without the plugin) allows it.</summary>
     internal Func<RuntimeOffer, CancellationToken, ValueTask<bool>>? RuntimeConsent { get; set; }
 
-    private async Task<bool> ConsentAsync(ManagedRuntimeKind kind, ManagedRuntimePin pin, CancellationToken token)
+    /// <summary>
+    /// Whether the user must be asked, so that a download is refused while <see cref="RuntimeConsent"/> is null. It waits for the plugins to start:
+    /// a request at launch would otherwise download before the plugin that asks is there. Null is a host that never asks.
+    /// </summary>
+    internal Func<CancellationToken, Task<bool>>? RuntimeConsentRequired { get; set; }
+
+    // Why the runtime may not be downloaded for a plugin's request, or empty when it may.
+    private async Task<string> RefusalAsync(ManagedRuntimeKind kind, ManagedRuntimePin pin, CancellationToken token)
     {
-        if (!kind.Provisioned || RuntimeConsent is not { } ask) return true;
-        var asked = kind.Id switch { "bun" => (RuntimeKind?)RuntimeKind.Bun, "uv" => RuntimeKind.Uv, _ => null };
-        return asked is not { } which || await ask(new(which, kind.Name, pin.Version), token);
+        if (!kind.Provisioned) return "";
+        // A new kind must be given its question here: a kind nobody can ask about would download silently.
+        var which = kind.Id switch { "bun" => RuntimeKind.Bun, "uv" => RuntimeKind.Uv, "jdk" => RuntimeKind.Jdk, _ => throw new InvalidOperationException("No download prompt for " + kind.Id) };
+        var required = RuntimeConsent is null && RuntimeConsentRequired is { } wait && await wait(token);
+        if (RuntimeConsent is not { } ask) return required ? UnaskedProblem(kind) : "";
+        return await ask(new(which, kind.Name, pin.Version), token) ? "" : DeclinedProblem(kind);
     }
+
+    internal static string UnaskedProblem(ManagedRuntimeKind kind) =>
+        $"{kind.Name} is not downloaded because Runtimes for tooling is not running and cannot ask you first. Check it in Settings > Plugins, or install {kind.Name} yourself.";
 
     internal static string DeclinedProblem(ManagedRuntimeKind kind) =>
         $"{kind.Name} is not downloaded because you chose Not now. Use Download now in Settings > Runtimes, or install {kind.Name} yourself.";
@@ -148,7 +161,7 @@ internal sealed partial class LanguageServers
         if (damaged.Length > 0) return RuntimeResolution.Unavailable(kind, damaged);
         if (ManagedRuntimes.Choose(runtime.Id, platform, workspace) is not { } pin) return RuntimeResolution.Unavailable(kind, ManagedRuntimes.NotPinned(runtime, platform, workspace));
         if (Toolchains.Offline) return RuntimeResolution.Unavailable(kind, $"{name} is not installed, and tereditor is offline, so it cannot be downloaded.");
-        if (!await ConsentAsync(runtime, pin, token)) return RuntimeResolution.Unavailable(kind, DeclinedProblem(runtime));
+        if (await RefusalAsync(runtime, pin, token) is { Length: > 0 } refusal) return RuntimeResolution.Unavailable(kind, refusal);
         try { await EnsureTrackedAsync(kind, pin, false, token); }
         catch (Exception error) when (error is IOException or HttpRequestException or InvalidDataException or UnauthorizedAccessException)
         {

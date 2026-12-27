@@ -44,7 +44,7 @@ public sealed class RuntimesHost : PluginHostModule
         });
     }
 
-    private static RuntimeKind Parse(string kind) => kind switch
+    internal static RuntimeKind Parse(string kind) => kind switch
     {
         "bun" => RuntimeKind.Bun,
         "uv" => RuntimeKind.Uv,
@@ -54,7 +54,7 @@ public sealed class RuntimesHost : PluginHostModule
 
     private static async ValueTask<RuntimesState> StateAsync(IPluginHostContext context, string error, CancellationToken token) =>
         // The embedded host runs a handler on the caller's thread, and the status walks the cache folders.
-        new([.. (await Task.Run(() => context.RuntimeStatusAsync(token).AsTask(), token)).Select(status => new RuntimeRow(status.Kind switch { RuntimeKind.Bun => "bun", RuntimeKind.Uv => "uv", _ => "jdk" }, status.Name,
+        new([.. (await Task.Run(() => context.RuntimeStatusAsync(token).AsTask(), token)).Select(status => new RuntimeRow(RuntimeConsentBroker.Id(status.Kind), status.Name,
             status.Source switch { RuntimeSource.Pinned => "pinned", RuntimeSource.System => "system", RuntimeSource.Downloaded => "downloaded", _ => "" },
             status.Path, status.Version, status.Pinned, status.DownloadBytes, status.Downloaded, status.Message)
             { DownloadedPath = status.DownloadedPath, DownloadProblem = status.DownloadProblem, DownloadedVersion = status.DownloadedVersion, OtherPath = status.OtherPath, OtherVersion = status.OtherVersion, Downloading = status.Downloading, ReceivedBytes = status.ReceivedBytes, TotalBytes = status.TotalBytes })], error);

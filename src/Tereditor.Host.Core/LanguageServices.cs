@@ -40,6 +40,7 @@ public sealed partial class HostStateStore
                     ToolPaths = () => Current.Settings.LanguageTools,
                     Limits = CurrentLanguageLimits,
                     RuntimesEnabled = () => RuntimesEnabled?.Invoke() ?? true,
+                    RuntimeConsentRequired = token => RuntimeConsentRequired?.Invoke(token) ?? Task.FromResult(false),
                     RuntimePin = executable => RuntimePin?.Invoke(executable) ?? ""
                 };
                 WorkspaceRemoved += workspace => _ = languages.CloseWorkspaceAsync(workspace);
@@ -79,6 +80,9 @@ public sealed partial class HostStateStore
 
     /// <summary>Whether the Runtimes for tooling plugin is on, set by the plugin runtime when it starts; unset (a host without the plugin), downloads are allowed.</summary>
     internal Func<bool>? RuntimesEnabled { get; set; }
+
+    /// <summary>Whether the user must be asked before a runtime is downloaded, set by the plugin runtime when it starts; unset, nobody is asked.</summary>
+    internal Func<CancellationToken, Task<bool>>? RuntimeConsentRequired { get; set; }
 
     /// <summary>The path the user pinned for a runtime's program (Settings › Runtimes for tooling), set by the plugin runtime when it starts.</summary>
     internal Func<string, string>? RuntimePin { get; set; }

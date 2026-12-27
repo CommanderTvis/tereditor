@@ -62,7 +62,7 @@ public sealed record RuntimesStatusParams;
 /// <param name="Kind"><c>bun</c>, <c>uv</c> or <c>jdk</c>.</param>
 public sealed record RuntimeKindParams(string Kind);
 
-/// <summary>One download waiting for the user's answer: <paramref name="Kind"/> is <c>bun</c> or <c>uv</c>.</summary>
+/// <summary>One download waiting for the user's answer: <paramref name="Kind"/> is <c>bun</c>, <c>uv</c> or <c>jdk</c>.</summary>
 public sealed record RuntimeAsk(string Kind, string Name, string Version);
 
 /// <summary>The downloads that wait for an answer now. Every client sees the same list.</summary>

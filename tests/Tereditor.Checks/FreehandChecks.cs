@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Reflection;
 using System.Text.Json.Nodes;
 
 using Tereditor.Host.Abstractions;
@@ -48,6 +49,17 @@ internal static class FreehandChecks
             await Runtime(Path.Combine(root, "runtime"));
         }
         Console.WriteLine("PASS freehand: launch, Model source, home, program, hook and the ACP child in the plugin runtime");
+    }
+
+    public class UvContext : DispatchProxy
+    {
+        internal readonly List<string> Calls = [];
+        protected override object? Invoke(MethodInfo? method, object?[]? args)
+        {
+            Calls.Add(method!.Name);
+            IReadOnlyList<RuntimeStatus> none = [new(RuntimeKind.Uv, "uv", null, "", "", "", 0, false, "") { Downloadable = true }];
+            return method.Name == "ResolveRuntimeAsync" ? ValueTask.FromResult(RuntimeResolution.Unavailable(RuntimeKind.Uv, "fixture")) : ValueTask.FromResult(none);
+        }
     }
 
     private static void Manifest()
@@ -181,6 +193,12 @@ internal static class FreehandChecks
             await Task.Delay(20);
         }
         Require(managed.State().Error.Length == 0 && managed.InstalledVersion() == FreehandLaunch.PinnedVersion, "The download runs uv tool install with the pinned wheel and not uv's tool run arguments: " + managed.State().Error);
+
+        // The click on Download also allows uv: it is downloaded directly, never through a request that asks again.
+        var context = DispatchProxy.Create<IPluginHostContext, UvContext>();
+        var calls = ((UvContext)(object)context).Calls;
+        await FreehandManaged.ResolveUvAsync(context, directory, default);
+        Require(calls.SequenceEqual(["RuntimeStatusAsync", "DownloadRuntimeAsync", "ResolveRuntimeAsync"]), "Freehand's Download asks a second time for uv: " + string.Join(", ", calls));
 
         var failing = Path.Combine(directory, "failing-uv");
         File.WriteAllText(failing, "#!/bin/sh\necho 'error: no network' >&2\nexit 1\n");
