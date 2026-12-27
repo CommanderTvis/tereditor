@@ -83,7 +83,8 @@ public static class FreehandLaunch
         return string.Join(' ', parts);
     }
 
-    /// <summary>The ACP agent's arguments: the model source's flags, the model, then <c>acp</c>. A blocked source adds nothing; <see cref="AcpEnvironment"/> stops the start.</summary>
+    /// <summary>The ACP agent's arguments: the model source's flags, the model, then <c>acp</c>. A blocked source adds nothing; <see cref="AcpEnvironment"/> stops the start.
+    /// A session keeps the provider it started with: opened again under another source it was seen to keep the old address and send no key.</summary>
     public static IReadOnlyList<string> AcpArguments(IReadOnlyList<AgentLaunchContribution> contributions, string model)
     {
         var words = new List<string>();
