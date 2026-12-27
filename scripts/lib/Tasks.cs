@@ -60,8 +60,8 @@ static class Tasks
     /// Lays out a macOS app bundle at <paramref name="bundle"/> (removed first) around the UI's publish output
     /// <paramref name="published"/>: the executable and its native libraries in Contents/MacOS, terminfo and the built-in
     /// plugins in Contents/Resources, the Info.plist, and the compiled icon. The executable is renamed to
-    /// <see cref="AppExecutable"/> and restamped as built with SDK 26, which breaks its signature: the caller signs the
-    /// bundle once it has added its own files. Returns the Resources directory.
+    /// <see cref="AppExecutable"/> and restamped as built with SDK 26, which breaks its signature: the caller calls
+    /// <see cref="SignMacBundle"/> once it has added its own files. Returns the Resources directory.
     /// </summary>
     public static string LayOutMacBundle(string published, string bundle)
     {
@@ -74,8 +74,6 @@ static class Tasks
         foreach (var item in Directory.EnumerateFileSystemEntries(published).Where(path => !Path.GetFileName(path).StartsWith('.') && !path.EndsWith(".app", StringComparison.Ordinal)))
         {
             var name = Path.GetFileName(item);
-            // The plugin runner (a JIT program with its own libraries) stays beside the bundle, out of its signature; the host looks there.
-            if (name == "plugin-runner") continue;
             if (name is "terminfo" or "plugins")
             {
                 // Signing must not take the .claude-plugin folders in here for nested code, so plugins are resources. The link keeps the
@@ -117,6 +115,52 @@ static class Tasks
         VerifyIcon();
         foreach (var file in new[] { "Assets.car", "tereditor.icns" }) File.Copy(Path.Combine(IconOutput, file), Path.Combine(resources, file), true);
         return resources;
+    }
+
+    /// <summary>The plugin runner's folder in a package. <c>PluginRunnerLocation</c> (Tereditor.Host.Core) looks for this name.</summary>
+    public const string PluginRunnerDirectory = "plugin-runner";
+
+    /// <summary>
+    /// Publishes the plugin runner for <paramref name="rid"/> into <paramref name="parent"/>/plugin-runner (replaced), with the .NET
+    /// runtime, so Developer Mode needs nothing installed. It is never trimmed or NativeAOT: it loads plugins, which are any assemblies.
+    /// The folder is also what a plugin is built against: it holds Tereditor.Plugin.props and the assemblies that file references.
+    /// Reuses the packages' restore.
+    /// </summary>
+    public static void PublishPluginRunner(string rid, string parent)
+    {
+        var directory = Path.Combine(parent, PluginRunnerDirectory);
+        DeleteAll(directory);
+        Check(Dotnet, ["publish", "src/Tereditor.Plugins.Runner", "-c", "Release", "-r", rid, "--self-contained", "true", "--no-restore", "-o", directory]);
+        foreach (var symbols in Directory.EnumerateFiles(directory, "*.pdb", SearchOption.AllDirectories).ToArray()) File.Delete(symbols);
+        var program = Path.Combine(directory, rid.StartsWith("win-", StringComparison.Ordinal) ? "Tereditor.PluginRunner.exe" : "Tereditor.PluginRunner");
+        foreach (var file in new[] { program, Path.Combine(directory, "Tereditor.Plugin.props"), Path.Combine(directory, "Tereditor.Plugins.Api.dll") })
+            if (!File.Exists(file)) throw new TaskFailure($"The plugin runner's publish has no {Path.GetFileName(file)}.");
+    }
+
+    /// <summary>
+    /// Signs <paramref name="bundle"/> ad hoc and verifies it. The plugin runner is in Contents/Resources, because codesign takes every
+    /// file in Contents/MacOS for code and managed assemblies are not. <c>--deep</c> does not sign programs and libraries among the
+    /// resources, so they are signed here first. No signature turns the hardened runtime on. One that does must give the runner's
+    /// program the entitlement com.apple.security.cs.allow-jit, or .NET cannot start in it.
+    /// </summary>
+    public static void SignMacBundle(string bundle)
+    {
+        var runner = Path.Combine(bundle, "Contents", "Resources", PluginRunnerDirectory);
+        var code = Directory.EnumerateFiles(runner, "*", SearchOption.AllDirectories).Where(IsMachO).Order(StringComparer.Ordinal).ToArray();
+        if (code.Length == 0) throw new TaskFailure($"{runner} has no program to sign.");
+        Check("codesign", ["--force", "--sign", "-", .. code]);
+        Check("codesign", ["--force", "--deep", "--sign", "-", bundle]);
+        Check("codesign", ["--verify", "--deep", "--strict", bundle]);
+        foreach (var file in code) Check("codesign", ["--verify", "--strict", file]);
+    }
+
+    /// <summary>Whether a file is a 64-bit or universal Mach-O binary, by its first four bytes.</summary>
+    static bool IsMachO(string path)
+    {
+        Span<byte> magic = stackalloc byte[4];
+        using var file = File.OpenRead(path);
+        return file.ReadAtLeast(magic, 4, throwOnEndOfStream: false) == 4 &&
+            Convert.ToHexString(magic) is "CFFAEDFE" or "CAFEBABE" or "CAFEBABF";
     }
 
     /// <summary>The dotnet to run builds with: DOTNET when set, else the one on PATH (the pinned SDK under mise).</summary>

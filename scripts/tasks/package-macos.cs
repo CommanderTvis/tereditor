@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
 // `scripts/mise run package:macos [osx-arm64|osx-x64]`: publishes the app and host (NativeAOT, linked by Xcode's clang) and the
-// checks, and builds artifacts/tereditor.app.
+// checks, and builds artifacts/tereditor.app with the plugin runner inside.
 #:include ../lib/Tasks.cs
 using static Tasks;
 
@@ -49,6 +49,7 @@ return Guard(() =>
     foreach (var file in new[] { "LICENSE.md", "NOTICE", "THIRD-PARTY-NOTICES.md" }) File.Copy(file, Path.Combine(resources, file), true);
     CopyInto("licenses", resources);
     foreach (var file in new[] { "Geist-OFL.txt", "JetBrainsMono-OFL.txt" }) File.Copy(Path.Combine("src", "Tereditor.Plugins.UI.Kit", "Assets", "Fonts", file), Path.Combine(resources, file), true);
-    Check("codesign", ["--force", "--deep", "--sign", "-", bundle]);
+    PublishPluginRunner(rid, resources);
+    SignMacBundle(bundle);
     return 0;
 });

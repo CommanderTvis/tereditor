@@ -40,7 +40,7 @@ folder (`--plugin-demo-seed`, the same as the `--plugin-demo` check). The folder
 scripts/mise run native
 ```
 
-Publishes the desktop app as NativeAOT for this machine (OS, architecture and CPU: `IlcInstructionSet=native`, optimization preference Speed) into `artifacts/native` and runs it (on macOS from `artifacts/native/tereditor.app`, so the Dock shows the bundle's icon in the system's icon style); additional arguments go to the app, and the environment is the same as `run dev`. `--no-run` only publishes and prints the executable's path, `--print` prints the commands without running them. The publish also stages the plugin runner, which Developer Mode runs external plugins in, at `artifacts/native/plugin-runner` (beside the macOS bundle, outside its signature); it runs on an installed .NET 11 runtime. The compile takes minutes and several GB of memory and deliberately bypasses the agent queue: agents never run it.
+Publishes the desktop app as NativeAOT for this machine (OS, architecture and CPU: `IlcInstructionSet=native`, optimization preference Speed) into `artifacts/native` and runs it (on macOS from `artifacts/native/tereditor.app`, so the Dock shows the bundle's icon in the system's icon style); additional arguments go to the app, and the environment is the same as `run dev`. `--no-run` only publishes and prints the executable's path, `--print` prints the commands without running them. It also publishes the plugin runner with its .NET runtime, as the packages do: into `artifacts/native/plugin-runner`, or `Contents/Resources/plugin-runner` of the macOS bundle. The compile takes minutes and several GB of memory and deliberately bypasses the agent queue: agents never run it.
 
 ### Instrumented local build
 
@@ -351,6 +351,12 @@ minutes since the Unix epoch when the `apk` job runs, because F-Droid clients of
 
 ## Packaging and checks
 
+Every desktop package carries the plugin runner, which runs external plugins in Developer Mode, in a folder `plugin-runner`
+beside the app (in `Contents/Resources` of the macOS bundle, in `client` of the Windows zip, whose standalone host uses the
+same one). It is published for the package's platform only, self-contained and untrimmed, so it starts on its own .NET 11
+runtime and needs nothing installed (`PublishPluginRunner` in `lib/Tasks.cs`). The folder is also the plugin SDK: a plugin's
+project imports `Tereditor.Plugin.props` there. The headless archives and image have no runner.
+
 ```sh
 scripts/mise run package:macos        # defaults to osx-arm64; osx-x64 as an argument
 scripts/mise run check:packaged
@@ -359,12 +365,13 @@ scripts/mise run dmg
 
 `package:macos` publishes the Release UI and host as NativeAOT binaries into `artifacts/ui` and
 `artifacts/host`, with self-contained ReadyToRun checks in `artifacts/checks` for staging beside the shipped UI. It also assembles and
-ad-hoc signs `artifacts/tereditor.app`. Publishing removes the previous outputs and app bundle,
+ad-hoc signs `artifacts/tereditor.app`, the runner's programs and libraries first, and verifies it with `codesign --verify --deep --strict`. Publishing removes the previous outputs and app bundle,
 so stop any app using that bundle before replacing it.
 
-`check:packaged [-- check arguments...]` requires the published app and checks.
+`check:packaged [-- check arguments...]` requires the published app and checks, and the .NET SDK for the sample.
 It stages a copy under `.bench`, sets the variables that make the gate check and run the shipped NativeAOT binaries
-(`--packaged` runs only that), forwards arguments to the checks executable, and cleans the staging directory on exit.
+(`--packaged` runs only that), builds the Hello sample outside the checkout against the package's plugin SDK, runs it in the
+shipped host with no .NET to find (`tests/Tereditor.Checks/PackagedPlugins.cs`), forwards arguments to the checks executable, and cleans the staging directory on exit.
 For example:
 
 ```sh

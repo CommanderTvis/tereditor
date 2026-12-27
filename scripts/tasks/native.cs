@@ -43,12 +43,13 @@ return Guard(() =>
     // Instrumented: keep the symbol table (the default strips it on macOS, where only a dSYM would stay) and link the EventPipe runtime
     // (EventSourceSupport), which the diagnostics socket needs. Nothing else changes, so the code is the one the user runs.
     string[] instrumentation = instrumented ? ["-p:StripSymbols=false", "-p:EventSourceSupport=true"] : [];
-    string[] publish = ["publish", "src/Tereditor.UI", "-c", "Release", "-r", rid, "--no-restore", "-p:IlcInstructionSet=native", "-p:OptimizationPreference=Speed", "-p:TereditorPluginRunner=true", .. instrumentation, $"-p:TereditorBuildStamp={(print ? "<stamp>" : BuildStamp())}", "-o", output];
+    string[] publish = ["publish", "src/Tereditor.UI", "-c", "Release", "-r", rid, "--no-restore", "-p:IlcInstructionSet=native", "-p:OptimizationPreference=Speed", .. instrumentation, $"-p:TereditorBuildStamp={(print ? "<stamp>" : BuildStamp())}", "-o", output];
     Console.WriteLine("The NativeAOT compile uses several GB of memory and bypasses the agent compile queue (queue-heavy).");
     if (print)
     {
         Console.WriteLine($"{Dotnet} {string.Join(' ', restore)}");
         Console.WriteLine($"{Dotnet} {string.Join(' ', publish)}");
+        Console.WriteLine("(publish the plugin runner, with the .NET runtime, into the app)");
         if (OperatingSystem.IsMacOS()) Console.WriteLine($"(lay out {bundle} around the output)\ncodesign --force --deep --sign - {bundle}");
         if (instrumented && OperatingSystem.IsMacOS()) Console.WriteLine($"dsymutil {executable} -o {Path.Combine(output, "tereditor.dSYM")}");
         if (instrumented) Console.WriteLine(mallocStackLogging ? "(run with MallocStackLogging=1)" : "(MallocStackLogging=1 is not set; pass --malloc-stack-logging to set it)");
@@ -57,12 +58,15 @@ return Guard(() =>
     }
     Check(Dotnet, restore);
     Check(Dotnet, publish);
-    if (OperatingSystem.IsMacOS())
+    // Runs from before the runner moved into the bundle left it beside the bundle.
+    DeleteAll(Path.Combine(output, PluginRunnerDirectory));
+    if (!OperatingSystem.IsMacOS()) PublishPluginRunner(rid, output);
+    else
     {
         // The restamp in the layout breaks the linker's ad-hoc signature, and Apple silicon runs no unsigned code.
         DeleteAll(Path.Combine(output, AppExecutable)); // left in the output by runs from before the bundle
-        LayOutMacBundle(output, bundle);
-        Check("codesign", ["--force", "--deep", "--sign", "-", bundle]);
+        PublishPluginRunner(rid, LayOutMacBundle(output, bundle));
+        SignMacBundle(bundle);
         // The linker leaves the debug map pointing at the object files in obj; the dSYM makes the symbols readable without them.
         if (instrumented) Check("dsymutil", [executable, "-o", Path.Combine(output, "tereditor.dSYM")]);
     }

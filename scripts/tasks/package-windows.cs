@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-// `scripts\mise.cmd run package:windows [-RuntimeIdentifier] <win-x64|win-arm64>`: publishes the Windows client, host and checks and zips them
+// `scripts\mise.cmd run package:windows [-RuntimeIdentifier] <win-x64|win-arm64>`: publishes the Windows client with its plugin runner, host and checks and zips them
 // into artifacts/tereditor-<rid>.zip. win-x64 keeps its original locations (artifacts/windows); win-arm64 publishes beside them (artifacts/windows-arm64).
 #:include ../lib/Tasks.cs
 using System.Diagnostics;
@@ -31,6 +31,8 @@ return Guard(() =>
     Check(Dotnet, ["publish", "src/Tereditor.Host.Remote", .. publish, "-o", Path.Combine(output, "host")]);
     RenameExecutable(Path.Combine(output, "client"), "Tereditor.UI", AppExecutable);
     RenameExecutable(Path.Combine(output, "host"), "Tereditor.Host.Remote", HostExecutable);
+    // One runner for both programs of the zip: the host finds the client's (PluginRunnerLocation).
+    PublishPluginRunner(rid, Path.Combine(output, "client"));
     Check(Dotnet, ["publish", "tests/Tereditor.Checks", .. publish, "--self-contained", "true", "-p:PublishReadyToRun=true", "-o", Path.Combine(output, "checks")]);
     foreach (var item in new[] { "LICENSE.md", "NOTICE", "THIRD-PARTY-NOTICES.md", "licenses" }) CopyInto(item, output);
     Copy(Path.Combine("scripts", "windows-readme.md"), Path.Combine(output, "WINDOWS.md"));

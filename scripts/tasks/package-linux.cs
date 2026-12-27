@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-// `scripts/mise run package:linux`: publishes the Linux client (NativeAOT) and checks (self-contained, ReadyToRun) and packs the client into
+// `scripts/mise run package:linux`: publishes the Linux client (NativeAOT), its plugin runner (with the .NET runtime) and checks (self-contained, ReadyToRun) and packs the client into
 // artifacts/tereditor-linux-x64.AppImage (or, given `linux-arm64`, artifacts/tereditor-linux-arm64.AppImage) with the pinned appimagetool and type 2 runtime. The native libraries
 // cross-compile with Zig during the build; the client links with the host's clang, so it publishes on a Linux host of the same
 // architecture (CI uses Ubuntu 22.04, glibc 2.35). appimagetool runs on Linux only. Set TEREDITOR_APPDIR_ONLY=1
@@ -51,6 +51,7 @@ return Guard(() =>
     foreach (var file in Directory.EnumerateFiles(payload, "*", SearchOption.AllDirectories).Where(path => path.EndsWith(".pdb", StringComparison.Ordinal) || path.EndsWith(".xml", StringComparison.Ordinal)))
         File.Delete(file);
     MakeExecutable(RenameExecutable(payload, "Tereditor.UI", AppExecutable));
+    PublishPluginRunner(rid, payload);
     foreach (var file in new[] { "LICENSE.md", "NOTICE", "THIRD-PARTY-NOTICES.md" }) File.Copy(file, $"{doc}/{file}", true);
     CopyInto("licenses", doc);
     File.Copy("src/Tereditor.Plugins.UI.Kit/Assets/Icons/brand.png", $"{app}/tereditor.png", true);

@@ -118,6 +118,8 @@ Markdown parsing uses Markdig (BSD-2-Clause). The license texts of the shipped N
 Avalonia (Avalonia-MIT.txt), SkiaSharp and HarfBuzzSharp (SkiaSharp-MIT.txt, HarfBuzzSharp-MIT.txt), Svg.Skia,
 Markdig (Markdig-BSD-2-Clause.txt), Avalonia.Angle on Windows
 (Avalonia.Angle-BSD-3-Clause.txt) and the rest in Other-MIT-Packages.txt.
+The desktop packages carry the .NET 11 runtime (https://github.com/dotnet/runtime, MIT) in the `plugin-runner` folder, for
+external plugins; see licenses/DotNet-Runtime-MIT.txt and, for the third-party code in it, licenses/DotNet-Runtime-NOTICES.txt.
 The Browser client bundles Pi's agent loop and provider library (@earendil-works/pi-agent-core, pi-ai, pi-schema and
 pi-telemetry 1.7.0, https://github.com/earendil-works/pi, MIT, Copyright (c) 2026 Earendil Inc.). See licenses/Pi-MIT.txt.
 The Claude Code plugin reads rules' YAML frontmatter and the Blueprint plugin reads a blueprint's YAML block with YamlDotNet 18.1.2 (MIT);

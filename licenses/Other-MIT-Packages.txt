@@ -9,7 +9,7 @@ alongside the package. The copyright holders are those named in each package's .
   MicroCom.Runtime                 Copyright (c) Nikita Tsukanov           MicroCom-MIT.txt
   Avalonia packages                Copyright (c) AvaloniaUI OU             Avalonia-MIT.txt
   SkiaSharp, HarfBuzzSharp         Copyright (c) Xamarin, Inc. and Microsoft   SkiaSharp-MIT.txt, HarfBuzzSharp-MIT.txt
-  The .NET runtime and libraries   Copyright (c) .NET Foundation and Contributors   https://github.com/dotnet/runtime
+  The .NET runtime and libraries   Copyright (c) .NET Foundation and Contributors   DotNet-Runtime-MIT.txt, DotNet-Runtime-NOTICES.txt
 
 MIT License
 

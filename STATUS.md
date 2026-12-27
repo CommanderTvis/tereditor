@@ -14,8 +14,7 @@ Work that is still open.
   local. Turn it back on after .NET 11.0.1, once that release's notes show the fixes.
   [Runtime async](website/docs/content/develop/platform.xml)
 - External plugins run only in Developer Mode, unsandboxed. They cannot use most of the host API yet (terminals,
-  workspaces, Git, language servers, routes), the packages do not ship the plugin runner, and the browser and Android
-  apps do not show an external plugin's UI half.
+  workspaces, Git, language servers, routes), and the browser and Android apps do not show an external plugin's UI half.
 
 ## Missing tests
 
