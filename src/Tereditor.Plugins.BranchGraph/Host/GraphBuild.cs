@@ -16,6 +16,7 @@ internal static class GraphBuild
     private const char Separator = '\0';
     private const int Fields = 6;
 
+    // Local branches only (--branches, not --all): stashes and fetched commits that no local branch holds stay out of the graph.
     public static IReadOnlyList<string> LogArgs(int skip, int take = 0) =>
     [
         "log", "--branches", "--decorate=full", "--date-order", $"--skip={Math.Max(0, skip)}",
@@ -73,6 +74,7 @@ internal static class GraphBuild
     // The longest message the hover card carries; a longer one is cut where it ends with an ellipsis.
     public const int MostBody = 4000;
 
+    /// <summary>Whether a client's value is a hexadecimal object name; anything else is refused before Git runs.</summary>
     public static bool IsObjectName(string sha) => sha.Length is >= 4 and <= 64 && sha.All(Uri.IsHexDigit);
 
     public static IReadOnlyList<string> DetailsArgs(string sha) =>

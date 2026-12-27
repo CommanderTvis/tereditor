@@ -10,7 +10,8 @@ namespace Tereditor.Plugins.BranchGraph.UI;
 /// <summary>
 /// The commit hover card: opens after a short delay over a row, or at once from the keyboard, and closes when the pointer leaves, the list
 /// scrolls or the history is read again. The message and the file counts are read by the host in the background, each in its own call,
-/// and a call still running when the card closes is canceled; nothing waits on the UI thread.
+/// and a call still running when the card closes is canceled; nothing waits on the UI thread. The card takes no pointer input, so moving
+/// toward it never keeps it open.
 /// </summary>
 internal sealed class GraphHover
 {

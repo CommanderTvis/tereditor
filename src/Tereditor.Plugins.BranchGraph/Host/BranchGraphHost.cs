@@ -18,6 +18,7 @@ public sealed class BranchGraphHost : PluginHostModule
             var project = Project(parameters.ProjectId);
             var log = await context.GitAsync(project.Path, GraphBuild.LogArgs(parameters.Skip, parameters.Take), cancellationToken: cancellationToken);
             if (log.Failure is not null) throw new InvalidOperationException("Could not read the history: " + (log.Err.Length > 0 ? log.Err : "git failed"));
+            // Git ran but gave no log: a repository without commits is an empty graph, not an error.
             if (!log.Ok || log.Out.Length == 0) return new GitGraph([], [], false);
             var (commits, hasMore) = GraphBuild.ParseLog(log.Out, parameters.Take);
             var listed = await context.GitAsync(project.Path, ["worktree", "list", "--porcelain"], cancellationToken: cancellationToken);
@@ -49,7 +50,8 @@ public sealed class BranchGraphHost : PluginHostModule
             if (shown.Failure is not null || !shown.Ok) throw new InvalidOperationException("Could not read the changes: " + (shown.Err.Length > 0 ? shown.Err : "git failed"));
             return GraphBuild.ParseStats(parameters.Sha, shown.Out);
         });
-        // The checks come from whichever repo host owns origin (GitHub, when it is on); none is a normal answer, never an error.
+        // The checks come from whichever repo host owns origin (GitHub, when it is on); none is a normal answer, never an error. The host
+        // routes the question because a declared dependency on that plugin would turn Git Graph off with it.
         context.Method(BranchGraphContract.Checks, async (parameters, _, cancellationToken) =>
         {
             var project = Project(parameters.ProjectId);
