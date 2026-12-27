@@ -6,47 +6,34 @@
       <topic id="architecture-you">
         <say>You work in a client: the desktop app, the Android app or a browser tab.</say>
         <fact>It draws the workbench and keeps its own layout. It never touches your files itself.</fact>
-        <map>
-          <row>
-            <fact id="architecture-desktop">The desktop app for macOS, Windows and Linux. It has a host inside, so it needs nothing else.</fact>
-            <fact id="architecture-android">The Android app. It connects to a host on your computer.</fact>
-            <fact id="architecture-browser">A browser tab. It connects to a host, or works alone with a small file system of its own.</fact>
-          </row>
-        </map>
+        <fact id="architecture-desktop">The desktop app runs on macOS, Windows and Linux and has a host inside, so it needs nothing else.</fact>
+        <fact id="architecture-android">The Android app connects to a host on your computer.</fact>
+        <fact id="architecture-browser">A browser tab connects to a host, or works alone with a small file system of its own.</fact>
       </topic>
     </row>
     <row>
       <topic id="architecture-host">
         <say>The host runs your terminals, Git, language servers and plugins.</say>
         <fact>It owns your projects, workspaces, settings and running programs, and tells every client what changed.</fact>
-        <map>
-          <row>
-            <topic id="architecture-terminals">
-              <say>Terminals belong to the host, so they keep running when a client disconnects.</say>
-              <fact>Several devices can watch the same terminal.</fact>
-            </topic>
-            <topic id="architecture-git">
-              <say>The host watches your files and runs your own <c>git</c>.</say>
-              <fact>It also creates the worktrees.</fact>
-            </topic>
-            <topic id="architecture-language">
-              <say>Language servers understand the code, for the editor and for your agents.</say>
-              <fact>The host starts one when a file of its language needs it.</fact>
-            </topic>
-          </row>
-        </map>
+        <topic id="architecture-terminals">
+          <say>Terminals belong to the host, so they keep running when a client disconnects.</say>
+          <fact>Several devices can watch the same terminal.</fact>
+        </topic>
+        <topic id="architecture-git">
+          <say>The host watches your files and runs your own <c>git</c>.</say>
+          <fact>It also creates the worktrees.</fact>
+        </topic>
+        <topic id="architecture-language">
+          <say>Language servers understand the code, for the editor and for your agents.</say>
+          <fact>The host starts one when a file of its language needs it.</fact>
+        </topic>
         <fact>Its settings and state are in <c>~/.tereditor</c>, not in your project.</fact>
       </topic>
       <topic id="architecture-plugins">
         <say>Every agent, forge, language and environment is a plugin.</say>
         <fact>A plugin can have two halves.</fact>
-        <map>
-          <row>
-            <fact id="architecture-plugin-ui">The UI half draws panes, settings pages and buttons in the client.</fact>
-            <fact id="architecture-plugin-host">The host half does the work and gives tools to agents.</fact>
-          </row>
-          <arrow from="architecture-plugin-ui" to="architecture-plugin-host">asks</arrow>
-        </map>
+        <fact id="architecture-plugin-ui">The UI half draws panes, settings pages and buttons in the client, and asks the host half for the rest.</fact>
+        <fact id="architecture-plugin-host">The host half does the work and gives tools to agents.</fact>
         <fact>You can <see ref="plugins">have one written for you</see>.</fact>
       </topic>
     </row>

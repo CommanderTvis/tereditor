@@ -205,6 +205,7 @@ export function read(entry: string, base: string, repository: string, lenient = 
               if (end && !rows.flat().some(box => box.id === end)) fail(child, `This map has no box "${end}". Arrows come after the rows.`);
           } else fail(child, "A map holds <row> and <arrow>.");
         }
+        if (arrows.length === 0) fail(node, "Nothing joins these boxes: write them as a list.");
         if (rows.flat().length < 2) fail(node, "A map needs at least two boxes.");
         for (const row of rows) if (row.length === 0 || row.length > limits.row) fail(node, `A row holds one to ${limits.row} boxes.`);
         return [{ kind: "map", rows, arrows }];

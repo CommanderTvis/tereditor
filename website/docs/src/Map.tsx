@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Arrow, Topic } from "../model.ts";
 
 interface Box { left: number; right: number; top: number; bottom: number; band: number }
@@ -11,18 +11,23 @@ interface Line { path: string; label?: string | undefined; x: number; y: number;
 export function MapView({ rows, arrows, wide, children }: { rows: Topic[][]; arrows: Arrow[]; wide(topic: Topic): boolean; children(topic: Topic): ReactNode }) {
   const area = useRef<HTMLDivElement>(null);
   const [lines, setLines] = useState<Line[]>([]);
+  const [first, setFirst] = useState({ x: 0, y: 0 });
   const head = useId();
   useLayoutEffect(() => {
     const element = area.current!;
     const boxes = [...element.querySelectorAll<HTMLElement>(":scope > .row > .box")];
-    const draw = () => setLines(route(measure(boxes), arrows, element.clientWidth));
+    const draw = () => {
+      setLines(route(measure(boxes), arrows, element.clientWidth));
+      const box = boxes[0]!, y = box.offsetTop + Math.min(box.offsetHeight / 2, 24);
+      setFirst(last => last.x === box.offsetLeft && last.y === y ? last : { x: box.offsetLeft, y });
+    };
     draw();
     const observer = new ResizeObserver(draw);
     for (const item of [element, ...boxes]) observer.observe(item);
     return () => observer.disconnect();
   }, [arrows]);
   const labeled = arrows.some(arrow => arrow.label && rows.some(row => row.some(box => box.id === arrow.from) && row.some(box => box.id === arrow.to)));
-  return <div ref={area} className="map" data-labeled={labeled || undefined}>
+  return <div ref={area} className="map" data-labeled={labeled || undefined} style={{ "--first-x": first.x + "px", "--first-y": first.y + "px" } as CSSProperties}>
     {rows.map((row, at) => <div key={at} className="row">
       {row.map(topic => <div key={topic.id} className={wide(topic) ? "box wide" : "box"} data-box={topic.id}>{children(topic)}</div>)}
     </div>)}
