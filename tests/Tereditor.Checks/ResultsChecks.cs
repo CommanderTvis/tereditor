@@ -22,8 +22,9 @@ internal static class ResultsChecks
         Directory.CreateDirectory(directory);
         Format(directory);
         Gated(Path.Combine(directory, "runner"));
+        Mixed(Path.Combine(directory, "mixed"));
         Comparer(Path.Combine(directory, "compare"));
-        Console.WriteLine("PASS results: TRX with a failing and a passing case, case names and seeded order from the runner, flake comparer");
+        Console.WriteLine("PASS results: TRX with a failing and a passing case, case names and seeded order from the runner, host cases that wait after UI cases, flake comparer");
     }
 
     private static void Format(string directory)
@@ -50,6 +51,9 @@ internal static class ResultsChecks
     }
 
     private static (int Code, string Output, string[] Started) Gate(string directory, string results, params string[] args)
+        => Gate(directory, results, null, args);
+
+    private static (int Code, string Output, string[] Started) Gate(string directory, string results, Action<ProcessStartInfo>? prepare, params string[] args)
     {
         var start = RunnerChecks.Self(args);
         start.WorkingDirectory = directory;
@@ -61,6 +65,7 @@ internal static class ResultsChecks
         start.Environment.Remove(Runner.JobShardVariable);
         start.Environment.Remove(Runner.OwnerVariable);
         start.Environment.Remove(Runner.ResultVariable);
+        prepare?.Invoke(start);
         using var process = Process.Start(start)!;
         var error = process.StandardError.ReadToEndAsync();
         var output = process.StandardOutput.ReadToEnd();
@@ -88,6 +93,25 @@ internal static class ResultsChecks
         Require(seeded.Started.Length == 8 && seeded.Started.Order().SequenceEqual(plain.Started) && seeded.Started.SequenceEqual(again.Started), "A seed must give the same order of the same cases.");
         Require(!seeded.Started.SequenceEqual(other.Started) && !seeded.Started.SequenceEqual(plain.Started), "Another seed, or none, must give another order.");
         Require(TestResults.Read(file).Count == 8, "A seeded run must write its results too.");
+    }
+
+    // A host case blocks the gate's thread on its awaits. Shuffled behind the headless setup it hung there until the watchdog
+    // ended the run, because its awaits had captured the dispatcher's context.
+    private static void Mixed(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        foreach (var seed in new[] { "1", "2" })
+        {
+            var run = Gate(directory, Path.Combine(directory, "trx-" + seed), start =>
+            {
+                start.Environment[RunnerChecks.FixtureCases] = "4";
+                start.Environment[RunnerChecks.FixtureUi] = "1";
+                start.Environment[Checks.Gate.LimitVariable] = "60";
+            }, "--order-seed", seed);
+            var firstUi = Array.FindIndex(run.Started, name => name.StartsWith("ui", StringComparison.Ordinal));
+            Require(run.Code == 0 && run.Started.Length == 8, $"Every host and UI case must pass in the order of seed {seed} (exit {run.Code}, started {string.Join(' ', run.Started)}).\n{run.Output}");
+            Require(run.Started.Skip(firstUi).Any(name => name.StartsWith("host", StringComparison.Ordinal)), $"Seed {seed} must put a host case behind a UI case, or this check proves nothing; pick another seed.");
+        }
     }
 
     private static void Comparer(string directory)

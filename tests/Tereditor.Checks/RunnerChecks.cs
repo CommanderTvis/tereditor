@@ -8,7 +8,7 @@ namespace Tereditor.Checks;
 /// <summary>Checks of the runner itself: case selection, lanes, the repair loop, the idle-sleep assertion and interrupt cleanup.</summary>
 internal static class RunnerChecks
 {
-    internal const string FixtureCases = "TEREDITOR_CHECKS_FIXTURE_CASES", FixtureFailure = "TEREDITOR_CHECKS_FIXTURE_FAIL", FixtureHang = "TEREDITOR_CHECKS_FIXTURE_HANG";
+    internal const string FixtureCases = "TEREDITOR_CHECKS_FIXTURE_CASES", FixtureFailure = "TEREDITOR_CHECKS_FIXTURE_FAIL", FixtureHang = "TEREDITOR_CHECKS_FIXTURE_HANG", FixtureUi = "TEREDITOR_CHECKS_FIXTURE_UI";
 
     private static void Require(bool value, string message)
     {
@@ -21,6 +21,7 @@ internal static class RunnerChecks
         {
             var failing = Environment.GetEnvironmentVariable(FixtureFailure);
             string[] failures = failing?.Split(',') ?? [];
+            if (Environment.GetEnvironmentVariable(FixtureUi) == "1") { MixedGate(count); return; }
             if (failing == Unfinished.Setup) throw new InvalidOperationException("Fixture setup failed.");
             for (var index = 0; index < count; index++)
             {
@@ -45,6 +46,40 @@ internal static class RunnerChecks
             }
         }
     : null;
+
+    // Host cases, the headless setup, then UI cases, as the real gate has them. Every case also leaves the other kind's context behind.
+    private static void MixedGate(int count)
+    {
+        for (var index = 0; index < count; index++)
+        {
+            Gate.Case("host" + index.ToString(CultureInfo.InvariantCulture), () =>
+            {
+                HostWork().GetAwaiter().GetResult();
+                if (Avalonia.Application.Current is not null) SynchronizationContext.SetSynchronizationContext(DispatcherContext());
+            });
+        }
+        UiChecks.EnsureHeadlessApp();
+        SynchronizationContext.SetSynchronizationContext(DispatcherContext());
+        for (var index = 0; index < count; index++)
+        {
+            Gate.Case("ui" + index.ToString(CultureInfo.InvariantCulture), () =>
+            {
+                Require(SynchronizationContext.Current is Avalonia.Threading.AvaloniaSynchronizationContext, "A UI case must keep the dispatcher's context.");
+                var work = UiWork(Environment.CurrentManagedThreadId);
+                while (!work.IsCompleted) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(1); }
+                work.GetAwaiter().GetResult();
+                SynchronizationContext.SetSynchronizationContext(null);
+            });
+        }
+
+        static Avalonia.Threading.AvaloniaSynchronizationContext DispatcherContext() => new(Avalonia.Threading.Dispatcher.UIThread, Avalonia.Threading.DispatcherPriority.Normal);
+        static async Task HostWork() => await Task.Delay(1);
+        static async Task UiWork(int thread)
+        {
+            await Task.Delay(1);
+            Require(Environment.CurrentManagedThreadId == thread, "A UI case's await must come back to the dispatcher's thread.");
+        }
+    }
 
     // The sentinel and KillTree signal a whole group only for a process outside the owner's group. A snapshot taken while the owner
     // dies no longer lists it, so its group reads as 0; every process left in the runner's own group then counted as a separate group

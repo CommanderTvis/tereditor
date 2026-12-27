@@ -77,7 +77,7 @@ internal static partial class Gate
     private static int skipped;
     private static bool keepGoing;
     private static int? orderSeed;
-    private static readonly List<(int Ordinal, string Name, Action Body, bool Slow)> deferred = [];
+    private static readonly List<(int Ordinal, string Name, Action Body, bool Slow, SynchronizationContext? Context)> deferred = [];
     private static readonly List<CaseResult> results = [];
     private static readonly List<CaseFailure> failures = [];
     private static readonly List<CaseTiming> timings = [];
@@ -115,9 +115,13 @@ internal static partial class Gate
             throw new InvalidOperationException($"The case list changed since the failed run ({expected} is now {name}); run the whole gate.");
         if (!selection.Selects(name, index, slow)) { skipped++; return; }
         if (listing) { Console.WriteLine("CASE " + name); return; }
+        // The place a case is written decides the context it runs under: none before UiChecks.Run, so a host case may block this
+        // thread on its awaits, and the dispatcher's after it. A seeded run starts every case after that setup, where a host case
+        // under the dispatcher's context would wait forever for a dispatcher its own wait blocks. So the case carries its context.
+        var context = SynchronizationContext.Current;
         // With a seed the cases are only collected here (shared setup between them has run by then) and RunDeferred runs them shuffled.
-        if (orderSeed is not null) { deferred.Add((index, name, body, slow)); return; }
-        Execute(index, name, body, slow);
+        if (orderSeed is not null) { deferred.Add((index, name, body, slow, context)); return; }
+        Execute(index, name, body, slow, context);
     }
 
     /// <summary>Runs the cases a seeded run collected, in the seed's order.</summary>
@@ -128,14 +132,24 @@ internal static partial class Gate
         deferred.Clear();
         new Random(seed).Shuffle(order);
         Console.WriteLine($"ORDER seed {seed}: {string.Join(' ', order.Select(entry => entry.Name))}");
-        foreach (var (index, name, body, slow) in order) Execute(index, name, body, slow);
+        foreach (var (index, name, body, slow, context) in order) Execute(index, name, body, slow, context);
     }
 
-    private static void Execute(int index, string name, Action body, bool slow)
+    private static void Execute(int index, string name, Action body, bool slow, SynchronizationContext? context)
     {
+        // Cases share the process, so what one leaves in it must not reach the next, whatever the order and the outcome.
+        var directory = Directory.GetCurrentDirectory();
+        var environment = Environment.GetEnvironmentVariables();
+        var ambient = SynchronizationContext.Current;
         Watch(index, name, slow);
+        SynchronizationContext.SetSynchronizationContext(context);
         try { Execute(index, name, body); }
-        finally { Unwatch(); }
+        finally
+        {
+            Unwatch();
+            SynchronizationContext.SetSynchronizationContext(ambient);
+            Restore(directory, environment);
+        }
     }
 
     private static void Execute(int index, string name, Action body)
@@ -165,9 +179,6 @@ internal static partial class Gate
             passed.Add(name);
             return;
         }
-        // Cases share the process, so a failed one must not leak its directory or environment into the next.
-        var directory = Directory.GetCurrentDirectory();
-        var environment = Environment.GetEnvironmentVariables();
         try
         {
             Contained(body);
@@ -189,11 +200,7 @@ internal static partial class Gate
             CiReport.EndCase();
             Console.WriteLine($"FAILED {name}; continuing with the next case (keep-going)");
         }
-        finally
-        {
-            Restore(directory, environment);
-            running = null;
-        }
+        finally { running = null; }
     }
 
     /// <summary>Runs a case and fails it for a window it leaves open (<see cref="OpenWindows"/>).</summary>
