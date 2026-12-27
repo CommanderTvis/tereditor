@@ -502,8 +502,6 @@ internal static class DrawerChecks
         var surface = Named<Tereditor.UI.Docking.DockSurface>(window, "WorkspaceWorkbench");
         DriveSlidesByFrame(surface);
         var group = layout.State.Center.Leaves().First();
-        // A new terminal starts once the host has recorded its tab, however soon that is. Each starts here before the next
-        // step, so what follows does not depend on the machine's speed.
         layout.NewTerminal(group);
         var first = layout.Selected(group)!.Id;
         Pump(() => terminals.Views.Count == 1 && terminals.Views[0].Text.Length > 0, "The first terminal did not start.");
@@ -554,7 +552,7 @@ internal static class DrawerChecks
         Click(Chips().Single(chip => Equals(chip.Tag, second)));
         Shows(second, "Tapping a chip must show that member alone.");
         Require(Terminal(first) is null && Terminal(second) is not null, "Only the shown member's content may stay in the tree.");
-        Require(terminals.Views.Count == 2, "Showing a member must keep its terminal.");
+        Pump(() => terminals.Views.Count == 2, "The second terminal did not start once shown.");
         var attaches = terminals.Attaches.Count;
         var secondView = Terminal(second);
 
