@@ -102,7 +102,7 @@ FROM prebuilt
 ARG REVISION=unknown
 ARG CREATED=unknown
 LABEL org.opencontainers.image.title="tereditor-headless" \
-      org.opencontainers.image.description="tereditor without a window: language, spec and Blueprint tools over MCP on stdio, for one workspace" \
+      org.opencontainers.image.description="tereditor without a window: language and Blueprint tools over MCP on stdio, for one workspace" \
       org.opencontainers.image.source="https://github.com/CommanderTvis/tereditor" \
       org.opencontainers.image.licenses="PolyForm-Shield-1.0.0" \
       org.opencontainers.image.revision="${REVISION}" \

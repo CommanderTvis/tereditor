@@ -41,9 +41,13 @@ var servers = HeadlessLanguages.Servers(roster);
 if (command == "languages")
 {
     using var output = new StreamWriter(frames) { AutoFlush = true };
+    // Tabs separate the columns for scripts. On a terminal, padding lines them up too: names are longer than one tab stop.
     // The fourth column is empty, or says the server needs the user's agreement to its terms before first use.
+    int Width(Func<Tereditor.Plugins.Api.Host.LanguageServerSpec, string> column) => Console.IsOutputRedirected ? 0 : servers.Max(spec => column(spec).Length);
+    static string Extensions(Tereditor.Plugins.Api.Host.LanguageServerSpec spec) => string.Join(' ', spec.Extensions);
+    var (idWidth, nameWidth, extensionsWidth) = (Width(spec => spec.Id), Width(spec => spec.Name), Width(Extensions));
     foreach (var spec in servers)
-        output.WriteLine($"{spec.Id}\t{spec.Name}\t{string.Join(' ', spec.Extensions)}\t{(spec.TermsAsync is null ? "" : $"needs the user's agreement to its terms first ({spec.TermsTitle}); a call returns the terms, then the tool accept_terms records the user's yes. See https://commandertvis.github.io/tereditor/docs/#headless-languages")}");
+        output.WriteLine($"{spec.Id.PadRight(idWidth)}\t{spec.Name.PadRight(nameWidth)}\t{Extensions(spec).PadRight(extensionsWidth)}\t{(spec.TermsAsync is null ? "" : $"needs the user's agreement to its terms first ({spec.TermsTitle}); a call returns the terms, then the tool accept_terms records the user's yes. See https://commandertvis.github.io/tereditor/docs/#headless-languages")}");
     return 0;
 }
 
