@@ -68,7 +68,8 @@ public sealed class LocalBrowserConnections(Func<string, CancellationToken, Task
         IPAddress.TryParse(host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address);
 
     // Both TCP endpoints and the Host header are loopback (a rebound DNS name fails here), and the Origin is canonical and either a
-    // loopback origin or one of the exact public origins this host allows.
+    // loopback origin or one of the exact public origins this host allows. A browser sets Origin and a page's script cannot forge it.
+    // Check this before the code or the prompt, so a refused page can neither burn a pairing code nor ask the user.
     private bool IsLocalRequest(HttpContext context)
     {
         var origin = context.Request.Headers.Origin.ToString();
@@ -119,6 +120,7 @@ public sealed class LocalBrowserConnections(Func<string, CancellationToken, Task
                 timeout.Token.ThrowIfCancellationRequested();
                 if (!approved)
                 {
+                    // One answer for a wrong, used, expired or burned code, so a guesser learns nothing from it.
                     lock (sync) nextRequest = now() + 2000;
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
                     return;

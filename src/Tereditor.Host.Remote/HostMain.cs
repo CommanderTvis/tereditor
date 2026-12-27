@@ -32,6 +32,7 @@ public static class HostMain
         using var browsers = loopback ? new LocalBrowserConnections((_, _) => Task.FromResult(false), pairing, origins) : null;
         await using var app = RemoteServer.Create(root, bind, port, token, state, browserRoot: Environment.GetEnvironmentVariable("TEREDITOR_BROWSER_ROOT"), headlessLanguageMcp: Environment.GetEnvironmentVariable("TEREDITOR_HEADLESS_MCP") == "1", browsers: browsers);
         await app.StartAsync();
+        // Launchers and checks wait for this line, so keep its text.
         Console.WriteLine($"TEREDITOR_HOST_READY {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
         if (pairing is not null)
         {

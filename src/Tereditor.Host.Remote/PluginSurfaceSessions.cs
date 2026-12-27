@@ -8,7 +8,7 @@ using Tereditor.Plugins.Isolation;
 namespace Tereditor.Host.Remote;
 
 /// <summary>
-/// The sessions remote clients hold with external plugins' processes on this host (Plugin API spec, UI halves), one
+/// The sessions remote clients hold with external plugins' processes on this host, one
 /// per client and plugin, each carried by one surface call. A session outlives a dropped call by <see cref="Grace"/>,
 /// so a client that reconnects in time resumes it with the plugin's state intact.
 /// </summary>
@@ -19,7 +19,7 @@ public sealed class PluginSurfaceSessions : IAsyncDisposable
 
     private readonly ConcurrentDictionary<string, HostedSurfaceSession> sessions = new();
 
-    /// <summary>How long a session whose call dropped waits for its client to resume it.</summary>
+    /// <summary>How long a session whose call dropped waits for its client to resume it. Equal to the client's <c>RemoteIsolatedUIHost.Grace</c>.</summary>
     public TimeSpan Grace { get; set; } = TimeSpan.FromSeconds(20);
 
     /// <summary>Sessions a client holds or could resume.</summary>

@@ -6,7 +6,10 @@ using Tereditor.Host.Protocol;
 
 namespace Tereditor.Host.Remote;
 
-/// <summary>Authenticated WebSocket dispatch directly into the existing host adapters.</summary>
+/// <summary>
+/// Authenticated WebSocket dispatch directly into the existing host adapters. The token is a shared host secret, not a user:
+/// every authenticated client has the same authority. Never put it in a message, a log line or a request URL.
+/// </summary>
 public static class WebSocketRpc
 {
     /// <summary>How long a stopping listener lets single replies already in flight reach their clients; well under the listener's shutdown timeout.</summary>
@@ -27,6 +30,7 @@ public static class WebSocketRpc
             {
                 observe?.Invoke(stream.Context(open.Method));
                 var authorization = open.Headers.GetValueOrDefault("authorization", "");
+                // Digests have one length, so the constant-time comparison leaks neither the token's length nor a prefix.
                 var master = CryptographicOperations.FixedTimeEquals(expected, SHA256.HashData(Encoding.UTF8.GetBytes(authorization)));
                 var credential = authorization.StartsWith("Bearer ", StringComparison.Ordinal) ? authorization[7..] : "";
                 bool Approved() => authenticate?.Invoke(credential) == true || browsers?.Authenticate(credential, context) == true;

@@ -8,7 +8,10 @@ using Tereditor.Host.Core.Plugins;
 
 namespace Tereditor.Host.Remote;
 
-/// <summary>Explicit host-authenticated language and enabled-plugin MCP access without a terminal or agent process.</summary>
+/// <summary>
+/// Explicit host-authenticated language and enabled-plugin MCP access without a terminal or agent process. It takes the host's
+/// bearer token, so it grants access to the whole host, not to one terminal.
+/// </summary>
 public static class HeadlessLanguageMcp
 {
     /// <summary>Maps the production language tools and the enabled plugins' tools to POST /mcp for the host's fixed workspace.</summary>

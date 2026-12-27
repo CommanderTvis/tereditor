@@ -16,7 +16,7 @@ namespace Tereditor.Host.Remote;
 // The host's loopback HTTP/1.1 server, which processes on the host machine reach: workspace and active plugin tools
 // over MCP at /mcp/{token}, where the per-terminal token is the only identity and an unknown one is 404, the agent edit
 // hook's diagnostics at /mcp/{token}/edit-diagnostics, and plugin routes at /plugin/{id}/{subpath}. It starts on first
-// use and lives as long as the host.
+// use and lives as long as the host. The host's bearer token is not accepted here and never reaches a shell.
 public sealed class LoopbackServer(PtyTerminalService? terminals, HostStateStore? state = null) : IAsyncDisposable
 {
     private readonly Lock gate = new();
@@ -63,8 +63,10 @@ public sealed class LoopbackServer(PtyTerminalService? terminals, HostStateStore
     private WebApplication Create()
     {
         var builder = WebApplication.CreateSlimBuilder();
+        // HTTP/1.1 because agents' MCP clients do not speak HTTP/2 without TLS.
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, endpoint => endpoint.Protocols = HttpProtocols.Http1));
         var app = builder.Build();
+        // Each route reads its own values: binding them to delegate parameters uses reflection, which NativeAOT cannot run.
         app.MapPost("/mcp/{token}", async context => await (await McpAsync(context, (string)context.Request.RouteValues["token"]!)).ExecuteAsync(context));
         // Every tool is request/response, so there is no SSE stream to open and no session to end.
         app.MapMethods("/mcp/{token}", ["GET", "DELETE"], context => Results.StatusCode(StatusCodes.Status405MethodNotAllowed).ExecuteAsync(context));

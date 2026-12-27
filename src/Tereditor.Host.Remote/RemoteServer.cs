@@ -12,6 +12,10 @@ using Tereditor.Plugins.Tailscale;
 
 namespace Tereditor.Host.Remote;
 
+/// <summary>
+/// Composes the host behind its RPC adapters. An adapter only maps messages and translates expected failures to status codes:
+/// behavior belongs in Core, or local and remote hosts drift apart.
+/// </summary>
 public static class RemoteServer
 {
     /// <summary>Starts a host; shared state persists in <paramref name="stateDirectory"/>, or only in memory without one.
@@ -67,6 +71,7 @@ public static class RemoteServer
         app.Lifetime.ApplicationStopping.Register(() =>
         {
 #pragma warning disable RS0030 // ApplicationStopping is synchronous: stopping has to wait for plugins and terminals to end.
+            // Task.Run leaves the caller's synchronization context: a stop from a UI thread would otherwise deadlock on this wait.
             Task.Run(async () =>
 #pragma warning restore RS0030
             {
@@ -103,6 +108,7 @@ public static class RemoteServer
 
     private static WebApplicationBuilder Builder(IPAddress address, int port, bool embedded = false)
     {
+        // The app may run in any workspace: its appsettings files must not configure this listener, and a watch on them must not delay it.
         var builder = embedded ? WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
             ContentRootPath = AppContext.BaseDirectory,
@@ -122,6 +128,7 @@ public static class RemoteServer
         WebSocketRpc.Map(app, token, tailscale?.Authenticate, browsers: browsers);
     }
 
+    // Does nothing on purpose: process signals and shutdown belong to the app that embeds the listener.
     private sealed class ListenerLifetime : IHostLifetime
     {
         public Task WaitForStartAsync(CancellationToken cancellationToken) => Task.CompletedTask;

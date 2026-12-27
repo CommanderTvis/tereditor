@@ -5,6 +5,7 @@ namespace Tereditor.Host.Remote;
 
 public sealed partial class ProjectRpc
 {
+    // Only this call accepts terms. No MCP route of this host may offer it, or an agent's credential could accept an agreement for the user.
     public ValueTask<LanguageTermsReply> LanguageTermsAsync(LanguageTermsRequestDto request, CallContext context = default) => Execute(async () =>
     {
         var result = await Host(context).LanguageTermsAsync(new(request.Workspace, request.Server, request.Accept, request.ArtifactId, request.EulaSha256) { Answers = request.Answers }, context.CancellationToken);

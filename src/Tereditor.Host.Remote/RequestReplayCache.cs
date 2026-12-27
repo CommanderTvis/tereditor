@@ -7,7 +7,7 @@ namespace Tereditor.Host.Remote;
 /// <summary>
 /// Runs each (client, request id) once and answers a replay of it with the first run's outcome, so a
 /// mutation whose reply died with its connection neither fails falsely nor runs twice. A result stays
-/// until its client stops naming the request as unresolved.
+/// until its client stops naming the request as unresolved. Results live in memory only, so a restarted host runs a replay afresh.
 /// </summary>
 public sealed class RequestReplayCache(IHostApplicationLifetime lifetime, int maxRequestsPerClient = 512, long maxWeightPerClient = 16 * 1024 * 1024, int maxClients = 64)
 {

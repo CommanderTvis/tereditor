@@ -60,6 +60,7 @@ internal static partial class BrowserAssets
             {
                 if (value.Quality <= 0 || value.Quality < identityPreference) return false;
                 var sidecar = files.GetFileInfo(original.Value + value.Suffix);
+                // A sidecar older than its file is from an earlier build: serve the file itself.
                 return sidecar.Exists && sidecar.LastModified >= source.LastModified;
             });
             if (selected.Name is null && identity <= 0)
