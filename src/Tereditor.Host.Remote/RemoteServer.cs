@@ -114,6 +114,8 @@ public static class RemoteServer
             ContentRootPath = AppContext.BaseDirectory,
             Args = ["--hostBuilder:reloadConfigOnChange=false"]
         }) : WebApplication.CreateSlimBuilder();
+        // ASPNETCORE_FORWARDEDHEADERS_ENABLED would replace a connection's address with a header any client can send; paired devices are known by that address.
+        builder.Configuration["ForwardedHeaders_Enabled"] = "false";
         builder.WebHost.ConfigureKestrel(options =>
         {
             options.Limits.MaxRequestBodySize = FileLimits.SaveMessageBytes;
@@ -125,7 +127,7 @@ public static class RemoteServer
 
     private static void Map(WebApplication app, string token, TailscaleServing? tailscale, LocalBrowserConnections? browsers = null)
     {
-        WebSocketRpc.Map(app, token, tailscale?.Authenticate, browsers: browsers);
+        WebSocketRpc.Map(app, token, tailscale, browsers: browsers);
     }
 
     // Does nothing on purpose: process signals and shutdown belong to the app that embeds the listener.

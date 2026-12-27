@@ -41,6 +41,7 @@ internal static class TailscaleChecks
         await PairingFailures();
         await CliText(Path.Combine(root, "tailscale-cli"));
         await Transport(Path.Combine(root, "tailscale"));
+        await SecretBoundToSource(Path.Combine(root, "tailscale-source"));
         await BesideAnotherListener(Path.Combine(root, "tailscale-beside"));
         await LateConnection(Path.Combine(root, "tailscale-late"));
         Console.WriteLine("PASS Tailscale pairing: identity, approval, expiry, bounds, persistence, revocation and local/remote authentication");
@@ -207,25 +208,25 @@ internal static class TailscaleChecks
         var registry = new PairingRegistry([], next => persisted = next, () => now);
         var token = TailscaleClient.NewPairing("host").Token;
         Require(registry.Request("bad", "node", "phone", "me") == "invalid", "Malformed pairing tokens are refused.");
-        Require(registry.Request(token, "node", "phone", "me") == "pending" && !registry.Authenticate(token), "New devices never authenticate before approval.");
+        Require(registry.Request(token, "node", "phone", "me") == "pending" && registry.ApprovedNode(token) is null, "New devices never authenticate before approval.");
         Require(registry.Request(token, "other-node", "impostor", "other") == "denied", "A pending token cannot move to another Tailscale node.");
         var pending = registry.Status("ready", "host").Pending.Single();
         Require(pending.Code == PairingRegistry.Hash(token)[..8].ToUpperInvariant(), "Host and client compare the token fingerprint.");
         registry.Decide(pending.Id, true);
-        Require(registry.Authenticate(token), "Approval grants the client token.");
+        Require(registry.ApprovedNode(token) is not null, "Approval grants the client token.");
         Require(registry.Request(token, "other-node", "impostor", "other") == "denied", "Remembered pairing is bound to its original node.");
         var restarted = new PairingRegistry(persisted, next => persisted = next);
-        Require(restarted.Authenticate(token), "The grant survives host restart.");
+        Require(restarted.ApprovedNode(token) is not null, "The grant survives host restart.");
         var secondToken = TailscaleClient.NewPairing("host").Token;
         restarted.Request(secondToken, "node", "renamed-phone", "me");
         restarted.Decide(PairingRegistry.Hash(secondToken), true);
-        Require(restarted.Status("ready", "host").Approved.Count == 1 && restarted.Authenticate(token) && restarted.Authenticate(secondToken),
+        Require(restarted.Status("ready", "host").Approved.Count == 1 && restarted.ApprovedNode(token) is not null && restarted.ApprovedNode(secondToken) is not null,
             "A second approved client secret on the same verified node keeps existing sessions and displays one device.");
         restarted = new PairingRegistry(persisted, next => persisted = next);
         Require(restarted.Status("ready", "host").Approved.Count == 1, "Persisted duplicate device grants also display one device after restart.");
         Require(!JsonSerializer.Serialize(persisted).Contains(token, StringComparison.Ordinal), "Host state stores hashes, never client secrets.");
         restarted.Revoke(pending.Id);
-        Require(!restarted.Authenticate(token) && !restarted.Authenticate(secondToken) && persisted.Count == 0, "Revoking the device removes every persisted grant for that node.");
+        Require(restarted.ApprovedNode(token) is null && restarted.ApprovedNode(secondToken) is null && persisted.Count == 0, "Revoking the device removes every persisted grant for that node.");
         var expiring = TailscaleClient.NewPairing("host").Token;
         registry.Request(expiring, "node", "phone", "me");
         now = now.AddMinutes(3);
@@ -252,19 +253,19 @@ internal static class TailscaleChecks
         Require(registry.Status("ready", "host").Pending.Single().Note is null, "A first-time device has no known-device note.");
         registry.Decide(PairingRegistry.Hash(first), true);
         var renewed = TailscaleClient.NewPairing("host").Token;
-        Require(registry.Request(renewed, "node-2", "tereditor-android-2.tailba8684.ts.net", "ME@example.com") == "pending" && !registry.Authenticate(renewed), "A known name on a new node and key is never trusted before approval.");
+        Require(registry.Request(renewed, "node-2", "tereditor-android-2.tailba8684.ts.net", "ME@example.com") == "pending" && registry.ApprovedNode(renewed) is null, "A known name on a new node and key is never trusted before approval.");
         var note = registry.Status("ready", "host").Pending.Single().Note;
         Require(note is not null && note.StartsWith("Known device with a new key.", StringComparison.Ordinal) && note.Contains("replaces", StringComparison.Ordinal), "The request explains that it replaces a known device.");
-        Require(registry.Status("ready", "host").Approved.Count == 1 && registry.Authenticate(first), "The old record stays valid until the new key is approved.");
+        Require(registry.Status("ready", "host").Approved.Count == 1 && registry.ApprovedNode(first) is not null, "The old record stays valid until the new key is approved.");
         registry.Decide(PairingRegistry.Hash(renewed), true);
         var approved = registry.Status("ready", "host").Approved.Single();
-        Require(registry.Authenticate(renewed) && !registry.Authenticate(first) && persisted.Count == 1 && persisted[0].NodeId == "node-2" && approved.Name.StartsWith("tereditor-android-2", StringComparison.Ordinal),
+        Require(registry.ApprovedNode(renewed) is not null && registry.ApprovedNode(first) is null && persisted.Count == 1 && persisted[0].NodeId == "node-2" && approved.Name.StartsWith("tereditor-android-2", StringComparison.Ordinal),
             "Approving replaces the remembered record instead of keeping a duplicate.");
         var other = TailscaleClient.NewPairing("host").Token;
         registry.Request(other, "node-3", Old, "someone@example.com");
         Require(registry.Status("ready", "host").Pending.Single().Note is null, "A different Tailscale user with the same device name is not a known device.");
         registry.Decide(PairingRegistry.Hash(other), true);
-        Require(registry.Status("ready", "host").Approved.Count == 2 && registry.Authenticate(renewed), "A different user's device never replaces another user's record.");
+        Require(registry.Status("ready", "host").Approved.Count == 2 && registry.ApprovedNode(renewed) is not null, "A different user's device never replaces another user's record.");
         var sameNode = TailscaleClient.NewPairing("host").Token;
         registry.Request(sameNode, "node-2", "tereditor-android-2.tailba8684.ts.net", "me@example.com");
         Require(registry.Status("ready", "host").Pending.Single().Note == "Known device with a new key.", "A known node with a new key says so without announcing a replacement.");
@@ -596,6 +597,89 @@ internal static class TailscaleChecks
         Require((await Call(TailscaleContract.Status)).HostName == "late.tailnet.ts.net", "Connecting after launch makes pairing available after a refresh.");
     }
 
+    // A device secret works only on a connection from the device's own node, at every connect, and only while the device is approved.
+    private static async Task SecretBoundToSource(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        const string Forwarding = "ASPNETCORE_FORWARDEDHEADERS_ENABLED";
+        var serving = new TailscaleServing();
+        var state = new HostStateStore(Path.Combine(directory, "state"));
+        await using var runtime = new PluginRuntime(new() { StateDirectory = Path.Combine(directory, "state"), State = state, Builtins = [] });
+        await using var listener = new HostListener(directory, state, null, runtime);
+        listener.ConfigureTailscale(serving);
+        var forwarding = Environment.GetEnvironmentVariable(Forwarding);
+        Environment.SetEnvironmentVariable(Forwarding, "true");
+        // The listener starts before the plugin, as Serve on start does.
+        try { await listener.StartAsync(IPAddress.Loopback, 0, listener.Token); }
+        finally { Environment.SetEnvironmentVariable(Forwarding, forwarding); }
+
+        var registry = new PairingRegistry([], _ => { });
+        var token = TailscaleClient.NewPairing("host").Token;
+        registry.Request(token, "phone", "phone", "me");
+        registry.Decide(PairingRegistry.Hash(token), true);
+        var asked = new System.Collections.Concurrent.ConcurrentQueue<IPAddress>();
+        Func<string?> source = () => "phone";
+        serving.ApprovedNode = registry.ApprovedNode;
+        serving.NodeAt = (address, _) => { asked.Enqueue(address); return Task.FromResult(source()); };
+
+        async Task<RpcPeer> Connect()
+        {
+            var socket = new System.Net.WebSockets.ClientWebSocket();
+            socket.Options.AddSubProtocol(RpcWire.Subprotocol);
+            socket.Options.SetRequestHeader("X-Forwarded-For", "100.64.0.9");
+            await socket.ConnectAsync(new UriBuilder(listener.Endpoint!) { Scheme = "ws", Path = "/rpc" }.Uri, CancellationToken.None);
+            return new RpcPeer(socket);
+        }
+        async Task<StatusCode> Call(RpcPeer peer, string credential)
+        {
+            try
+            {
+                await using var call = await peer.Open("IStateRpc/HandshakeAsync", LocalBrowserConnectionChecks.Context(credential));
+                await call.Send(new HandshakeRequest());
+                await call.End();
+                await foreach (var _ in call.Read<HandshakeReply>()) { }
+                return StatusCode.OK;
+            }
+            catch (RpcException error) { return error.StatusCode; }
+        }
+        async Task<StatusCode> Once(string credential)
+        {
+            await using var peer = await Connect();
+            return await Call(peer, credential);
+        }
+
+        await using var device = await Connect();
+        Require(await Call(device, token) == StatusCode.OK && await Call(device, token) == StatusCode.OK, "The paired device's own connection is refused.");
+        Require(asked.Count == 1 && asked.TryPeek(out var seen) && IPAddress.IsLoopback(seen), "Tailscale is asked once per connection, about the real source address and never a forwarded one: " + string.Join(", ", asked));
+        source = () => "laptop";
+        Require(await Once(token) == StatusCode.Unauthenticated, "A device secret works from another Tailscale node.");
+        source = () => null;
+        Require(await Once(token) == StatusCode.Unauthenticated, "A device secret works from an address that is no Tailscale node.");
+        source = () => throw new IOException("no answer");
+        Require(await Once(token) == StatusCode.Unavailable, "A device is told its secret is wrong while Tailscale does not answer.");
+        var before = asked.Count;
+        Require(await Once(listener.Token) == StatusCode.OK && await Once(TailscaleClient.NewPairing("host").Token) == StatusCode.Unauthenticated && asked.Count == before, "The host token or an unknown one depends on Tailscale.");
+
+        // The real network: an address outside Tailscale's ranges, loopback included, is no node, and the tailscale program is not run for it.
+        var executable = TailscaleCli.ExecutableOverride;
+        TailscaleCli.ExecutableOverride = Path.Combine(directory, "missing-tailscale");
+        try
+        {
+            foreach (var address in new[] { "127.0.0.1", "::1", "192.168.1.5", "10.0.0.2" })
+                Require(await new TailscaleNetwork().PeerAsync(IPAddress.Parse(address), CancellationToken.None) is null, address + " passes for a Tailscale node.");
+        }
+        finally { TailscaleCli.ExecutableOverride = executable; }
+
+        await using var owner = await Connect();
+        Require(await Call(owner, listener.Token) == StatusCode.OK && device.IsAlive, "The connections are open before the device is revoked.");
+        registry.Revoke(PairingRegistry.Hash(token));
+        Require(await Call(device, token) == StatusCode.Unauthenticated, "A revoked device is not told why.");
+        try { await device.Completion.WaitAsync(TimeSpan.FromSeconds(15)); }
+        catch (TimeoutException) { throw new InvalidOperationException("Revoking a device leaves its idle connection open."); }
+        Require(owner.IsAlive && await Call(owner, listener.Token) == StatusCode.OK, "Revoking a device ends another connection.");
+        await listener.StopAsync();
+    }
+
     private static async Task Transport(string directory)
     {
         Directory.CreateDirectory(directory);
@@ -643,9 +727,9 @@ internal static class TailscaleChecks
         var firstAddress = ready.Address;
         await state.ChangeAsync([HostStateChange.PluginEnabled("tailscale", false)], timeout.Token);
         // The plugin reads Disabled at once; its disposer drops authentication and the listener after in-flight calls drain.
-        while ((await runtime.ListAsync(timeout.Token)).Single().Status != PluginStatus.Disabled || bridge.Authenticate is not null || listener.Endpoint is not null)
+        while ((await runtime.ListAsync(timeout.Token)).Single().Status != PluginStatus.Disabled || bridge.ApprovedNode is not null || listener.Endpoint is not null)
             await Task.Delay(20, timeout.Token);
-        Require(bridge.Authenticate is null && listener.Endpoint is null, "Stopping the plugin drops its authentication and listener.");
+        Require(bridge.ApprovedNode is null && listener.Endpoint is null, "Stopping the plugin drops its authentication and listener.");
         using var previousPort = new TcpListener(IPAddress.Loopback, new Uri(firstAddress!).Port);
         previousPort.Start();
         await state.ChangeAsync([HostStateChange.PluginEnabled("tailscale", true)], timeout.Token);
@@ -677,6 +761,7 @@ internal static class TailscaleChecks
             "Tailscale's dependencies, transitively, get the same guard; enabling and unrelated plugins are not guarded.");
         network.NodeId = "different-node";
         Require((await Pair()).State == "denied", "Another verified node cannot reuse a remembered pairing secret.");
+        await LocalBrowserConnectionChecks.Handshake(new Uri(ready.Address!), token, null, allowed: false);
         network.NodeId = "phone-node";
         await runtime.CallAsync(new("tailscale", "revoke", new TailscaleRevoke(device.Id), "fixture"), timeout.Token);
         try { await paired.GetHandshakeAsync(timeout.Token); throw new Exception("Revoked token authenticated."); }
@@ -702,7 +787,7 @@ internal static class TailscaleChecks
         ordinary.Dispose();
         // The listener drains the requesting client's own connection before it reports stopped.
         while ((await runtime.ListAsync(timeout.Token)).Single().Status != PluginStatus.Disabled || listener.Endpoint is not null) await Task.Delay(20, timeout.Token);
-        Require(bridge.Authenticate is null && listener.Endpoint is null, "Disabling pairing drops authentication and its owned listener.");
+        Require(bridge.ApprovedNode is null && listener.Endpoint is null, "Disabling pairing drops authentication and its owned listener.");
         var clientPath = Path.Combine(directory, "client.json");
         var remembered = new TailscaleRemembered("fixture", token);
         TailscaleClient.Save(clientPath, remembered);

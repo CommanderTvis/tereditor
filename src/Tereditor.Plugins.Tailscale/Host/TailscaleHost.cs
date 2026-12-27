@@ -35,7 +35,11 @@ public sealed class TailscaleHost(TailscaleServing? serving = null) : PluginHost
         context.Method(TailscaleContract.Revoke, (request, _, _) => { registry.Revoke(request.Id); Publish(); return ValueTask.FromResult(Status()); });
         var refresh = System.Threading.Channels.Channel.CreateBounded<bool>(new System.Threading.Channels.BoundedChannelOptions(1) { FullMode = System.Threading.Channels.BoundedChannelFullMode.DropWrite });
         context.Method(TailscaleContract.Refresh, (_, _, _) => { refresh.Writer.TryWrite(true); return ValueTask.FromResult(Status()); });
-        if (serving is not null) serving.Authenticate = registry.Authenticate;
+        if (serving is not null)
+        {
+            serving.ApprovedNode = registry.ApprovedNode;
+            serving.NodeAt = NodeAtAsync;
+        }
         var run = Task.Run(async () =>
         {
             if (serving?.EnsureListening is null) { detail = "This host does not expose Tailscale pairing."; Publish(); return; }
@@ -57,6 +61,15 @@ public sealed class TailscaleHost(TailscaleServing? serving = null) : PluginHost
             try { while (await timer.WaitForNextTickAsync(lifetime.Token)) if (registry.Sweep()) Publish(); }
             catch (OperationCanceledException) { }
         });
+        async Task<string?> NodeAtAsync(IPAddress address, CancellationToken token)
+        {
+            try { return (await Network.PeerAsync(address, token))?.Id; }
+            catch (Exception error) when (error is IOException or JsonException or InvalidOperationException or System.ComponentModel.Win32Exception or KeyNotFoundException or FormatException || error is OperationCanceledException && !token.IsCancellationRequested)
+            {
+                context.Log.Warn("Tailscale did not say which device is connecting: " + error.Message);
+                throw new IOException("Tailscale did not answer.", error);
+            }
+        }
         async Task<bool> ServeAsync()
         {
             try
@@ -116,7 +129,8 @@ public sealed class TailscaleHost(TailscaleServing? serving = null) : PluginHost
         }
         return ValueTask.FromResult<PluginDisposer?>(async () =>
         {
-            if (serving is not null) serving.Authenticate = null;
+            if (serving is not null) serving.ApprovedNode = null;
+            if (serving is not null) serving.NodeAt = null;
             await lifetime.CancelAsync();
             await run;
             await sweep;

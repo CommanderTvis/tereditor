@@ -34,10 +34,10 @@ internal sealed class PairingRegistry(IReadOnlyList<ApprovedDevice> restored, Ac
         }
     }
 
-    internal bool Authenticate(string token)
+    internal string? ApprovedNode(string token)
     {
-        if (!ValidToken(token)) return false;
-        lock (gate) return approved.ContainsKey(Hash(token));
+        if (!ValidToken(token)) return null;
+        lock (gate) return approved.GetValueOrDefault(Hash(token))?.NodeId;
     }
 
     internal void Decide(string id, bool allow)

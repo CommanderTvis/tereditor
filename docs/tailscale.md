@@ -92,7 +92,9 @@ Tailscale's relays and other proxies such as nginx are not tested.
 
 ## Manage
 
-- Revoke a device in Settings › Tailscale on the host.
+- Revoke a device in Settings › Tailscale on the host. Its open connections end within a few seconds.
+- A pairing works only from the paired device, over Tailscale. It does not work from another device, over the local
+  network, or through `tailscale serve`.
 - Sometimes pairing opens its own listener on the host. Settings › Host shows its address, and Stop listening stops
   it. It opens again the next time an approved device pairs.
 - A standalone host must bind its listener to its Tailscale address.

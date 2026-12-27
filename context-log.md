@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-27 — Trust gaps: JDK consent, copied venv, device secret
+
+Every runtime download for a plugin asks first, the JDK included, also at launch before the plugins started; Freehand's Download no longer asks again for uv. A `.venv` copied from another checkout is not activated and shows a `venv copied` chip that says how to make a new one (a copied conda prefix is still activated). A paired device's secret works only from its own Tailscale node, checked at each connection, and revoking it closes its connections. Checked in the cloud: build, format, `--runtimes`, `--runtimes-ui`, `--freehand`, `--environment`, `--tailscale`, each new case also against the old behavior. No real tailnet, macOS or Windows. Open: language servers' own archives still download on start without a prompt.
+
 ## 2026-12-22 — Claude settings reference regenerated
 
 The reference matches the live docs: 264 keys, 16 new, none dropped; `advisorModel` stays omitted. `feedbackDrafts` is now a removed key, so it is not offered. The generator also reads closed values listed under a bare "string". Checked in the cloud: build, `--setting-words`, `--claude-code`, `--settings`, format. Not seen in the running app.
@@ -92,7 +96,3 @@ Mod+F finds across every agent chat, from the data rather than the rows on scree
 ## 2026-12-11 — Composer chips wrap; file links with a line reach JSON
 
 The chat footer lays out through `ChatFooterPanel`: chips drop under the "+" in narrow panes instead of clipping (`--chat-composer-narrow`). A chat link `file.json:760` now opens the code view at that line (the JSON tree dropped the reveal), and the column is kept. Not verified: macOS rendering; the job saw `--terminal-links` fail on Linux in a Skia terminal case (`file link on wrapped continuation`) and did not tell if it was already failing, so CI is the first answer.
-
-## 2026-12-09 — ACP/Pi chat rename, Changes hash check, one tereditor-tools row
-
-Renaming an ACP chat (every ACP child agent) and a Pi chat now has a handler; `--chat-commands` fails when a command the chat view sends has none. Every agent page shows tereditor's own tools through one shared row (`--agent-consistency`). The Changes commit-hash click could not be reproduced: only a regression check landed, the suspects are a stuck git-loading state and a slow commit read. Not verified live: Pi's `set_session_name` against a real Pi; the macOS native popup.
