@@ -10,7 +10,8 @@ namespace Tereditor.UI.Terminal;
 
 /// <summary>
 /// What every terminal's programs currently show its viewers, by host session: an OSC 9;4 progress and an unseen bell.
-/// Lives on the UI thread; tab chrome observes it without being rebuilt.
+/// Lives on the UI thread; tab chrome observes it without being rebuilt. The host reads both from the PTY output rather than a
+/// renderer's callbacks, so every renderer and remote client agrees.
 /// </summary>
 internal sealed class TerminalSignalBoard
 {

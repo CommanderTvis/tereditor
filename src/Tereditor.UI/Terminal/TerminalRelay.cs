@@ -18,10 +18,11 @@ public sealed record RemoteTerminalConnection(Uri Endpoint, string Token, ITermi
 public static class TerminalRelay
 {
     public const string Argument = "--terminal-relay";
-    // Names a private file with the endpoint and token; the token never appears in argv.
+    // Names a private one-use file with the endpoint and token; the token never appears in argv or in a shell's environment.
     public const string ConnectionVariable = "TEREDITOR_TERMINAL_RELAY";
     // Prefixes the status file of a shell that exited; any other status is a start failure.
     internal const string ExitStatus = "exit:";
+    // Marks that a resume command was typed, never what it says; a failure to write it only loses the hint.
     internal const string PrefillReadySuffix = ".resume-ready";
     // The status of a relay whose session another window or client took over.
     internal const string DetachedStatus = "detached";

@@ -11,7 +11,8 @@ public sealed record TerminalLaunch(string WorkspaceRoot, string SessionId, stri
     public Func<string, CancellationToken, Task<IReadOnlyList<Ghostty.Avalonia.TerminalLink>>>? ResolveCommitLinks { get; init; }
     // The tab's layout id; with the workspace root it is the TerminalRef plugins see.
     public string TabKey { get; init; } = "";
-    // Attach only when no other client holds the session; a tab created here, or taken over, attaches plainly.
+    // Attach only when no other client holds the session; a tab created here, or taken over, attaches plainly. Showing a tab must
+    // never take or resize a terminal: a phone that opens a workspace would resize the one a desktop is using.
     public bool Yield { get; init; }
     // The body is wanted for a terminal another client holds, so it is the renderer that can watch one.
     public bool Watch { get; init; }

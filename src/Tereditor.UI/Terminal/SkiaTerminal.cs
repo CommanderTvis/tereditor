@@ -170,6 +170,7 @@ internal sealed class SkiaTerminal : Border, ITerminalBackend, ITerminalResumeHi
                 while (await output.Reader.WaitToReadAsync(lifetime.Token))
                 {
                     var received = false;
+                    // The terminal's state belongs to the UI thread, so bytes are parsed there, in one bounded turn per redraw.
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
                         lifetime.Token.ThrowIfCancellationRequested();

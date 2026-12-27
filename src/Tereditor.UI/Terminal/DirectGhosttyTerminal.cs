@@ -11,6 +11,10 @@ using Tereditor.UI.Rendering;
 
 namespace Tereditor.UI.Terminal;
 
+/// <summary>
+/// The Metal renderer for the app's own host: output goes straight into Ghostty's parser and input to the session, with no relay, socket
+/// or RPC. When the texture fails, Skia takes over the same session and the saved renderer choice stays as it is.
+/// </summary>
 [SupportedOSPlatform("macos")]
 internal sealed class DirectGhosttyTerminal : Border, ITerminalBackend, ITerminalResumeHint
 {

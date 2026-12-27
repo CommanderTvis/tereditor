@@ -97,6 +97,7 @@ public sealed partial class TerminalView
         if (!hidden.SequenceEqual(hiddenChips))
         {
             hiddenChips = hidden;
+            // Hidden by a style on the rows, not on each chip, so a row that rebuilds cannot bring a chip back.
             Accessories.Styles.Clear();
             foreach (var id in hidden)
                 Accessories.Styles.Add(new Style(selector => selector.Is<Control>().PropertyEquals(TerminalChips.IdProperty, id)) { Setters = { new Setter(IsVisibleProperty, false) } });

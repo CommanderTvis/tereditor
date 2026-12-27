@@ -205,8 +205,8 @@ public sealed partial class TerminalView : UserControl, IDisposable
 
     /// <summary>
     /// Holds the user's keys, text and paste out of the terminal until the returned handle is disposed, so a plugin typing
-    /// a command is not interleaved with them; what the user types meanwhile is dropped, not queued. Programmatic writes
-    /// are unaffected. Holds nest. Each ends by itself after <see cref="MaxInputHold"/>, when the terminal restarts or
+    /// a command is not interleaved with them; what the user types meanwhile is dropped, not queued, since replaying it would
+    /// type into whatever the agent shows next. Programmatic writes are unaffected. Holds nest. Each ends by itself after <see cref="MaxInputHold"/>, when the terminal restarts or
     /// its shell exits, and when the view is disposed. Callable from any thread.
     /// </summary>
     public IDisposable HoldInput() => new InputHold(this);
@@ -269,7 +269,8 @@ public sealed partial class TerminalView : UserControl, IDisposable
         ShowSecureInput();
     }
 
-    // The host answers from the PTY's termios, off the UI thread; a stale answer for a replaced backend is dropped.
+    // The host answers from the PTY's termios, off the UI thread; a stale answer for a replaced backend is dropped. libghostty's
+    // own password detection cannot be used: its surface runs on external I/O or the relay and never sees the shell's PTY.
     private async void PollPassword()
     {
         if (passwordQuery || Backend is not { } backend) return;
@@ -590,6 +591,7 @@ public sealed partial class TerminalView : UserControl, IDisposable
         }
     }
 
+    // Only the button takes over, never typing: focus reaches a tab by navigation alone.
     private void Offer(string text)
     {
         detachedText.Text = text;

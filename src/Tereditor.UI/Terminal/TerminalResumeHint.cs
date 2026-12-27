@@ -15,6 +15,10 @@ internal interface ITerminalResumeHint
     bool NativeResumeHint => false;
 }
 
+/// <summary>
+/// Whether a tab says that Enter resumes its previous session: only once an offered command was written and not submitted.
+/// A dismissal is final, so a write acknowledged after the user typed cannot bring it back.
+/// </summary>
 internal sealed class TerminalResumeHint
 {
     private readonly Lock gate = new();

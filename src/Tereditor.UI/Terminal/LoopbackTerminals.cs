@@ -4,7 +4,8 @@ using Tereditor.Host.Remote;
 namespace Tereditor.UI.Terminal;
 
 // The app's own terminal sessions, starting the host's loopback server before the first shell so every shell
-// gets the MCP route. Starting it binds a socket, so it runs off the caller's thread.
+// gets the MCP route. Starting it binds a socket, so it runs off the caller's thread. Every ITerminalService member is
+// forwarded: one left to its interface default compiles and quietly loses its feature in the app.
 public sealed class LoopbackTerminals(ITerminalService terminals, LoopbackServer loopback) : ITerminalService
 {
     public async ValueTask<ITerminalSession> AttachAsync(TerminalAttachRequest request, CancellationToken cancellationToken = default)
