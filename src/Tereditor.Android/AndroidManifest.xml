@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- Cleartext: hosts serve plain HTTP, as for desktop clients, and the network supplies the encryption.
+       No backup: host.json in the app's private files holds the session token unencrypted. -->
   <application android:label="tereditor" android:icon="@mipmap/icon" android:usesCleartextTraffic="true" android:allowBackup="false">
     <!-- Lets Play services fetch the QR scanner with the app instead of on its first use. -->
     <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />

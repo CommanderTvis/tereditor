@@ -88,6 +88,7 @@ public sealed class ClientSession(string filesDirectory, ShellSwitch shell) : ID
         {
             if (disposed || connecting != connect || !connect.IsVisible) return;
             connecting = null;
+            // Registered before any adapter creates a channel, and removed after they close.
             if (connect.UsesEmbeddedTailscale)
                 tailscaleRoute = RpcTransports.RegisterTransport(endpoint.Uri!, tailscale.CreateHandler);
             endpoint.Save(directory);

@@ -66,7 +66,8 @@ internal sealed class AndroidWindow : IWindowImpl
         view._root = null;
         if (embedded is not null) TopLevelAccess.Close(embedded);
         // Back reaches windows through the activity (AndroidWindows.Back). The view's own listener would answer
-        // the same press a second time, after the window already acted on it, and report it unhandled.
+        // the same press a second time, after the window already acted on it, and report it unhandled, which
+        // finishes the activity. TryGetFeature offers no navigation manager for the same reason.
         (surface._systemNavigationManager as IDisposable)?.Dispose();
         surface.Paint = null; surface.Resized = null; surface.ScalingChanged = null; surface.LostFocus = null;
         surface.TransparencyLevelChanged = null; surface.Closed = null;
@@ -132,6 +133,7 @@ internal sealed class AndroidWindow : IWindowImpl
     public Point PointToClient(PixelPoint point) => surface.PointToClient(point);
     public PixelPoint PointToScreen(Point point) => surface.PointToScreen(point);
     public void SetCursor(ICursorImpl? cursor) => surface.SetCursor(cursor);
+    // No native popups: Avalonia then draws menus and flyouts in the window's own overlay layer.
     public IPopupImpl? CreatePopup() => null;
     public void SetFrameThemeVariant(PlatformThemeVariant? themeVariant) => surface.SetFrameThemeVariant(themeVariant);
 
@@ -165,6 +167,7 @@ internal sealed class AndroidWindow : IWindowImpl
         if (parent is null && windows.Root is null or { shown: false })
         {
             // The view fills the activity, replacing whichever window did before, inside the system bars and keyboard.
+            // The frame applies those insets, so Avalonia must not pad the content for them again.
             if (topLevel?.Content is Control content) content.SetValue(TopLevel.AutoSafeAreaPaddingProperty, false);
             // Content reaches under the caption bar only when the window is edge-to-edge; targeting API 35 forces that.
             if (OperatingSystem.IsAndroidVersionAtLeast(35) && activity.Window is { } activityWindow) WindowCompat.SetDecorFitsSystemWindows(activityWindow, false);

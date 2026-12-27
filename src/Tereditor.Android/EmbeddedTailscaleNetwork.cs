@@ -190,6 +190,7 @@ internal sealed class EmbeddedTailscaleNetwork : ITailscaleClientNetwork, IAsync
         finally { NativeGate.Release(); }
     }
 
+    /// <summary>A handler over the node's proxy. Pairing and RPC must use it: ordinary sockets do not route through the embedded node.</summary>
     public HttpMessageHandler CreateHandler()
     {
         var current = status ?? throw new IOException("Sign in to Tailscale before connecting.");

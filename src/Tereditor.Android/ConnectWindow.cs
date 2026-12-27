@@ -83,6 +83,7 @@ public sealed partial class ConnectWindow : Window
     {
         var pairing = tailscaleStatePath is null ? null : await Task.Run(() => TailscaleClient.Load(tailscaleStatePath));
         if (!IsVisible) return;
+        // A tailnet host is asked again, since its port may have changed since the last launch.
         if (pairing is not null && pairing.Token == token.Text) ShowTailscale(autoConnect: true);
         else await ConnectAsync();
     }

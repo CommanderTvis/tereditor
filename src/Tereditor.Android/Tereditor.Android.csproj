@@ -2,6 +2,8 @@
   <!--
     The Android client: the workbench of Tereditor.UI compiled for Android, composed as a client of a remote host.
     It compiles the UI's sources rather than referencing its project, whose host-serving half needs ASP.NET Core.
+    So every file there is an Android source unless it is excluded below: code that needs Tereditor.Host.Remote, ASP.NET Core
+    or a desktop lifetime goes under #if !ANDROID or into an excluded file.
   -->
   <PropertyGroup>
     <!-- Not locked: the android restore resolves workload packs and per-RID Android runtime packs from the installed workload manifest, outside nuget.org's lockable graph. -->
@@ -109,7 +111,8 @@
     </ItemGroup>
   </Target>
   <ItemGroup>
-    <!-- Avalonia's Android backend has no windows; Windowing/ supplies them over its view and top level, which are internal. -->
+    <!-- Avalonia's Android backend has no windows; Windowing/ supplies them over its view and top level, which are internal.
+         Recheck Windowing/ and this list at every Avalonia version change; AndroidWindow also binds non-public members by reflection. -->
     <Publicize Include="Avalonia.Android:Avalonia.Android.Platform.SkiaPlatform.TopLevelImpl" />
     <Publicize Include="Avalonia.Android:Avalonia.Android.Platform.SkiaPlatform.TopLevelImpl.InternalView" />
     <Publicize Include="Avalonia.Android:Avalonia.Android.Platform.SkiaPlatform.TopLevelImpl._systemNavigationManager" />
@@ -134,7 +137,8 @@
     <!-- Outside a target, %(NativeAbi.Identity) is not batched: it stays literal text and the ABI cannot be read from the path (XA4301). -->
     <AndroidNativeLibrary Include="@(NativeAbi->'$(MSBuildProjectDirectory)/obj/tailscale/%(Identity)/libTereditorTailscale.so')" />
     <AndroidNativeLibrary Include="@(NativeAbi->'$(GhosttyNativeCache)/android/%(Identity)/libGhosttyAvaloniaVt.so')" />
-    <!-- Merman, built from MERMAN_COMMIT (mise.toml) with the Rust of mise.android.toml, under the name MermaidRenderer's P/Invoke resolves. -->
+    <!-- Merman, built from MERMAN_COMMIT (mise.toml) with the Rust of mise.android.toml, under the name MermaidRenderer's P/Invoke resolves.
+         Merman 0.11's own Android archive carries only a JNI library, not that C ABI. -->
     <AndroidNativeLibrary Include="@(NativeAbi->'$(MSBuildProjectDirectory)/obj/native/android/%(Identity)/libTereditorMermaid.so')" />
     <!-- The licenses and notices every distributed package carries (MIT, BSD and Apache require the notice to accompany copies). -->
     <AndroidAsset Include="../../LICENSE.md;../../NOTICE;../../THIRD-PARTY-NOTICES.md" LogicalName="licenses/%(Filename)%(Extension)" />

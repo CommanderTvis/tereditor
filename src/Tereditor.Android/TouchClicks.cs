@@ -26,6 +26,7 @@ internal static class TouchClicks
             var moved = e.GetPosition(top) - start;
             if (Math.Abs(moved.X) < Slop && Math.Abs(moved.Y) < Slop) return;
             pressed = null;
+            // The scroller's presenter takes the capture: clearing it outright would also cancel the scroll that is starting.
             if ((e.Pointer.Captured as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is { } button)
                 e.Pointer.Capture(button.FindAncestorOfType<ScrollContentPresenter>());
         }, RoutingStrategies.Tunnel, handledEventsToo: true);

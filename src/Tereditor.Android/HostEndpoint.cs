@@ -7,7 +7,7 @@ public sealed record HostEndpoint(string Address, string Token)
 {
     public const int DefaultPort = 54123;
 
-    /// <summary>The host's gRPC address; an address without a port uses the host's default.</summary>
+    /// <summary>The host's RPC address; an address without a port uses the host's default.</summary>
     public Uri? Uri => Parse(Address);
 
     public static Uri? Parse(string address)
