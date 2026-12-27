@@ -739,6 +739,17 @@ internal static class AcpChecks
             Require(refused, "An option id the agent did not offer is refused.");
             session.AnswerOption(Items(session).OfType<ChatPermissionItem>().Last().RequestId, "always");
             await Until(() => Items(session).OfType<ChatAssistantItem>().Any(item => item.Text == "outcome always"), "allow_always answers with its option.");
+            // An agent that offers only lasting answers: Escape and a plain yes must not decide for good, so both answer as canceled.
+            foreach (var allow in new[] { false, true })
+            {
+                await Until(() => session.Header.Status == ChatStatus.Idle, "The turn before ends.");
+                var before = Items(session).OfType<ChatAssistantItem>().Count();
+                await session.SendAsync("ask-always", null);
+                await Until(() => session.Header.Status == ChatStatus.AwaitingPermission, "A request with only lasting answers waits.");
+                session.Answer(Items(session).OfType<ChatPermissionItem>().Last().RequestId, allow, false);
+                await Until(() => Items(session).OfType<ChatAssistantItem>().Count() > before, "The agent hears the answer.");
+                Require(Items(session).OfType<ChatAssistantItem>().Last().Text == "outcome cancelled", $"allow={allow} without an option picked a lasting one: " + Items(session).OfType<ChatAssistantItem>().Last().Text);
+            }
         }
         Require(Tereditor.Plugins.Chat.UI.PermissionFacts.Unified(null, "a\nb") == "+ a\n+ b" && Tereditor.Plugins.Chat.UI.PermissionFacts.Unified("a\nb\nc\nd", "a\nb\nX\nd") == "  a\n  b\n- c\n+ X\n  d", "A short diff shows only the changed lines and their neighbors.");
     }
@@ -818,6 +829,17 @@ internal static class AcpChecks
         Require(await Write(sessions, "k2.txt", "k", "s2") is null && File.Exists(Path.Combine(outside, "k2.txt")), "A session's own root is the one a relative path is taken against.");
         Require(await Write(sessions, Path.Combine(workspace, "k3.txt"), "k", "s2") is { } leaving && leaving.Message.Contains("outside", StringComparison.Ordinal), "A session cannot reach a root that is not its own.");
         Require(await Write(sessions, "k4.txt", "k", "nope") is { } unknown && unknown.Message.Contains("Unknown session", StringComparison.Ordinal), "An unknown session is refused.");
+
+        async Task<string?> Terminal(string? sessionId, string? cwd = null)
+        {
+            var parameters = new JsonObject { ["command"] = "echo", ["args"] = new JsonArray("hi") };
+            if (sessionId is not null) parameters["sessionId"] = sessionId;
+            if (cwd is not null) parameters["cwd"] = cwd;
+            try { await sessions.HandleAsync("terminal/create", parameters, CancellationToken.None); return null; } catch (AcpException error) { return error.Message; }
+        }
+        Require((await Terminal("nope"))?.Contains("Unknown session", StringComparison.Ordinal) == true, "A terminal of an unknown session is refused.");
+        Require(await Terminal("s2", workspace) is { } stray && stray.Contains("outside", StringComparison.Ordinal), "A session's terminal cannot start in another session's folder.");
+        if (!OperatingSystem.IsWindows()) Require(await Terminal("s2") is null && await Terminal("s2", outside) is null, "A known session starts a terminal inside its root.");
 
         // The question appears on the chat's permission card and the user's answer settles it.
         var card = session.AskAsync(".git/hooks/pre-commit", "Git hooks run commands on Git actions.", null, "#!/bin/sh", CancellationToken.None);

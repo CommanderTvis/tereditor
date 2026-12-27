@@ -144,7 +144,8 @@ internal sealed class AcpClientMethods(string root, Func<string, CancellationTok
 
     private JsonNode Create(JsonObject parameters)
     {
-        var cwd = parameters["cwd"] is JsonValue ? Confine(AcpFolder.Str(parameters, "cwd")) : root;
+        var roots = RootsOf(parameters);
+        var cwd = parameters["cwd"] is JsonValue ? Confine(AcpFolder.Str(parameters, "cwd"), roots) : roots[0];
         var env = (parameters["env"] as JsonArray ?? []).OfType<JsonObject>().ToDictionary(variable => AcpFolder.Str(variable, "name"), variable => AcpFolder.Str(variable, "value"));
         var args = (parameters["args"] as JsonArray ?? []).Select(argument => argument?.GetValue<string>() ?? "").ToArray();
         var limit = parameters["outputByteLimit"]?.GetValue<int>() ?? DefaultOutputLimit;
