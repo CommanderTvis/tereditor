@@ -79,7 +79,15 @@ url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8
 checksum = "sha256:f0e18e471c0f40e769ff796a7a03955835f9782be4fd119c15349cc91b458f21"
 url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8076/pdfium-wasm.tgz"
 
+[tools."http:pdfium-wasm"."platforms.linux-x64-baseline"]
+checksum = "sha256:f0e18e471c0f40e769ff796a7a03955835f9782be4fd119c15349cc91b458f21"
+url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8076/pdfium-wasm.tgz"
+
 [tools."http:pdfium-wasm"."platforms.linux-x64-musl"]
+checksum = "sha256:f0e18e471c0f40e769ff796a7a03955835f9782be4fd119c15349cc91b458f21"
+url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8076/pdfium-wasm.tgz"
+
+[tools."http:pdfium-wasm"."platforms.linux-x64-musl-baseline"]
 checksum = "sha256:f0e18e471c0f40e769ff796a7a03955835f9782be4fd119c15349cc91b458f21"
 url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8076/pdfium-wasm.tgz"
 
@@ -91,7 +99,15 @@ url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8
 checksum = "sha256:f0e18e471c0f40e769ff796a7a03955835f9782be4fd119c15349cc91b458f21"
 url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8076/pdfium-wasm.tgz"
 
+[tools."http:pdfium-wasm"."platforms.macos-x64-baseline"]
+checksum = "sha256:f0e18e471c0f40e769ff796a7a03955835f9782be4fd119c15349cc91b458f21"
+url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8076/pdfium-wasm.tgz"
+
 [tools."http:pdfium-wasm"."platforms.windows-x64"]
+checksum = "sha256:f0e18e471c0f40e769ff796a7a03955835f9782be4fd119c15349cc91b458f21"
+url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8076/pdfium-wasm.tgz"
+
+[tools."http:pdfium-wasm"."platforms.windows-x64-baseline"]
 checksum = "sha256:f0e18e471c0f40e769ff796a7a03955835f9782be4fd119c15349cc91b458f21"
 url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium/8076/pdfium-wasm.tgz"
 
@@ -112,7 +128,15 @@ url = "https://unofficial-builds.nodejs.org/download/release/v24.11.0/node-v24.1
 checksum = "sha256:b3c071cdf47aab867c3b2aa287257df12ec5d7c962bf922b32fd33226c4295fd"
 url = "https://nodejs.org/dist/v24.11.0/node-v24.11.0-linux-x64.tar.gz"
 
+[tools.node."platforms.linux-x64-baseline"]
+checksum = "sha256:b3c071cdf47aab867c3b2aa287257df12ec5d7c962bf922b32fd33226c4295fd"
+url = "https://nodejs.org/dist/v24.11.0/node-v24.11.0-linux-x64.tar.gz"
+
 [tools.node."platforms.linux-x64-musl"]
+checksum = "sha256:df0b0b214ac1f851f001f972253d57d78ff808c5de94cbc638a8d585162357a5"
+url = "https://unofficial-builds.nodejs.org/download/release/v24.11.0/node-v24.11.0-linux-x64-musl.tar.gz"
+
+[tools.node."platforms.linux-x64-musl-baseline"]
 checksum = "sha256:df0b0b214ac1f851f001f972253d57d78ff808c5de94cbc638a8d585162357a5"
 url = "https://unofficial-builds.nodejs.org/download/release/v24.11.0/node-v24.11.0-linux-x64-musl.tar.gz"
 
@@ -124,7 +148,15 @@ url = "https://nodejs.org/dist/v24.11.0/node-v24.11.0-darwin-arm64.tar.gz"
 checksum = "sha256:3884671e87f46f773832d98a0a6cabcc5ec4f637084f0f3515b69e66ea27f2f1"
 url = "https://nodejs.org/dist/v24.11.0/node-v24.11.0-darwin-x64.tar.gz"
 
+[tools.node."platforms.macos-x64-baseline"]
+checksum = "sha256:3884671e87f46f773832d98a0a6cabcc5ec4f637084f0f3515b69e66ea27f2f1"
+url = "https://nodejs.org/dist/v24.11.0/node-v24.11.0-darwin-x64.tar.gz"
+
 [tools.node."platforms.windows-x64"]
+checksum = "sha256:1054540bce22b54ec7e50ebc078ec5d090700a77657607a58f6a64df21f49fdd"
+url = "https://nodejs.org/dist/v24.11.0/node-v24.11.0-win-x64.zip"
+
+[tools.node."platforms.windows-x64-baseline"]
 checksum = "sha256:1054540bce22b54ec7e50ebc078ec5d090700a77657607a58f6a64df21f49fdd"
 url = "https://nodejs.org/dist/v24.11.0/node-v24.11.0-win-x64.zip"
 
@@ -148,7 +180,17 @@ checksum = "sha256:d25defac8655080add042decfa94b5c3b28cafbb048edd4de6dc2c41f9220
 url = "https://github.com/pnpm/pnpm/releases/download/v10.20.0/pnpm-linux-x64"
 url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/309767766"
 
+[tools.pnpm."platforms.linux-x64-baseline"]
+checksum = "sha256:d25defac8655080add042decfa94b5c3b28cafbb048edd4de6dc2c41f9220418"
+url = "https://github.com/pnpm/pnpm/releases/download/v10.20.0/pnpm-linux-x64"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/309767766"
+
 [tools.pnpm."platforms.linux-x64-musl"]
+checksum = "sha256:d25defac8655080add042decfa94b5c3b28cafbb048edd4de6dc2c41f9220418"
+url = "https://github.com/pnpm/pnpm/releases/download/v10.20.0/pnpm-linux-x64"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/309767766"
+
+[tools.pnpm."platforms.linux-x64-musl-baseline"]
 checksum = "sha256:d25defac8655080add042decfa94b5c3b28cafbb048edd4de6dc2c41f9220418"
 url = "https://github.com/pnpm/pnpm/releases/download/v10.20.0/pnpm-linux-x64"
 url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/309767766"
@@ -163,6 +205,16 @@ checksum = "sha256:0f2ae7764d119f02a1a608583237e469ada97866ba56c9f8f369fac5863b2
 url = "https://github.com/pnpm/pnpm/releases/download/v10.20.0/pnpm-macos-x64"
 url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/309767767"
 
+[tools.pnpm."platforms.macos-x64-baseline"]
+checksum = "sha256:0f2ae7764d119f02a1a608583237e469ada97866ba56c9f8f369fac5863b2446"
+url = "https://github.com/pnpm/pnpm/releases/download/v10.20.0/pnpm-macos-x64"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/309767767"
+
 [tools.pnpm."platforms.windows-x64"]
 checksum = "sha256:f0dbd1634d1252d6225978935ec86716dee3f07440f0273c7582c6bc9f54756d"
 url = "https://github.com/pnpm/pnpm/releases/download/v10.20.0/pnpm-win-x64.exe"
+
+[tools.pnpm."platforms.windows-x64-baseline"]
+checksum = "sha256:f0dbd1634d1252d6225978935ec86716dee3f07440f0273c7582c6bc9f54756d"
+url = "https://github.com/pnpm/pnpm/releases/download/v10.20.0/pnpm-win-x64.exe"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/309767760"
