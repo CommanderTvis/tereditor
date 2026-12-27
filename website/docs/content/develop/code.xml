@@ -1,0 +1,209 @@
+<topic id="develop-code">
+  <say>Find where things live.</say>
+  <fact>The host works next to the files and the client draws them. The host never depends on the UI.</fact>
+  <topic id="develop-code-layers">
+    <say>The UI reaches the host through interfaces, locally or remotely.</say>
+    <map>
+      <row>
+        <topic id="develop-code-ui">
+          <say>UI and clients</say>
+          <fact><c>src/Tereditor.UI</c> is the desktop workbench. <c>src/Tereditor.Android</c> and <c>src/Tereditor.Browser</c> compile the same sources.</fact>
+        </topic>
+      </row>
+      <row>
+        <topic id="develop-code-client">
+          <say>Host client</say>
+          <fact><c>Host.Client</c> holds direct local adapters and WebSocket RPC proxies with the same interfaces. Embedded mode uses no sockets and no serialization.</fact>
+        </topic>
+        <topic id="develop-code-abstractions">
+          <say>Host abstractions</say>
+          <fact><c>Host.Abstractions</c> holds the transport-independent interfaces and domain records.</fact>
+        </topic>
+      </row>
+      <row>
+        <topic id="develop-code-remote">
+          <say>Remote host</say>
+          <fact><c>Host.Remote</c> is a Kestrel HTTP and WebSocket host with authentication and RPC adapters. <c>Host.Protocol</c> holds the wire contracts.</fact>
+        </topic>
+        <topic id="develop-code-core">
+          <say>Host core</say>
+          <fact><c>Host.Core</c> does the work: files, projects, Git, worktrees, PTY terminals and the plugin runtime.</fact>
+        </topic>
+      </row>
+      <arrow from="develop-code-ui" to="develop-code-client">calls</arrow>
+      <arrow from="develop-code-client" to="develop-code-abstractions">implements</arrow>
+      <arrow from="develop-code-client" to="develop-code-remote">RPC</arrow>
+      <arrow from="develop-code-remote" to="develop-code-core">delegates</arrow>
+      <arrow from="develop-code-client" to="develop-code-core">embedded</arrow>
+    </map>
+    <fact>References: Abstractions references only the plugin API root. Core references Abstractions, the plugin API host entry, plugin isolation and the host halves of builtin plugins. Client references Abstractions, Protocol and isolation. Remote references Core and Protocol.</fact>
+    <fact>UI references Core, Client, Remote (MCP and plugin loopback, optional RPC listener), Scintilla and Ghostty.Avalonia. Checks reference UI and Remote. No host project has a UI dependency. Remoteness is an adapter choice, never a mandatory local daemon.</fact>
+  </topic>
+  <topic id="develop-code-map">
+    <say>Each project has one job.</say>
+    <topic id="develop-code-host">
+      <say>Seven projects make up the host.</say>
+      <table>
+        <row><cell>Path (<c>src/</c>)</cell><cell>What it is</cell></row>
+        <row><cell><c>Tereditor.Host.Abstractions</c></cell><cell>Transport-independent host interfaces and domain records that the UI consumes.</cell></row>
+        <row><cell><c>Tereditor.Host.Core</c></cell><cell>Filesystem, project discovery, Git, worktree and PTY terminals (<c>Posix.cs</c> holds the libc interop). No Avalonia, Pi or AI dependency.</cell></row>
+        <row><cell><c>Tereditor.Host.Core/Plugins</c></cell><cell>Plugin runtime (<c>PluginRuntime</c> implements <c>IPluginService</c>): discovery of <c>&lt;stateDir&gt;/plugins</c> and <c>PluginPaths</c>, manifest intake, load contexts, registry, reconciler, dispatch, settings namespaces and MCP tools, composed from <c>PluginHostSeams</c>.</cell></row>
+        <row><cell><c>Tereditor.Host.Protocol</c></cell><cell>Typed service contracts, protobuf wire DTOs and reconnectable WebSocket RPC peers. Generated client services and the payload codec come from <c>scripts/generate-rpc.cs</c>.</cell></row>
+        <row><cell><c>Tereditor.Wire</c></cell><cell>Internal protobuf writer, reader and message registry for the generated codecs, shared by Host.Protocol and the plugin channel through <c>InternalsVisibleTo</c>.</cell></row>
+        <row><cell><c>Tereditor.Host.Client</c></cell><cell>Direct local adapters and WebSocket RPC proxies.</cell></row>
+        <row><cell><c>Tereditor.Host.Remote</c></cell><cell>Kestrel HTTP and WebSocket host; <c>WebSocketRpc.cs</c> and generated dispatch route typed calls.</cell></row>
+        <row><cell><c>Tereditor.Host.Headless</c></cell><cell>The host tools of one workspace as a stdio MCP server, with call log and <c>.tereditor/mcp.toml</c> switches. See <see ref="develop-headless">headless</see>.</cell></row>
+      </table>
+    </topic>
+    <topic id="develop-code-plugin-base">
+      <say>Plugins get an API, a UI kit and an isolated process.</say>
+      <table>
+        <row><cell>Path (<c>src/</c>)</cell><cell>What it is</cell></row>
+        <row><cell><c>Tereditor.Plugins.Api</c></cell><cell>Plugin contract, types and identity helpers only. <c>.Api.Host</c> and <c>.Api.UI</c> carry the host and UI contexts and never reference each other. Every public symbol is documented and listed in <c>PublicAPI.Unshipped.txt</c>. Checks pin <c>PluginApi.Generation</c>.</cell></row>
+        <row><cell><c>Tereditor.Plugins.Isolation</c></cell><cell>The plugin channel: <c>IsoFrame</c> (generated codec), <c>IsolationPeer</c>, <c>HandleTable</c>, <c>FdTransport</c>, <c>ChildProcess</c> and <c>RunnerSession</c>, which start a runner with only its channel and a captured log. No Avalonia.</cell></row>
+        <row><cell><c>Tereditor.Plugins.Runner</c></cell><cell>The <c>Tereditor.PluginRunner</c> executable, the JIT process an external plugin runs in (<c>plugin</c>), plus <c>probe echo</c>, <c>probe avalonia-private</c> and <c>probe ui-context</c>.</cell></row>
+        <row><cell><c>Tereditor.Plugins.Isolation.Generator</c>, <c>Tereditor.Plugins.Isolation.UI</c></cell><cell>The source generator for member tables, proxies and dispatchers from the API crossing attributes, and the trusted UI half of the isolated runtime.</cell></row>
+        <row><cell><c>Tereditor.Plugins.UI.Kit</c></cell><cell>Controls shared by the app and plugin UI halves: <c>Ui</c> brushes, fonts and primitives, <c>DialogWindow</c>, Markdown, the Scintilla editor frame, Mermaid. References no <c>Tereditor.Host.*</c>, <c>Tereditor.UI</c> or plugin API project.</cell></row>
+      </table>
+    </topic>
+    <topic id="develop-code-plugin-agents">
+      <say>Agent plugins share their chat and agent code.</say>
+      <table>
+        <row><cell>Path (<c>src/</c>)</cell><cell>What it is</cell></row>
+        <row><cell><c>Tereditor.Plugins.ClaudeCode</c>, <c>.Codex</c>, <c>.Pi</c>, <c>.Omp</c>, <c>.Freehand</c>, <c>.Acp</c>, <c>.Antigravity</c></cell><cell>Claude Code, Codex, Pi (chat over <c>pi --mode rpc</c>), omp, Freehand (an ACP child with a terminal launcher and its own home), ACP, and its child plugin Antigravity (files for the ACP pane, <c>agy</c> in terminal tabs). Pi, omp, Freehand and ACP have early support.</cell></row>
+        <row><cell><c>Tereditor.Plugins.Agent.Skills</c></cell><cell>Workflow skills that the Claude Code and Codex plugins ship, as text assets.</cell></row>
+        <row><cell><c>Tereditor.Plugins.Agent.Host</c></cell><cell>Shared host code: pinned Pi and omp download on Bun, the <c>--version</c> probe, owned-file writes, process polling for Codex, omp and Antigravity, <c>AgentIde</c>, <c>AgentInstructions</c> and <c>AgentToolsReader</c> (the one tool-list call behind Capabilities).</cell></row>
+        <row><cell><c>Tereditor.Plugins.Agent.UI</c></cell><cell>Shared agent UI: account, usage, terminal facts, attention wording, the Agent pane base, start button, settings parts, tab status badge, editor context switch and <c>AgentChats</c>.</cell></row>
+        <row><cell><c>Tereditor.Plugins.Chat</c>, <c>.Chat.UI</c></cell><cell>The chat wire contract and the drawn chat view that chat modes share. A plugin describes itself with a <c>ChatAgent</c>. Claude Code and Pi use the view. omp uses the contract and <c>ChatSessionPicker</c>. Implement <c>ChatContract.cs</c> to serve another protocol.</cell></row>
+        <row><cell><c>Tereditor.Plugins.Providers</c>, <c>.OpenAi</c>, <c>.Bedrock</c>, <c>.Vertex</c>, <c>.AirGateway</c></cell><cell>Model providers (provider list, keys, model source of each agent), OpenAI key and Codex sign-in, Amazon Bedrock, Google Vertex AI, Air Gateway.</cell></row>
+      </table>
+    </topic>
+    <topic id="develop-code-plugin-rest">
+      <say>Other builtin plugins add tools, forges, languages and environments.</say>
+      <table>
+        <row><cell>Path (<c>src/</c>)</cell><cell>What it is</cell></row>
+        <row><cell><c>.Blueprint</c>, <c>.Visualize</c>, <c>.Review</c>, <c>.BranchGraph</c>, <c>.Processes</c>, <c>.Epub</c>, <c>.Discord</c>, <c>.Tailscale</c></cell><cell>Blueprint, drawings and A2UI surfaces in one pane, the Review window, Git Graph, process tree and agent-owned processes, EPUB Reader, Discord, Tailscale.</cell></row>
+        <row><cell><c>.Forge</c>, <c>.Forge.Host</c>, <c>.Forge.UI</c>, <c>.GitHub</c>, <c>.Gitea</c></cell><cell>One forge pane for every repo host. GitHub goes through <c>gh</c> (hooks H24 and W27; git stays in the host). Gitea and Forgejo go through <c>tea</c>, for servers tea has a login for.</cell></row>
+        <row><cell><c>.CodeIntelligence</c>, <c>.Lsp.&lt;Name&gt;</c>, <c>.Runtimes</c>, <c>.AirContext</c></cell><cell>The switch for every language feature, one plugin per language server (Plugin API H21), Bun, uv and a JDK for other plugins, Air Context.</cell></row>
+        <row><cell><c>.Env</c>, <c>.EnvMise</c>, <c>.EnvDirenv</c>, <c>.EnvPython</c>, <c>.EnvJavaScript</c>, <c>.EnvJvm</c></cell><cell>Workspace environment policy and terminal chips, with its dependents.</cell></row>
+      </table>
+      <fact>Each plugin owns its contract, host and UI halves, assets and license.</fact>
+    </topic>
+    <topic id="develop-code-libs">
+      <say>The UI project is split by concern, with separate libraries for hard parts.</say>
+      <table>
+        <row><cell>Path (<c>src/</c>)</cell><cell>What it is</cell></row>
+        <row><cell><c>Tereditor.UI</c></cell><cell>Avalonia application entry point and workbench.</cell></row>
+        <row><cell><c>Tereditor.UI/Docking</c></cell><cell>Persisted frame and workspace layout model, transitions, geometry, gestures, tab chrome, search popover.</cell></row>
+        <row><cell><c>Tereditor.UI/Panels</c></cell><cell>Settings (an overlay card in the workbench <c>OverlayHost</c>), shared dialogs, compiled XAML frames and page templates.</cell></row>
+        <row><cell><c>Tereditor.UI/Rendering</c></cell><cell>Theme catalog, diffs, bindings of the kit Markdown views to the workspace host (<c>MarkdownContexts</c>).</cell></row>
+        <row><cell><c>Tereditor.UI/Resources</c></cell><cell>Resource renderer registry, file pane with view toggle, image, SVG, table, JSON, notebook, LFS and byte-card views.</cell></row>
+        <row><cell><c>Tereditor.UI/State</c></cell><cell>Profile persistence (<c>ProfileStore</c>) and the shared-state subscription (<c>SharedState</c>).</cell></row>
+        <row><cell><c>Tereditor.UI/Plugins</c></cell><cell>The app plugin runtime: contribution registry, builtin UI array, external UI loading, <c>IPluginUIContext</c>, roster reconciler. Settings › Plugins is <c>Panels/PluginsSettings.cs</c>.</cell></row>
+        <row><cell><c>Tereditor.UI/Terminal</c></cell><cell>Terminal tab body (<c>TerminalView</c>), Ghostty native-control bridge for local and relayed sessions, <c>--terminal-relay</c> mode.</cell></row>
+        <row><cell><c>Tereditor.UI/Notifications</c></cell><cell>Away notifications (<c>AttentionNotifications</c>, <c>IDesktopNotifier</c>, macOS channel over <c>Native/Notifications.m</c>).</cell></row>
+        <row><cell><c>Tereditor.UI/Assets</c></cell><cell>Bundled theme manifests. Icons and fonts with licenses are in the kit <c>Assets</c>.</cell></row>
+        <row><cell><c>Tereditor.Android</c></cell><cell>Android client, remote only. Not in <c>Tereditor.slnx</c>.</cell></row>
+        <row><cell><c>Tereditor.Browser</c></cell><cell>Browser WASM client, built separately. Its <c>README.md</c> describes the client and serving requirements.</cell></row>
+        <row><cell><c>Ghostty.Avalonia</c></cell><cell>Independent Ghostty controls (AppKit/Metal, Metal textures, libghostty-vt on Skia), native bridges, build scripts and licenses. See its README.</cell></row>
+        <row><cell><c>Tereditor.Scintilla</c></cell><cell>Editor control: a managed port of Scintilla (<c>Core</c>, <c>View</c>, <c>Editing</c>) drawn with Skia and shaped with HarfBuzz, with managed bidi. No native build, no tereditor references. See <c>src/Tereditor.Scintilla/README.md</c>.</cell></row>
+        <row><cell><c>Tereditor.A2ui</c>, <c>Tereditor.A2ui.Avalonia</c></cell><cell>The A2UI 1.0 engine (no UI dependency) and its native renderer (<c>A2uiSurfaceView</c>), used by Visualize.</cell></row>
+        <row><cell><c>Tereditor.Analyzers</c></cell><cell>The threading gates every <c>src</c> project builds with: banned blocking calls, CA2008, the <c>async void</c> rule, allowlist rules (<c>Rules.cs</c>).</cell></row>
+      </table>
+    </topic>
+    <topic id="develop-code-tests">
+      <say>Tests, samples and scripts sit beside the source.</say>
+      <table>
+        <row><cell>Path</cell><cell>What it is</cell></row>
+        <row><cell><c>tests/Tereditor.Checks</c></cell><cell>Executable checks. <c>E2E/</c> translates upstream scenarios with real headless Avalonia input.</cell></row>
+        <row><cell><c>tests/Tereditor.Browser.Checks</c></cell><cell>Playwright acceptance of the Browser client and its Node scripts. Not in the solution.</cell></row>
+        <row><cell><c>tests/Tereditor.Language.Integration</c></cell><cell>Opt-in real language-server integration through the standalone host MCP. Not in the gate.</cell></row>
+        <row><cell><c>tests/Tereditor.PluginFixture</c>, <c>.PluginFixture.UI</c></cell><cell>Host and UI halves of the test plugin.</cell></row>
+        <row><cell><c>tests/Tereditor.PluginFixture.Outsider</c>, <c>.Outsider.Words</c></cell><cell>An external plugin with only a UI half and a private dependency.</cell></row>
+        <row><cell><c>tests/Tereditor.ForgeFixture.UI</c></cell><cell>"Tanuki", a made-up second forge.</cell></row>
+        <row><cell><c>samples/plugins/hello</c>, <c>sdk/plugins</c></cell><cell>The sample external plugin and the SDK props it builds with. Developer Mode loads it from its build output.</cell></row>
+        <row><cell><c>samples/plugins/stress</c></cell><cell>A sample plugin with many controls that misbehaves on purpose.</cell></row>
+        <row><cell><c>mise.toml</c>, <c>mise.android.toml</c>, <c>mise.browser.toml</c></cell><cell>The single toolchain manifest, every task, and their <c>.lock</c> files.</cell></row>
+        <row><cell><c>scripts/mise*</c>, <c>scripts/mise-pinned*</c>, <c>scripts/tool</c></cell><cell>Entry points for toolchain commands. <c>FetchGit</c> in <c>scripts/lib/Native.cs</c> fetches sources pinned by Git commit.</cell></row>
+        <row><cell><c>scripts/tasks</c>, <c>scripts/lib</c></cell><cell>One C# file-based app per mise task, on the shared <c>scripts/lib/Tasks.cs</c>.</cell></row>
+        <row><cell><c>scripts/build-merman.cs</c></cell><cell>Builds Merman 0.11.0 (C ABI 3) into <c>src/Tereditor.UI/obj/native/&lt;target&gt;/</c>: macOS links the release static library into <c>libTereditorMermaid.dylib</c>, Linux ships <c>libmerman_ffi.so</c>, Windows and Android build from <c>MERMAN_COMMIT</c> with Rust. The kit binds it in <c>Visualization/MermanNative.cs</c>, and <c>MermaidRenderer.cs</c> renders SVG through it. Browser uses <c>@mermanjs/web-render</c> WASM.</cell></row>
+        <row><cell><c>scripts/build-notifications.cs</c></cell><cell>Compiles <c>libTereditorNotifications.dylib</c> when <c>Native/Notifications.m</c> changes.</cell></row>
+        <row><cell><c>scripts/build-ghostty-macos.cs</c></cell><cell>Builds libghostty and libghostty-vt bridges for the macOS architecture.</cell></row>
+        <row><cell><c>performance/</c>, <c>benchmarks/</c></cell><cell>The profiling harness and memory budget, and the Ghostty benchmark.</cell></row>
+      </table>
+      <fact><c>docker/headless/Dockerfile</c> builds the headless image.</fact>
+    </topic>
+  </topic>
+  <topic id="develop-code-workbench">
+    <say>The workbench window is split into partial files by concern.</say>
+    <fact>All are in <c>src/Tereditor.UI</c>.</fact>
+    <table>
+      <row><cell>File</cell><cell>Responsibility</cell></row>
+      <row><cell><c>WorkbenchWindow.axaml</c>, <c>WorkbenchWindow.cs</c></cell><cell>Window frame, startup, workspace switching, composition.</cell></row>
+      <row><cell><c>DocumentNavigation.cs</c>, <c>DocumentCache.cs</c></cell><cell>Opening/restoring documents, navigation, cached control lifetime.</cell></row>
+      <row><cell><c>CodeDocuments.cs</c>, <c>Editor/CodeDocumentView.axaml.cs</c></cell><cell>Editable code and Markdown source, save/conflict handling, editor wiring.</cell></row>
+      <row><cell><c>ResourceDocuments.cs</c>, <c>RenderedDiffs.cs</c></cell><cell>File and diff bodies from the resource registry, per-tab renderer choice, the window's code and Markdown renderers.</cell></row>
+      <row><cell><c>ProjectPanels.cs</c></cell><cell>Files and Projects panels and project actions.</cell></row>
+      <row><cell><c>ProjectHome.cs</c></cell><cell>Startup routing, Welcome/Project Home, project context actions, Create workspace flow, workspace row actions.</cell></row>
+      <row><cell><c>ProjectRail.cs</c>, <c>CenterTabsInProjects.cs</c></cell><cell>Project/workspace rail reconciliation and its center-tab projection.</cell></row>
+      <row><cell><c>FileTree.cs</c>, <c>WorkspaceWatcher.cs</c></cell><cell>File-tree reconciliation and file-change subscriptions.</cell></row>
+      <row><cell><c>GitPanels.cs</c>, <c>ChangesTree.cs</c>, <c>WorkspaceGit.cs</c></cell><cell>Git panel controls, change-tree projection, cancellable workspace-scoped snapshot refreshes.</cell></row>
+      <row><cell><c>GitPanelReconciliation.cs</c>, <c>ChangeReverts.cs</c></cell><cell>Updating Git controls, revert/undo.</cell></row>
+      <row><cell><c>ChangesReview.cs</c>, <c>ProposedDiffs.cs</c></cell><cell>A workspace menu's Open changes; read-only diffs against text not on disk yet (Plugin API W27).</cell></row>
+      <row><cell><c>BranchShip.cs</c>, <c>BranchDeletion.cs</c>, <c>RepoHostSurface.cs</c></cell><cell>The header's Remote segment and the branch's next step; what deleting a branch must say first; what the window gives a repo hosting plugin's UI (W28).</cell></row>
+      <row><cell><c>FilesModes.cs</c>, <c>FilesFind.cs</c>, <c>FileIcons.cs</c>, <c>FileProjects.cs</c></cell><cell>Files' All and Changed switch, Go to file, file icons, project markers on folders.</cell></row>
+      <row><cell><c>FileDragging.cs</c>, <c>PathDragging.cs</c></cell><cell>Attaching files to agent terminals; dragging rail rows' paths into terminals and chat composers.</cell></row>
+      <row><cell><c>ProjectReveal.cs</c>, <c>RailEdgePill.cs</c>, <c>WorkspaceUnread.cs</c></cell><cell>Which project the rail expands, the edge pill for a focused row scrolled away, unread workspaces.</cell></row>
+      <row><cell><c>AgentPaneHost.cs</c>, <c>ForgePaneHost.cs</c>, <c>LanguagePanel.cs</c></cell><cell>The Agent, Forge and Language panes' controls in this window.</cell></row>
+      <row><cell><c>ResumeOffers.cs</c>, <c>EmigrationPrompts.cs</c>, <c>OwnedProcessNotices.cs</c>, <c>GuardNotices.cs</c></cell><cell>In-tab agent resume offers, <c>workspace_emigrate</c> prompts, reported owned processes, the memory guard's banner.</cell></row>
+      <row><cell><c>UndoClose.cs</c>, <c>TereditorExclude.cs</c>, <c>Onboarding.cs</c></cell><cell>Reopening a closed tab within the host's timeout; the offer to exclude <c>.tereditor</c>; the first-run guide.</cell></row>
+      <row><cell><c>UnifiedChromeWindow.cs</c>, <c>LinuxWindowChrome.cs</c>, <c>CaptionBar.cs</c></cell><cell>The window without a top bar; whether Linux draws its own frame; Android's system caption bar.</cell></row>
+      <row><cell><c>PerformanceMilestones.cs</c></cell><cell>Workspace-switch timing lines with <c>TEREDITOR_PERFORMANCE=1</c>.</cell></row>
+      <row><cell><c>LocationBar.cs</c></cell><cell>Header Project/Branch segments, project switcher, branch card.</cell></row>
+      <row><cell><c>WindowNavigation.cs</c></cell><cell>Window locations, serialized links, Back/Forward.</cell></row>
+      <row><cell><c>ApplicationMenu.cs</c>, <c>WindowChrome.cs</c></cell><cell>macOS menu bar; title-bar double-click preference, pinch zoom.</cell></row>
+      <row><cell><c>AppCommands.cs</c>, <c>QuitConfirmation.cs</c></cell><cell>App-wide commands; busy-terminal quit confirmation.</cell></row>
+      <row><cell><c>AboutInfo.cs</c>, <c>Panels/AboutFields.axaml</c></cell><cell>About screen content (version stamp, runtime lines) and view; macOS application menu item, Settings › About elsewhere.</cell></row>
+      <row><cell><c>PluginSurfaces.cs</c>, <c>ToolLifetime.cs</c></cell><cell>Plugin contributions in the workbench and control lifetime.</cell></row>
+      <row><cell><c>GestureNotification.cs</c></cell><cell>Feedback when layout transitions cancel a gesture.</cell></row>
+      <row><cell><c>HostSync.cs</c></cell><cell>Applying shared-state broadcasts and reconnects.</cell></row>
+      <row><cell><c>Workbench.cs</c></cell><cell>App-owned composition shared by windows; per-window profile entries.</cell></row>
+      <row><cell><c>TerminalTabs.cs</c></cell><cell>Confirmation before closing foreground-process terminals; keeping tabs equal to the host's catalog.</cell></row>
+      <row><cell><c>Drawers.cs</c></cell><cell>Phone-sized workbench: one page at a time from a bottom bar.</cell></row>
+      <row><cell><c>BranchList.cs</c></cell><cell>Title-bar branch popover: local branches, worktrees, deletion, Fetch.</cell></row>
+    </table>
+  </topic>
+  <topic id="develop-code-composition">
+    <say>One app-owned object composes every window.</say>
+    <fact><c>src/Tereditor.UI/Program.cs</c> and <c>App.cs</c> compose this <c>Workbench</c> (profile, <c>SharedState</c>, terminal factory, per-window project session factory). <c>WorkbenchWindow</c> owns one window, <c>DockSurface</c> renders docking, and <c>LayoutSession</c> applies transitions to <c>LayoutState</c>.</fact>
+    <fact>Embedded mode uses direct adapters. <c>Workbench.Listener</c> can also serve the same host remotely without moving local adapters onto RPC. <c>LoopbackServer</c> serves terminal-authenticated MCP and plugin routes, starts lazily and must be used off the UI thread.</fact>
+    <fact>Center document and terminal tabs live in Projects on desktop, Android and browser. Left and right tool strips remain. There is no bottom dock and no other center tab strip. New workspaces create no terminals by themselves.</fact>
+    <fact>Android tab labels leave touch gestures to the Projects scroller. Each tab has an Open button that selects and reveals it. Keep the two separate.</fact>
+    <topic id="develop-code-state">
+      <say>State lives in the host, preferences in the profile.</say>
+      <fact>Host state (<c>IHostStateService</c>) holds settings, keymap presets, workspace labels, project list, recents and workspace lifecycle. Local state is <c>~/.tereditor/state.json</c>. A remote host keeps its own in <c>TEREDITOR_STATE_DIR</c>.</fact>
+      <fact><c>ProfileStore</c> owns <c>~/.tereditor/profile.json</c>: app preferences (interface size, page zoom, hidden files, terminal renderer), one <c>Windows</c> entry per window, rail expansion, plugin UI preferences per endpoint and Git selections per workspace.</fact>
+      <fact>The diff comparison target is host state (<c>HostState.DiffBase</c>). Persist target, scope and selected commit, and reload commit catalogs from Git. Commit listing is its own host operation: never fetch a full working-tree snapshot to fill it.</fact>
+      <fact>External plugins install under <c>&lt;stateDir&gt;/plugins/&lt;id&gt;/</c> with a <c>tereditor-plugin.json</c> manifest. Checks use isolated profile folders.</fact>
+    </topic>
+    <topic id="develop-code-terminals">
+      <say>The host owns the shell. Renderers only attach to it.</say>
+      <fact>Settings selects the Metal texture renderer (default on macOS) or Skia as the fallback. Local Metal tabs call the app-owned PTY service directly, with no relay, socket or RPC in the data path. Remote Metal tabs run the <c>--terminal-relay</c> child.</fact>
+      <fact>Skia tabs attach to the host service and draw through <c>GhosttySkiaView</c>. Read-only views apply the holder grid before the first replay. Android watched fonts fit 10 to 13 DIP without resizing or owning the terminal.</fact>
+      <fact>Windows and Android use libghostty-vt with Skia. The browser uses Restty. Windows natives come from <c>scripts/build-ghostty-windows.cs</c>.</fact>
+      <fact>Shells outlive windows while the host runs. Closing a terminal tab ends its session. Recorded screens are under the profile <c>terminals</c> folder and clipboard images under <c>clipboard</c>. Headless checks pass a terminal factory that runs plain-text PTY sessions. Disposing a renderer detaches its client.</fact>
+    </topic>
+    <topic id="develop-code-drawing">
+      <say>Skia draws the workbench, the editor and Mermaid.</say>
+      <fact>On macOS, Ghostty Metal textures are composed into the Skia view without copying frames to the CPU. Text files open in Scintilla, and Markdown source shares its dirty, save and conflict lifecycle.</fact>
+      <fact>Mermaid uses Merman, a native Rust renderer, and shows vector SVGs without a JavaScript engine.</fact>
+      <fact>Theme manifests are in <c>src/Tereditor.UI/Assets/Themes</c>. <c>Rendering/Themes.cs</c> owns them. <c>Ui.Apply</c> writes shared brushes and then raises <c>Ui.ThemeChanged</c> for surfaces that bake colors (Mermaid, Scintilla, Ghostty).</fact>
+    </topic>
+  </topic>
+  <topic id="develop-code-platforms">
+    <say>Shared UI code must compile for Android and the browser.</say>
+    <fact>Android compiles <c>src/Tereditor.UI</c> under the same assembly name, with no project reference. Put desktop-only host-serving code under <c>#if !ANDROID</c> or in a file the Android project excludes (<c>Program.cs</c>, <c>Terminal/LoopbackTerminals.cs</c>, <c>Panels/HostSettings.cs</c>).</fact>
+    <fact>The browser compiles the same sources with <c>BROWSER</c>, WebSocket RPC and no embedded host or PTY. Use <c>#if !ANDROID &amp;&amp; !BROWSER</c> for desktop-only code.</fact>
+    <fact>Android windows are real <c>Window</c>s built from <c>Windowing/</c> over Avalonia 12.2.1 internals: a content-sized window is a bottom sheet, another owned window a full-screen page. Shared code opens windows as on desktop. Recheck this layer on every Avalonia change.</fact>
+  </topic>
+</topic>

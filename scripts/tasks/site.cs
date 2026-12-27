@@ -1,8 +1,9 @@
 #!/usr/bin/env dotnet
 // `scripts/mise run site:build`: assembles the public website (GitHub Pages) into artifacts/site from the authored page in
 // src/Tereditor.Browser/pages/site. Images the page takes from the repository are copied next to it, links to other
-// repository files go to GitHub, and a missing image or broken link fails the task. The browser client is not part of
-// it: the Pages workflow publishes it under app/, which the Launch button opens.
+// repository files go to GitHub, and a missing image or broken link fails the task. The documentation (website/docs) is
+// checked, built and put under docs/. The browser client is not part of it: the Pages workflow publishes it under app/,
+// which the Launch button opens.
 #:include ../lib/Tasks.cs
 using System.Net;
 using System.Text;
@@ -22,6 +23,20 @@ return Guard(() =>
     // The OFL travels with the fonts.
     File.Copy(At("licenses", "IBMPlexSans-OFL.txt"), Path.Combine(site, "fonts", "ibm-plex-sans", "OFL.txt"));
 
+    // The documentation. bun is the browser mise environment's pin.
+    void Bun(params string[] arguments)
+    {
+        var env = new Dictionary<string, string> { ["MISE_ENV"] = "browser" };
+        var folder = At("website", "docs");
+        if (OperatingSystem.IsWindows()) Check(At("scripts", "mise.cmd"), ["x", "--", "bun", .. arguments], folder, env);
+        else Check("sh", [At("scripts", "mise"), "x", "--", "bun", .. arguments], folder, env);
+    }
+    Bun("install", "--frozen-lockfile");
+    Bun("run", "check");
+    Bun("run", "build");
+    Copy(At("artifacts", "docs-site"), Path.Combine(site, "docs"));
+    var docs = File.ReadAllText(Path.Combine(site, "docs", "index.html"));
+
     var errors = new List<string>();
     var external = new Regex("^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|//|#)");
     const string page = "index.html";
@@ -37,6 +52,11 @@ return Guard(() =>
         var cut = value.IndexOfAny(['#', '?']);
         var (path, suffix) = cut < 0 ? (value, "") : (value[..cut], value[cut..]);
         path = WebUtility.HtmlDecode(path);
+        if (path == "docs/")
+        {
+            if (suffix.Length > 0 && !docs.Contains($"\"id\":\"{suffix[1..]}\"", StringComparison.Ordinal)) errors.Add($"{page}: {value} names no topic of the documentation.");
+            return value;
+        }
         if (File.Exists(Path.Combine(site, path))) return value;
         var full = Path.GetFullPath(Path.Combine(Root, path));
         var relative = Path.GetRelativePath(Root, full).Replace('\\', '/');
@@ -102,6 +122,7 @@ return Guard(() =>
     {
         var url = candidate.Split(' ')[0];
         if (url.Length == 0 || external.IsMatch(url) || url == "app/") continue;
+        if (url.Split('#')[0] == "docs/") continue;
         if (!File.Exists(Path.Combine(site, WebUtility.HtmlDecode(url.Split('#', '?')[0])))) errors.Add($"{url} does not resolve in the site.");
     }
     foreach (var id in Regex.Matches(html, "aria-labelledby=\"([^\"]*)\"").Select(match => match.Groups[1].Value))

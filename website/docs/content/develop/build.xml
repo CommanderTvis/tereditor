@@ -1,0 +1,61 @@
+<topic id="develop-build">
+  <say>Build, run and package it.</say>
+  <fact><c>scripts/mise tasks</c> lists every task. Do not run the C# files in <c>scripts/tasks</c> directly.</fact>
+  <topic id="develop-build-gate">
+    <say><c>scripts/mise run build</c> is the compiler gate.</say>
+    <fact>A Release build of <c>Tereditor.slnx</c> with warnings as errors. It also builds native libraries whose inputs changed. Browser and Android build separately.</fact>
+    <fact>Threading rules fail the build of every <c>src</c> project: blocking task waits and <c>Thread.Sleep</c>, <c>ContinueWith</c> or <c>StartNew</c> without a scheduler, and <c>async void</c> outside event handlers. An allowed site states its reason. See <a href="https://github.com/CommanderTvis/tereditor/blob/main/src/Tereditor.Analyzers">src/Tereditor.Analyzers</a>.</fact>
+    <table>
+      <row><cell>Task</cell><cell>What it does</cell></row>
+      <row><cell><c>restore</c>, <c>restore:update</c></cell><cell>Restore in locked mode. After a package change, <c>restore:update</c> rewrites the lock files. Commit them. Versions are pinned in <c>Directory.Packages.props</c>.</cell></row>
+      <row><cell><c>format</c></cell><cell>Verify formatting of the whole solution, as CI does.</cell></row>
+      <row><cell><c>audit</c></cell><cell>Fail on a known vulnerability in the locked packages.</cell></row>
+      <row><cell><c>check</c></cell><cell>Run the checks.</cell></row>
+      <row><cell><c>rpc</c></cell><cell>Regenerate RPC clients, dispatch and payload codec from the host contracts.</cell></row>
+      <row><cell><c>perf</c></cell><cell>The profiling harness, for example <c>perf -- self-test</c>.</cell></row>
+      <row><cell><c>targets</c></cell><cell>Print the artifact matrix: target, native libraries, terminal renderer, publish task.</cell></row>
+      <row><cell><c>lsp:integration</c></cell><cell>Opt-in real language-server matrix (<c>-- --all</c>, or <c>--server &lt;id&gt;</c>). Never in the gate or CI.</cell></row>
+      <row><cell><c>check:terminal</c>, <c>check:fsevents</c></cell><cell>macOS probes for Ghostty and Metal (opens windows) and for FSEvents.</cell></row>
+      <row><cell><c>zig-deps:mirror</c></cell><cell>Rebuild <c>scripts/zig-deps.lock</c> and the Zig mirror archive after a Ghostty pin change. Uploads nothing.</cell></row>
+      <row><cell><c>tailscale:wasm</c></cell><cell>Build the Tailscale node of the browser client. The browser build runs it when inputs change.</cell></row>
+    </table>
+    <fact>Format with <c>dotnet format Tereditor.slnx --no-restore --include &lt;files&gt;</c>, then verify the whole solution before you commit: a scoped verify misses whitespace and final-newline errors that CI reports. Style comes from <c>.editorconfig</c>.</fact>
+  </topic>
+  <topic id="develop-build-run">
+    <say>Run it from source.</say>
+    <fact><c>scripts/mise run dev</c> runs a Release build. Set <c>TEREDITOR_CONFIGURATION=Debug</c> to debug. <c>TEREDITOR_PROFILE</c> and <c>TEREDITOR_ROOT</c> choose the profile and the folder.</fact>
+    <fact><c>scripts/mise x -- dotnet run --project src/Tereditor.UI -c Release</c> does the same by hand.</fact>
+    <fact>On macOS, <c>scripts/mise run package:macos</c> then <c>open artifacts/tereditor.app</c> builds and opens the app bundle.</fact>
+    <fact><c>scripts/mise run host</c> runs only the remote host and prints its connection QR code (<c>TEREDITOR_CONNECT_HOST</c>).</fact>
+    <fact><c>scripts/mise run plugins:demo</c> opens the app on a throwaway profile with the sample plugins.</fact>
+    <topic id="develop-build-native">
+      <say>You can build one tuned to your CPU.</say>
+      <fact><c>scripts/mise run native</c> publishes NativeAOT (<c>IlcInstructionSet=native</c>, <c>OptimizationPreference=Speed</c>) into <c>artifacts/native</c> and runs it, on macOS as <c>artifacts/native/tereditor.app</c>. <c>--no-run</c> only publishes, <c>--print</c> shows the commands.</fact>
+      <fact>The binary may not start on another computer. The publish is slow, uses several GB of memory and does not go through the compile queue. Agents never run it.</fact>
+    </topic>
+  </topic>
+  <topic id="develop-build-package">
+    <say>Package it for each system.</say>
+    <table>
+      <row><cell>Task</cell><cell>Output</cell></row>
+      <row><cell><c>package:macos [osx-arm64|osx-x64]</c></cell><cell><c>artifacts/tereditor.app</c>. <c>dmg</c> packs it into a <c>.dmg</c>, <c>icon:macos</c> recompiles the icon.</cell></row>
+      <row><cell><c>package:linux [linux-arm64]</c></cell><cell><c>artifacts/tereditor-linux-&lt;x64|arm64&gt;.AppImage</c></cell></row>
+      <row><cell><c>package:windows -- -RuntimeIdentifier win-x64|win-arm64</c></cell><cell><c>artifacts/tereditor-win-x64.zip</c> or <c>artifacts/tereditor-win-arm64.zip</c>, plus <c>artifacts/windows/{client,host,checks}</c> (ARM64: <c>artifacts/windows-arm64</c>)</cell></row>
+      <row><cell><c>package:android</c></cell><cell><c>artifacts/android/tereditor.apk</c>. <c>android build|run|apk</c> builds, installs and starts it.</cell></row>
+      <row><cell><c>package:browser</c></cell><cell><c>artifacts/browser</c>. <c>browser build|run|publish|check</c> works with it.</cell></row>
+      <row><cell><c>site:build</c></cell><cell><c>artifacts/site</c>: the public website without the browser client</cell></row>
+      <row><cell><c>check:packaged</c></cell><cell>Runs the check gate from a published package.</cell></row>
+    </table>
+    <fact><c>artifacts/ui</c>, <c>artifacts/host</c> and <c>artifacts/checks</c> hold the published executables. Keep one latest app package. <c>bin</c> and <c>obj</c> are local build output.</fact>
+    <fact><c>licenses/</c> and <c>THIRD-PARTY-NOTICES.md</c> document what is redistributed.</fact>
+    <fact>Prerequisites and environment variables of the scripts are in <a href="https://github.com/CommanderTvis/tereditor/blob/main/scripts/README.md">scripts/README.md</a>.</fact>
+  </topic>
+  <topic id="develop-build-memory">
+    <say>Keep builds from eating all memory.</say>
+    <fact>A build target that runs a file-based script from a project folder must use <c>dotnet run --file &lt;script&gt;</c>.</fact>
+    <fact>Without <c>--file</c>, <c>dotnet run &lt;script&gt;</c> in a folder with a <c>.csproj</c> runs the project itself. Its build runs the same target again, and <c>dotnet</c> processes pile up until memory is gone.</fact>
+    <fact>A Browser build stays near 2 GB for the compile and the non-AOT bundle. The Release AOT link is the only step above 6 GB.</fact>
+    <fact>Run heavy commands through <c>queue-heavy</c>. If one is killed at its limit, look for a recursive process chain before you raise the limit.</fact>
+    <fact>A build or tool that dies with exit 143 got SIGTERM. The terminal memory guard is one possible sender: check the <c>processes_status</c> tool and <c>~/.tereditor/logs/memory-guard.log</c> before you retry.</fact>
+  </topic>
+</topic>

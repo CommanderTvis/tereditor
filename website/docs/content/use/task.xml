@@ -1,0 +1,138 @@
+<topic id="task">
+  <say>Give an agent a task and watch it work.</say>
+  <steps>
+    <topic id="task-start">
+      <say>Open Start work.</say>
+      <fact>On Project Home, choose Create workspace.</fact>
+      <fact>Or press <key>⌘⌥N</key> (<key>Ctrl+Alt+N</key> on Windows and Linux).</fact>
+      <fact>Or right-click the project and choose Start work…</fact>
+      <image src="../../images/task-start-menu.png" alt="Start work in the project menu" />
+    </topic>
+    <topic id="task-fill">
+      <say>Fill in the dialog: where the agent works, which agent starts, and the task.</say>
+      <fact>Every field except the task has a value already.</fact>
+      <image src="../../images/task-start-work.png" alt="The Start work dialog" />
+      <topic id="task-where">
+        <say>Where: New worktree or Project folder.</say>
+        <fact>New worktree gives the task its own folder and branch.</fact>
+        <fact>Project folder works in your checkout with no isolation.</fact>
+        <fact>A project without Git offers only the folder.</fact>
+        <fact>With several projects open, the desktop app lets you pick the project in this dialog.</fact>
+      </topic>
+      <topic id="task-base">
+        <say>From: the branch to start from.</say>
+        <fact>It starts as the default branch of <c>origin</c>, which tereditor fetches. Without it, the branch of your project folder.</fact>
+        <fact>You can search local and remote branches.</fact>
+        <image src="../../images/task-branch-picker.png" alt="Picking the base branch" />
+      </topic>
+      <topic id="task-name">
+        <say>Name: what you call the workspace.</say>
+        <fact>Keep the suggested name, such as <c>workspace-1</c>, or type your own. Tereditor makes the branch name from it.</fact>
+        <fact>If you keep the suggestion, the agent's first title can rename the workspace and the branch.</fact>
+        <fact>Your name becomes lowercase with hyphens. If that branch exists, a number is added.</fact>
+        <fact>Workspaces are stored under <c>~/.tereditor/worktrees</c>, not inside your project.</fact>
+      </topic>
+      <topic id="task-agent">
+        <say>Start in a terminal with: an agent, a shell or nothing.</say>
+        <fact>Your default agent is selected if you set one. Otherwise Nothing is selected, and you pick one.</fact>
+        <fact>A greyed out choice tells you why when you point at it.</fact>
+        <fact>The command and its arguments are shown, and you can edit them.</fact>
+        <fact>An agent set to Chat opens a chat instead, unless you edit the command.</fact>
+      </topic>
+      <topic id="task-prompt">
+        <say>Write what you want in the task box.</say>
+        <fact>The box is active once an agent is chosen.</fact>
+        <fact><key>Enter</key> creates the workspace, and <key>Shift+Enter</key> starts a new line.</fact>
+        <fact>You can paste images into the box.</fact>
+        <fact>At most eight images, each up to 8 MB. Remove takes one out again.</fact>
+      </topic>
+      <topic id="task-create">
+        <say>Press Create, or Start for the project folder.</say>
+        <fact>Tereditor makes the workspace, opens it and starts the agent with your task.</fact>
+        <fact>If Git refuses, a notice says Couldn't create workspace and gives Git's reason.</fact>
+        <fact><see ref="ready-worktrees">A new worktree can bring along the files Git ignores</see>.</fact>
+      </topic>
+    </topic>
+    <topic id="task-watch">
+      <say>Watch the agent, answer it and interrupt it.</say>
+      <image src="../../images/task-tab-status.png" alt="Tabs of agents that work, wait and are done" />
+      <fact>Answer in its terminal or chat, as you would anywhere else.</fact>
+      <topic id="task-working">
+        <say>While the agent works, its tab shows that it is busy.</say>
+        <fact>Claude Code tabs and chat tabs show a spinner. Codex and Antigravity terminals show a small ring.</fact>
+      </topic>
+      <topic id="task-blocked">
+        <say>If the agent asks a question or for permission, its tab shows that it needs you.</say>
+        <fact>Claude Code and chat tabs show an amber dot, Codex and Antigravity terminals a warning sign.</fact>
+        <fact>After you answer, the agent goes back to work.</fact>
+      </topic>
+      <topic id="task-done">
+        <say>When the turn ends, the tab shows that the agent is done.</say>
+        <fact>A terminal tab shows a green dot, and a chat tab drops its mark. Then <see ref="review">look at the changes</see>.</fact>
+      </topic>
+      <topic id="task-failed">
+        <say>If the turn fails, the tab shows an error.</say>
+        <fact>A Claude Code tab shows a red dot.</fact>
+      </topic>
+      <topic id="task-unread">
+        <say>Projects marks workspaces that have news.</say>
+        <fact>A dot on a workspace you are not looking at means that an agent there finished, failed or waits.</fact>
+        <fact>Point at the dot to see which.</fact>
+        <fact>Right-click the workspace to choose Mark as read or Mark as unread.</fact>
+        <image src="../../images/task-unread.png" alt="Workspaces with unread marks" />
+      </topic>
+      <topic id="task-notify">
+        <say>You get a notification when tereditor is in the background.</say>
+        <fact>It says that the agent needs you, finished or hit an error.</fact>
+        <fact>It only appears while no tereditor window has focus.</fact>
+        <fact>Turn it off in Settings › Notifications.</fact>
+        <fact>Notifications work on macOS, Linux and in the browser. The Windows and Android apps have none.</fact>
+        <fact>On Linux they need <c>notify-send</c>, and clicking one does not bring tereditor forward.</fact>
+        <fact>If none appear, allow tereditor in the notification settings of your system.</fact>
+        <image src="../../images/task-notification-settings.png" alt="Notification settings" />
+      </topic>
+      <topic id="task-quit">
+        <say>Tereditor asks before it ends running work.</say>
+        <fact>Closing a terminal tab with a running program asks first.</fact>
+        <fact>So does quitting while an agent is in the middle of a turn.</fact>
+      </topic>
+    </topic>
+    <fact><see ref="review">Review what changed</see>, then ask for more or commit.</fact>
+  </steps>
+  <topic id="terminal-or-chat">
+    <say>Agents run in a terminal or in a chat.</say>
+    <fact>In a terminal you get the agent's own interface.</fact>
+    <fact>In a chat, tereditor draws the conversation: replies, tool calls, diffs and permission questions as cards.</fact>
+    <table>
+      <row><cell>Agent</cell><cell>Terminal</cell><cell>Chat</cell></row>
+      <row><cell>Claude Code</cell><cell>Yes, by default</cell><cell>Yes</cell></row>
+      <row><cell>Codex</cell><cell>Yes</cell><cell>No</cell></row>
+      <row><cell>Pi</cell><cell>Yes</cell><cell>Yes, by default</cell></row>
+      <row><cell>omp</cell><cell>Yes</cell><cell>No</cell></row>
+      <row><cell>Google Antigravity</cell><cell>Yes</cell><cell>Yes, by default</cell></row>
+      <row><cell>ACP agents</cell><cell>No</cell><cell>Yes</cell></row>
+    </table>
+    <image src="../../images/task-chat.png" alt="An agent in a chat" />
+    <fact>Choose it under Presentation on the agent's settings page.</fact>
+    <fact>Find text in a chat with <key>⌘F</key> (<key>Ctrl+F</key> on Windows and Linux). It also searches tool output and thinking, and opens what was folded.</fact>
+  </topic>
+  <topic id="resume">
+    <say>Come back to an earlier session.</say>
+    <fact>Right-click the agent's button to continue the last session or pick an older one.</fact>
+    <fact>After a restart, a tab offers to resume its session.</fact>
+    <topic id="task-resume-menu">
+      <say>The button's menu lists what you can do with earlier sessions.</say>
+      <fact>Claude Code has Continue the last conversation, Resume a session, Resume as a new session and Teleport a session here.</fact>
+      <fact>Codex can continue, resume or fork a session.</fact>
+      <fact>Pi, omp and Antigravity offer Continue the last session and Resume a session…</fact>
+      <fact>On Android, tap the button to open the menu.</fact>
+      <image src="../../images/task-resume-menu.png" alt="The menu that continues or resumes a session" />
+    </topic>
+    <topic id="task-resume-restart">
+      <say>After a restart, you decide what resumes.</say>
+      <fact>A tab that ran Claude Code, Codex, Pi or omp says which session was there. Choose Resume to continue it, or Start fresh.</fact>
+      <fact>If the session is open somewhere else, tereditor does not start it a second time. It says where, and may offer Quit that process and resume.</fact>
+      <image src="../../images/task-resume-offer.png" alt="The offer to resume a session" />
+    </topic>
+  </topic>
+</topic>

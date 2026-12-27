@@ -1,0 +1,258 @@
+<topic id="forge">
+  <say>Work with issues, pull requests and CI runs on GitHub, Gitea and Forgejo.</say>
+  <fact>You read and write them inside your project.</fact>
+  <topic id="forge-open">
+    <say>Open the Forge pane.</say>
+    <fact>Click the cloud icon on the right edge.</fact>
+    <fact>The pane finds the repository from your project's Git remotes. Each of its buttons opens a tab.</fact>
+    <fact><key>⌘J</key>, or <key>Ctrl+J</key> on Windows and Linux, shows and hides the right panel.</fact>
+    <image src="../../images/forge-pane.png" alt="The Forge pane with its buttons for a Gitea repository" />
+    <table>
+      <row><cell>Server</cell><cell>Buttons in the pane</cell></row>
+      <row><cell>GitHub</cell><cell>Issues, Pull requests, Actions, Discussions, Releases, Contributors, Deployments, Packages, Settings</cell></row>
+      <row><cell>Gitea, Forgejo</cell><cell>Issues, Pull requests, Actions, Releases, Milestones, Labels, Notifications, Settings</cell></row>
+    </table>
+    <fact>Inside these tabs, a link to another issue or pull request of the repository opens in tereditor too.</fact>
+    <fact>Most tabs have Open in browser for the same page on the web. Servers without <c>https</c> do not get it.</fact>
+  </topic>
+  <topic id="forge-sign-in">
+    <say>Sign in once with <c>gh</c> or <c>tea</c>.</say>
+    <fact>Remotes on github.com need the GitHub CLI <c>gh</c>. Gitea and Forgejo servers need <c>tea</c>, signed in to each server.</fact>
+    <fact>The Forge pane reads and writes through these tools.</fact>
+    <fact>You can sign in from tereditor's settings or from a terminal.</fact>
+    <fact>The tool keeps your login. Tereditor stores no password or token.</fact>
+    <fact>Install the tool on the computer that does the work. With <see ref="remote">a remote connection</see>, that is the other computer.</fact>
+    <fact>Your terminals use the same logins. Signing out in tereditor signs them out too.</fact>
+    <topic id="forge-sign-in-github">
+      <say>GitHub: sign in with a one-time code.</say>
+      <fact>Open Settings › GitHub and press Sign in.</fact>
+      <fact>Press Copy code, then Open GitHub, and enter the code in your browser.</fact>
+      <fact>The page says You are signed in when it is done.</fact>
+      <image src="../../images/forge-github-settings.png" alt="The GitHub settings page before you sign in" />
+      <fact>Add account signs in a second account. Sign out… removes one.</fact>
+      <fact>Signing in here changes neither your Git settings nor your SSH keys.</fact>
+      <fact>Only github.com works. GitHub Enterprise servers do not show up.</fact>
+      <fact>If <c>gh</c> takes its token from <c>GH_TOKEN</c> or <c>GITHUB_TOKEN</c>, tereditor cannot change the login. Remove the variable and restart tereditor.</fact>
+      <fact>If your login lacks a permission, for example <c>read:packages</c> for Packages, press Allow access… next to the message.</fact>
+    </topic>
+    <topic id="forge-sign-in-gitea">
+      <say>Gitea and Forgejo: add your server.</say>
+      <fact>Open Settings › Gitea and Forgejo, press Add server… and type the server address.</fact>
+      <fact>When you are not signed in to a server of your project, the Forge pane also offers a Sign in button.</fact>
+      <image src="../../images/forge-gitea-add-server.png" alt="The form that adds a Gitea or Forgejo server" />
+      <topic id="forge-gitea-browser">
+        <say>Sign in with your browser.</say>
+        <fact>Press Sign in with browser and finish in the page that opens within one minute.</fact>
+        <fact>A Gitea server needs version 1.22 or later.</fact>
+        <fact>Browser sign-in is not offered when tereditor runs your project on another computer. Use a token there.</fact>
+      </topic>
+      <topic id="forge-gitea-token">
+        <say>Or paste an access token.</say>
+        <fact>Press Use an access token, then Open the server's token page.</fact>
+        <fact>Make a token there, paste it and press Sign in with token.</fact>
+        <fact>Give the token these permissions: repository and issue (read and write), user and notification (read).</fact>
+        <image src="../../images/forge-gitea-token.png" alt="Signing in with an access token" />
+      </topic>
+      <fact>For an <c>http://</c> address of another computer, you must first tick the box that says the address is not encrypted.</fact>
+      <fact>If a server stops accepting a login, press Sign in again in its row.</fact>
+      <fact>The pane names Forgejo servers Gitea.</fact>
+    </topic>
+  </topic>
+  <topic id="forge-issues">
+    <say>Find, read and create issues.</say>
+    <fact>The Issues button in the pane lists the open ones.</fact>
+    <image src="../../images/forge-issue-list.png" alt="The list of issues with its search box and filters" />
+    <topic id="forge-search">
+      <say>Search and filter the list.</say>
+      <fact>Type in the search box and press <key>↩</key>, or use the filters under it.</fact>
+      <fact>Switch between Open and Closed above the rows.</fact>
+      <fact>Show more adds 25 rows, up to 100.</fact>
+      <table>
+        <row><cell>Server</cell><cell>Filters</cell><cell>What you can type</cell></row>
+        <row><cell>GitHub</cell><cell>Author, Label, Sort</cell><cell>GitHub's own search syntax</cell></row>
+        <row><cell>Gitea, Forgejo</cell><cell>Label, Milestone, Poster, Assignee, Sort</cell><cell>Words, and <c>is:</c>, <c>author:</c>, <c>label:</c>, <c>milestone:</c>, <c>assignee:</c>, <c>sort:</c></cell></row>
+      </table>
+      <fact>On Gitea, any order other than Newest sorts only the first 100 matches.</fact>
+    </topic>
+    <topic id="forge-read">
+      <say>Click a row to read it.</say>
+      <fact>It opens in the same tab, with a button that leads back.</fact>
+      <fact>Right-click or <key>⌘</key>-click the row, <key>Ctrl</key>-click on Windows and Linux, to give it a tab of its own.</fact>
+      <image src="../../images/forge-issue-detail.png" alt="An issue with its conversation and the comment box" />
+      <fact>You see the description, comments and events such as labels, assignments and mentions.</fact>
+      <fact>A very long conversation is cut off. The tab says so, and the rest is on the web.</fact>
+    </topic>
+    <topic id="forge-new-issue">
+      <say>Write a new issue.</say>
+      <fact>Press New issue, fill in the title and press Create.</fact>
+      <fact>The description is optional and takes Markdown. Preview shows how it looks.</fact>
+      <image src="../../images/forge-new-issue.png" alt="The New issue form" />
+      <fact>Labels and Assignees appear only if your account has write access to the repository.</fact>
+      <fact>There is no New issue button when issues are off or the repository is archived. A note says why.</fact>
+      <fact>If you press Cancel while it is creating, or the server is slow, check the list before you try again. The issue may exist.</fact>
+    </topic>
+  </topic>
+  <topic id="forge-comment">
+    <say>Comment, close and reopen.</say>
+    <fact>Write under an issue or pull request and press Comment, or <key>⌘↩</key> on macOS and <key>Ctrl+↩</key> on Windows and Linux.</fact>
+    <fact>The other button closes or reopens it, and posts your text as a comment if you wrote one.</fact>
+    <fact>A merged pull request can take comments but cannot be closed or reopened.</fact>
+    <fact>Unsent text stays when you close the tab. It is lost when you quit tereditor.</fact>
+    <fact>If posting fails, the reason appears under the box, often with a button that fixes your login.</fact>
+  </topic>
+  <topic id="forge-pulls">
+    <say>Follow, open and merge pull requests.</say>
+    <fact>The Pull requests button lists them. Click one to read and comment.</fact>
+    <fact>The list shows checks and reviews for GitHub only.</fact>
+    <fact>You merge a Gitea pull request in its tab. A GitHub pull request is opened and merged from the Review pane.</fact>
+    <image src="../../images/forge-pull-list.png" alt="The list of pull requests" />
+    <topic id="forge-pulls-github">
+      <say>GitHub: open and merge from the Review pane.</say>
+      <fact>Turn on Review in Settings › Plugins.</fact>
+      <fact>On your branch, the Review pane offers the next step for your pull request.</fact>
+      <image src="../../images/forge-review-open-pr.png" alt="Open PR in the Review pane" />
+      <topic id="forge-flow-open">
+        <say>If the branch has no pull request yet, Open PR creates one.</say>
+        <fact>It pushes your branch and shows the title and description to check.</fact>
+        <fact>Uncommitted changes stay on your computer.</fact>
+      </topic>
+      <topic id="forge-flow-draft">
+        <say>Open draft PR creates it as a draft instead.</say>
+        <fact>When the work is done, press Ready for review, and then you can merge it.</fact>
+      </topic>
+      <topic id="forge-flow-update">
+        <say>If you make new commits, Push updates adds them to the open pull request.</say>
+        <fact>This also replaces its description, so read it in the dialog first.</fact>
+        <fact>If the branch on the server has commits you lack, the button says Branch diverged and copies a command that brings them in.</fact>
+      </topic>
+      <topic id="forge-flow-merge">
+        <say>Merge PR appears when GitHub can merge cleanly and no check fails.</say>
+        <fact>Choose Create a merge commit, Squash and merge or Rebase and merge, as your repository allows.</fact>
+        <fact>You can also delete the remote branch. Tereditor remembers both choices.</fact>
+      </topic>
+      <fact id="forge-flow-done">After the merge, Delete remote branch removes the branch on the server. Your local branch and workspace stay.</fact>
+      <fact>The pull request tab in Forge only reads, comments, closes and reopens.</fact>
+      <fact>A closed pull request offers Reopen.</fact>
+      <fact>If <c>gh</c> is missing or signed out, the dialog lets you sign in, or open GitHub's compare page with your text filled in.</fact>
+      <fact>If Git cannot push without asking for a password, the dialog shows how to set up your SSH key, or uses your GitHub login for HTTPS.</fact>
+      <fact>See <see ref="review">reviewing changes</see> for the rest of the Review pane.</fact>
+    </topic>
+    <topic id="forge-pulls-gitea">
+      <say>Gitea and Forgejo: create, review and merge in Forge.</say>
+      <fact>Push your branch before you create a pull request.</fact>
+      <fact>Each pull request tab has Edit, Commits, Files changed, Review and a merge box.</fact>
+      <topic id="forge-gitea-create">
+        <say>Create a pull request from two branches.</say>
+        <fact>Press New pull request above the list.</fact>
+        <fact>Pick merge into and pull from, write a title and a description, and press Create pull request.</fact>
+        <image src="../../images/forge-gitea-new-pull.png" alt="Creating a pull request on Gitea" />
+      </topic>
+      <topic id="forge-gitea-review">
+        <say>Read the changes and give your verdict.</say>
+        <fact>Commits and Files changed show what is in the pull request.</fact>
+        <fact>Review opens a text box with Approve, Comment and Request changes.</fact>
+        <image src="../../images/forge-gitea-files.png" alt="Changed files and the review box" />
+        <fact>A file shows its first 400 lines of changes. For more, or for a very large diff, open it on the server.</fact>
+      </topic>
+      <topic id="forge-gitea-merge">
+        <say>Merge in two presses.</say>
+        <fact>Pick a merge style if the repository allows several, and press its button.</fact>
+        <fact>Check the message and press the button again.</fact>
+        <fact>You can delete the branch at the same time.</fact>
+        <image src="../../images/forge-gitea-merge.png" alt="The merge box with its confirmation" />
+        <table>
+          <row><cell>Style</cell><cell>Result</cell></row>
+          <row><cell>Create merge commit</cell><cell>Your commits and a merge commit</cell></row>
+          <row><cell>Rebase then fast-forward</cell><cell>Your commits on top of the base, no merge commit</cell></row>
+          <row><cell>Rebase then create merge commit</cell><cell>Your commits on top of the base, plus a merge commit</cell></row>
+          <row><cell>Create squash commit</cell><cell>One commit</cell></row>
+          <row><cell>Fast-forward only</cell><cell>Merges only if the base can move forward</cell></row>
+          <row><cell>Mark as manually merged</cell><cell>Records that you merged it yourself</cell></row>
+        </table>
+        <fact>The box says why it cannot merge: conflicts, a work in progress title, a closed pull request or no write access.</fact>
+        <fact>If the pull request changed since you looked, check it again before you merge.</fact>
+      </topic>
+      <fact>Edit changes the title and description. It is on issues too.</fact>
+    </topic>
+    <fact>Click a commit that mentions an issue or pull request to see its changes in tereditor, if you have it locally. Otherwise it opens on the web.</fact>
+  </topic>
+  <topic id="forge-runs">
+    <say>See why CI failed.</say>
+    <fact>Press Actions, then click a run. Its failed steps open with their logs.</fact>
+    <image src="../../images/forge-run.png" alt="A failed run with the log of the failing step" />
+    <topic id="forge-runs-list">
+      <say>Filter the list of runs.</say>
+      <fact>Pick a workflow on the left, or use Workflow, Event, Status, Branch and Actor.</fact>
+      <fact>The list refreshes every 30 seconds. Auto-refresh changes that to 60 seconds or off.</fact>
+      <image src="../../images/forge-runs.png" alt="The list of runs with workflows and filters" />
+      <fact>In the search box, use <c>branch:</c>, <c>event:</c>, <c>actor:</c>, <c>status:</c> or <c>head_sha:</c>. GitHub also takes <c>created:</c>.</fact>
+      <fact>Plain words only filter the runs already loaded.</fact>
+      <fact>The list loads more as you scroll, up to 500 runs.</fact>
+      <fact>On GitHub, the Management links and New workflow open pages on the web. The menu on a run can show its workflow file.</fact>
+    </topic>
+    <topic id="forge-run-log">
+      <say>Read jobs, steps and logs.</say>
+      <fact>Jobs are on the left, and the steps of the chosen job are on the right.</fact>
+      <fact>Click a step to open it, or use Expand all and Collapse all.</fact>
+      <fact>A log appears when its job has finished.</fact>
+      <fact>Long logs are shortened: at most 5000 lines a step and 20000 a job. Open full log on the server shows everything.</fact>
+      <fact>You cannot start, rerun or cancel a run here. Use Open in browser.</fact>
+    </topic>
+    <fact>Forgejo and older Gitea servers cannot list runs. The tab says so, and you open Actions on the server.</fact>
+    <fact>The Git Graph also shows the checks of each commit. Click them to open the run in a tab.</fact>
+  </topic>
+  <topic id="forge-more">
+    <say>Browse releases, discussions, milestones and more.</say>
+    <fact>Releases shows notes and files on every server.</fact>
+    <image src="../../images/forge-releases.png" alt="The releases of a repository" />
+    <topic id="forge-more-github">
+      <say>GitHub adds Discussions, Contributors, Deployments and Packages.</say>
+      <table>
+        <row><cell>Page</cell><cell>What you get</cell></row>
+        <row><cell>Discussions</cell><cell>A Category filter. Click one to read it and comment.</cell></row>
+        <row><cell>Contributors</cell><cell>Commits, additions or deletions for a period you pick. GitHub may need a minute to count.</cell></row>
+        <row><cell>Deployments</cell><cell>What was deployed where, and its status</cell></row>
+        <row><cell>Packages</cell><cell>Packages of this repository, by type. Needs the <c>read:packages</c> permission.</cell></row>
+      </table>
+    </topic>
+    <topic id="forge-more-gitea">
+      <say>Gitea and Forgejo add Milestones, Labels and Notifications.</say>
+      <fact>Milestones show open or closed ones with their progress.</fact>
+      <fact>Notifications show unread or read ones for this repository.</fact>
+      <fact>These pages and Labels are for reading.</fact>
+    </topic>
+  </topic>
+  <topic id="forge-remotes">
+    <say>Switch between remotes and submodules.</say>
+    <fact>Remotes that lead to several repositories show one choice each, above the buttons.</fact>
+    <fact>Submodules that you checked out are listed under Submodules.</fact>
+    <fact>Tereditor remembers your pick for each project.</fact>
+    <image src="../../images/forge-remotes.png" alt="Choosing a remote or a submodule in the Forge pane" />
+    <fact>Without a pick, the pane follows the remote of your branch, then <c>origin</c>.</fact>
+    <fact>With more than four submodule repositories, a menu with a search box lists them.</fact>
+    <fact>Tabs of a submodule or another remote name it in their title.</fact>
+    <fact>For <c>origin</c> on GitHub, <c>gh</c> picks the repository as it does in a terminal. In a fork you may see the original.</fact>
+    <fact>An SSH host alias from your SSH config works for Gitea and Forgejo. GitHub remotes must name github.com.</fact>
+  </topic>
+  <topic id="forge-fresh">
+    <say>When the pane is empty or out of date.</say>
+    <fact>Tabs show saved data at once and then refresh.</fact>
+    <fact>Messages say what is wrong, often with a Retry or sign-in button.</fact>
+    <topic id="forge-refresh">
+      <say>Refresh and saved data.</say>
+      <fact>Open tabs refresh every 60 seconds. Change that from 15 to 600 seconds with Settings at the bottom of the pane.</fact>
+      <fact>The same tab shows your account.</fact>
+      <fact>The cache is a copy in your user folder that only you can read. It has issue and discussion text, never credentials.</fact>
+      <fact>Turn it off with Keep a local cache, or empty it with Clear cache.</fact>
+      <fact>If a refresh fails, the tab says Showing saved data from and offers Retry.</fact>
+    </topic>
+    <table>
+      <row><cell>You see</cell><cell>Do this</cell></row>
+      <row><cell>No forge serves this project</cell><cell>Add a Git remote on github.com, or sign in to your Gitea or Forgejo server.</cell></row>
+      <row><cell>No forge plugin is on</cell><cell>Turn on GitHub or Gitea and Forgejo in Settings › Plugins.</cell></row>
+      <row><cell>did not answer in time</cell><cell>Check your network, then press Retry.</cell></row>
+      <row><cell>gh or tea is not installed</cell><cell>Follow the install link, on the computer that does the work.</cell></row>
+    </table>
+    <fact>GitHub, Gitea and Forgejo do not work in the <see ref="install-try">Playground</see>, because a browser tab cannot run <c>gh</c> or <c>tea</c>.</fact>
+  </topic>
+</topic>

@@ -1,0 +1,47 @@
+<topic id="develop-debug">
+  <say>Look into a running app: memory, traces and freezes.</say>
+  <fact>Agents never run the profiling builds.</fact>
+  <topic id="develop-debug-instrumented">
+    <say>Build an instrumented app for memory questions.</say>
+    <code lang="shellscript" label="Terminal">
+    scripts/mise run instrumented-native [--no-run] [--print] [--malloc-stack-logging]
+    </code>
+    <fact>It publishes into <c>artifacts/instrumented-native</c> with the same app identifier, so settings stay shared. It keeps symbols, writes <c>tereditor.dSYM</c> on macOS and links EventPipe for diagnostics.</fact>
+    <fact><c>--malloc-stack-logging</c> starts it with <c>MallocStackLogging=1</c>, which costs memory and speed. The app strips <c>MallocStack*</c> from the environment of processes it starts.</fact>
+    <fact><c>scripts/mise run memory-footprint</c> runs this build with chosen <c>TEREDITOR_MEMORY_*</c> switches and prints a table per run. See "Memory switches" in <a href="https://github.com/CommanderTvis/tereditor/blob/main/scripts/README.md">scripts/README.md</a>.</fact>
+  </topic>
+  <topic id="develop-debug-attach">
+    <say>Attach the .NET diagnostic tools.</say>
+    <code lang="shellscript" label="Install once">
+    dotnet tool install dotnet-counters --tool-path ~/.tereditor/diag-tools
+    dotnet tool install dotnet-trace --tool-path ~/.tereditor/diag-tools
+    dotnet tool install dotnet-gcdump --tool-path ~/.tereditor/diag-tools
+    </code>
+    <fact>The app opens <c>dotnet-diagnostic-&lt;pid&gt;-&lt;n&gt;-socket</c> in <c>$TMPDIR</c>. Find it with <c>ls "$TMPDIR" | grep dotnet-diagnostic</c>, or list processes with <c>dotnet-counters ps</c>.</fact>
+    <code lang="shellscript" label="Tools in ~/.tereditor/diag-tools">
+    dotnet-counters monitor --process-id &lt;pid&gt; --counters System.Runtime
+    dotnet-counters collect --process-id &lt;pid&gt; --duration 00:00:10 --format json -o counters.json
+    dotnet-trace collect --process-id &lt;pid&gt; --providers Microsoft-Windows-DotNETRuntime:0x200001:5
+    dotnet-trace collect --process-id &lt;pid&gt; --duration 00:00:10 --providers Microsoft-Windows-DotNETRuntime:0x8000:5
+    dotnet-gcdump collect --process-id &lt;pid&gt; -o heap.gcdump
+    </code>
+    <fact>The first trace line samples allocations by type and logs GCs. The second traces exceptions. <c>dotnet-gcdump</c> gives only heap bytes and object counts, with no type names.</fact>
+    <code lang="shellscript" label="Native side">
+    footprint &lt;pid&gt;
+    vmmap -summary &lt;pid&gt;
+    heap &lt;pid&gt; -sortBySize
+    leaks &lt;pid&gt;
+    malloc_history &lt;pid&gt; -callTree -allBySize
+    </code>
+    <fact><c>dotnet-dump</c> does not work on NativeAOT, and there is no live-object histogram by type: use the allocation sampling of <c>dotnet-trace</c>.</fact>
+  </topic>
+  <topic id="develop-debug-freeze">
+    <say>Read a freeze in the code intelligence log.</say>
+    <fact>Open <c>~/.tereditor/logs/code-intelligence.log</c>.</fact>
+    <steps>
+      <fact>Search for <c>ui-lag</c>. It means the UI thread stalled.</fact>
+      <fact>Look for <c>still-waiting</c> lines, and <c>.begin</c> lines without an <c>.end</c> of the same <c>id</c>: a call never finished.</fact>
+      <fact>Read <c>hitTest</c>, <c>enabled</c> and <c>blockedBy</c> in the last <c>pane.layout</c> line: something covers the pane, or it is disabled.</fact>
+    </steps>
+  </topic>
+</topic>

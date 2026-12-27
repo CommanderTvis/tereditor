@@ -1,0 +1,201 @@
+<topic id="review">
+  <say>Review what your agent changed, keep or undo it, then stage, push and open a pull request.</say>
+  <topic id="review-see">
+    <say>See what changed: switch Files from All to Changed.</say>
+    <fact>Changed lists every changed file with the lines added and removed.</fact>
+    <!-- shot: review-changed-list.png | sample Git project with 6 changed files (modified, new, deleted, in two folders): Files on Changed with its count, the scope menu button, List and Tree, the vs branch picker, one file open in the review tab | Files in Changed mode with the list of changed files and their added and removed lines -->
+    <fact>Click a file to see it in the review tab, which shows all changes. Double-click it to open its diff in a tab of its own.</fact>
+    <fact>Choose List for full paths, or Tree for folders.</fact>
+    <fact>Right-click a file, or use its arrow button, for View, Open as tab, Jump to file, Copy relative path, Stage file and Unstage file.</fact>
+    <topic id="review-marks">
+      <say>Files › All marks changed files too.</say>
+      <fact>A letter shows what happened: U is new and untracked, A added, R renamed and M modified.</fact>
+      <fact>A folder with changes inside has a dot.</fact>
+    </topic>
+    <fact>In Project Home, the menu of a workspace has Open changes.</fact>
+    <fact>If the folder is not a Git repository, Changed tells you so. If Git fails, it shows the error and a Retry button.</fact>
+    <fact>When a <c>.tereditor</c> folder appears in your project, you can leave it out of Git with Exclude locally. It only edits <c>.git/info/exclude</c>.</fact>
+  </topic>
+  <topic id="review-read">
+    <say>Read the diff of each file.</say>
+    <image src="../../images/review-split.png" alt="The review tab with a side by side diff and Keep and Revert on a changed block" />
+    <topic id="review-layout">
+      <say>Choose the layout in the toolbar.</say>
+      <image src="../../images/review-one-file.png" alt="One file at a time, with the file list beside it" />
+      <fact>Stacked shows every file in one scrolling list, One file shows one at a time.</fact>
+      <fact>Split puts old and new side by side, Inline puts them in one column.</fact>
+      <fact>Show file list opens an outline of the changed files, as a list or a tree. Drag its edge to resize it.</fact>
+      <fact>Hide whitespace skips changes that only add or remove spaces.</fact>
+      <fact>Wrap lines wraps long lines. To always wrap, turn on Wrap diff lines at the pane edge in Settings › Editor.</fact>
+      <fact>In a narrow pane, Split shows the diff inline until there is room again.</fact>
+      <fact>In a narrow toolbar, the options move into More view options.</fact>
+      <fact>In One file, <key>⌥↑</key> and <key>⌥↓</key> move to the previous and next file, <key>Alt+↑</key> and <key>Alt+↓</key> on Windows and Linux. They work in Stacked too.</fact>
+    </topic>
+    <topic id="review-markdown">
+      <say>Markdown is compared as a rendered page.</say>
+      <image src="../../images/review-markdown.png" alt="A rendered Markdown diff with the changes marked and unchanged blocks folded" />
+      <fact>It opens as Preview, which marks what changed. Choose Source to compare the text.</fact>
+      <fact>Unchanged parts fold into a line such as "3 unchanged blocks". Click it to open them.</fact>
+      <fact>Outline lists the headings.</fact>
+      <fact>If only the source changed, Preview says so. Use Source then.</fact>
+      <fact>Very large files, over 1 MB of old and new text together, have no Preview.</fact>
+    </topic>
+    <topic id="review-formats">
+      <say>Images, tables and other files have their own diffs.</say>
+      <table>
+        <row><cell>File</cell><cell>What you see</cell></row>
+        <row><cell>Images and SVG</cell><cell>2-up, Swipe, Onion skin and Difference</cell></row>
+        <row><cell>CSV, TSV, JSON and notebooks</cell><cell>A view made for the format, besides Source</cell></row>
+        <row><cell>Other binary files</cell><cell>Whether it was added, deleted or changed, and its size</cell></row>
+      </table>
+    </topic>
+    <topic id="review-large">
+      <say>Large and generated files start folded or wait for you, so the review opens at once.</say>
+      <fact>A file starts folded if it has more than 400 changed lines, or is a lock file, a minified file, a snapshot or a source map. Click its name to open it.</fact>
+      <fact>A diff with more than 2,000 changed lines waits, unless the whole file is new or deleted. Choose Show diff anyway, or Open file where it is offered.</fact>
+      <fact>With more than 50 files, the review suggests Use One file.</fact>
+      <fact>Collapse all files and Expand all files are in the toolbar.</fact>
+    </topic>
+    <fact>Open as tab on a file's header opens that diff alone. Copy diff copies a diff as text.</fact>
+    <fact>Go to declaration and other code features work inside diffs too. See <see ref="code">code</see>.</fact>
+  </topic>
+  <topic id="review-track">
+    <say>Mark a change you accept with Keep, or a whole file with Viewed.</say>
+    <fact>Both are your own notes and never touch Git.</fact>
+    <fact>Tick Viewed in a file's header when you are done with it.</fact>
+    <fact>Keep is on every changed block. When you keep all blocks of a file, it becomes Viewed. The header counts them, such as "2/3 kept".</fact>
+    <fact>The footer shows how many files you reviewed. Next unreviewed jumps to the next one, and Mark all viewed marks them all.</fact>
+    <fact>With the review in focus, press <key>J</key> for the next file you have not reviewed, and <key>V</key> to mark or unmark the current one. In One file, marking also moves to the next file.</fact>
+    <fact>Viewed files have a ✓ in the Changed list.</fact>
+    <fact>Marks are kept only while the window is open.</fact>
+    <fact>Editing a block ends its Keep, but a file stays Viewed, so untick it if it changed again.</fact>
+    <fact>Keep is offered for All changes, Uncommitted and Branch, not for Staged or a single commit.</fact>
+  </topic>
+  <topic id="review-revert">
+    <say>If you reject a change, Revert puts one block or a whole file back.</say>
+    <steps>
+      <fact>Press the Revert arrow on a changed block, or Revert file above the diff.</fact>
+      <fact>If you made a mistake, press Undo in the message within 8 seconds.</fact>
+    </steps>
+    <fact>The old side of the diff is what comes back. Compared with a branch, Revert also removes what you already committed on your branch. The commits stay, and the file becomes changed.</fact>
+    <fact>A new file is moved to the trash.</fact>
+    <fact>If the file changed after you opened the diff, nothing is written. Look at the new diff and try again.</fact>
+    <fact>Staged and single commit diffs cannot be reverted. Binary files can only be reverted whole.</fact>
+  </topic>
+  <topic id="review-commit">
+    <say>Stage files in Changed, then commit in a terminal or ask your agent.</say>
+    <fact>Tereditor has no commit button.</fact>
+    <steps>
+      <fact>In the scope menu, choose Uncommitted.</fact>
+      <fact>Right-click a file and choose Stage file. Choose Staged in the menu to check what will be committed.</fact>
+      <fact>Commit in a terminal, for example with <c>git commit</c>, or ask your agent to commit.</fact>
+    </steps>
+    <fact>Stage file and Unstage file are dimmed in All changes while you compare with a branch, which is usual in a new workspace. Switch to Uncommitted or Staged.</fact>
+    <fact>Staging works on whole files. To stage parts of a file, use <c>git add -p</c> in a <see ref="terminal">terminal</see>.</fact>
+  </topic>
+  <topic id="review-push">
+    <say>After committing, publish, push or sync your branch from the header.</say>
+    <image src="../../images/review-remote.png" alt="The header with the branch name and a Push button for two commits" />
+    <fact>The Remote part of the header shows where your branch stands and offers the next step.</fact>
+    <fact id="review-push-new">If the branch is not published yet, press Publish. It is then on the remote and in sync.</fact>
+    <fact id="review-push-ahead">If it is only ahead (↑), press Push.</fact>
+    <fact id="review-push-behind">If it is behind (↓), even if also ahead, press Sync. After the pull, push if you have commits of your own.</fact>
+    <fact id="review-push-ok">If it is in sync, there is nothing to do.</fact>
+    <topic id="review-sync">
+      <say>Sync gives you a command, it does not pull.</say>
+      <fact>The command is <c>git pull --rebase</c> for your branch. Press Copy command and run it in a terminal.</fact>
+      <fact>Tereditor never force-pushes.</fact>
+    </topic>
+    <fact>Pushing the branch that others start from, such as <c>main</c>, asks you first.</fact>
+    <fact>If Git cannot sign in without asking for a password, you see "Push failed". Load your SSH key or set up your credentials, then try again.</fact>
+    <fact>"No remote" means the repository has no remote to push to.</fact>
+  </topic>
+  <topic id="review-pr">
+    <say>Open a pull request for your branch on GitHub, Gitea or Forgejo.</say>
+    <fact>On GitHub, use the Review plugin. On Gitea or Forgejo, use New pull request in the Forge pane.</fact>
+    <steps>
+      <fact>For GitHub, turn on Review in Settings › Plugins. It is off by default.</fact>
+      <fact>Commit your work on a branch of its own, then open the Review pane and press Open PR, or Open draft PR.</fact>
+      <fact>Check the title and description, which start from your branch name and commit subjects. Press Open PR.</fact>
+    </steps>
+    <fact>Tereditor pushes the branch for you. Uncommitted files stay on your computer.</fact>
+    <fact>It does not open a pull request from the default branch. Create a branch first.</fact>
+    <topic id="review-pr-after">
+      <say>The same pane follows the pull request.</say>
+      <fact>It shows the checks and review result, and offers the next step.</fact>
+      <table>
+        <row><cell>Button</cell><cell>What it does</cell></row>
+        <row><cell>Push updates</cell><cell>Pushes new commits and replaces the description with your reviewed text</cell></row>
+        <row><cell>Ready for review</cell><cell>Ends the draft state</cell></row>
+        <row><cell>Merge PR</cell><cell>Merge commit, squash or rebase, and can delete the remote branch</cell></row>
+        <row><cell>Reopen</cell><cell>Opens a closed pull request again</cell></row>
+        <row><cell>Delete remote branch</cell><cell>Removes the branch on the remote after a merge. Your local branch stays</cell></row>
+      </table>
+      <fact>If the remote has commits you do not have, the pane says Branch diverged and gives you the command to run.</fact>
+      <fact>Merge PR appears when the pull request is not a draft, can merge cleanly, has no failing check and your branch matches the remote.</fact>
+    </topic>
+    <topic id="review-pr-fail">
+      <say>If GitHub is not set up, the dialog helps you.</say>
+      <fact>Without the <c>gh</c> tool, or when you are not signed in, the branch is still pushed. You can then install or sign in, or press Open compare page to finish in the browser.</fact>
+      <fact>If the push cannot sign in, the dialog shows the SSH command to run, or Use my GitHub login for Git for HTTPS remotes.</fact>
+    </topic>
+    <fact>Read issues, pull requests and runs in <see ref="forge">Forge</see>.</fact>
+  </topic>
+  <topic id="review-compare">
+    <say>Choose what to compare.</say>
+    <fact>The scope menu is at the top of the Changed list, and the "vs" branch picker is beside it.</fact>
+    <table>
+      <row><cell>Scope</cell><cell>What you see</cell></row>
+      <row><cell>All changes</cell><cell>Everything since your branch left the "vs" branch, committed or not. Without one, what is not committed</cell></row>
+      <row><cell>Uncommitted</cell><cell>Your files compared with the last commit</cell></row>
+      <row><cell>Staged</cell><cell>What the next commit would take</cell></row>
+      <row><cell>Branch</cell><cell>Like All changes, and it picks a branch if you have none</cell></row>
+      <row><cell>A commit</cell><cell>Only that commit</cell></row>
+    </table>
+    <fact>The menu lists the commits your branch has and the "vs" branch lacks, up to 200. Without a "vs" branch it has none.</fact>
+    <fact>A workspace made from a base branch compares with that base from the start.</fact>
+    <topic id="review-base">
+      <say>Change the branch you compare with.</say>
+      <image src="../../images/review-branch-card.png" alt="The branch card with Compare to and the list of branches" />
+      <fact>Use the "vs" picker, or click the branch name in the header and use Compare to. Both change the same setting.</fact>
+      <fact>The picker lists Local and Remote branches. Refresh git reads them again.</fact>
+      <fact>Tereditor remembers the choice for each workspace.</fact>
+    </topic>
+  </topic>
+  <topic id="review-graph">
+    <say>Git Graph shows the history of your local branches.</say>
+    <image src="../../images/review-git-graph.png" alt="Git Graph with branch lines and the menu of a commit" />
+    <fact>Open the Git Graph tool, then click a commit to review its changes.</fact>
+    <fact>Clicking a commit also sets the Changed list to it, so you cannot stage. To go back, choose All changes or Uncommitted in the scope menu.</fact>
+    <fact>Right-click a commit for View changes, Copy commit hash and Copy patch to clipboard.</fact>
+    <fact>Right-click a local branch label to also get Delete branch…</fact>
+    <fact>Point at a commit, or select it and press <key>Ctrl+I</key>, to see its full message, author, hash and how many files and lines changed.</fact>
+    <fact>Where your forge is set up, commits show their check results. Click one to open the run.</fact>
+    <fact>Branches that exist only on the remote and stashes are not drawn. Git Graph does not check out, cherry-pick or revert.</fact>
+  </topic>
+  <topic id="review-branches">
+    <say>Fetch and delete branches from the header.</say>
+    <fact>Click the branch name to open the list. You can also copy the name there.</fact>
+    <fact>Fetch updates what tereditor knows about the remotes. It does not move your local branches.</fact>
+    <fact>You cannot delete the checked-out branch, the default branch or a branch used by a workspace.</fact>
+    <fact>For an unmerged branch, you see how many commits become unreachable. After deleting, a message offers Undo.</fact>
+    <fact>To work on another branch, open a <see ref="workspaces">workspace</see> for it.</fact>
+  </topic>
+  <topic id="review-submodules">
+    <say>Submodules show up as their own entries in Changed.</say>
+    <image src="../../images/review-submodule.png" alt="A moved submodule in Changed and the list of its new commits" />
+    <fact>A submodule on a new commit is one row with the old and new commit.</fact>
+    <fact>Files you changed inside it are listed under its name.</fact>
+    <fact>Click the row to see the commits added and removed. If some are not on your computer, fetch in the submodule.</fact>
+    <fact>Stage or revert the files inside it as usual. Stage submodule commit stages the new commit.</fact>
+    <fact>Go back to recorded commit checks out the commit your project expects. It refuses if work would be lost, or the commit is not on your computer.</fact>
+    <fact>While you compare with a branch, All changes has no Go back to recorded commit, and Stage submodule commit is dimmed. Switch to Uncommitted first.</fact>
+    <topic id="review-submodule-missing">
+      <say>A missing submodule says "not checked out".</say>
+      <fact>Opening a project downloads nothing, but Clone repository checks submodules out.</fact>
+      <fact>To get a missing one, right-click its folder in Files and choose Check out submodules.</fact>
+      <fact>If a commit is missing, the message offers Fetch submodule. You can cancel a long check-out.</fact>
+    </topic>
+    <fact>Push warns you when your commits use submodule commits you have not pushed. Open the submodule as its own project to push it.</fact>
+  </topic>
+</topic>

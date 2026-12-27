@@ -1,0 +1,68 @@
+<topic id="architecture">
+  <say>Look inside: how tereditor is built.</say>
+  <fact>It has two parts: a host works next to your files, and a client shows you the result. Zoom into any box.</fact>
+  <map>
+    <row>
+      <topic id="architecture-you">
+        <say>You, at a client.</say>
+        <fact>It draws the workbench and keeps its own layout. It never touches your files itself.</fact>
+        <map>
+          <row>
+            <fact id="architecture-desktop">The desktop app for macOS, Windows and Linux. It has a host inside, so it needs nothing else.</fact>
+            <fact id="architecture-android">The Android app. It connects to a host on your computer.</fact>
+            <fact id="architecture-browser">A browser tab. It connects to a host, or works alone with a small file system of its own.</fact>
+          </row>
+        </map>
+      </topic>
+    </row>
+    <row>
+      <topic id="architecture-host">
+        <say>The host does the work.</say>
+        <fact>It owns your projects, workspaces, settings and running programs, and tells every client what changed.</fact>
+        <map>
+          <row>
+            <topic id="architecture-terminals">
+              <say>Terminals</say>
+              <fact>They belong to the host. They keep running when a client disconnects, and several devices can watch the same one.</fact>
+            </topic>
+            <topic id="architecture-git">
+              <say>Files and Git</say>
+              <fact>The host watches the folder, runs your own <c>git</c> and creates the worktrees.</fact>
+            </topic>
+            <topic id="architecture-language">
+              <say>Language servers</say>
+              <fact>They understand the code. The editor asks them, and so do your agents.</fact>
+            </topic>
+          </row>
+        </map>
+        <fact>Its settings and state are in <c>~/.tereditor</c>, not in your project.</fact>
+      </topic>
+      <topic id="architecture-plugins">
+        <say>Plugins add most features.</say>
+        <fact>Every agent, forge, language and environment is one. A plugin can have two halves.</fact>
+        <map>
+          <row>
+            <fact id="architecture-plugin-ui">The UI half draws panes, settings pages and buttons in the client.</fact>
+            <fact id="architecture-plugin-host">The host half does the work and gives tools to agents.</fact>
+          </row>
+          <arrow from="architecture-plugin-ui" to="architecture-plugin-host">asks</arrow>
+        </map>
+        <fact>You can <see ref="plugins">have one written for you</see>.</fact>
+      </topic>
+    </row>
+    <row>
+      <topic id="architecture-agents">
+        <say>Your coding agents</say>
+        <fact>They are ordinary programs that the host starts in a workspace: Claude Code, Codex, Pi and others.</fact>
+        <fact>They sign in with your own account or your own API key. Tereditor has no account and no server of its own.</fact>
+      </topic>
+      <fact id="architecture-project">Your project: a folder, and a worktree for each task.</fact>
+    </row>
+    <arrow from="architecture-you" to="architecture-host">clicks and keys</arrow>
+    <arrow from="architecture-host" to="architecture-you">what changed</arrow>
+    <arrow from="architecture-host" to="architecture-plugins">loads</arrow>
+    <arrow from="architecture-host" to="architecture-agents">starts</arrow>
+    <arrow from="architecture-plugins" to="architecture-agents">tools</arrow>
+    <arrow from="architecture-agents" to="architecture-project">edit</arrow>
+  </map>
+</topic>

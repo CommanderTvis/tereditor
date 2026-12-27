@@ -1,0 +1,50 @@
+<topic id="develop-change">
+  <say>Make a change without breaking the rules.</say>
+  <fact>Read the layer you need. A host change touches contracts on both sides.</fact>
+  <topic id="develop-change-host">
+    <say>A host feature goes through every layer.</say>
+    <fact>Each <c>Host.*</c> below means <c>src/Tereditor.Host.*</c>. Domain records belong in Abstractions, serialized DTOs in Protocol. Keep both adapters consistent with the public API and check local and remote parity.</fact>
+    <steps>
+      <topic id="develop-change-api">
+      <say>Declare it in the public API.</say>
+      <fact><c>Host.Abstractions/IWorkspaceHost.cs</c>, <c>ProjectServices.cs</c>, <c>HostState.cs</c>, <c>TerminalServices.cs</c>, <c>PluginServices.cs</c>.</fact>
+    </topic>
+      <topic id="develop-change-impl">
+      <say>Implement the public API in the host core.</say>
+      <fact><c>Host.Core/WorkspaceHost.cs</c>, <c>ProjectServices.cs</c> and its operation files, <c>HostStateStore.cs</c>, <c>HostStateStore.Workspaces.cs</c>, <c>GitRepository.cs</c>, <c>PtyTerminalService.cs</c>.</fact>
+    </topic>
+      <topic id="develop-change-wire">
+      <say>Serialize the public API in wire contracts.</say>
+      <fact><c>Host.Protocol/WorkspaceContract.cs</c>, <c>ProjectContract.cs</c>, <c>StateContract.cs</c>, <c>TerminalContract.cs</c>, <c>PluginsContract.cs</c> and operation contracts. After a contract change run <c>scripts/mise run rpc</c>.</fact>
+    </topic>
+      <topic id="develop-change-server">
+      <say>Serve the wire contracts and delegate to the implementation.</say>
+      <fact><c>Host.Remote/WorkspaceRpc.cs</c>, <c>ProjectRpc.cs</c> (per-call workspace from <c>ProjectSessions.cs</c>), <c>StateRpc.cs</c>, <c>TerminalRpc.cs</c>, <c>PluginRpc.cs</c> and operation RPC files. <c>RemoteServer.cs</c> configures serving, <c>HostListener.cs</c> toggles the app listener, <c>Program.cs</c> starts the standalone host.</fact>
+    </topic>
+      <topic id="develop-change-clients">
+      <say>Call the wire contracts from client adapters.</say>
+      <fact><c>Host.Client/HostAdapters.cs</c>, <c>ProjectAdapters.cs</c>, <c>StateAdapters.cs</c>, <c>TerminalAdapters.cs</c>, <c>PluginAdapters.cs</c> and operation adapters.</fact>
+    </topic>
+    </steps>
+  </topic>
+  <topic id="develop-change-state">
+    <say>Change shared state through the host, then update on broadcast.</say>
+    <fact>Settings, presets, workspace labels, projects and workspace lifecycle go through <c>IHostStateService</c>. The UI updates from the broadcast (<c>HostSync.cs</c>). Never write a local copy.</fact>
+  </topic>
+  <topic id="develop-change-settings">
+    <say>Each kind of setting has one home.</say>
+    <fact>User and app state is in <c>~/.tereditor</c> (<c>state.json</c>, <c>profile.json</c>), never in the project.</fact>
+    <fact>Shareable project configuration is the exception: <c>.tereditor/language.toml</c>, <c>instructions.toml</c>, <c>workspace.toml</c> and <c>mcp.toml</c>, each with <c>version = 1</c> and a 64 KiB limit. The type that parses each one documents its schema.</fact>
+    <fact>Plugin settings are a JSON object per plugin in the host state.</fact>
+  </topic>
+  <topic id="develop-change-ui">
+    <say>Put static UI in AXAML and dynamic wiring in C#.</say>
+    <fact>New or changed static panels, cards and dialogs go in <c>.axaml</c> with <c>x:DataType</c>, so compiled bindings are checked at build time. <c>Rendering/ToastCard.axaml</c> is the model: compiled XAML plus a small code-behind.</fact>
+    <fact>Imperative C# stays for dynamic docking and host and interaction wiring. Do not convert panels you did not touch.</fact>
+    <fact>Edit the authored design sources in <c>src/Tereditor.UI/Rendering/Design</c>, not the generated C#. <c>check -- --design --write</c> regenerates it.</fact>
+  </topic>
+  <topic id="develop-change-thinkrail">
+    <say>Tereditor is the only maintained line. Do not sync from ThinkRail.</say>
+    <fact>Do not port or sync code from ThinkRail. <a href="https://github.com/CommanderTvis/tereditor/blob/main/NOTICE">NOTICE</a> lists the files adapted from it.</fact>
+  </topic>
+</topic>

@@ -1,0 +1,551 @@
+<topic id="fit">
+<say>Make it fit you, and fix what does not work.</say>
+<topic id="fit-look">
+<say>Change how it looks.</say>
+<fact>It is in Settings › Appearance.</fact>
+<fact>By default tereditor follows your system’s light or dark setting.</fact>
+<fact>Open Settings with <key>⌘,</key>, or <key>Ctrl+Alt+S</key> on Windows and Linux.</fact>
+<image src="../../images/fit-appearance.png" alt="The Appearance page of Settings with theme mode, theme pickers and accent colors" />
+<topic id="fit-themes">
+<say>Choose one theme, or follow your device’s light and dark setting.</say>
+<fact>Fixed uses one theme everywhere.</fact>
+<fact>Match system lets you pick a light theme and a dark theme.</fact>
+<fact>Themes: Dark, Light, High Contrast Dark, High Contrast Light, Minimal Dark and Minimal Light.</fact>
+<fact>Theme, accent color and icons are shared by every window and client of the same host.</fact>
+<topic id="fit-accent">
+<say>Pick the accent color for buttons, selections, focus and links.</say>
+<fact>Pick a swatch, or type <c>#rrggbb</c> and choose Use custom color.</fact>
+<fact>Each theme adjusts a custom color’s lightness so you can still read it.</fact>
+</topic>
+</topic>
+<topic id="fit-icons">
+<say>Choose file and agent icons.</say>
+<fact>File type icons can be Plain, Colored, Material, None or Hidden. Agent icons can be Plain or Colored.</fact>
+<fact>None shows only generic file icons. Hidden shows no icons beside file names.</fact>
+<fact>Colored agent icons apply to Claude Code, Pi, omp and ACP agents. Others stay plain.</fact>
+</topic>
+<topic id="fit-size">
+<say>Make text bigger or smaller.</say>
+<fact>Set Interface font size from 10 to 24.</fact>
+<fact>Zoom the whole interface with <key>⌘+</key> and <key>⌘−</key>, or <key>Ctrl++</key> and <key>Ctrl+−</key> on Windows and Linux.</fact>
+<fact><key>⌘0</key> or <key>Ctrl+0</key> returns to actual size.</fact>
+<fact>Zoom belongs to this device only. Terminals have their own settings page.</fact>
+</topic>
+</topic>
+<topic id="fit-editor">
+<say>Set up how code, diffs and rendered Markdown look.</say>
+<fact>It is in Settings › Editor.</fact>
+<image src="../../images/fit-editor-settings.png" alt="The Editor page of Settings with font and indentation choices" />
+<table>
+<row><cell>Setting</cell>
+<cell>Values</cell>
+</row>
+<row><cell>Editor font size</cell>
+<cell>6 to 40. Belongs to this device.</cell>
+</row>
+<row><cell>Font</cell>
+<cell>Any monospace font on this device, or a name you type. The bundled JetBrains Mono stands in if a font is missing.</cell>
+</row>
+<row><cell>Line height</cell>
+<cell>1.0 to 2.0 times the font’s own</cell>
+</row>
+<row><cell>Indent with</cell>
+<cell>Spaces or Tabs</cell>
+</row>
+<row><cell>Indent size</cell>
+<cell>1 to 8 columns. 4 by default.</cell>
+</row>
+<row><cell>Line numbers</cell>
+<cell>On by default</cell>
+</row>
+</table>
+<fact>Everything except the font size is shared by every window and client of the host.</fact>
+<topic id="fit-indent">
+<say>Files keep their own indentation.</say>
+<fact>This is Detect from file, on by default.</fact>
+<fact>A <c>.editorconfig</c> file wins over both the file’s indentation and your setting.</fact>
+</topic>
+<topic id="fit-wrap">
+<say>Wrap long lines.</say>
+<fact>Under Soft wrap, turn on Wrap editor lines at the pane edge or Wrap diff lines at the pane edge.</fact>
+<fact>A line width limit wraps at a column you choose.</fact>
+<fact>You can set a limit for File lines and another for Markdown, from 40 to 240.</fact>
+</topic>
+<topic id="fit-highlighting">
+<say>Add syntax highlighting for your own file type.</say>
+<fact>In Settings › Highlighting, give filename patterns and a TextMate grammar in JSON, then choose Add highlighting.</fact>
+<fact>Ask Claude to add it and Ask Codex to add it start an agent that does this for you.</fact>
+</topic>
+<fact>To turn off pinch and <key>Ctrl</key> or <key>⌘</key> wheel zoom in editors, clear Zoom the editor with pinch or Ctrl/Cmd + wheel.</fact>
+</topic>
+<topic id="fit-layout">
+<say>Arrange the screen.</say>
+<image src="../../images/fit-layout.png" alt="The workbench with Projects on the left, two panes of tabs in the middle and tool panes on the right" />
+<fact>Drag tabs, split the tab area, hide side panes or open more windows.</fact>
+<fact>Each window keeps its own layout.</fact>
+<fact id="fit-screen-left">On the left, Projects lists your projects, workspaces and their open tabs. Choose one to open its tab in the middle.</fact>
+<topic id="fit-screen-center">
+<say>Terminals, files, diffs and chats open as tabs in the middle.</say>
+<fact>You can show tabs together as columns or rows.</fact>
+<fact>Right-click a tab for Move to pane, Split, Group with, Keep open, Rename… and Close.</fact>
+<image src="../../images/fit-tab-menu.png" alt="The menu of a tab with choices to move and split it" />
+</topic>
+<topic id="fit-screen-right">
+<say>Tool panes on the right, such as Files and Forge, open files and diffs as tabs in the middle.</say>
+<fact>You also find the agent’s pane there, and Review when its plugin is on.</fact>
+<fact>A rail of buttons shows or hides the panes.</fact>
+<fact>The − button on a pane hides it. Its rail button brings it back.</fact>
+</topic>
+<topic id="fit-panes">
+<say>Hide and show the side panes.</say>
+<fact>Toggle the left panel with <key>⌘1</key> and the right panel with <key>⌘J</key>, or <key>Ctrl+1</key> and <key>Ctrl+J</key> on Windows and Linux.</fact>
+<fact>Right-click a pane for Hide pane, New pane before and New pane after.</fact>
+</topic>
+<topic id="fit-layout-settings">
+<say>Set how panes behave.</say>
+<fact>Settings › Layout sets whether tabs shown together open as Columns or Rows, and whether previews are used.</fact>
+<fact>With Preview tabs on, a single click opens a file in one reusable tab, and a double click keeps it.</fact>
+<fact>It also limits side groups, 6 by default. The limit applies to new groups.</fact>
+</topic>
+<topic id="fit-windows">
+<say>Open more windows.</say>
+<fact>Press <key>⌘⇧N</key>, or <key>Ctrl+Shift+N</key> on Windows and Linux.</fact>
+<fact>Windows share projects and settings.</fact>
+<fact>The app reopens your windows the next time you start it.</fact>
+</topic>
+<topic id="fit-undo-close">
+<say>Bring back a closed tab.</say>
+<fact>Press <key>⌘⇧T</key> or <key>⌘Z</key>, or <key>Ctrl+Shift+T</key> or <key>Ctrl+Z</key> on Windows and Linux.</fact>
+<fact>A closed terminal keeps running for a short time, so you can get it back.</fact>
+<fact>Set that time in Settings › Terminal › Undo close: Off, 5 seconds by default, 15 seconds or 1 minute.</fact>
+<fact><key>⌘W</key> or <key>Ctrl+W</key> closes a tab.</fact>
+</topic>
+</topic>
+<topic id="fit-keymap">
+<say>Change any keyboard shortcut.</say>
+<fact>Settings › Keymap has the built-in IntelliJ keymap. When you change it, tereditor makes your own copy.</fact>
+<image src="../../images/fit-keymap.png" alt="The Keymap page with a preset picker, a search box and actions with their shortcuts" />
+<steps>
+<fact>Open Settings › Keymap and type in Search actions.</fact>
+<fact>Select an action and choose Edit, or double-click it.</fact>
+<fact>Press the new shortcut. <key>Escape</key> cancels. <key>Backspace</key> or <key>Delete</key> clears it.</fact>
+<fact>If another action already uses it, choose Reassign or cancel.</fact>
+</steps>
+<fact>Each action holds up to two shortcuts. Keys that terminals need, such as <key>Ctrl+C</key>, are refused.</fact>
+<topic id="fit-presets">
+<say>Keep several presets.</say>
+<fact>Choose New preset…, Rename…, Duplicate or Delete next to the preset list. Reset to preset puts one row back, and Reset group a whole group.</fact>
+<fact>The choice applies to every window at once. IntelliJ itself cannot be edited.</fact>
+</topic>
+<table>
+<row><cell>Action</cell>
+<cell>macOS</cell>
+<cell>Windows and Linux</cell>
+</row>
+<row><cell>Open project</cell>
+<cell><key>⌘O</key></cell>
+<cell><key>Ctrl+O</key></cell>
+</row>
+<row><cell>New workspace</cell>
+<cell><key>⌘⌥N</key></cell>
+<cell><key>Ctrl+Alt+N</key></cell>
+</row>
+<row><cell>New untitled file</cell>
+<cell><key>⌘N</key></cell>
+<cell><key>Ctrl+N</key></cell>
+</row>
+<row><cell>Go to file</cell>
+<cell><key>⌘P</key></cell>
+<cell><key>Ctrl+P</key></cell>
+</row>
+<row><cell>Search in workspace</cell>
+<cell><key>⌘⇧F</key></cell>
+<cell><key>Ctrl+Shift+F</key></cell>
+</row>
+<row><cell>Open Settings</cell>
+<cell><key>⌘,</key></cell>
+<cell><key>Ctrl+Alt+S</key></cell>
+</row>
+<row><cell>Next tab</cell>
+<cell><key>Ctrl+Tab</key></cell>
+<cell><key>Ctrl+Tab</key></cell>
+</row>
+<row><cell>Back and Forward</cell>
+<cell><key>⌘[</key> and <key>⌘]</key></cell>
+<cell><key>Alt+←</key> and <key>Alt+→</key></cell>
+</row>
+</table>
+<fact>Text editing, terminal and chat input keys, Save and editor Find are fixed. The page lists them under Fixed shortcuts.</fact>
+</topic>
+<topic id="fit-notifications">
+<say>Get told when an agent needs you.</say>
+<fact>You get a desktop notification when an agent asks a question, finishes or fails and no tereditor window is focused.</fact>
+<fact>This works on macOS and Linux only.</fact>
+<image src="../../images/fit-notifications.png" alt="The Notifications page with the Enable notifications switch" />
+<fact>Settings › Notifications › Enable notifications is on by default. Also allow tereditor in your system’s notification settings.</fact>
+<fact>On Windows, the tab still shows the agent’s status.</fact>
+<fact>Linux uses <c>notify-send</c>, and clicking a notification does not bring the app back.</fact>
+<topic id="fit-bell">
+<say>Terminal programs and the bell.</say>
+<fact>Settings › Terminal has Desktop notifications from programs.</fact>
+<fact>A terminal bell can mark the tab, request attention or play the system alert sound. Choose this on the same page.</fact>
+<fact>Programs can notify only while their terminal is out of view.</fact>
+</topic>
+</topic>
+<topic id="fit-plugins">
+<say>Turn features on and off.</say>
+<fact>Almost every feature is a plugin, managed in Settings › Plugins without restarting the app.</fact>
+<image src="../../images/fit-plugins.png" alt="The Plugins page with plugin cards grouped by category, each with a switch" />
+<fact>A plugin may need another one. Turning it on asks to turn that one on too. Turning a plugin off also turns off what depends on it.</fact>
+<fact>If a plugin fails to load, its card says why. Choose Retry to load it again. Your own plugins also have Restart and Log.</fact>
+<fact>Your own plugins need Developer Mode. See <see ref="plugins">write a plugin</see>.</fact>
+<fact>Most plugins run programs on a computer, so the browser Playground does not have them.</fact>
+<topic id="fit-plugins-agents">
+<say>Plugins for coding agents and the providers of their models.</say>
+<table>
+<row><cell>Plugin</cell>
+<cell>What it is for</cell>
+<cell>On by default</cell>
+</row>
+<row><cell>Claude Code</cell>
+<cell>Claude Code in the terminal with an IDE bridge and live status</cell>
+<cell>No</cell>
+</row>
+<row><cell>Codex</cell>
+<cell>OpenAI Codex in the terminal with live status and tereditor’s tools</cell>
+<cell>No</cell>
+</row>
+<row><cell>Pi (early)</cell>
+<cell>Chats with the Pi coding agent</cell>
+<cell>No</cell>
+</row>
+<row><cell>omp (early)</cell>
+<cell>Runs omp in the terminal and shows its context files</cell>
+<cell>No</cell>
+</row>
+<row><cell>ACP (early)</cell>
+<cell>Chats with any Agent Client Protocol agent</cell>
+<cell>No</cell>
+</row>
+<row><cell>Freehand (early)</cell>
+<cell>Runs Freehand in a terminal or chat. Needs ACP.</cell>
+<cell>No</cell>
+</row>
+<row><cell>Google Antigravity (early)</cell>
+<cell>Runs Antigravity as a chat or in a terminal. Needs ACP, so it shows nothing until ACP is on.</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Processes</cell>
+<cell>CPU and memory of what tereditor and your agents run</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Model providers (early)</cell>
+<cell>Keeps your providers’ API keys for agents</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>OpenAI (early)</cell>
+<cell>Adds OpenAI as a provider for Codex</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Amazon Bedrock (early)</cell>
+<cell>Adds Bedrock as a provider for Claude Code</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Google Vertex AI (early)</cell>
+<cell>Adds Vertex AI as a provider for Claude Code</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Air Gateway</cell>
+<cell>Adds JetBrains Air Gateway as a provider</cell>
+<cell>No</cell>
+</row>
+</table>
+</topic>
+<topic id="fit-plugins-env">
+<say>Plugins that give terminals and agents the right tools, variables and runtimes.</say>
+<fact>All of them are on by default.</fact>
+<table>
+<row><cell>Plugin</cell>
+<cell>What it is for</cell>
+<cell>On by default</cell>
+</row>
+<row><cell>Environment</cell>
+<cell>Orders environment steps and shows them as chips on terminals</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>mise Environment</cell>
+<cell>Your mise tools and variables</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>direnv Environment</cell>
+<cell>Your <c>.envrc</c></cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Python Environment</cell>
+<cell>The workspace’s <c>.venv</c></cell>
+<cell>Yes</cell>
+</row>
+<row><cell>JavaScript Environment</cell>
+<cell><c>node_modules/.bin</c> on PATH</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>JVM Environment</cell>
+<cell><c>JAVA_HOME</c> for the JDK your project picks</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Runtimes</cell>
+<cell>Finds or downloads Bun, uv and a JDK for tools</cell>
+<cell>Yes</cell>
+</row>
+</table>
+<fact><see ref="environments">What new shells get</see>.</fact>
+</topic>
+<topic id="fit-plugins-code">
+<say>Plugins for hover, go to definition and diagnostics.</say>
+<table>
+<row><cell>Plugin</cell>
+<cell>What it is for</cell>
+<cell>On by default</cell>
+</row>
+<row><cell>Code Intelligence</cell>
+<cell>Hover, go to definition and diagnostics. The language servers and Air Context need it.</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Air Context</cell>
+<cell>Cloud code search that you enable per project. Needs Code Intelligence.</cell>
+<cell>No</cell>
+</row>
+</table>
+<table>
+<row><cell>Language server plugin</cell>
+<cell>On by default</cell>
+</row>
+<row><cell>JavaScript / TypeScript (TypeScript LS)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Python (Pyright)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>PHP (Intelephense)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>CSS (VS Code)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Shell (Bash LS)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>C# (Roslyn)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>C / C++ (clangd)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Java (Eclipse JDT)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Kotlin (Kotlin LS)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Java / Kotlin (IntelliJ)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Ruby (Ruby LS)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Go (gopls)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Rust (rust-analyzer)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Scala (Metals)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>R (languageserver)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>PowerShell (Editor Services)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Swift (SourceKit-LS)</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Dart (Analysis Server)</cell>
+<cell>Yes</cell>
+</row>
+</table>
+</topic>
+<topic id="fit-plugins-other">
+<say>Plugins for Git, forges, documents and other services.</say>
+<table>
+<row><cell>Plugin</cell>
+<cell>What it is for</cell>
+<cell>On by default</cell>
+</row>
+<row><cell>GitHub</cell>
+<cell>Issues and pull requests in the Forge pane, through <c>gh</c></cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Gitea and Forgejo</cell>
+<cell>The same for Gitea and Forgejo, through <c>tea</c></cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Git Graph</cell>
+<cell>The branch graph as a side tool</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Review</cell>
+<cell>Summarizes changes and reviews pull requests</cell>
+<cell>No</cell>
+</row>
+<row><cell>Visualize</cell>
+<cell>Diagrams, comparisons and forms agents show beside a tab</cell>
+<cell>Yes</cell>
+</row>
+<row><cell>Blueprint</cell>
+<cell>A plan you can read as Markdown, with live controls</cell>
+<cell>No</cell>
+</row>
+<row><cell>EPUB Reader</cell>
+<cell>Opens <c>.epub</c> books with search</cell>
+<cell>No</cell>
+</row>
+<row><cell>Tailscale</cell>
+<cell>Pairs your devices over your tailnet</cell>
+<cell>No</cell>
+</row>
+<row><cell>Discord</cell>
+<cell>Shows what you work on as Discord Rich Presence</cell>
+<cell>No</cell>
+</row>
+</table>
+</topic>
+</topic>
+<topic id="fit-storage">
+<say>See where your settings are kept.</say>
+<topic id="fit-store-home">
+<say><c>~/.tereditor</c> holds your own settings and data.</say>
+<fact>It keeps the project list, window layouts, logs and pasted images.</fact>
+<fact>On Windows the folder is <c>%USERPROFILE%\.tereditor</c>.</fact>
+<table>
+<row><cell>File</cell>
+<cell>Holds</cell>
+</row>
+<row><cell><c>state.json</c></cell>
+<cell>Settings and projects, shared by the windows and clients of this host</cell>
+</row>
+<row><cell><c>profile.json</c></cell>
+<cell>Window layouts and preferences of this app</cell>
+</row>
+<row><cell><c>logs/</c></cell>
+<cell>Error logs</cell>
+</row>
+<row><cell><c>clipboard/</c></cell>
+<cell>Images you paste into terminals</cell>
+</row>
+</table>
+</topic>
+<topic id="fit-store-host">
+<say>A remote or headless host keeps its own state, in the same kind of files.</say>
+<fact>A standalone host uses <c>~/.tereditor/host</c>, and headless tereditor <c>~/.tereditor/headless</c>.</fact>
+<fact>Set <c>TEREDITOR_STATE_DIR</c> to use another folder.</fact>
+</topic>
+<topic id="fit-store-project">
+<say>A project’s <c>.tereditor/</c> folder holds setup your team shares.</say>
+<fact>Its files are TOML, and you can commit them.</fact>
+<fact>What they set adds to your own settings.</fact>
+<table>
+<row><cell>File</cell>
+<cell>Sets</cell>
+</row>
+<row><cell><c>workspace.toml</c></cell>
+<cell>Which ignored folders a new worktree copies</cell>
+</row>
+<row><cell><c>language.toml</c></cell>
+<cell>Language server settings of this project</cell>
+</row>
+<row><cell><c>instructions.toml</c></cell>
+<cell>Sections of instructions for your agents</cell>
+</row>
+<row><cell><c>mcp.toml</c></cell>
+<cell>Settings of headless tereditor</cell>
+</row>
+</table>
+<fact><see ref="workspace-toml">Copy ignored folders</see>.</fact>
+</topic>
+<fact>Settings and state files of a plugin stay when you turn it off.</fact>
+</topic>
+<topic id="fit-fix">
+<say>Fix what does not work.</say>
+<topic id="fit-tool-path">
+<say>A tool is not found: check Tool PATH.</say>
+<fact>Tereditor searches the PATH of your login shell for <c>git</c>, <c>gh</c>, language servers and agent programs.</fact>
+<fact>See and change it in Settings › Host, under Tool PATH.</fact>
+<image src="../../images/fit-tool-path.png" alt="The Tool PATH block with the folders searched, Read again and Extra folders" />
+<steps>
+<fact>Check that the tool’s folder is in the list.</fact>
+<fact>If you just installed it, choose Read again.</fact>
+<fact>Still missing? Add its full folder path to Extra folders, one per line, and choose Save folders.</fact>
+</steps>
+<fact>It also searches the usual folders, such as Homebrew, <c>~/.local/bin</c>, cargo, mise and, on Windows, WinGet and scoop.</fact>
+<fact>With a remote host, the PATH that counts is the host’s.</fact>
+</topic>
+<topic id="fit-logs">
+<say>Something broke: read the logs.</say>
+<fact>If a screen action fails, tereditor shows a notice and keeps running.</fact>
+<fact>The logs are in <c>~/.tereditor/logs</c>.</fact>
+<table>
+<row><cell>File</cell>
+<cell>What is in it</cell>
+</row>
+<row><cell><c>ui-errors.log</c></cell>
+<cell>Errors the app survived</cell>
+</row>
+<row><cell><c>crash.log</c></cell>
+<cell>What ended the app</cell>
+</row>
+<row><cell><c>memory-guard.log</c></cell>
+<cell>What the memory guard stopped</cell>
+</row>
+</table>
+<fact>A terminal that dies may have been stopped by the <see ref="memory-guard">memory guard</see>.</fact>
+</topic>
+<topic id="fit-report">
+<say>Report a problem from Settings › About.</say>
+<fact>Choose Copy details, then Report an issue, and paste the details into the new GitHub issue.</fact>
+<image src="../../images/fit-about.png" alt="The About page with the version, a Report an issue link and Copy details" />
+<fact>Add what you did, what you expected and what happened. Check logs for private paths before you attach them.</fact>
+</topic>
+<topic id="fit-setup-guide">
+<say>Run the setup guide again.</say>
+<fact>Choose Open the setup guide in Settings › About.</fact>
+</topic>
+</topic>
+<topic id="fit-platforms">
+<say>Windows and Linux differ a little.</say>
+<fact><key>Ctrl</key> takes the place of <key>⌘</key>.</fact>
+<topic id="fit-windows-os">
+<say>Windows uses PowerShell and has no desktop notifications.</say>
+<fact>Terminals use PowerShell 7 if you have it, otherwise Windows PowerShell.</fact>
+<fact>Set <c>SHELL</c> to use another program.</fact>
+<fact>You need Git for Windows with <c>git.exe</c> on PATH.</fact>
+<fact>Deleted files go to the Recycle Bin.</fact>
+<fact>If Windows says it protected your PC, choose More info, then Run anyway.</fact>
+</topic>
+<topic id="fit-linux-os">
+<say>Linux needs an X11 or XWayland session.</say>
+<fact>You also need glibc 2.35 or newer and Git 2.36 or newer. Older Git shows an error in Changes.</fact>
+<topic id="fit-linux-frame">
+<say>The window frame depends on your desktop.</say>
+<fact>On GNOME, KDE, Cinnamon, Budgie, Pantheon, Unity, Deepin, COSMIC and XFCE, the header is also the title bar. Elsewhere you get the system title bar.</fact>
+<fact>Change it in Settings › Appearance › Window decorations: Automatic, Integrated header or System title bar.</fact>
+<fact>If the frame looks wrong, start with <c>TEREDITOR_WINDOW_DECORATIONS=system</c>. It overrides the setting.</fact>
+</topic>
+</topic>
+<topic id="fit-mac-only">
+<say>Some settings exist only on macOS.</say>
+<fact>They are the Metal terminal renderer, Option key acts as Alt, and secure keyboard entry at password prompts.</fact>
+</topic>
+</topic>
+</topic>

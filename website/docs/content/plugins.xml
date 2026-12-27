@@ -1,0 +1,75 @@
+<topic id="plugins">
+  <say>Extend it: let an agent write a plugin for you.</say>
+  <fact>Describe what you miss, and your agent writes the plugin. You do not have to read any code.</fact>
+  <fact>A plugin is a separate folder on your own computer. You add its path in tereditor's settings. You do not fork tereditor or change its code.</fact>
+  <topic id="plugins-start">
+    <say>From an idea to a running plugin.</say>
+    <steps>
+      <topic id="plugins-checkout">
+        <say>Get the tereditor source and build it once. You will not change it.</say>
+        <fact>Your plugin is built against this source, but stays in its own folder. Run these commands once. <see ref="develop-setup">What your computer needs first</see> depends on its system.</fact>
+        <code lang="shellscript" label="Terminal">
+          git clone https://github.com/CommanderTvis/tereditor
+          cd tereditor
+          scripts/mise run build
+        </code>
+        <fact>The downloaded app cannot run your own plugins yet. Use the app you built: <c>scripts/mise run dev</c> starts it.</fact>
+      </topic>
+      <topic id="plugins-ask">
+        <say>Tell your agent what you want, and give it this address.</say>
+        <fact>Make an empty folder, start an agent in it, and paste this. The address holds the plugin documentation as plain text, written for agents.</fact>
+        <code label="Prompt">
+          Write a tereditor plugin in this folder.
+          Read https://commandertvis.github.io/tereditor/docs/plugins.md first.
+          The tereditor source is in /path/to/tereditor. Start from samples/plugins/hello.
+          Build it, and tell me the folder to add to tereditor.
+
+          What it should do: a side tool that lists the TODO comments of my project.
+        </code>
+      </topic>
+      <topic id="plugins-add">
+        <say>In tereditor on your computer, add the plugin's folder in Settings › Plugins.</say>
+        <fact>Turn on Developer Mode there, and paste the path under Plugin folders. It is the one your agent built, usually <c>bin/Release/net11.0</c>.</fact>
+        <image src="../images/plugins-developer-mode.png" alt="The Plugins page with Developer Mode on and a plugin folder added" />
+      </topic>
+      <fact>Turn the plugin on in the list. A new plugin always starts off.</fact>
+      <fact>To change something, ask the agent, let it build again, and click Reload at the top of the page.</fact>
+    </steps>
+  </topic>
+  <topic id="plugins-ideas">
+    <say>What a plugin can do.</say>
+    <topic id="plugins-ui-half">
+      <say>The UI half is what you see.</say>
+      <fact>Side tools, settings, viewers for your own file types, and buttons in the header.</fact>
+      <image src="../images/plugins-hello.png" alt="The Hello sample plugin with its counter in a side tool" />
+    </topic>
+    <topic id="plugins-host-half">
+      <say>The host half does the work.</say>
+      <fact>It runs next to your project, may read files and start programs, and remembers its own state.</fact>
+    </topic>
+    <topic id="plugins-tools">
+      <say>Your agents get its tools.</say>
+      <fact>The host half can offer MCP tools, and every agent that has tereditor's tools can call them.</fact>
+    </topic>
+    <fact>Either half may be missing. A plugin with only a tool for agents needs no UI half.</fact>
+    <topic id="plugins-limits">
+      <say>Some things are not possible yet.</say>
+      <fact>Your own plugins cannot use tereditor's terminals, workspaces, Git, language servers, menus, commands or prompts yet. Calling one fails with a message that names it.</fact>
+      <fact>The Android and browser apps do not show a plugin's UI half. The plugin itself still runs on the host.</fact>
+      <fact>The plugin API may change with any version. Then rebuild the plugin, or ask your agent to adapt it.</fact>
+    </topic>
+  </topic>
+  <topic id="plugins-trouble">
+    <say>If it does not work.</say>
+    <fact>The plugin's card says what is wrong. Log on the card shows what the plugin wrote. Copy it to your agent.</fact>
+    <fact>A crash stops only that plugin. Retry on its card starts it again.</fact>
+    <fact>Tereditor stops a plugin that uses more than 2 GB of memory, or whose UI half does not answer for 15 seconds.</fact>
+    <fact>If the card says the plugin runner is missing, you are not using the app you built from source.</fact>
+    <fact>To see two working plugins without touching your own settings, run <c>scripts/mise run plugins:demo</c>.</fact>
+  </topic>
+  <topic id="plugins-safety">
+    <say>Only add plugins you trust.</say>
+    <fact>There is no sandbox and no permission question: a plugin can read your files and run programs, like any program you start.</fact>
+  </topic>
+  <topic src="plugins/reference.xml" />
+</topic>

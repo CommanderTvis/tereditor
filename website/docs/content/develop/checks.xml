@@ -1,0 +1,426 @@
+<topic id="develop-checks">
+  <say>Check your change with one mode, then run the whole gate once.</say>
+  <fact>The checks are one executable, not an xUnit project. Modes and cases are in <c>tests/Tereditor.Checks/Program.cs</c>.</fact>
+  <topic id="develop-checks-run">
+    <say>Run the mode for what you changed.</say>
+    <code lang="shellscript" label="Terminal">
+    dotnet run --project tests/Tereditor.Checks -c Release -- --terminals
+    dotnet run --project tests/Tereditor.Checks -c Release            # the whole gate
+    # or: scripts/mise run check -- --case A,B
+    </code>
+    <fact>Run focused modes while you work and format-check the files you touched. Run the argument-free gate once per batch of related changes, after the modes pass. Never rerun on a byte-identical slice, also after a rebase.</fact>
+    <fact>A failed check is a bug in the check or the code. Fix the cause. Never add retries, sleeps or skip lists.</fact>
+    <fact>The suite runs from build output: do not build, format, check out or rebase that tree while it runs. Check <c>pgrep -fl Tereditor.Checks</c> first.</fact>
+    <fact>Set <c>TEREDITOR_TEST_GIT_SOURCE</c> to a local clone to include the Git fixtures.</fact>
+    <fact>Modes that open a real window take focus, so developers must not run them locally. The dispatch-only <c>slow.yml</c> runs <c>--native-terminal</c> and <c>--native-texture</c>; the other <c>--native-*</c> modes are run by hand on a spare macOS.</fact>
+    <fact>A UI check never runs inside an async check that <c>Program.cs</c> blocks on with <c>GetResult()</c>, or the run hangs. Call UI checks from the mode branch in <c>Program.cs</c>, after the headless setup.</fact>
+  </topic>
+  <topic id="develop-checks-modes">
+    <say>Every mode, grouped by area.</say>
+    <fact>Run one with <c>dotnet run --project tests/Tereditor.Checks -c Release -- &lt;mode&gt;</c>.</fact>
+    <topic id="develop-modes-agents">
+      <say>Agents, providers and their panes.</say>
+      <table>
+        <row><cell>Mode</cell><cell>Covers</cell></row>
+        <row><cell><c>--agent-resume</c></cell><cell>"Resume a session…" for Pi and omp: the session readers and lists, the lines that open a picked session, the picker load, and light and dark renders (<c>artifacts/agent-resume</c>).</cell></row>
+        <row><cell><c>--freehand</c></cell><cell>The Freehand plugin: the launch line and the ACP agent's arguments, the Model source's flags with no key in them, tereditor's Freehand home, the program and session hook in a real shell over a fixture <c>freehand</c>, and ACP with the Freehand host in the plugin runtime.</cell></row>
+        <row><cell><c>--antigravity</c></cell><cell>Google Antigravity in a terminal: launch line, the terminal's own folder, reported state, prompt box, ACP's terminal entry and revival by id; then a real terminal with a fixture <c>agy</c> (POSIX): start, status, selection, pane, resume, a typed <c>agy</c>, a missing one, the Presentation switch, and nothing written under <c>~/.gemini</c>.</cell></row>
+        <row><cell><c>--plugins</c>, <c>--codex</c>, <c>--codex-terminals</c>, <c>--omp</c>, <c>--omp-extensions</c>, <c>--pi</c>, <c>--agent-consistency</c> (each agent's Capabilities tab measured beside Claude Code's; also the shared tereditor tools row on every agent page, its one host call and when it loads), <c>--acp</c>, <c>--providers</c>, <c>--providers-ui</c>, <c>--cloud-platforms</c>, <c>--openai</c>, <c>--claude-code</c>, <c>--agent-teams</c>, <c>--claude-chat-ui</c>, <c>--chat-chips</c>, <c>--chat-composer-narrow</c>, <c>--chat-mentions</c>, <c>--chat-copy</c>, <c>--chat-commands</c>, <c>--chat-find</c>, <c>--chat-outline</c>, <c>--closed-chat-views</c>, <c>--claude-chat-host</c>, <c>--claude-chat-e2e</c>, <c>--branch-graph</c>, <c>--processes</c>, <c>--runtimes</c></cell><cell>The plugin runtime and each builtin plugin. <c>--acp</c> also covers the ACP Capabilities tab and the user's MCP servers, with renders in <c>artifacts/acp-capabilities</c>.</cell></row>
+        <row><cell><c>--acp-mcp-sign-in</c></cell><cell>The OAuth sign-in of a remote MCP server for ACP agents, against an OAuth server on loopback: the whole flow with an HTTP GET as the browser, wrong state and issuer, unsafe documents, refresh, sign out, no token outside the secret storage, and the row on the Capabilities tab.</cell></row>
+        <row><cell><c>--environment</c></cell><cell><c>Env</c> and its dependents (mise, direnv, Python, JavaScript, JVM) through the host's pipeline with fake <c>mise</c> and <c>direnv</c> on PATH: step order by id (unknown ids last), the cascade and the plain environment while <c>Env</c> is off, trust inherited only for identical configuration, token never forwarded, slow-tool budget and last-good fallback, and a real shell started with the result (<c>--case environment</c> in the gate).</cell></row>
+        <row><cell><c>--setting-words</c></cell><cell>Claude Code and Codex Settings tabs over every key family: hand-written titles (printed as <c>Written titles</c>), exact keys, filtering, menus and narrow layout. Pictures are printed as <c>RENDER</c> paths and kept with <c>TEREDITOR_CHECKS_KEEP=1</c>.</cell></row>
+        <row><cell><c>--agent-session-ownership</c></cell><cell>Who has an agent session open after a restart, over fake process tables.</cell></row>
+        <row><cell><c>--agent-marks</c>, <c>--agent-launches</c></cell><cell>Agent decorations through workspace switches and the terminal tab menu's Copy session ID; host and UI launch behavior.</cell></row>
+        <row><cell><c>--agent-pane</c></cell><cell>The Agent pane from fake agents: chips, focus following, ACP with several agents, narrow layout. With <c>TEREDITOR_CHECKS_KEEP=1</c> it renders to <c>artifacts/agent-pane</c>.</cell></row>
+        <row><cell><c>--agent-refresh</c></cell><cell>The agent panes' refresh button (Claude Code, Codex, Pi, omp) over held host answers: turns while reading, stops on success, failure and cancel, ignores a second press, adds no line and moves nothing; renders idle and busy.</cell></row>
+        <row><cell><c>--agent-context</c></cell><cell>The Context tabs of Claude Code, Codex, omp and Pi on a stub host (shared list <c>AgentContextList</c>). With <c>TEREDITOR_CHECKS_KEEP=1</c> PNGs are saved. Also a gate case.</cell></row>
+        <row><cell><c>--pane-retarget</c></cell><cell>The omp, Claude Code, Codex (each through its Agent pane chip) and Language panes stay one instance over 21 switches across worktrees and projects, show only the current workspace's content (equal to their first visit on return) and add no handlers to the shared events; a focused Claude session, shown or hidden, is the one its Context tab names.</cell></row>
+        <row><cell><c>--omp-real</c></cell><cell>Opt-in, never in the argument-free suite: the <c>--omp</c> UI run plus the pinned omp itself (<c>TEREDITOR_OMP_REAL_CLI</c> names its <c>dist/cli.js</c>; <c>bun</c> on PATH) against a fake model provider, through a real terminal's IDE context address. Passes only when the editor selection reaches the provider request.</cell></row>
+        <row><cell><c>--context</c></cell><cell>Air Context consent over direct and WebSocket hosts, the plugin's lifecycle when disabled, migration of older state, and project-wide consent.</cell></row>
+        <row><cell><c>--context-ui</c></cell><cell>The Context consent window: unchecked by default, cancel without download, explicit accept and download.</cell></row>
+        <row><cell><c>--air-gateway</c></cell><cell>The Air Gateway plugin: detection of <c>central</c>, launch contributions, access sources, migration of the old namespace, the host seam over plugin RPC, and its UI (settings, access switching, the header's credits item).</cell></row>
+      </table>
+    </topic>
+    <topic id="develop-modes-plugins">
+      <say>The plugin system and Settings.</say>
+      <table>
+        <row><cell>Mode</cell><cell>Covers</cell></row>
+        <row><cell><c>--ui-errors</c></cell><cell>The UI error guard: a throwing click is logged and noticed once, the dispatcher keeps running, repeats are logged but not noticed again, a looping exception, out of memory and startup failures are not handled.</cell></row>
+        <row><cell><c>--plugins-settings</c></cell><cell>Settings › Plugins with a long roster: virtualized, recycled cards; broadcasts update in place; toggles; every builtin plugin draws its icon.</cell></row>
+        <row><cell><c>--onboarding</c></cell><cell>The first-run guide over a fake plugin roster: every step, keyboard, settings it writes, narrow layout and light and dark renders (<c>RENDER</c> paths). Gate case <c>onboarding</c>.</cell></row>
+        <row><cell><c>--plugin-json</c></cell><cell>Every builtin plugin's declared types, contexts and tool parameters have source-generated JSON metadata, enums as camelCase strings, no initializer lost (also run by <c>--plugins</c>).</cell></row>
+        <row><cell><c>--code-intelligence-plugin</c></cell><cell>Code Intelligence plugin: off removes the language UI and leaves its dependents unavailable naming it, on restores them; no dependency cycle.</cell></row>
+        <row><cell><c>--review-plugin</c></cell><cell>Review plugin: legacy tool id migration, layouts, off removes the tool, Review pane retention.</cell></row>
+        <row><cell><c>--settings-navigation</c></cell><cell>The real Settings view with every builtin section: reachability, folding, saved size, trimmed labels. Also a gate case.</cell></row>
+        <row><cell><c>--plugin-channel</c></cell><cell>The plugin channel and runner process: codec, protocol violations, the real <c>Tereditor.PluginRunner</c> (<c>probe echo</c>, <c>probe avalonia-private</c>). Also a gate case; CI runs it on Linux, Windows and macOS. Skips the runner part when self-contained.</cell></row>
+        <row><cell><c>--developer-mode</c></cell><cell>Developer Mode with the sample plugin <c>samples/plugins/hello</c>: off and on, restart, reload, persistence and Settings. Also a gate case. Skips when self-contained.</cell></row>
+        <row><cell><c>--plugin-shared-frames</c></cell><cell>Shared-memory frames for an in-process client: caps, slots, resize, kill and restart. Also a gate case. Skips when self-contained.</cell></row>
+        <row><cell><c>--plugin-stress</c></cell><cell>The <c>samples/plugins/stress</c> and <c>hello</c> samples side by side: controls, clipboard, drag, frame rates (<c>METRIC</c> lines), and each misbehave button with recovery. <c>TEREDITOR_STRESS_SHOTS=&lt;folder&gt;</c> saves pictures. Also a gate case. Skips when self-contained.</cell></row>
+        <row><cell><c>--plugin-demo</c></cell><cell>The demo that <c>scripts/mise run plugins:demo</c> starts: both samples run and show in the workbench. Also a gate case. Skips when self-contained.</cell></row>
+        <row><cell><c>--plugin-demo-seed &lt;folder&gt;</c></cell><cell>Makes the plugin demo in an empty folder for <c>plugins:demo</c>, which then starts the app with <c>TEREDITOR_PROFILE</c> and <c>TEREDITOR_ROOT</c> pointing into it. Not a check.</cell></row>
+        <row><cell><c>--plugin-isolated-ui</c></cell><cell>The isolated runtime for a UI-only external plugin (<c>tests/Tereditor.PluginFixture.Outsider</c>): refusals, start, settings, kill and retry. Also a gate case. Skips when self-contained.</cell></row>
+        <row><cell><c>--plugin-surface</c></cell><cell>External plugin views as pixels: tile codec, host caps, input, popups, dialogs, input method, scaling and the accessibility tree. Also a gate case. Skips the app part when self-contained.</cell></row>
+        <row><cell><c>--plugin-surface-remote</c></cell><cell>The same views on two remote clients over WebSocket RPC: separate sessions, cut connections, flooding. Also a gate case. Skips the app part when self-contained.</cell></row>
+        <row><cell><c>--plugin-lock-order</c></cell><cell>The plugin runtime and the host state never wait on each other at start-up: with the first reconcile held open, one task lists the language servers while another changes plugin settings; both must finish within 30 seconds.</cell></row>
+        <row><cell><c>--plugin-crossing</c></cell><cell>The isolation generator: pinned member-table hashes, rules SRI001 to SRI006 (<c>isolation-pending.txt</c>), dispatch round trip. Also a gate case. After a change to the crossing API update the pins in <c>PluginCrossingChecks</c>. Skips the runner part when self-contained.</cell></row>
+        <row><cell><c>--discord</c></cell><cell>The Discord plugin: presence decisions, IPC against a fake Discord, and status and redaction over WebSocket RPC.</cell></row>
+      </table>
+    </topic>
+    <topic id="develop-modes-language">
+      <say>Language servers and code intelligence.</say>
+      <table>
+        <row><cell>Mode</cell><cell>Covers</cell></row>
+        <row><cell><c>--intellij-license</c></cell><cell>IntelliJ license state and actions (trial, JetBrains Account sign-in, activation code, license server, remove, cancel, timeout, environment license) and the hold on answers, against a fake licensing server.</cell></row>
+        <row><cell><c>--intellij-maven</c></cell><cell>IntelliJ Maven discovery (PATH, <c>MAVEN_HOME</c>, <c>M2_HOME</c>, wrapper), the skipped import when none exists, and the guard that removes only newly generated <c>mavenPluginInstall-pom*.xml</c>, on fake directories.</cell></row>
+        <row><cell><c>--language-stall</c></cell><cell>A language server progress line that stays the same for 5 minutes is reported as stuck (with the usual Gradle causes), and the stall block carries the server's last output lines and log directory. A failed Gradle import found in a fixture IntelliJ log (JDK toolchain, dependency verification) marks answers as not current, and a silent server is named in workspace symbol searches.</cell></row>
+        <row><cell><c>--intellij-license-mount</c></cell><cell>A mounted offline activation download (zip, extracted files, bare file, several licenses, malformed, expired) against synthetic fixtures: what is written where, and that no code or account leaks.</cell></row>
+        <row><cell><c>--intellij-license-ui</c></cell><cell>The IntelliJ settings license block: state, trial days and notice, unlicensed message, actions and the host calls they make.</cell></row>
+        <row><cell><c>--lsp-narrow</c></cell><cell>Code Intelligence rows and pane headers at 160–480px: one-line grid header aligned across rows, trimmed names, reachable actions, titles clear of buttons; the no-plugins message and its Settings › Plugins button for an empty inventory; a Roslyn-start burst (rows with up to 2000 open progress tokens' detail) keeps the average pane update under 100 ms and the session's progress line short.</cell></row>
+        <row><cell><c>--lsp-render &lt;dir&gt;</c></cell><cell>Review tool, not a check: writes light and dark narrow PNGs of the Language pane with services off and with no plugins enabled.</cell></row>
+        <row><cell><c>--lsp-ui</c></cell><cell>Language editor overlay and the LSP pane, including a dead server row with Details and Copy details, the lifetime note and the "started by / Agent calls" line.</cell></row>
+        <row><cell><c>--lsp-dependencies</c></cell><cell>Language server system dependencies: per-tool probe with a fake PATH, "Needs go" on the row before any start, and the host-wide tool path (persisted, broadcast, probed, used by launch, cleared back to PATH).</cell></row>
+        <row><cell><c>--lsp-switch</c></cell><cell>Enable LSP off removes the lsp_* tools from the MCP listing, the agent pane's groups, resources, instructions and the Claude Code reminder hook; a call says language servers are off; on brings all back without a restart. Gate case <c>lsp-switch</c>.</cell></row>
+        <row><cell><c>--lsp-catalog</c></cell><cell>The language server catalog is one snapshot shared by every caller, rebuilt only when the plugin roster changes (rebuild counter), indexed detection matches the roster-order scan, and catalog queries stay within an allocation budget per query. <c>--case language-catalog</c> runs it in the gate.</cell></row>
+        <row><cell><c>--lsp-on-demand</c></cell><cell>The lsp tools start servers on demand and never hang: path-free symbol search, workspace lifetime, graph freshness and edit-hook diagnostics. <c>--case language-on-demand</c> runs it; <c>--case language-exit</c> covers exit records.</cell></row>
+        <row><cell><c>--lsp-limits</c></cell><cell>Language server limits with fake servers: idle stop, per-kind cap, queueing, memory budget, orphan sweep and Settings. <c>--case language-limits</c> and <c>--case language-limits-ui</c> run it in the gate.</cell></row>
+        <row><cell><c>--diff-lsp</c></cell><cell>Language features in source diffs over a fake server, and <c>TextDiff.LineMap</c>. Gate case <c>diff-lsp</c>.</cell></row>
+        <row><cell><c>--lsp</c></cell><cell>Language services locally and remotely: drafts, routing, diagnostics freshness, semantic tokens, navigation, cancellation, lifecycle, recovery and project resolution.</cell></row>
+        <row><cell><c>--lsp-settings</c></cell><cell>Coloring and navigation for external files, language menu availability, Settings › Code Intelligence and document UI over the fixture server.</cell></row>
+        <row><cell><c>--lsp-icons</c></cell><cell>Language server provider icons in dark and light themes, and every theme tells types from variables, properties and functions.</cell></row>
+        <row><cell><c>--lsp-refactoring</c></cell><cell><c>lsp_code_actions</c>, <c>lsp_rename</c> and <c>lsp_format</c> against the fixture server: preview writes nothing, apply reports the diagnostics delta, stale listings, edits outside the workspace, unsaved buffers.</cell></row>
+        <row><cell><c>--lsp-real</c></cell><cell>Installs and starts real language servers into the shared cache; needs network and tools, no CI job.</cell></row>
+        <row><cell><c>--lsp-real-csharp</c></cell><cell>The real C# language server over a restored solution; needs network and the installed server, no CI job.</cell></row>
+        <row><cell><c>--settings-terms-ui</c>, <c>--settings-terms-status</c></cell><cell>Server terms in Settings › Code Intelligence: status, review button and Install now once accepted; the three-state terms status cached per server version.</cell></row>
+        <row><cell><c>--headless</c></cell><cell>The headless host as a child process: JSON-RPC lines only on stdout, logs on stderr, initialize, tools/list, overlapping tool calls over the fake language server, a 2 MB request, EOF and SIGTERM exit 0, bad workspace or state directory exit 2, and no UI or web package in its restore graph.</cell></row>
+      </table>
+    </topic>
+    <topic id="develop-modes-forges">
+      <say>Forges, branches and Git hosting.</say>
+      <table>
+        <row><cell>Mode</cell><cell>Covers</cell></row>
+        <row><cell><c>--forge</c></cell><cell>The Forge pane extension points with a fake second forge (<c>tests/Tereditor.ForgeFixture.UI</c>). No shared Forge file may name a real forge. Saves <c>forge-pane/*.png</c> (<c>RENDER</c> paths).</cell></row>
+        <row><cell><c>--github-browser</c></cell><cell>The GitHub issue and pull request browser over canned <c>gh api graphql</c> output, then the screens headless and plugin document tab menus. Renders are printed as <c>RENDER</c> paths, kept with <c>TEREDITOR_CHECKS_KEEP=1</c>.</cell></row>
+        <row><cell><c>--agent-sign-in</c></cell><cell>Signing in Claude Code and Codex from the Account tab, with fake <c>claude</c> and <c>codex</c> programs that run as real processes: the page, the code on stdin, refusal, cancel, the time limit, and the tab at 300 and 700 px, light and dark</cell></row>
+        <row><cell><c>--forge-sign-in</c></cell><cell>Gitea and GitHub sign-in with fake <c>tea</c> and <c>gh</c>: tokens never in arguments or logs, settings pages, pane and pull request dialog. Saves <c>forge-sign-in/*.png</c>. Not on Windows, apart from address rules.</cell></row>
+        <row><cell><c>--gitea</c></cell><cell>The Gitea and Forgejo plugin over a fake <c>tea</c> with answers recorded from Gitea 28.4 (<c>tests/Tereditor.Checks/Fixtures/gitea/</c>), then the screens. Saves <c>gitea/*.png</c>.</cell></row>
+        <row><cell><c>--github</c></cell><cell>The GitHub plugin's provider (<c>Tereditor.Plugins.GitHub.Host</c>) and pull request lookup and opening through a fake <c>gh</c> and bare origins, locally and over WebSocket RPC: recognition of github.com remotes only, the 60 s cache, failures not cached, hung <c>gh</c> stopped, and a GitHub remote with no provider behaving as a plain remote (push only, no <c>gh</c> spawned).</cell></row>
+        <row><cell><c>--epub</c></cell><cell>EPUB Reader plugin: generated EPUB 3 (nav) and EPUB 2 (NCX) conversion, disabled by default, enable then open, TOC jumps, in-book and external links, images and cover, scroll and paged modes (page count, next/previous, keys, clean page edges, resize keeps location), Find across chapters, theme contrast, remote-host parity, large-book UI stall budget. <c>--case epub-reader</c> runs it in the gate.</cell></row>
+        <row><cell><c>--github-tab-close</c></cell><cell>Closing each kind of GitHub tab (Issues, Pull requests, Actions, Discussions, Contributors, Releases, one issue, one pull request), by the close button and by middle click, leaves the project and its workspace in the host state and the rail, the workspace mounted, and the shared avatar image undisposed. Gate case <c>GitHubTabCloseE2E</c>.</cell></row>
+        <row><cell><c>--branch-status</c></cell><cell>The host's branch status and branch actions against local bare origins and a <c>gh</c> shim, the header's next-step rule, remote parity; no network. Runs the host half of <c>--two-forges</c> too.</cell></row>
+        <row><cell><c>--two-forges</c></cell><cell>One repository on GitHub and Forgejo with fake <c>gh</c> and <c>tea</c>: two remotes, two URLs, a pushurl, insteadOf, a branch on the second remote, a remote and a login added later, a failing <c>tea</c>; then a project with submodules on both forges (requests, hostile ids, changes); then the Forge pane's choices, default, failure and late lines, submodules, links and PNGs (<c>two-forges/*.png</c>). <c>--forge</c> runs the pane half too.</cell></row>
+      </table>
+    </topic>
+    <topic id="develop-modes-git">
+      <say>Git, changes, diffs and review.</say>
+      <table>
+        <row><cell>Mode</cell><cell>Covers</cell></row>
+        <row><cell><c>--changes-branch-switch</c></cell><cell>Changes target switch from no changes to 4000 files: longest dispatcher wait under 250 ms (<c>TEREDITOR_BRANCH_SWITCH_STALL_BUDGET_MS</c>); a later pick supersedes an earlier one, also when a gated state service holds a superseded pick at the host or applies it after the last pick (its echo must not re-point Changes).</cell></row>
+        <row><cell><c>--git-events</c></cell><cell>Repository changes on the shared change stream with real Git, seen by local and WebSocket clients, and the open Git Graph following them. Gate cases <c>git-events</c>, <c>git-events-ui</c>.</cell></row>
+        <row><cell><c>--change-actions</c>, <c>--review</c></cell><cell>Toast and diff revert/undo; Review panel.</cell></row>
+        <row><cell><c>--diff-width</c></cell><cell>Split diffs fall back to inline when narrow and back, keeping position; renders in both themes (<c>RENDER</c> paths). <c>--diff-width &lt;label&gt;</c> renders only.</cell></row>
+        <row><cell><c>--review-toolbar</c></cell><cell>The changes review's toolbar (one aligned row, width sweep, More menu) and file outline (jumps in a 300-file virtualized review, scrolling, keyboard, drawer, List | Tree), then dark and light renders printed as <c>RENDER</c> paths. <c>--review-toolbar &lt;label&gt;</c> renders only.</cell></row>
+        <row><cell><c>--git-host</c></cell><cell>Git host behavior beyond status and diffs (ref shapes, creation base, review target, scope, badge totals, prefetch), locally and over WebSocket RPC, plus the Changes scope E2E cases.</cell></row>
+        <row><cell><c>--changes</c></cell><cell>Host-owned revert and undo: line arithmetic, then the same scenarios through the embedded and WebSocket RPC hosts; then the Changes panel and scope E2E cases (need <c>TEREDITOR_TEST_GIT_SOURCE</c>, else they say SKIP).</cell></row>
+        <row><cell><c>--changes-menu</c></cell><cell>The Changes panel's message for a failed Git read (needs <c>TEREDITOR_TEST_GIT_SOURCE</c>).</cell></row>
+        <row><cell><c>--changes-revision-picker</c></cell><cell>Clicking the commit hash on the Changes scope pill opens the revision picker, also while Git refreshes (needs <c>TEREDITOR_TEST_GIT_SOURCE</c>).</cell></row>
+        <row><cell><c>--changes-failed-action</c></cell><cell>A Git action that fails while Git loads leaves the Changes panel usable, not stuck on Loading Git (needs <c>TEREDITOR_TEST_GIT_SOURCE</c>).</cell></row>
+        <row><cell><c>--tereditor-exclude</c></cell><cell>Excluding <c>.tereditor</c> through <c>.git/info/exclude</c> (status, append, per-project keep) locally and over RPC, and the prompt that offers it.</cell></row>
+        <row><cell><c>--diff-virtualization</c></cell><cell>The expensive-diff guard, bounded stacked sections, per-hunk realization and file-card virtualization, and the continuous Changes review.</cell></row>
+        <row><cell><c>--review-mode</c></cell><cell>Switching Stacked, One file, Split and Inline reuses the review's controls and diff views: no rebuild, kept file, offset and Viewed marks, no layout of every file.</cell></row>
+        <row><cell><c>--review-presentation</c>, <c>--review-retention</c></cell><cell>Parts of the continuous Changes review: presentation switches; tab retention through hidden and visible refreshes.</cell></row>
+        <row><cell><c>--submodules</c></cell><cell>Projects with Git submodules on real repositories: the index read without Git, removal, revert and move lose nothing, new workspaces and clones, changes and diffs, push, a submodule as a project, watching, search, hostile <c>.gitmodules</c>. <c>--submodules &lt;word&gt;</c> runs the steps with that word in their name.</cell></row>
+        <row><cell><c>--submodules-ui</c></cell><cell>Changes rows, groups, the page of a changed commit and the push question. A window over real repositories with submodules: the "not checked out" mark and its menu, nothing fetched on opening, a failing check-out named with one button, progress that moves on in one notice; pictures at 300 and 640 px in both themes (<c>RENDER</c> paths). Gate case <c>submodules-ui</c>.</cell></row>
+      </table>
+    </topic>
+    <topic id="develop-modes-files">
+      <say>Files, documents, Markdown and editors.</say>
+      <table>
+        <row><cell>Mode</cell><cell>Covers</cell></row>
+        <row><cell><c>--rename-follows</c></cell><cell>Open editor and Markdown preview tabs follow a rename from the Files tree and an outside <c>mv</c>: unsaved edits, selection and focus kept, title and highlighting path updated, saves go to the new path; deleting still marks the tab.</cell></row>
+        <row><cell><c>--file-drop</c></cell><cell>Workspace file drag representations, transfers, attachment gestures.</cell></row>
+        <row><cell><c>--path-drop</c></cell><cell>Rail rows dragged into shells, agent terminals and chat composers: exact quoted text, invalid targets, highlight in light and dark.</cell></row>
+        <row><cell><c>--scintilla-core</c></cell><cell>Managed Scintilla core: ports of upstream test/unit suites plus bidi, shaping, view and editor-model checks; no Avalonia setup.</cell></row>
+        <row><cell><c>--workspace-delete</c></cell><cell>Force-deleting another dirty workspace with a large build tree: UI heartbeat, the open workspace stays mounted, a switch during the deletion is prompt.</cell></row>
+        <row><cell><c>--syntax</c></cell><cell>TextMate coverage, incremental edits, Unicode, theme changes, attachment/disposal, diff syntax styling.</cell></row>
+        <row><cell><c>--documents</c></cell><cell>Resource renderers and file/diff body translations.</cell></row>
+        <row><cell><c>--images</c></cell><cell>Pictures in the Files viewer (JPEG, PNG, GIF, WebP, SVG: sized, inside the pane, visible pixels, 100%, over 8 MiB) and picture diffs of a commit in the stacked review and One file (added and deleted show one picture, changed shows 2-up and modes, headers say Added, Deleted or Modified). Gate case <c>image-checks</c>.</cell></row>
+        <row><cell><c>--disk-changes</c></cell><cell>The app's own saves never read as a change on disk, while real external edits still warn or reload. Also a gate case.</cell></row>
+        <row><cell><c>--editor</c>, <c>--markdown</c>, <c>--markdown-find</c>, <c>--markdown-images</c>, <c>--markdown-chunks</c></cell><cell>Editor integration, source editing, Settings › Editor's indentation (.editorconfig, detection, settings), font family with fallback and line height in editors and diffs, Markdown rendering and search; image loading; chunked large Markdown blocks.</cell></row>
+        <row><cell><c>--markdown-table-zoom</c></cell><cell>Pinch or Ctrl/Cmd+wheel over a Markdown table scales that table only: limits, reset, scrolling, scale kept after an edit, split tables, 60/100/160 % light and dark.</cell></row>
+        <row><cell><c>--markdown-link-diffs</c></cell><cell>Links in a rendered Markdown diff: a changed label is marked inside the link, a changed address shows the old link removed and the new one added; whole links, emphasis, linked images, reference links and autolinks, in the full and focused diff under every theme. <c>TEREDITOR_LINK_DIFF_CAPTURE=&lt;folder&gt;</c> saves a frame per case and theme.</cell></row>
+        <row><cell><c>--markdown-copy-link</c></cell><cell>Copy link on a right-clicked Markdown link: web, relative, anchor and HTML links; the menu keeps Copy and contributed actions; a right click does not follow the link. Also runs in <c>--ui</c>.</cell></row>
+        <row><cell><c>--files-modes</c></cell><cell>Files All | Changed: Git marks, ignored dimming, remembered expanded folders across switches and reloads (local Git fixture).</cell></row>
+        <row><cell><c>--files</c></cell><cell>Project host parity, the shared workspace watchers, the Files tree E2E cases and live refresh.</cell></row>
+        <row><cell><c>--project-host</c></cell><cell>Project, file and Git host parity locally and over WebSocket RPC: traversal, cancellation, filesystem notifications, staging, diffs, worktrees, commit catalogs and ranges.</cell></row>
+        <row><cell><c>--watchers</c></cell><cell>The host's shared workspace watchers: one set per root, healed when the root is replaced, a bounded pre-warm pool.</cell></row>
+        <row><cell><c>--file-watch</c></cell><cell>Workspace file streams locally and over RPC: nested writes, renames, <c>.tereditor</c> config, Git metadata, root capture, cancellation and host shutdown.</cell></row>
+        <row><cell><c>--watcher-hygiene</c></cell><cell>Watchers return to their baseline after repeated reads through two plugins, client sharing, disable, project close and reopen, and runtime teardown.</cell></row>
+        <row><cell><c>--file-transfer-actions</c></cell><cell>Files tree Move and Copy: files, folders, contents, cancellation, paths into themselves and collisions that never overwrite.</cell></row>
+        <row><cell><c>--content</c></cell><cell>Byte classification, byte-only diff sides, immutable original reads and inert active content, locally and over WebSocket RPC; byte-only diff cards in the UI; the resource-renderer registry and format views.</cell></row>
+        <row><cell><c>--file-icons</c></cell><cell>Core file type icons: name precedence, embedded SVGs, the plain, colored and Material styles, default and persisted setting.</cell></row>
+        <row><cell><c>--frontmatter</c></cell><cell>Editing Markdown frontmatter properties: drafts, undo, cancel, list chips, rename, type suggestions, conversions and save; a block it cannot edit stays read-only.</cell></row>
+        <row><cell><c>--markdown-code</c></cell><cell>Fenced code Copy shares the source row, avoids long lines and keeps clipboard text.</cell></row>
+        <row><cell><c>--markdown-link-layout</c></cell><cell>Long Markdown links wrap without overlapping normal, HTML or diff prose.</cell></row>
+        <row><cell><c>--markdown-tables</c></cell><cell>Markdown table, frontmatter and Mermaid diffs.</cell></row>
+        <row><cell><c>--mermaid-stroke</c></cell><cell>A Mermaid class or style stroke stays on the node shape; labels keep only their color.</cell></row>
+        <row><cell><c>--pdf-preview</c></cell><cell>Core PDF preview: engine, page geometry, selection, zoom, live revisions, tab switches, restore and binary fallback.</cell></row>
+        <row><cell><c>--file-link-position</c></cell><cell>A file opened at <c>path:line[:col]</c> puts the caret there, including a <c>.json</c> file whose tab shows the tree.</cell></row>
+      </table>
+    </topic>
+    <topic id="develop-modes-terminals">
+      <say>Terminals.</say>
+      <table>
+        <row><cell>Mode</cell><cell>Covers</cell></row>
+        <row><cell><c>--terminals</c></cell><cell>Host terminals, terminal translations, Skia renderer, secure keyboard entry.</cell></row>
+        <row><cell><c>--secure-input</c></cell><cell>Secure keyboard entry against a counting fake of the Carbon call: coordinator balance, focused password prompts in two terminals, focus/activation/setting/exit/close, both toggles, a remote host's flag.</cell></row>
+        <row><cell><c>--ghostty-skia</c></cell><cell>Skia input, pixel, PTY and renderer Settings.</cell></row>
+        <row><cell><c>--shared-terminals</c></cell><cell>Two-client terminal sharing, watching, take-over.</cell></row>
+        <row><cell><c>--notifications</c></cell><cell>Away notifications with a recording notifier; none posts a real one.</cell></row>
+        <row><cell><c>--terminal-replay</c></cell><cell>Filtering of terminal queries in recorded screens.</cell></row>
+        <row><cell><c>--terminal-links</c></cell><cell>Terminal file and web links: lookup, Skia underlines and OSC 8 hyperlinks, failed-command badges, workbench navigation; the native renderers on macOS.</cell></row>
+        <row><cell><c>--terminal-wrapped-links</c></cell><cell>Wrapped file links: the host parser (a path a program wrapped itself, folder prefix not linked), a headless Skia view with soft-wrapped and hard-wrapped paths at every wrap position, wide characters, punctuation and width changes, and the open route to a host file outside the workspace (local and remote host, missing file toast). Gate case <c>terminal-wrapped-links</c>.</cell></row>
+        <row><cell><c>--terminal-badges</c></cell><cell>Skia failed-command badges follow their line, skip the alternate screen and go with erased lines.</cell></row>
+        <row><cell><c>--terminal-surfaces</c></cell><cell>Hidden Skia terminals hold no surface after the grace period and repaint identically when shown.</cell></row>
+        <row><cell><c>--terminal-signals</c></cell><cell>OSC 9;4 progress, OSC 9 and 777 notifications and bells reach every host client and the workbench; the memory guard's banner.</cell></row>
+        <row><cell><c>--terminal-watch-replay</c></cell><cell>A fresh view of a live full-screen program gets its alternate screen and mouse modes back after the snapshot, and not after the program leaves them; locally and over WebSocket RPC.</cell></row>
+        <row><cell><c>--terminal-directory</c></cell><cell>A terminal opened from another starts in its reported OSC 7 directory, else in the worktree.</cell></row>
+        <row><cell><c>--terminal-resume-hint</c></cell><cell>The terminal resume hint on the portable and native renderers, the input hold and the terminal companion's width.</cell></row>
+        <row><cell><c>--shell-integration</c></cell><cell>Shell integration scripts: OSC 133 prompt marks and OSC 7 directory locally and remotely, the host's command phase and exit codes; a CI matrix job (<c>terminals</c>).</cell></row>
+      </table>
+    </topic>
+    <topic id="develop-modes-native">
+      <say>Native code and packaged apps. The --native-* modes open real windows.</say>
+      <table>
+        <row><cell>Mode</cell><cell>Covers</cell></row>
+        <row><cell><c>--windows</c></cell><cell>Windows host, desktop and native renderer checks (Windows only). Under <c>check:packaged</c> it starts with the <c>--packaged</c> checks.</cell></row>
+        <row><cell><c>--native-texture</c></cell><cell>GPU texture composition, input and local/remote renderer switching in a real macOS window.</cell></row>
+        <row><cell><c>--native-frame-pump</c></cell><cell>Benchmark: Metal frame-notification cost with two streaming terminals, one hidden, in-process and through an embedded host (<c>TEREDITOR_FRAME_PUMP_SECONDS</c>, default 20).</cell></row>
+        <row><cell><c>--native-surface-memory</c></cell><cell>Measurement: this process's IOSurface, graphics and footprint MB with 8 Metal terminals visible, 7 hidden, 7 detached and 7 disposed, at two window sizes; prints a table and asserts only that it could measure.</cell></row>
+        <row><cell><c>--mac-app-menu</c></cell><cell>macOS only (the macOS CI job): builds a native application menu through the Objective-C runtime, runs <c>MacAppMenu.Apply</c> for macOS 15 and 26 and reads AppKit's state back: on 26 Settings… holds a template <c>gearshape</c> symbol image (no bitmap representation, the size and TIFF rendering of a fresh <c>imageWithSystemSymbolName:</c>), nothing on 15, no other item gets an image, ⌘, stays. Does not read the real exported menu bar.</cell></row>
+        <row><cell><c>--native-terminal</c></cell><cell>macOS only: the embedded Ghostty terminal, local and remote sessions in a real window; hand-dispatched <c>slow.yml</c>.</cell></row>
+        <row><cell><c>--native-terminal-links</c>, <c>--native-scroll</c>, <c>--native-file-links</c>, <c>--native-direct</c>, <c>--texture-fallback</c>, <c>--native-skia</c>, <c>--native-osc52</c>, <c>--native-prompts</c></cell><cell>macOS only, by hand: Metal and Skia terminal cases in a real window that takes focus (links, scrolling, direct texture, fallback, OSC 52, prompts); never in the gate.</cell></row>
+        <row><cell><c>--native-editor-find</c></cell><cell>macOS only, by hand: Find in the native editor in a real window.</cell></row>
+        <row><cell><c>--native-fsevents</c></cell><cell>macOS only: FSEvents watcher hygiene through the probe that <c>scripts/mise run check:fsevents</c> builds and injects.</cell></row>
+        <row><cell><c>--linux</c></cell><cell>Under <c>check:packaged</c> on Linux: the shipped binaries, then the Linux host and UI checks (PTY, copy-on-write clone, native libraries).</cell></row>
+        <row><cell><c>--packaged</c></cell><cell>The shipped NativeAOT binaries under <c>check:packaged</c>: payload, native libraries, the remote host and, on Linux, the terminal relay. Without a package only the relay half runs. Gate case <c>packaged-binaries</c>.</cell></row>
+</table>
+    </topic>
+    <topic id="develop-modes-ui">
+      <say>Workbench, layout, dialogs and controls.</say>
+      <table>
+        <row><cell>Mode</cell><cell>Covers</cell></row>
+        <row><cell><c>--vertical-tabs</c></cell><cell>Projects-only tab projection and interactions.</cell></row>
+        <row><cell><c>--rail</c></cell><cell>Retained Projects controls and geometry.</cell></row>
+        <row><cell><c>--keymap</c></cell><cell>Keymap model, preset changes over local and WebSocket hosts, the Settings › Keymap page, a simulated browser tab and plugin keymap actions. Headless.</cell></row>
+        <row><cell><c>--about</c></cell><cell>About screen: version fallback, runtime and copy text, links, application menu (About, Settings), the frog in the real About dialog (whole at 48 px, inside its clipping ancestors, the other dialog buttons 32 px, a press on its top edge and Enter show the bubble; <c>TEREDITOR_ABOUT_CAPTURE=&lt;file.png&gt;</c> saves the dialog), Escape.</cell></row>
+        <row><cell><c>--workspace-switch</c></cell><cell>Workspace-switch profile on a realistic project: click to mounted, first frame and usable content, cold and switching back; fails if a switch issues more than one host call before mounting.</cell></row>
+        <row><cell><c>--dock-input</c></cell><cell>Dock pointer and keyboard input, tab menus including file-path copies, and the move items shown by a tab's place (first, middle, last, only) with no doubled or edge separator.</cell></row>
+        <row><cell><c>--workspace-views</c></cell><cell>Layout keeps a workspace view only for workspaces the host lists (create/remove loop), never dropping the active one.</cell></row>
+        <row><cell><c>--drawers</c></cell><cell>Phone pages: the compact page bar, Settings as a page, and the persistent page hosts and their slide; Android's wide/compact choice and the swap on a resize.</cell></row>
+        <row><cell><c>--shell</c></cell><cell>Window shell: location bar, application menu and the macOS workbench menu bar, chrome, region errors, arrangement isolation, locations and links, workspace dialog project picker, commit menus, inert links.</cell></row>
+        <row><cell><c>--ui</c></cell><cell>Headless UI checks and upstream translations without host suites.</cell></row>
+        <row><cell><c>--menu-layout</c></cell><cell>Mixed icon, plain and submenu menu rows fit inside the menu padding; labels and shortcuts fit the popup at several font sizes; submenus in the overlay lie flush beside their parent (<c>SubmenuPlacementChecks.cs</c>, also in gate case <c>menu-layout-real</c>).</cell></row>
+        <row><cell><c>--menu-popups</c></cell><cell>Menus and submenus in their own popup windows at 100% and 150% zoom. Gate case <c>menu-popups</c> runs it as its own process.</cell></row>
+        <row><cell><c>--design [--write]</c></cell><cell>Design-system guards and theme translations; <c>--design --write</c> regenerates <c>src/Tereditor.Plugins.UI.Kit/Generated</c> from <c>src/Tereditor.UI/Rendering/Design</c>. Edit the authored sources, not generated C#.</cell></row>
+        <row><cell><c>--ui-smoke</c></cell><cell><c>--ui</c> without the upstream translations: create project, Processes pane, syntax, editor, shared controls and selection cases.</cell></row>
+        <row><cell><c>--scratch</c></cell><cell>A quick local sweep: layout transitions, project host parity, terminal chrome, workspace tabs, Markdown documents, layout E2E, navigation, startup and dock input.</cell></row>
+        <row><cell><c>--workspaces</c></cell><cell>The workspace and project E2E suites (<c>UiChecks.RunWorkspaceSuites</c>); a CI matrix job.</cell></row>
+        <row><cell><c>--welcome</c></cell><cell>The Welcome screen: a fresh install with no projects, the two cards of a project, a plain folder landing on Project Home, deselecting the active workspace.</cell></row>
+        <row><cell><c>--new-workspace</c></cell><cell>The Create workspace dialog: Mod+Alt+N and exact chords, local and remote branches, names, prompts, a prefetched or missing base and the fallback to a local branch.</cell></row>
+        <row><cell><c>--create-project</c></cell><cell>Create project, locally and remotely: picker and path, traversal, an existing folder, retry and Project Home.</cell></row>
+        <row><cell><c>--settings</c></cell><cell>Settings › GitHub shows its description and the account list, with no Refresh button; without <c>gh</c> the list stops checking, shows no login, says why (the install button for a missing <c>gh</c>); Escape closes Settings. Only macOS opens Settings with its Preferences chord.</cell></row>
+        <row><cell><c>--settings-touch</c></cell><cell>Settings by touch: a drag over navigation, page buttons and text scrolls at once without a click; a tap and the mouse still activate.</cell></row>
+        <row><cell><c>--commands</c></cell><cell>Quit confirmation, window chords, Mod+W and the keyboard shortcuts on macOS and Windows key maps.</cell></row>
+        <row><cell><c>--bottom-panel</c></cell><cell>No bottom docking zone: startup and explicit terminals stay in the main column's group; resizing a narrow side keeps only that side's width.</cell></row>
+        <row><cell><c>--branches</c></cell><cell>The title-bar branch card: compact rows, the list takes the card's height, the card stays inside the window, rows reconcile by name.</cell></row>
+        <row><cell><c>--tab-overflow</c></cell><cell>Terminal tab overflow: directional fades and keyboard reveal.</cell></row>
+        <row><cell><c>--rail-grouping</c></cell><cell>Projects groups a workspace under the terminal that created it only while the preference is on, with its guide lines, remote and phone clients, and stored creators; the rail's edge pill for a focused row scrolled out of view.</cell></row>
+        <row><cell><c>--unified-chrome</c></cell><cell>The window without a top bar: the fixed Projects rail and its header, the right bar's footer, zoom widths and the layout migration.</cell></row>
+        <row><cell><c>--gitless-panes</c></cell><cell>A workspace without Git: Git-only panes are absent from the catalog and rail, saved Git selections survive without showing, and a gitless project's chevron opens it.</cell></row>
+        <row><cell><c>--dialog-overlay</c></cell><cell>Shared host dialogs live in the workbench window like Settings: no owned window, Escape closes, focus returns, a dialog never outgrows the window.</cell></row>
+        <row><cell><c>--segmented</c></cell><cell>Segmented switches (List | Tree, Stacked | One file, Split | Inline) keep one option selected: click, Space and Enter on it do nothing; arrow keys move the selection.</cell></row>
+        <row><cell><c>--large-file-open</c></cell><cell>Large HTML files (1.6 M and 20 M characters; normal, long and minified lines; wrapped and not) show their text, take keys and scroll under a loose time ceiling and a shaped-bytes bound; the colorer's line limit and time budget. <c>--large-file-open-report [sizes]</c> prints the phases.</cell></row>
+        <row><cell><c>--button-centering</c></cell><cell>Fixed-height buttons center their content vertically under the app's real styles.</cell></row>
+        <row><cell><c>--number-box-centering</c></cell><cell>Number boxes center and inset their value like a text box; fields with attached buttons keep their rounded outline.</cell></row>
+        <row><cell><c>--section-headers</c></cell><cell>Collapsible section headers start at their content's left edge.</cell></row>
+        <row><cell><c>--shared-controls</c></cell><cell>Shared checkbox glyphs, primary labels and selected toggles in every bundled theme; clickable source paths; hover colors from styles; <c>PathText</c> on one line at 600 to 70 px with its start, file name and full tooltip.</cell></row>
+        <row><cell><c>--switch</c></cell><cell>The shared Switch control: controlled state, geometry, mouse, keyboard, automation and disabled themes.</cell></row>
+        <row><cell><c>--drawn-rendering</c>, <c>--drawn-trees</c>, <c>--drawn-caret</c></cell><cell>Drawn surfaces: <c>--drawn-rendering</c> runs viewport-bounded Markdown preview and diff, split chunks, table spacing, large selections, virtualized trees and the caret gap; <c>--drawn-trees</c> runs the tree cases alone and <c>--drawn-caret</c> checks that a single-line text box draws its caret apart from the last character.</cell></row>
+        <row><cell><c>--menu-placement</c></cell><cell>Every menu and flyout made in <c>src</c> states its <c>Placement</c>; real buttons open their menus below with left or right edges together, above at the window's bottom, and at the pointer on a right click; near the window's edge a button's popup slides in at full size, also zoomed, and a right-click menu still flips (<c>MenuPlacementChecks.cs</c>).</cell></row>
+        <row><cell><c>--companion-header</c></cell><cell>The companion strip of terminal and chat tabs on its own: the one-item row; chips for several at two widths, click and arrow switching, the "+N" chip and its menu below it, resize, Close Pane by right click; renders in <c>artifacts/companion-header</c>.</cell></row>
+        <row><cell><c>--companion-layout</c></cell><cell>Where a terminal's and a chat's parts sit around the companion: narrow and wide, open and closed, one and several items; the splitter, crossing the stacking limit with one resize, one ×, focus, double click, the "+N" menu and scroll position; renders in <c>artifacts/companion-layout</c>.</cell></row>
+      </table>
+    </topic>
+    <topic id="develop-modes-host">
+      <say>Host, state, sync, remote and browser.</say>
+      <table>
+        <row><cell>Mode</cell><cell>Covers</cell></row>
+        <row><cell><c>--state</c></cell><cell>Host state and profile migration.</cell></row>
+        <row><cell><c>--persisted-json [--update]</c></cell><cell>Persisted <c>state.json</c>, <c>profile.json</c> and language metadata keep their bytes against <c>tests/Tereditor.Checks/Fixtures/persisted-json/golden</c>. After a deliberate format change run <c>--persisted-json --update</c> and review the diff. Gate case <c>persisted-json</c>.</cell></row>
+        <row><cell><c>--project-toml</c></cell><cell>TOML read through generated Tomlyn metadata means what the reflection reader made of it: representative <c>workspace.toml</c>, <c>language.toml</c>, <c>instructions.toml</c>, a Codex <c>config.toml</c> and a document with every TOML value kind give the same model tree and the same JSON in the project and Codex readers, and broken input fails with the same exception. Gate case <c>project-toml</c>.</cell></row>
+        <row><cell><c>--rpc-codec [--update]</c></cell><cell>The generated RPC payload codec round-trips every contract type and matches <c>tests/Tereditor.Checks/Fixtures/rpc-codec/golden.jsonl</c> byte for byte. After a contract change run <c>--rpc-codec --update</c> and review the diff. Gate case <c>rpc-codec</c>.</cell></row>
+        <row><cell><c>--connection-errors</c></cell><cell>Connection failure details and retry.</cell></row>
+        <row><cell><c>--sync</c></cell><cell>Multi-window and multi-client translations.</cell></row>
+        <row><cell><c>--registry</c></cell><cell>Workspace registry host parity and external-workspace rail.</cell></row>
+        <row><cell><c>--workspace-tools</c></cell><cell>Host MCP workspace tools and UI integration, and <c>workspace_create</c> ending in an error or the existing base within its deadlines (held registry gate, silent remote).</cell></row>
+        <row><cell><c>--window-release</c></cell><cell>A closed workbench window is collected: a second window closed with Settings open, its menu bar built and last active, while the app runs on, and the last window after the check disposes its host (gate case <c>window-release</c>). A reachable closed window stays subscribed to application resources, so every later theme change walks its tree.</cell></row>
+        <row><cell><c>--tool-path</c></cell><cell>The tool <c>PATH</c>: login shell, merge order, cache, timeouts, Windows registry, the <c>extra-path</c> setting and <c>tool-path-refresh</c>. POSIX only; also a gate case.</cell></row>
+        <row><cell><c>--owned-processes</c></cell><cell>Owned-process registry: report/refuse/release, stopping on tab close and service dispose, start-time mismatch, stale-file sweep (POSIX only).</cell></row>
+        <row><cell><c>--workspace-emigrate</c></cell><cell><c>workspace_emigrate</c> with the fake claude: refusals, a denied prompt, and an approved move resuming the preassigned session in the target (POSIX only).</cell></row>
+        <row><cell><c>--workspace-create-stall</c></cell><cell>Agent <c>workspace_create</c> with a cloned ignored tree while the window runs: longest dispatcher wait under 50 ms (<c>TEREDITOR_CREATE_STALL_BUDGET_MS</c>; <c>_OTHERS</c>, <c>_LSP</c> add workspaces and language servers).</cell></row>
+        <row><cell><c>--serving</c>, <c>--project-close</c></cell><cell>Embedded-host serving; teardown.</cell></row>
+        <row><cell><c>--pane-retention</c>, <c>--startup</c>, <c>--live-diffs</c></cell><cell>Retained controls; progressive startup; refreshing open diffs.</cell></row>
+        <row><cell><c>--host-state</c></cell><cell>Host state parity over direct and WebSocket RPC adapters, what the state store keeps on disk, and project path resolution.</cell></row>
+        <row><cell><c>--process</c></cell><cell>The bounded child-process runner and the Git calls built on it, against real children.</cell></row>
+        <row><cell><c>--reconnect</c></cell><cell>Named host failures and reconnects through the embedded and WebSocket RPC hosts; a remote window behind <c>CutProxy</c> re-reads what it needs when the connection returns.</cell></row>
+        <row><cell><c>--browser</c>, <c>--transport</c></cell><cell>Browser transport (authentication, protobuf fragmentation, replay, error trailers, deadlines, state watch, host clipboard, duplex PTYs) and WebSocket RPC flow (multiplexing, chunking, slow consumers, cancellation, receive credit).</cell></row>
+        <row><cell><c>--browser-pairing</c></cell><cell>Browser pairing: origin allow-list, Host check, private network preflight, wrong, used, expired and burned codes, cooldown, hashed credentials, revocation and expiry.</cell></row>
+        <row><cell><c>--local-browser-approval</c></cell><cell>Local browser approval at the host (origin and Host gates, CORS, consent, temporary tokens, revocation, cancellation) and its consent prompt and Settings rows in the workbench.</cell></row>
+        <row><cell><c>--local-browser-fixture</c></cell><cell>A host for the Playwright browser suite to approve against; run by <c>slow.yml</c>'s browser check.</cell></row>
+        <row><cell><c>--host-launch</c></cell><cell>The browser's host commands: system detection, order, links, Copy buttons and notices, and runs of <c>scripts/host.sh</c> and <c>scripts/host.ps1</c> with a fake download.</cell></row>
+        <row><cell><c>--tailscale</c></cell><cell>Tailscale pairing (identity, approval, expiry, persistence, revocation, local and remote authentication), browser Tailscale, and the pairing UI.</cell></row>
+        <row><cell><c>--tailscale-settings</c></cell><cell>Settings follows the Tailscale plugin: off, Settings › Host shows one line and an Open Plugins button instead of the connect action, and the plugin's own page is not listed; on, both are back. Gate case <c>tailscale-settings</c>.</cell></row>
+        <row><cell><c>--loopback-terminals</c></cell><cell>The app's loopback terminal wiring forwards every <c>ITerminalService</c> member and stores a pasted clipboard image on the host.</cell></row>
+        <row><cell><c>--workspace-clone</c></cell><cell>Copy-on-write warm start of a created workspace: what is cloned, what is never touched, and the silent fallbacks.</cell></row>
+        <row><cell><c>--project-language-file</c></cell><cell><c>.tereditor/language.toml</c>: validation, precedence, watching, atomic write, local and remote parity.</cell></row>
+        <row><cell><c>--managed-artifacts</c></cell><cell>Managed language servers: a pinned, checksummed catalog, installers that fail closed, PATH as a per-server opt-in, never an executable from the workspace; no download.</cell></row>
+        <row><cell><c>--managed-runtimes</c></cell><cell>Managed runtimes against a fake HTTPS source: offline failures, SHA-256 checks, atomic and repeated installs, the runtime environment per mode.</cell></row>
+        <row><cell><c>--runtimes-ui</c></cell><cell>Runtimes rows: not installed, downloading, canceled, failed and done, steady row height, a download beside a computer install, a user's own path.</cell></row>
+        <row><cell><c>--android</c></cell><cell>Android host address parsing and remembered endpoint (the client needs a device: <c>scripts/mise run android run</c>).</cell></row>
+        <row><cell><c>--android-package [apk]</c></cell><cell>Not in the argument-free suite: the built APK (default <c>artifacts/android/tereditor.apk</c>, from <c>scripts/mise run package:android</c>) carries <c>libTereditorMermaid.so</c> for arm64-v8a and x86_64, for the right machine, exporting Merman's C ABI 3 entry point with 16 KB aligned segments.</cell></row>
+        <row><cell><c>--headscale</c></cell><cell>Opt-in and slow, never in the argument-free suite: a real host and client on two tailnet nodes of a throwaway Headscale. Skips with a message unless <c>dotnet run --file scripts/build-headscale-test.cs</c> has run (<c>TEREDITOR_REQUIRE_HEADSCALE=1</c> fails instead).</cell></row>
+        <row><cell><c>--state-change-waits</c></cell><cell>No check blocks the UI thread on a host state change: use <c>StateWrites.Wait</c>, <c>Task.Run</c> or a thread of its own, or write <c>// Not on the dispatcher: &lt;reason&gt;</c>. Also a gate case.</cell></row>
+      </table>
+    </topic>
+    <topic id="develop-modes-ui-surfaces">
+      <say>Blueprint, Visualize and A2UI.</say>
+      <table>
+        <row><cell>Mode</cell><cell>Covers</cell></row>
+        <row><cell><c>--a2ui-conformance</c></cell><cell>The A2UI 1.0 engine against the official conformance cases vendored in <c>Fixtures/a2ui</c> (function evaluation, <c>formatString</c> parsing, message processing with resolved surfaces, checks and renderer errors; three composition-constraint cases skipped with their reason) and the 43 basic-catalog examples, which must process with no error and resolve every component.</cell></row>
+        <row><cell><c>--a2ui-render</c></cell><cell>The A2UI Avalonia renderer, headless: every basic component and function, focus, links and hostile trees. <c>TEREDITOR_A2UI_GALLERY=&lt;folder&gt;</c> saves pictures.</cell></row>
+        <row><cell><c>--a2ui-plugin</c></cell><cell>Surfaces in the Visualize plugin: the <c>a2ui</c> and <c>a2ui_read</c> tools, actions, persistence, patches and turning the plugin off and on.</cell></row>
+        <row><cell><c>--a2ui-submit</c></cell><cell>A surface button press no call waits for is sent only when the agent is idle with an empty prompt, else held or added to the draft.</cell></row>
+        <row><cell><c>--blueprint</c></cell><cell>Blueprint format, host and UI: words of every A2UI component, byte-exact changes, hostile files, concurrent writers, live components in the pane, author terminal and companion, staged prose, confirm, raw source, find, narrow layout, start, large ideas and recovery.</cell></row>
+        <row><cell><c>--blueprint-no-git</c></cell><cell>A project without Git starts Blueprint from its Default workspace, and the screen names no branch, change or worktree.</cell></row>
+        <row><cell><c>--visualize</c>, <c>--visualize-host</c></cell><cell>The Visualize plugin's host (shape validation, revisions, rollback, <c>visualize_read</c>, <c>visualize_clear</c>, local and remote channels); <c>--visualize</c> adds its views and the Mermaid viewer.</cell></row>
+        <row><cell><c>--visualize-choice</c></cell><cell>What the user chose in the Visualize pane stays: other items change without moving it and a button names them, a regenerated item keeps its place, picture, zoom, pan and marked text, a deleted one is waited for on an injected clock, a regenerated first item does not take the pane; renders the button light and dark.</cell></row>
+        <row><cell><c>--visualize-pane</c></cell><cell>The Visualize pane with a drawing and A2UI surfaces together: one item fills it, several share one column in a stable order, the one that changed comes into sight, typed text, focus, caret and scroll position stay, <c>visualize_clear</c> removes only the drawing, and a selection in either kind reaches the agent.</cell></row>
+        <row><cell><c>--visualize-selection</c></cell><cell>Visualize diagrams: SVG and flowchart text is selectable, follows zoom, copies; themes; a detached diagram redraws elsewhere.</cell></row>
+      </table>
+    </topic>
+    <topic id="develop-modes-performance">
+      <say>Memory, benchmarks and measurements.</say>
+      <table>
+        <row><cell>Mode</cell><cell>Covers</cell></row>
+        <row><cell><c>--memory-switches</c></cell><cell>The memory switches (<c>TEREDITOR_MEMORY_*</c>), their defaults and counters.</cell></row>
+        <row><cell><c>--memory-workload</c></cell><cell>Measurement: a headless workload over the managed paths behind the desktop memory footprint.</cell></row>
+        <row><cell><c>--memory-soak [rounds] [phase]</c></cell><cell>Measurement: a headless long day (default 12 rounds) that prints heap growth per phase. See <c>scripts/README.md</c>, "Memory soak".</cell></row>
+        <row><cell><c>--memory-leaks</c></cell><cell>Closed overlay dialogs let go of their window, closed tabs leave no tab tail, and chats opened and closed leave no plugin subscription behind: the leaks the soak found, held to counts.</cell></row>
+        <row><cell><c>--gc-settings</c></cell><cell>The desktop app and host ship the memory settings from <c>performance/README.md</c> (Android and Browser do not), and when the idle trim fires; the memory counters reach a listener, and probe-fed values read NaN before any probe.</cell></row>
+        <row><cell><c>--pty-output-allocations [seconds] [remote]</c></cell><cell>Measurement: bytes the embedded host allocates per byte of PTY output (default 20 s) against a budget; <c>remote</c> also measures the WebSocket host.</cell></row>
+        <row><cell><c>--rendering-bench &lt;surface&gt;</c></cell><cell>Benchmark: timings for <c>editor</c>, <c>markdown-selection</c>, <c>changes-review</c>, <c>markdown</c>, <c>markdown-large</c>, <c>markdown-diff</c>, <c>graph</c>, <c>files</c> or <c>files-mixed</c>; asserts nothing.</cell></row>
+        <row><cell><c>--switch-latency</c></cell><cell>Wall-clock p90 of a workspace switch (100 ms, <c>TEREDITOR_SWITCH_BUDGET_MS</c>); not in CI, <c>--workspace-switch</c> counts host calls instead.</cell></row>
+      </table>
+    </topic>
+    <topic id="develop-modes-repo">
+      <say>Repository guards and the runner itself.</say>
+      <table>
+        <row><cell>Mode</cell><cell>Covers</cell></row>
+        <row><cell><c>--runtime-async</c></cell><cell>Every built assembly follows the runtime async switch (<c>Directory.Build.targets</c>, off): off, no method carries the runtime's flag; on, no <c>Task</c> or <c>ValueTask</c> method runs on a state machine. Also a gate case, like <c>--font-fallback</c>.</cell></row>
+        <row><cell><c>--threading-gates</c></cell><cell>The threading gates still fail a build, and no setting silences them. Needs a source checkout; runs <c>dotnet build</c> offline. Also a gate case.</cell></row>
+        <row><cell><c>--font-fallback</c></cell><cell>Linux only (skips elsewhere): a system font that cannot be read (a Type 1 font, in a child process with its own fontconfig) is no match by name or as a fallback (AvaloniaUI/Avalonia#22972, fixed in Avalonia 12.2.1).</cell></row>
+        <row><cell><c>--spelling</c></cell><cell>Markdown, <c>.axaml</c> and C# string literals use American English (for example the British spelling of color fails); wire values are allow-listed in <c>SpellingChecks.cs</c>.</cell></row>
+        <row><cell><c>--zig-deps</c></cell><cell><c>scripts/zig-deps.lock</c> matches the Ghostty pins in <c>mise.toml</c> and every native build path restores the Zig packages (mirror archive, upstream fallback).</cell></row>
+        <row><cell><c>--run-file</c></cell><cell>No tracked file runs a <c>.cs</c> script with <c>dotnet run</c> but without <c>--file</c>.</cell></row>
+        <row><cell><c>--mise-lock</c></cell><cell><c>mise.lock</c>, <c>mise.android.lock</c> and <c>mise.browser.lock</c> are complete: <c>mise lock</c> on a copy, without network, changes nothing.</cell></row>
+        <row><cell><c>--lock-script</c></cell><cell><c>Tasks.AcquireLock</c> (<c>scripts/lib/Tasks.cs</c>, the native build recipes' directory lock) takes over a lock whose owner is gone, waits for a live holder and releases when disposed.</cell></row>
+        <row><cell><c>--conformance</c></cell><cell>Dependency-boundary checks, and no XAML under <c>src/</c> binds by reflection (<c>x:CompileBindings="False"</c>, <c>ReflectionBinding</c>); public API analyzers validate against <c>PublicAPI.*.txt</c> baselines.  Also pins every check mode to a gate case, a CI job or an exemption with its reason, and fails when two dispatch lines accept the same arguments, since the later one never runs (<c>CiCoverageChecks</c>, gate case <c>ci-coverage</c>).</cell></row>
+        <row><cell><c>--mermaid-render</c></cell><cell>Merman loads on macOS, Windows and Linux and 16 diagram types render in both themes into <c>artifacts/mermaid/</c>. Gate case <c>mermaid-render</c>.</cell></row>
+        <row><cell><c>--threading-races [case]</c></cell><cell>Known races and deadlocks, each forced into its bad order; prints PROVEN, REFUTED or ERROR per case and fails while any is not refuted. A case marked fixed also runs in the gate (case <c>threading-races</c>). Unix only; headless; a full run takes a few minutes because every proven hang waits out its bound.</cell></row>
+        <row><cell><c>--runner</c></cell><cell>The runner itself.</cell></row>
+        <row><cell><c>--results-selftest</c></cell><cell>The result file and the flake comparer (also the <c>results</c> gate case): a TRX with a passing and a failing case (counters, message, stack trace, stable ids), a real runner process writing one with every case announced by a <c>START</c> line, a seeded order that repeats and differs per seed, and <c>scripts/flaky-compare.cs</c> on fixture runs (names the case that changed outcome, passes identical runs).</cell></row>
+        <row><cell><c>--check-root</c></cell><cell>Where fixtures live, and that every way a run can end leaves nothing behind.</cell></row>
+        <row><cell><c>--fake-agent-launch</c>, <c>--terminal-relay</c>, <c>--check-root-child</c>, <c>--fake-lsp</c>, <c>--fake-lsp-push</c>, <c>--fake-stderr-flood</c>, <c>--fake-jbcontext</c>, <c>--fake-context-mcp</c>, <c>--font-fallback-child</c>, <c>--tree-fixture</c>, <c>--tree-fixture-leaf</c>, <c>--reaper</c>, <c>--stacks &lt;pid&gt;</c>, <c>--stage-packaged</c></cell><cell>Fixtures and helpers, not checks: processes the checks start (fake agents and servers, the terminal relay, process trees, the reaper, the stack printer) and the packaged-app staging step. The runner owns the last ones (<c>Runner.cs</c>).</cell></row>
+      </table>
+    </topic>
+  </topic>
+  <topic id="develop-checks-cases">
+    <say>Some gate cases have no mode of their own.</say>
+    <fact>Run them with <c>--case &lt;name&gt;</c>.</fact>
+    <table>
+      <row><cell>Case</cell><cell>Covers</cell></row>
+      <row><cell><c>terminal-memory-guard</c></cell><cell>The terminal memory guard: limits, state machine, settings, a real runaway child and the banner (<c>--case terminal-signals-ui</c>). Skipped without perl and on Windows.</cell></row>
+      <row><cell><c>missing-projects</c></cell><cell>A project whose folder is gone is a known state: after its first detection, listing its workspaces, asking a missing worktree for totals and reading the host state start no Git run, throw no exception and look at the folder again only after the back-off; a fresh look finds a returned folder.</cell></row>
+      <row><cell><c>idle-git</c></cell><cell>An idle host over several repository shapes starts a bounded number of Git runs and raises no errors.</cell></row>
+      <row><cell><c>deleted-folders</c></cell><cell>A deleted project or workspace folder ends its shells and servers only after the grace period, and a returned folder comes back. Skipped on Windows.</cell></row>
+    </table>
+  </topic>
+  <topic id="develop-checks-gate">
+    <say>The argument-free run is the gate: cases, lanes and shards.</say>
+    <fact>CI runs it in three shards. Focused modes <c>--sync</c>, <c>--workspaces</c> and <c>--terminals</c> are CI jobs of their own.</fact>
+    <table>
+      <row><cell>Option</cell><cell>What it does</cell></row>
+      <row><cell><c>--lane merge|slow</c></cell><cell>Only the fast cases, or only those marked <c>slow: true</c> in <c>Gate.Case</c>. No lane takes all. A slow case keeps its ordinal, so no shard moves.</cell></row>
+      <row><cell><c>--lanes N|auto</c></cell><cell>Split across processes.</cell></row>
+      <row><cell><c>--shard k/N</c></cell><cell>One shard. <c>--list-cases --shard k/3</c> shows where a case landed.</cell></row>
+      <row><cell><c>--list-cases</c>, <c>--case A,B</c></cell><cell>List cases, or run only these.</cell></row>
+      <row><cell><c>--last-failed</c></cell><cell>Rerun unfinished or failed work, serially. Needs <c>.bench/checks-last-run.txt</c>.</cell></row>
+      <row><cell><c>--order-seed &lt;n&gt;</c></cell><cell>Run the selected cases in a seeded shuffled order, to expose order dependence. Not with <c>--lanes</c> or <c>--last-failed</c>.</cell></row>
+    </table>
+    <fact><c>TEREDITOR_CHECKS_JOB_SHARD=k/N</c> gives a CI machine one slice, which lanes split further. A run with arguments of its own ignores it.</fact>
+    <fact>The slow cases are <c>language-services</c>, <c>language-editor</c>, <c>language-on-demand</c>, <c>language-refactoring</c>, <c>language-exit</c>, <c>language-limits</c>, <c>lsp-settings</c> and <c>lsp-dependencies</c>. A break in them shows in the nightly, not on the merge. <c>language-stall</c>, <c>language-catalog</c> and <c>language-limits-ui</c> stay in the merge gate.</fact>
+    <fact><c>tests/Tereditor.Checks/Runner.cs</c> owns these options, the idle-sleep assertion and interrupt cleanup.</fact>
+  </topic>
+  <topic id="develop-checks-coverage">
+    <say>Every mode has to say how it reaches CI.</say>
+    <fact>The <c>ci-coverage</c> case (also in <c>--conformance</c>) compares the mode names with the table in <c>CiCoverageChecks.cs</c>. A mode with no entry, a stale entry, a case nothing registers or a job that does not mention its mode fails the gate.</fact>
+    <topic id="develop-coverage-mode">
+      <say>Give a new mode one of three answers.</say>
+      <fact>Add it in <c>Program.cs</c> and record the answer in <c>CiCoverageChecks.cs</c>. A focused mode with no case is never run.</fact>
+    </topic>
+    <topic id="develop-coverage-case">
+      <say>If its checks are cheap, make it a gate case.</say>
+      <fact><c>ci.yml</c> runs gate cases in the merge lane. Cases marked <c>slow: true</c> run nightly and in <c>slow.yml</c>.</fact>
+    </topic>
+    <topic id="develop-coverage-job">
+      <say>If it is platform specific or slow, give it a workflow step.</say>
+      <fact>The workflow file must contain that step.</fact>
+    </topic>
+    <topic id="develop-coverage-exempt">
+      <say>If it fits neither, record an exemption with its reason.</say>
+      <fact>Exempt modes include real windows (<c>--native-*</c>), benchmarks and measurements, wall-clock budgets (<c>--switch-latency</c>, <c>--workspace-create-stall</c>), missing tools or artifacts (<c>--lsp-real</c>, <c>--lsp-real-csharp</c>, <c>--native-fsevents</c>, <c>--android-package</c>, <c>--headscale</c>, <c>--omp-real</c>), and fixture children.</fact>
+    </topic>
+    <fact>The table pins a decision per mode. It does not prove that the cases run every line, so extend the case when you extend the mode.</fact>
+  </topic>
+  <topic id="develop-checks-add">
+    <say>Add a gate case at the end, and record it.</say>
+    <fact>Put its <c>Gate.Case</c> after the last one of the gate in <c>Program.cs</c> and add its name as the last line of <c>tests/Tereditor.Checks/gate-cases.txt</c>. A case in <c>UiChecks.cs</c> is never last, because more cases of <c>Program.cs</c> run after it.</fact>
+    <fact>Shards deal cases by position (<c>ordinal % shards</c>), so appending moves no earlier case. <c>ci-coverage</c> fails when the code and the file disagree.</fact>
+    <fact>To remove a case, delete its <c>Gate.Case</c> and its line. Later cases move to another shard, so check shard times in the next CI run. To rename, change both places.</fact>
+    <fact>When two branches both add a case, keep both in both files, in the same order, with the one already on <c>main</c> first. Never edit the file to make an insertion or reorder pass.</fact>
+    <fact>A gate case must close every window it opens. One left open fails the case.</fact>
+  </topic>
+  <topic id="develop-checks-results">
+    <say>Read results in the log, TRX files and CI summaries.</say>
+    <fact>Every case prints <c>START &lt;name&gt;</c> before it runs and <c>END &lt;name&gt;: passed in &lt;s&gt;</c> after. A check that provokes an expected error says <c>EXPECTED:</c>.</fact>
+    <fact><c>TEREDITOR_CHECKS_RESULTS=&lt;dir&gt;</c> makes each gate process write <c>checks-&lt;k&gt;of&lt;N&gt;.trx</c> there (written by <c>TestResults.cs</c>): name, outcome, duration, message, stack trace and last output. Skipped cases are not listed, and focused modes write none.</fact>
+    <fact>Under GitHub Actions (<c>GITHUB_ACTIONS=true</c>, <c>CiReport.cs</c>) each case is a log group. A failure adds an <c>::error</c> annotation and a summary table with the last 30 output lines.</fact>
+    <fact><c>TEREDITOR_CHECKS_KEEP_GOING=1</c> (set in CI) runs every case instead of stopping at the first failure, then prints failure and slowest tables. <c>--last-failed</c> then reruns exactly those. Local runs do not set it.</fact>
+    <fact>A case still running after 10 minutes (15 for slow ones, or <c>TEREDITOR_CHECKS_CASE_LIMIT</c> seconds) fails as hung. The runner prints <c>HUNG &lt;case&gt;</c> and saves processes and managed stacks as <c>hung-&lt;case&gt;-&lt;pid&gt;.txt</c> in the result folder.</fact>
+    <fact>To see these behaviors: set <c>TEREDITOR_CHECKS_FIXTURE_CASES=3</c> with <c>TEREDITOR_CHECKS_FIXTURE_FAIL=c1</c> or <c>TEREDITOR_CHECKS_FIXTURE_HANG=c1</c>.</fact>
+  </topic>
+  <topic id="develop-checks-fixtures">
+    <say>Fixtures live in a temp folder that is deleted at exit.</say>
+    <fact>Everything goes through <c>CheckRoot</c> (<c>tests/Tereditor.Checks/CheckRoot.cs</c>): one <c>tereditor-checks-&lt;pid&gt;-&lt;id&gt;</c> folder per process under the OS temp folder, never in the checkout. It is deleted after failures and Ctrl-C too.</fact>
+    <fact><c>TEREDITOR_CHECKS_ROOT</c> names another parent. <c>TEREDITOR_CHECKS_KEEP=1</c> keeps the folder. A failed gate keeps its root (path printed, listed in <c>.bench/checks-failed-fixtures.txt</c>) until the next successful run.</fact>
+    <fact>Each run first deletes roots of dead processes older than an hour and old <c>.bench/check-fixture-*</c> folders. <c>--check-root</c> proves this.</fact>
+    <fact>Fixture Git repos run unsigned under <c>IsolatedGit.ForProcess</c>. A signing prompt during checks is a harness bug.</fact>
+  </topic>
+  <topic id="develop-checks-facts">
+    <say>Know the shared check files.</say>
+    <fact><c>ProjectChecks.cs</c> covers project and Git host parity, <c>LayoutChecks.cs</c> layout transitions, <c>UiChecks.cs</c> the headless UI checks.</fact>
+    <fact><c>E2E/E2eWorkspace.cs</c> has shared input and fixture helpers (<c>NewWindow()</c> opens a second window of the same app). <c>E2E/CutProxy.cs</c> drops and restores one remote client connection.</fact>
+    <fact>Browser acceptance is <c>scripts/mise run browser check</c>. <c>node tests/Tereditor.Browser.Checks/restty-lifecycle.mjs --require-hardware --require-memory-return</c> checks repeated Restty teardown and GPU allocations. It needs built browser vendor assets.</fact>
+    <fact><c>artifacts/checks/Tereditor.Checks</c> is a JIT program (ReadyToRun). The shipped app and host are NativeAOT, which <c>check:packaged</c> checks.</fact>
+  </topic>
+</topic>

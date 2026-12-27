@@ -1,0 +1,55 @@
+<topic id="develop-ci">
+  <say>CI checks every push. Watch every run you trigger until it finishes.</say>
+  <fact>A push is not done until CI is green. There is one attempt: fix a failure, do not rerun to get green.</fact>
+  <fact>The workflows are in <c>.github/workflows</c>.</fact>
+  <topic id="develop-ci-merge">
+    <say><c>ci.yml</c> is the merge gate.</say>
+    <fact>It runs on pushes to <c>main</c> and <c>upstream</c>, on pull requests and by hand. A newer run on the same ref cancels the older one. It runs the slow cases nowhere.</fact>
+    <table>
+      <row><cell>Job</cell><cell>What it runs</cell></row>
+      <row><cell><c>build</c></cell><cell>Restore, audit, format check, build, perf self-test</cell></row>
+      <row><cell><c>checks</c></cell><cell><c>--sync</c>, <c>--workspaces</c>, <c>--terminals</c> and three shards of the merge lane</cell></row>
+      <row><cell><c>windows</c></cell><cell>Windows package, format check, packaged check, <c>--plugin-channel</c></cell></row>
+      <row><cell><c>linux</c>, <c>linux-arm64</c></cell><cell>AppImage package and packaged check. arm64 does not gate merges.</cell></row>
+      <row><cell><c>macos</c></cell><cell>macOS package, packaged check, <c>--plugin-channel</c>, <c>--mac-app-menu</c></cell></row>
+    </table>
+  </topic>
+  <topic id="develop-ci-nightly">
+    <say><c>nightly.yml</c> builds the downloads at 03:00 UTC or by hand.</say>
+    <fact>It also runs the slow cases, and builds the macOS DMG, Android APK, Linux x64 and ARM64 AppImages, Windows x64 and ARM64 ZIPs and headless archives.</fact>
+    <fact>Each package job needs its packaged NativeAOT gate. The <c>release</c> job publishes into the moving <c>nightly</c> prerelease. Only the DMG, APK and x64 AppImage gate it. Other files attach when they exist, and the notes list the missing ones.</fact>
+    <fact>The release is updated in place: files replaced, stale ones removed, tag moved. It is never deleted first. Each night also gets a dated <c>nightly-YYYY-MM-DD</c> prerelease that stays.</fact>
+    <fact>Check the real run and release files before you say a nightly is deployed.</fact>
+  </topic>
+  <topic id="develop-ci-slow">
+    <say><c>.github/workflows/slow.yml</c> runs only when you dispatch it.</say>
+    <code lang="shellscript" label="Terminal">
+    gh workflow run slow.yml -f suite=browser|native-macos|slow-cases|all
+    </code>
+    <fact><c>slow-cases</c> runs <c>--lane slow</c>, <c>browser</c> runs the WASM client in Chromium, <c>native-macos</c> runs <c>--native-terminal</c> and <c>--native-texture</c> in real windows. A hosted Mac may lack a usable GPU, so read the log before you blame a change.</fact>
+  </topic>
+  <topic id="develop-ci-flaky">
+    <say><c>flaky.yml</c> looks for unstable cases every week.</say>
+    <fact>It runs the whole gate in shuffled order and names cases whose outcome changes. By hand: <c>gh workflow run flaky.yml -f runs=3</c>.</fact>
+    <fact>Run n uses order seed n. Each run is limited to 100 minutes and none starts that cannot end inside 270. The <c>compare</c> job (<c>scripts/flaky-compare.cs</c>) reads every TRX and fails on a changed outcome or a missing run.</fact>
+  </topic>
+  <topic id="develop-ci-other">
+    <say>Other workflows publish the image and the website.</say>
+    <fact><c>container.yml</c> publishes the headless image at 05:00 UTC or by hand. <c>pages.yml</c> deploys the website by hand. <c>probe-windows-arm64-zig.yml</c> probes Zig on Windows ARM64 by hand.</fact>
+  </topic>
+  <topic id="develop-ci-watch">
+    <say>Poll runs with <c>gh</c>, at least 60 seconds apart.</say>
+    <fact>Use <c>gh run list</c> and <c>gh run view --json</c>. Read a failure with <c>gh run view --job &lt;id&gt; --log-failed</c>, filtered. Do not print whole logs.</fact>
+    <fact>If it stays red, report what failed and why: infrastructure or a regression. Report the run URLs and job results.</fact>
+    <fact>Dependabot runs are excluded unless your push changed dependency locks.</fact>
+  </topic>
+  <topic id="develop-ci-run">
+    <say>Every build or check step runs through <c>scripts/ci-run.cs</c>.</say>
+    <code lang="shellscript" label="A step">
+    scripts/mise x -- dotnet run --file scripts/ci-run.cs -- "&lt;title&gt;" &lt;command&gt;
+    </code>
+    <fact>It keeps output in <c>$RUNNER_TEMP/tereditor-ci/</c>. On failure it annotates the first error lines (MSBuild <c>file(line,col): error</c> becomes a file annotation) and writes them with the log tail to the step summary. Titles must not contain <c>:</c> or <c>,</c>. Add new steps through it.</fact>
+    <fact>Each job ends with <c>.github/actions/diagnostics</c> on failure, which uploads <c>diagnostics-&lt;job&gt;</c> (step logs, <c>.bench/checks-last-run.txt</c>, <c>*.binlog</c>) for 7 days.</fact>
+    <fact>The check jobs upload <c>check-results-&lt;job&gt;</c> always and <c>check-fixtures-&lt;job&gt;</c> (<c>.github/actions/check-fixtures</c>) on failure.</fact>
+  </topic>
+</topic>

@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into the code, `docs/` or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-27 — Zoomable documentation on the website
+
+`website/docs` holds the documentation as XML; `scripts/mise run site:build` checks it, builds it with the pinned bun and puts it under `docs/` of the site, and the home page links to its topics. A page starts as one sentence and every click adds detail; `tereditor.md` beside it is the same text for agents. Diagrams stay only where connections are the point. Checked locally: types, content, site build, headless Chrome at 1200 and 390 px. Open: the old `docs/` folder is still there because code, scripts and AGENTS.md point to it; screenshots from a Mac and an Android phone are missing (`shot:` comments in the XML); the plugin pages change once the packages include the plugin runner.
+
 ## 2026-12-27 — Trust gaps: JDK consent, copied venv, device secret
 
 Every runtime download for a plugin asks first, the JDK included, also at launch before the plugins started; Freehand's Download no longer asks again for uv. A `.venv` copied from another checkout is not activated and shows a `venv copied` chip that says how to make a new one (a copied conda prefix is still activated). A paired device's secret works only from its own Tailscale node, checked at each connection, and revoking it closes its connections. Checked in the cloud: build, format, `--runtimes`, `--runtimes-ui`, `--freehand`, `--environment`, `--tailscale`, each new case also against the old behavior. No real tailnet, macOS or Windows. Open: language servers' own archives still download on start without a prompt.
@@ -96,7 +100,3 @@ Claude Code, Codex, Pi, omp and ACP (with child plugins) read the tool list thro
 ## 2026-12-12 — Find in AI chat, tools popup, path-control checks
 
 Mod+F finds across every agent chat, from the data rather than the rows on screen (`--chat-find`, gated). The tereditor-tools row is now a count button with a popup. Checks broken by the path control read its full text now. Not verified: macOS rendering of the popup and find bar; Android and Browser builds; the full suite on the combined tip (CI is the first run).
-
-## 2026-12-11 — Composer chips wrap; file links with a line reach JSON
-
-The chat footer lays out through `ChatFooterPanel`: chips drop under the "+" in narrow panes instead of clipping (`--chat-composer-narrow`). A chat link `file.json:760` now opens the code view at that line (the JSON tree dropped the reveal), and the column is kept. Not verified: macOS rendering; the job saw `--terminal-links` fail on Linux in a Skia terminal case (`file link on wrapped continuation`) and did not tell if it was already failing, so CI is the first answer.

@@ -1,0 +1,126 @@
+<topic id="parallel">
+  <say>Run several agents at once, each in its own worktree.</say>
+  <fact>You can create the worktrees, and your agents can too.</fact>
+  <image src="../../images/parallel-workspaces.png" alt="Several workspaces, each with its label and changed lines" />
+  <topic id="worktrees">
+    <say>A worktree gives every task its own copy of the project.</say>
+    <fact>It is a second folder of the same Git repository, on its own branch.</fact>
+    <fact>Agents in different worktrees do not overwrite each other's files.</fact>
+    <fact>Each branch can be merged on its own.</fact>
+    <mermaid alt="One repository, with the Default workspace on main and two worktrees on their own branches, one agent in each">
+      flowchart LR
+        R[Your Git repository] --> D[Default workspace, main]
+        R --> A[Worktree, fix-login]
+        R --> B[Worktree, dark-theme]
+        A --> CA[Claude Code]
+        B --> CB[Codex]
+    </mermaid>
+    <fact>Create a workspace with <see ref="task">Start work</see>. Switch in Projects. Right-click to rename or remove one in the project you have open.</fact>
+    <topic id="parallel-agents-make">
+      <say>An agent can open workspaces for you.</say>
+      <fact>Give it several unrelated tasks, and it can make a workspace for each.</fact>
+      <fact>It writes a short description, and you see it as the label in Projects.</fact>
+      <fact>Agents are asked to remove only the workspaces they made, after the work is safe.</fact>
+      <fact>Tereditor refuses an agent that tries to remove a workspace with unsaved changes, the Default workspace, the one it runs in or a worktree tereditor did not create.</fact>
+      <fact>Settings › Projects can list a workspace under the terminal or chat that created it.</fact>
+    </topic>
+    <topic id="parallel-existing">
+      <say>You can add a worktree that you made yourself.</say>
+      <fact>Right-click the project and choose Open existing worktree…</fact>
+      <fact>Tereditor uses it where it is, and never moves or renames it.</fact>
+      <image src="../../images/parallel-existing.png" alt="Adding an existing worktree" />
+    </topic>
+    <topic id="parallel-remove">
+      <say>Remove a finished workspace without losing work.</say>
+      <fact>Right-click it and choose Remove worktree…</fact>
+      <fact>The branch is always kept, with its commits.</fact>
+      <topic id="parallel-remove-ask">
+        <say>Before it removes anything, tereditor asks you to confirm.</say>
+        <fact>The menu shows how much disk space you get back. The dialog names the folder that will be deleted.</fact>
+      </topic>
+      <topic id="parallel-remove-clean">
+        <say>If nothing is unsaved, the folder is then deleted.</say>
+        <fact>Its terminals end.</fact>
+      </topic>
+      <topic id="parallel-remove-dirty">
+        <say>If there are changed or new files, tereditor asks a second time.</say>
+        <image src="../../images/parallel-remove.png" alt="The second question before unsaved work is deleted" />
+        <fact>The question is Delete uncommitted changes?.</fact>
+        <fact>Delete anyway loses them for good. Cancel keeps everything.</fact>
+        <fact>It asks the same way when a submodule holds work that exists nowhere else.</fact>
+      </topic>
+      <fact>Files that Git ignores, such as a <c>.env</c> you created there, are deleted with the folder. Copy what you need first.</fact>
+      <fact>The Default workspace cannot be removed. A worktree you added yourself is only taken off the list, with Remove from tereditor…</fact>
+    </topic>
+  </topic>
+  <topic id="ready-worktrees">
+    <say>A new worktree is ready to work in.</say>
+    <fact>It usually lacks what Git ignores: variables, tool versions, installed packages.</fact>
+    <fact>Tereditor applies your environment and can copy folders.</fact>
+    <topic id="environments">
+      <say>Your environment is applied to every terminal and agent.</say>
+      <fact>Tereditor reads the files your tools already use.</fact>
+      <fact>The plugins that do this are on by default.</fact>
+      <table>
+        <row><cell>If you use</cell><cell>New shells get</cell></row>
+        <row><cell>mise</cell><cell>The tools and variables of your mise configuration</cell></row>
+        <row><cell>direnv</cell><cell>The <c>.envrc</c></cell></row>
+        <row><cell>Python</cell><cell>The project's <c>.venv</c>, pyenv, conda, poetry or pipenv environment</cell></row>
+        <row><cell>JavaScript</cell><cell><c>node_modules/.bin</c>, and the Node, Bun or Deno the project asks for</cell></row>
+        <row><cell>JVM</cell><cell><c>JAVA_HOME</c> for the JDK in <c>.sdkmanrc</c> or <c>.java-version</c></cell></row>
+      </table>
+      <fact>Chips below each terminal show what was applied, such as <c>mise</c> or a JDK. The gear after them chooses which chips show.</fact>
+      <image src="../../images/parallel-chips.png" alt="Chips that show the applied environment" />
+      <topic id="parallel-environment-problems">
+        <say>A chip tells you when something could not be applied.</say>
+        <fact>The chip reads, for example, <c>direnv blocked</c> or <c>mise untrusted</c>.</fact>
+        <fact>Run <c>direnv allow</c> or <c>mise trust</c> in the workspace, then open a new terminal.</fact>
+        <fact><c>mise missing</c> or <c>direnv missing</c> means the program is not installed.</fact>
+        <fact>A new worktree is allowed for direnv by itself when its <c>.envrc</c> is identical to one you already allowed in the Default workspace.</fact>
+      </topic>
+    </topic>
+    <topic id="workspace-toml">
+      <say>Copy folders that Git ignores, such as <c>node_modules</c>.</say>
+      <fact>List them in <c>.tereditor/workspace.toml</c> in your project. New workspaces then get a copy from the project folder.</fact>
+      <fact>This works on macOS and Linux.</fact>
+      <code label=".tereditor/workspace.toml">
+        version = 1
+
+        [clone]
+        include = ["node_modules", "**/target"]
+        exclude = ["**/target/tmp"]
+      </code>
+      <fact>A name without a slash matches at any depth. <c>*</c> stays inside one folder and <c>**</c> crosses folders. <c>exclude</c> wins.</fact>
+      <fact>Only ignored paths are copied, and nothing that exists is replaced. The copy runs in the background.</fact>
+      <fact>On macOS APFS and on Linux btrfs or XFS a copy takes almost no extra space.</fact>
+    </topic>
+    <fact>Submodules come from the copies on your computer. If a commit is missing, a button fetches it.</fact>
+  </topic>
+  <topic id="agent-teams">
+    <say>Claude Code can lead a team of agents.</say>
+    <fact>A lead session starts teammates.</fact>
+    <fact>Turn it on in Settings › Claude Code › Agent teams, or right-click the Claude Code button and choose With agent teams.</fact>
+    <fact>Teammates can stay in the lead terminal, or each gets a terminal of its own beside it. Own terminals need macOS or Linux.</fact>
+    <fact>Agent teams are experimental in Claude Code. They run in terminals only, so With agent teams opens a terminal even in Chat mode.</fact>
+    <image src="../../images/parallel-agent-teams.png" alt="The Agent teams setting" />
+  </topic>
+  <topic id="processes">
+    <say>See and stop what your agents started.</say>
+    <fact>The Processes pane shows agents, language servers and the programs they started, with CPU and memory.</fact>
+    <image src="../../images/processes.png" alt="The Processes pane with a tree of language servers, AI agents and started programs, with CPU and memory per row" />
+    <fact>Open it with <key>⌘⌥⇧P</key> (<key>Ctrl+Alt+Shift+P</key> on Windows and Linux).</fact>
+    <fact>Select a row and choose Stop selected or Stop group. A setting decides whether stopping an agent also stops what it started.</fact>
+    <fact>Agents report the dev servers and watchers they leave running. Tereditor stops those when their terminal closes or tereditor quits.</fact>
+    <topic id="memory-guard">
+      <say>A memory guard can stop runaway programs.</say>
+      <fact>It is off until you turn it on in Settings › Processes.</fact>
+      <fact>It warns at 80% of a terminal's memory limit.</fact>
+      <fact>Above the limit it asks the biggest program to stop, then ends it. It never ends your shell.</fact>
+      <fact>You can set a default limit per terminal and a limit for all terminals together. It also acts when the whole system is nearly out of memory.</fact>
+      <fact>Compilers and build tools are spared until they run away. Add your own programs under Protected processes.</fact>
+      <fact>A banner on the terminal says what the guard did, so you can tell it from a crash.</fact>
+      <fact>For one terminal, select it in Processes and choose Memory limit for this terminal…</fact>
+      <image src="../../images/parallel-memory-guard.png" alt="Memory guard settings" />
+    </topic>
+  </topic>
+</topic>

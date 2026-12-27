@@ -1,0 +1,15 @@
+<topic id="develop">
+  <say>Build and change tereditor itself.</say>
+  <fact>Tereditor is one C# solution, <c>Tereditor.slnx</c>: an Avalonia workbench over a host that does not depend on the UI, with builtin plugins. You run every task through <c>scripts/mise</c>.</fact>
+  <topic src="develop/setup.xml" />
+  <topic src="develop/build.xml" />
+  <topic src="develop/code.xml" />
+  <topic src="develop/change.xml" />
+  <topic src="develop/checks.xml" />
+  <topic src="develop/ci.xml" />
+  <topic src="develop/platform.xml" />
+  <topic src="develop/debug.xml" />
+  <topic src="develop/headless.xml" />
+  <topic src="develop/extend.xml" />
+  <topic src="develop/variables.xml" />
+</topic>

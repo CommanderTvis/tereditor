@@ -1,10 +1,12 @@
-# Loaded with MISE_ENV=browser (`scripts/tool node` and friends): the toolchain of the WASM client.
+# Loaded with MISE_ENV=browser (`scripts/tool node` and friends): the toolchain of the WASM client and the documentation.
 [settings]
 lockfile = true
 
 [tools]
 node = "24.11.0"
 pnpm = "10.20.0"
+# Builds the documentation (website/docs).
+bun = "1.4.5"
 
 # PDFium's WASM build, staged into the browser's vendor assets.
 [tools."http:pdfium-wasm"]

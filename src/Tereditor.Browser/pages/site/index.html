@@ -31,6 +31,7 @@
 <div class="launch">
 <a class="primary" href="app/">Launch tereditor in this tab</a>
 <a class="secondary" href="#install">Download</a>
+<a class="secondary" href="docs/">Documentation</a>
 <p>Runs in your browser. Nothing to install.</p>
 </div>
 
@@ -86,9 +87,9 @@ winget install --id CommanderTvis.Tereditor --exact --source commandertvis --sco
 ./tereditor-nightly-linux-x64.AppImage</code></pre>
 
 <h3 id="android">Android</h3>
-<p>Set up tereditor on your computer first, then <a href="docs/android.md">connect your phone to it</a>.</p>
+<p>Set up tereditor on your computer first, then <a href="docs/#remote-android">connect your phone to it</a>.</p>
 
-<p>The full guide is in <a href="docs/install.md">Install</a>. To build from source, see <a href="docs/develop/building.md">Building</a>.</p>
+<p>The full guide is in <a href="docs/#install">Install</a>. To build from source, see <a href="docs/#develop-build">Building</a>.</p>
 </section>
 
 <section aria-labelledby="features">
@@ -98,7 +99,7 @@ winget install --id CommanderTvis.Tereditor --exact --source commandertvis --sco
 <div class="text">
 <h3 id="claude-code">Claude Code without the configuration chaos</h3>
 <p>Instructions, skills, tools and settings are scattered across files and layers. The Claude Code pane’s Context tab lists everything a new session starts with and what each item costs in tokens, and Settings edits go through a diff you review first.</p>
-<p><a href="docs/agents.md#panes">Docs →</a></p>
+<p><a href="docs/#context">Docs →</a></p>
 </div>
 <div class="shot">
 <img src="docs/screenshots/claude-code-context.png" alt="The Claude Code pane's Context tab with instruction files, system prompt, tools and skills, each with its token count" loading="lazy">
@@ -108,7 +109,7 @@ winget install --id CommanderTvis.Tereditor --exact --source commandertvis --sco
 <div class="text">
 <h3 id="worktrees">Worktrees that are ready to work</h3>
 <p>Create a <a href="https://git-scm.com/docs/git-worktree">Git worktree</a> for a task yourself, or hand an agent several tasks at once and it creates a separate worktree for each through <a href="https://modelcontextprotocol.io">MCP</a> tools. Agents work in the workspace you prepared when a task needs no isolation, and they remove the worktrees they made once the work is preserved. New worktrees start with your <a href="https://mise.jdx.dev">mise</a>, <a href="https://direnv.net">direnv</a> and Python environments applied, and chips under each terminal show what was applied.</p>
-<p><a href="docs/agents.md#worktrees">Docs →</a></p>
+<p><a href="docs/#worktrees">Docs →</a></p>
 </div>
 <div class="shot">
 <img src="docs/screenshots/start-work.png" alt="The Start work dialog with New worktree selected, a project picker, a base branch of origin/main, a workspace name, the Claude Code command and a box for what to work on" loading="lazy">
@@ -118,7 +119,7 @@ winget install --id CommanderTvis.Tereditor --exact --source commandertvis --sco
 <div class="text">
 <h3 id="processes">See what your agents are running</h3>
 <p>The Processes pane shows language servers, agents and everything they started as a tree, with CPU and memory for each row. You can stop one process or a whole group. tereditor also guards against runaway programs, because macOS has no out-of-memory killer of its own. It warns when a terminal nears its memory limit, then stops the biggest program and tells you what it stopped and why. Your shell stays alive, and your agent is the last thing it stops.</p>
-<p><a href="docs/agents.md#processes">Docs →</a></p>
+<p><a href="docs/#processes">Docs →</a></p>
 </div>
 <div class="shot">
 <img src="docs/screenshots/processes.png" alt="The Processes pane with a tree of language servers, AI agents and the processes they started, CPU and memory for each row, and buttons to stop the selected process or its group" loading="lazy">
@@ -128,7 +129,7 @@ winget install --id CommanderTvis.Tereditor --exact --source commandertvis --sco
 <div class="text">
 <h3 id="phone">Your PC from your phone</h3>
 <p>The Android app is a client for tereditor on your PC. You can browse and edit files, read Markdown and diffs, and use the host's terminals and agents while the work keeps running there. The phone needs only a free Tailscale account (Tailscale app not needed).</p>
-<p><a href="docs/android.md">Docs →</a></p>
+<p><a href="docs/#remote-android">Docs →</a></p>
 </div>
 <div class="shot">
 <img src="docs/screenshots/android-pair.png" alt="Two Android screens, the Tailscale connect screen and a Claude Code terminal on the host" loading="lazy">
@@ -138,7 +139,7 @@ winget install --id CommanderTvis.Tereditor --exact --source commandertvis --sco
 <div class="text">
 <h3 id="visualization">Diagrams and forms a terminal can't draw</h3>
 <p>The agent opens a diagram, a comparison or an <a href="https://a2ui.org">A2UI</a> form beside its terminal. You click an answer, and the agent gets it.</p>
-<p><a href="docs/agents.md#visualize">Docs →</a></p>
+<p><a href="docs/#show">Docs →</a></p>
 </div>
 <div class="shot">
 <img src="docs/screenshots/agent-visualization.png" alt="A view an agent drew beside its terminal: tabs, formatted text, a table, code and a diagram" loading="lazy">
@@ -148,7 +149,7 @@ winget install --id CommanderTvis.Tereditor --exact --source commandertvis --sco
 <div class="text">
 <h3 id="cloud">Language servers for cloud Claude Code</h3>
 <p>Headless tereditor runs inside a cloud session of Claude Code on <a href="https://claude.ai/code">claude.ai/code</a>. The cloud agent gets the same code tools as an agent on your desktop: go to definition, find references and diagnostics from real language servers, so it does not have to guess with grep. Paste one setup script into a cloud environment.</p>
-<p><a href="docs/headless-cloud.md">Docs →</a></p>
+<p><a href="docs/#headless-cloud">Docs →</a></p>
 </div>
 <div class="shot">
 <img src="docs/screenshots/cloud-environment.png" alt="The cloud environment editor on claude.ai/code, named Tereditor, with a limited network list of 9 domains and a setup script of 136 lines" loading="lazy">
@@ -172,7 +173,7 @@ winget install --id CommanderTvis.Tereditor --exact --source commandertvis --sco
 <h2 id="links">Links</h2>
 <ul>
 <li>Source: <a href="https://github.com/CommanderTvis/tereditor">github.com/CommanderTvis/tereditor</a></li>
-<li>Documentation: <a href="docs/README.md">documentation index</a>, <a href="docs/using.md">Using tereditor</a></li>
+<li>Documentation: <a href="docs/">zoom in to learn more</a></li>
 </ul>
 </section>
 </main>

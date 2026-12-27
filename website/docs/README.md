@@ -1,0 +1,31 @@
+# Zoomable documentation
+
+The page at https://commandertvis.github.io/tereditor/docs/ starts as one sentence. Clicking a sentence, or turning the wheel or pinching over it, shows its details under it, as a tree. The slider at the top leads back.
+
+- `bun install`, then `bun run dev`: http://localhost:4400/, rebuilt at every change.
+- `bun run check`: types and content. `bun run build`: the static site in `artifacts/docs-site`.
+- `content/`: the documentation. `images/`: PNG screenshots. `read.ts`: the format. `src/`: the page.
+
+## The format
+
+One XML file holds one `<topic>`. A topic is a short sentence and what a reader finds under it after zooming in:
+
+```xml
+<topic id="memory-guard">
+  <say>A memory guard can stop runaway programs.</say>
+  <fact>Turn it on in Settings › Processes. It warns at 80% of the limit, and above it asks the biggest program to stop.</fact>
+  <fact>It never ends your shell.</fact>
+  <topic id="memory-guard-limit">…</topic>
+</topic>
+```
+
+- `<say>` is one sentence of at most 110 characters. It stays on the page when the topic opens, so nothing under it repeats it: every level adds.
+- Under it, in the order they appear: `<topic>`, `<fact>` (a sentence with nothing under it, at most 340 characters), `<steps>` (numbered topics and facts), `<image src alt>`, `<mermaid alt>` (a diagram, drawn at build time), `<code label lang>` (`lang` is needed only when the label is not a file name), `<table>` with `<row>` and `<cell>` (the first row is the heading).
+- `<topic src="use/install.xml"/>` takes a topic from another file. `<code src="samples/…"/>` shows a file of the repository. `<api src="src/….cs" types="A B"/>` makes topics from C# declarations and their doc comments.
+- `<map>` is a diagram whose boxes zoom where they stand: each `<row>` holds one to four topics or facts, then `<arrow from="id" to="id">label</arrow>` joins them. A box can hold a map of its own. Use it when a statement is best explained by how its parts relate; use `<mermaid>` for a picture with nothing to zoom into. `content/architecture.xml` is an example.
+- In a sentence: `<c>` code, `<key>` a key, `<b>`, `<a href>` a web link, `<see ref="id">` a link to another topic.
+- A topic has at most 14 parts. A sentence with nothing under it is a `<fact>`, not a topic.
+
+The build refuses anything else and names the file and line. `tereditor.md` beside the page is the same documentation as plain Markdown for agents; the page shows its address. A topic longer than 40,000 characters becomes an index that links one `{id}.md` for each topic under it.
+
+A diagram is the exception. Steps are `<steps>`, choices and "if this, then that" are a list whose sentences name the condition, and parts are a list. Use `<map>` only where the connections themselves are what the reader has to understand, such as how tereditor is built. In the part for users a screenshot nearly always says more.

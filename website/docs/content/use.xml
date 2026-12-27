@@ -1,0 +1,17 @@
+<topic id="use">
+  <say>Use it: pick what you want to do.</say>
+  <topic src="use/install.xml" />
+  <topic src="use/first.xml" />
+  <topic src="use/task.xml" />
+  <topic src="use/parallel.xml" />
+  <topic src="use/context.xml" />
+  <topic src="use/show.xml" />
+  <topic src="use/review.xml" />
+  <topic src="use/code.xml" />
+  <topic src="use/terminal.xml" />
+  <topic src="use/forge.xml" />
+  <topic src="use/agents.xml" />
+  <topic src="use/remote.xml" />
+  <topic src="use/headless.xml" />
+  <topic src="use/fit.xml" />
+</topic>
