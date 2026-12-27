@@ -3,40 +3,62 @@ using System.Diagnostics.CodeAnalysis;
 namespace Tereditor.Host.Core.Plugins.Isolation;
 
 /// <summary>
-/// Where a shipping host finds the plugin runner and the .NET runtime it starts on (Developer Mode, website/docs/content/plugins.xml). The
-/// runner is a framework-dependent JIT program, staged as <c>plugin-runner/</c> beside the host's own files; the host
-/// itself may be NativeAOT, so the runtime is looked for rather than taken from this process.
+/// Where a shipping host finds the plugin runner and the .NET runtime it starts on (Developer Mode, website/docs/content/plugins.xml). A package
+/// carries a runner with its own runtime, which starts on that one whatever is installed, so nothing is looked for. A source
+/// build's runner needs an installed runtime; the host itself may be NativeAOT, so it is looked for rather than taken from
+/// this process.
 /// </summary>
 public static class PluginRunnerLocation
 {
     /// <summary>Names the runner executable instead of the staged one.</summary>
     public const string RunnerVariable = "TEREDITOR_PLUGIN_RUNNER";
 
-    /// <summary>The seam every shipping composition sets: external plugins run when Developer Mode is on, with no sandbox.</summary>
+    /// <summary>The runner's folder in a build output and in a package (<c>PublishPluginRunner</c> in scripts/lib/Tasks.cs).</summary>
+    private const string Folder = "plugin-runner";
+
+    private static string Program => OperatingSystem.IsWindows() ? "Tereditor.PluginRunner.exe" : "Tereditor.PluginRunner";
+
+    /// <summary>
+    /// The seam every shipping composition sets: external plugins run when Developer Mode is on, with no sandbox. It looks at the
+    /// disk, so it is not for the UI thread.
+    /// </summary>
     public static PluginIsolation Seam() => new()
     {
         Runner = Runner(),
         // A plugin the user trusts finds the tools they installed: the runner keeps the host's PATH, read at each start, so a
         // runner started after the host resolved the login shell's PATH gets that one.
-        RunnerEnvironment = new LivePath(),
+        RunnerEnvironment = new LiveEnvironment("PATH", LiveEnvironment.InvariantGlobalization),
         RequireSandbox = false,
         DotnetRoot = FindDotnetRoot,
     };
 
+    /// <summary>The runner executable: the one <see cref="RunnerVariable"/> names, else this program's own.</summary>
+    public static string Runner() => Runner(AppContext.BaseDirectory, Environment.GetEnvironmentVariable(RunnerVariable));
+
     /// <summary>
-    /// The runner executable: <see cref="RunnerVariable"/>, else <c>plugin-runner/</c> under this program's directory, or
-    /// beside the app bundle when this program runs from one (a macOS bundle keeps the runner out of its signature).
-    /// Only the path is worked out here; whether it exists is asked off the UI thread.
+    /// The runner of a program in <paramref name="directory"/>: <paramref name="named"/> when it is set, else the first of its places
+    /// that has one, else the first place, where it should have been.
     /// </summary>
-    public static string Runner()
+    internal static string Runner(string directory, string? named)
     {
-        if (Environment.GetEnvironmentVariable(RunnerVariable) is { Length: > 0 } named) return named;
-        var directory = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var program = OperatingSystem.IsWindows() ? "Tereditor.PluginRunner.exe" : "Tereditor.PluginRunner";
-        if (OperatingSystem.IsMacOS() && directory.EndsWith(".app/Contents/MacOS", StringComparison.Ordinal))
-            return Path.GetFullPath(Path.Combine(directory, "..", "..", "..", "plugin-runner", program));
-        return Path.Combine(directory, "plugin-runner", program);
+        if (named is { Length: > 0 }) return named;
+        var places = Places(directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)).Select(place => Path.Combine(place, Folder, Program)).ToArray();
+        return places.FirstOrDefault(File.Exists) ?? places[0];
     }
+
+    private static IEnumerable<string> Places(string directory)
+    {
+        // A macOS bundle keeps it among the resources (SignMacBundle in scripts/lib/Tasks.cs says why).
+        var contents = Path.GetDirectoryName(directory);
+        if (directory.Replace('\\', '/').EndsWith(".app/Contents/MacOS", StringComparison.Ordinal)) yield return Path.Combine(contents!, "Resources");
+        yield return directory;
+        // The Windows zip has the app in client and the standalone host in host, and one runner for both.
+        if (contents is not null && Path.GetFileName(directory) == "host") yield return Path.Combine(contents, "client");
+    }
+
+    /// <summary>Whether <paramref name="runner"/> was published with the .NET runtime beside it, which it then always starts on.</summary>
+    internal static bool HasRuntime(string runner) => Path.GetDirectoryName(runner) is { } directory && File.Exists(Path.Combine(directory,
+        OperatingSystem.IsWindows() ? "hostfxr.dll" : OperatingSystem.IsMacOS() ? "libhostfxr.dylib" : "libhostfxr.so"));
 
     /// <summary>
     /// A .NET installation holding this major version's shared runtime: <c>DOTNET_ROOT</c>, the runtime this process runs on
@@ -94,26 +116,31 @@ public static class PluginRunnerLocation
     }
 }
 
-/// <summary>The host's <c>PATH</c> as it is when read, as a one-entry environment; empty while there is none.</summary>
-internal sealed class LivePath : IReadOnlyDictionary<string, string>
+/// <summary>The named variables of the host's environment as they are when read; one that is unset or empty is left out.</summary>
+internal sealed class LiveEnvironment(params string[] names) : IReadOnlyDictionary<string, string>
 {
-    private static string? Current => Environment.GetEnvironmentVariable("PATH") is { Length: > 0 } path ? path : null;
+    /// <summary>
+    /// Set by the AppImage's AppRun on a Linux without ICU, where .NET stops at startup without it. The runner's own .NET needs it as
+    /// much as the app does.
+    /// </summary>
+    public const string InvariantGlobalization = "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT";
 
     public string this[string key] => TryGetValue(key, out var value) ? value : throw new KeyNotFoundException(key);
     public IEnumerable<string> Keys => this.Select(entry => entry.Key);
     public IEnumerable<string> Values => this.Select(entry => entry.Value);
-    public int Count => Current is null ? 0 : 1;
+    public int Count => this.Count();
     public bool ContainsKey(string key) => TryGetValue(key, out _);
 
-    public bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out string value)
+    public bool TryGetValue(string key, [MaybeNullWhen(false)] out string value)
     {
-        value = key == "PATH" ? Current : null;
+        value = names.Contains(key) && Environment.GetEnvironmentVariable(key) is { Length: > 0 } set ? set : null;
         return value is not null;
     }
 
     public IEnumerator<KeyValuePair<string, string>> GetEnumerator()
     {
-        if (Current is { } path) yield return new("PATH", path);
+        foreach (var name in names)
+            if (TryGetValue(name, out var value)) yield return new(name, value);
     }
 
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();

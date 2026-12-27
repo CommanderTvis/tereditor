@@ -53,6 +53,8 @@ internal static class PluginMode
         peer.Send(new IsoFrame { Kind = IsoFrameKind.Hello, Payload = IsoProtocol.Encode(new RunnerHello(IsoProtocol.Version, Environment.ProcessId, RunnerPlugin.Mode, RunnerTables.Hash)) });
         if (await Task.WhenAny(init.Task, peer.Completion) != init.Task) return 1;
         var started = await init.Task;
+        // First in the plugin's log: which .NET it got, the runner's own or an installed one.
+        Console.WriteLine($".NET {Environment.Version} from {System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory()}");
         try
         {
             var runtime = new PeerRuntime(peer);

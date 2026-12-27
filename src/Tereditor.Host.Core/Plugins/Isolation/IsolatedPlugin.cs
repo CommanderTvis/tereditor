@@ -47,21 +47,30 @@ public sealed record PluginIsolation
     public TimeSpan WatchInterval { get; init; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Finds the .NET runtime the framework-dependent runner starts on, passed to it as <c>DOTNET_ROOT</c>; null when the
-    /// seam's <see cref="RunnerEnvironment"/> names it already. The answer is asked for once, off the UI thread.
+    /// Finds the .NET runtime a framework-dependent runner starts on, passed to it as <c>DOTNET_ROOT</c>; null when the
+    /// seam's <see cref="RunnerEnvironment"/> names it already. A runner that carries its runtime never asks. The answer is asked for once, off the UI thread.
     /// </summary>
     public Func<string?>? DotnetRoot { get; init; }
 
+    /// <summary>What a person reads when <see cref="Runner"/> does not exist and they did not name it themselves.</summary>
+    public string NoRunner { get; init; } = "This copy of tereditor has no plugin runner, so it cannot run external plugins. Install tereditor again. In a source checkout, run scripts/mise run build.";
+
     private Lazy<string?>? root;
 
-    /// <summary>The runner's <c>DOTNET_ROOT</c>, found once; null when <see cref="DotnetRoot"/> finds none.</summary>
-    internal string? Runtime() => DotnetRoot is null ? null : (root ??= new(DotnetRoot)).Value;
+    /// <summary>Whether the runner needs an installed .NET runtime: it does unless it carries its own.</summary>
+    private bool NeedsRuntime => DotnetRoot is not null && !PluginRunnerLocation.HasRuntime(Runner!);
+
+    /// <summary>The runner's <c>DOTNET_ROOT</c>, found once; null when <see cref="DotnetRoot"/> finds none, and for a runner that carries its runtime.</summary>
+    internal string? Runtime() => NeedsRuntime ? (root ??= new(DotnetRoot!)).Value : null;
 
     /// <summary>Why this seam refuses an external plugin that is otherwise runnable, or null when it runs it.</summary>
     internal string? Refusal(PluginManifest manifest)
     {
-        if (Runner is null || !File.Exists(Runner)) return "This build has no plugin runner.";
-        if (DotnetRoot is not null && Runtime() is null)
+        if (Runner is null || !File.Exists(Runner))
+            return Runner is not null && Runner == Environment.GetEnvironmentVariable(PluginRunnerLocation.RunnerVariable)
+                ? $"{PluginRunnerLocation.RunnerVariable} names {Runner}, which does not exist. Correct the path, or remove the variable to use tereditor's own plugin runner."
+                : NoRunner;
+        if (NeedsRuntime && Runtime() is null)
             return $"The plugin runner needs the .NET {Environment.Version.Major} runtime, which was not found. Install it, or set DOTNET_ROOT to where it is.";
         if (RequireSandbox) return "This host cannot sandbox external plugins yet.";
         if (manifest.Host is null && manifest.Ui is null) return "This external plugin has neither a host half nor a UI half to run.";

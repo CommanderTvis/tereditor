@@ -79,7 +79,7 @@ catch (Exception error) when (error is IOException or UnauthorizedAccessExceptio
 // Consent to the terms of servers that have them (Java and Kotlin by IntelliJ): nothing is accepted unless the user says so (LanguageConsent.cs).
 var consent = state.EnableLanguageConsent(Environment.GetEnvironmentVariable, workspace);
 var client = new ClientChannel();
-var plugins = new PluginRuntime(new PluginHostSeams { StateDirectory = stateDirectory, State = state, Builtins = [.. roster.Select(plugin => config.Groups.Contains(plugin.Manifest.Id) ? (plugin.Manifest with { HeadlessEnabledByDefault = true }, plugin.Host) : plugin)], Kind = HostKind.Headless, Isolation = Tereditor.Host.Core.Plugins.Isolation.PluginRunnerLocation.Seam() });
+var plugins = new PluginRuntime(new PluginHostSeams { StateDirectory = stateDirectory, State = state, Builtins = [.. roster.Select(plugin => config.Groups.Contains(plugin.Manifest.Id) ? (plugin.Manifest with { HeadlessEnabledByDefault = true }, plugin.Host) : plugin)], Kind = HostKind.Headless, Isolation = Tereditor.Host.Core.Plugins.Isolation.PluginRunnerLocation.Seam() with { NoRunner = "This copy of headless tereditor has no plugin runner, so it cannot run external plugins. Use the tereditor app, or the host that comes with it." } });
 await plugins.Start();
 if (command == "warm") return await WarmAsync();
 foreach (var warning in consent.EnvironmentWarnings()) Console.Error.WriteLine("tereditor-headless: " + warning);
