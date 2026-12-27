@@ -92,6 +92,7 @@ internal static class IntelliJLicensing
         }
         session.SetState(view.ToJsonString());
         var kind = view["kind"]!.GetValue<string>();
+        // A headless host replaces the closing sentence below by exact text: keep it equal to the host's DesktopLicenceSentence.
         session.SetUnavailable(kind is "parked" or "unlicensed" or "authenticating"
             ? view["message"]!.GetValue<string>() + (IntelliJLicenseMount.Current is { } note ? " " + note.Message : "") + " Open Settings, Code Intelligence, Java / Kotlin (IntelliJ) to activate a license."
             : null);
