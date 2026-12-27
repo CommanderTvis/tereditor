@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Net;
-using System.Net.Sockets;
 using System.Runtime.Versioning;
 using System.Text;
 
@@ -48,7 +47,7 @@ internal static class PackagedBinaries
         foreach (var (directory, executable) in new[] { (client, AppExecutable), (host, HostExecutable) })
         {
             if (directory is null) continue;
-            PackagedApp.RequireNativeAot(directory, executable, PackagedApp.Identity);
+            PackagedApp.RequireNativeAot(directory, executable, PackagedApp.Identity, runner: executable == AppExecutable);
             if (checks is not null) RequireShipped(directory, checks, executable == AppExecutable);
             if (!OperatingSystem.IsWindows()) GcSettingsChecks.VerifyCompiledIn(Path.Combine(directory, executable));
             if (OperatingSystem.IsLinux()) RequireGlibcFloor(directory, executable);
@@ -118,13 +117,6 @@ internal static class PackagedBinaries
         }
     }
 
-    private static int FreePort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
-    }
-
     private static async Task Host(string root, string directory)
     {
         var executable = Path.Combine(directory, OperatingSystem.IsWindows() ? HostExecutable + ".exe" : HostExecutable);
@@ -132,57 +124,21 @@ internal static class PackagedBinaries
         var workspace = Path.Combine(root, "packaged-host λ");
         Directory.CreateDirectory(workspace);
         File.WriteAllText(Path.Combine(workspace, "packaged.txt"), "λ");
-        var port = FreePort();
-        const string token = "packaged-host-token";
-        var start = new ProcessStartInfo(executable) { RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = workspace };
-        start.Environment["TEREDITOR_ROOT"] = workspace;
-        start.Environment["TEREDITOR_STATE_DIR"] = Path.Combine(root, "packaged-host-state");
-        start.Environment["TEREDITOR_BIND"] = "127.0.0.1";
-        start.Environment["TEREDITOR_PORT"] = port.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        start.Environment["TEREDITOR_TOKEN"] = token;
-        var output = new StringBuilder();
-        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var clock = Stopwatch.StartNew();
-        using var process = Process.Start(start)!;
-        void Line(string? line)
+        await using var shipped = await ShippedHost.StartAsync(executable, [], workspace, Path.Combine(root, "packaged-host-state"));
+        using (var remote = new RemoteHostAdapter(shipped.Address, ShippedHost.Token))
         {
-            if (line is null) return;
-            lock (output) output.AppendLine(line);
-            if (line.StartsWith("TEREDITOR_HOST_READY ", StringComparison.Ordinal)) ready.TrySetResult();
+            var info = await remote.GetWorkspaceAsync();
+            Require(Path.GetFullPath(info.RootPath) == Path.GetFullPath(workspace), "the host serves " + info.RootPath + " instead of the workspace.");
+            Require((await remote.ListRootFilesAsync()).Any(file => file.Name == "packaged.txt" && !file.IsDirectory), "the host did not list the workspace's file.");
         }
-        process.OutputDataReceived += (_, data) => Line(data.Data);
-        process.ErrorDataReceived += (_, data) => Line(data.Data);
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
+        using var refused = new RemoteHostAdapter(shipped.Address, "wrong-token");
         try
         {
-            var exited = process.WaitForExitAsync();
-            if (await Task.WhenAny(ready.Task, exited, Task.Delay(TimeSpan.FromSeconds(60))) != ready.Task)
-                throw new InvalidOperationException("Packaged binaries: the host did not start.\n" + Output());
-            var started = clock.ElapsedMilliseconds;
-            var address = new Uri($"http://127.0.0.1:{port}");
-            using (var remote = new RemoteHostAdapter(address, token))
-            {
-                var info = await remote.GetWorkspaceAsync();
-                Require(Path.GetFullPath(info.RootPath) == Path.GetFullPath(workspace), "the host serves " + info.RootPath + " instead of the workspace.");
-                Require((await remote.ListRootFilesAsync()).Any(file => file.Name == "packaged.txt" && !file.IsDirectory), "the host did not list the workspace's file.");
-            }
-            using var refused = new RemoteHostAdapter(address, "wrong-token");
-            try
-            {
-                await refused.GetWorkspaceAsync();
-                throw new InvalidOperationException("Packaged binaries: the host accepted a wrong token.");
-            }
-            catch (RpcException error) when (error.StatusCode == StatusCode.Unauthenticated) { }
-            Console.WriteLine($"PASS packaged host: the NativeAOT host started in {started} ms, answered RPC and refused a wrong token");
+            await refused.GetWorkspaceAsync();
+            throw new InvalidOperationException("Packaged binaries: the host accepted a wrong token.");
         }
-        finally
-        {
-            if (!process.HasExited) process.Kill(true);
-            await process.WaitForExitAsync();
-        }
-
-        string Output() { lock (output) return output.ToString(); }
+        catch (RpcException error) when (error.StatusCode == StatusCode.Unauthenticated) { }
+        Console.WriteLine($"PASS packaged host: the NativeAOT host started in {shipped.Started} ms, answered RPC and refused a wrong token");
     }
 
     [UnsupportedOSPlatform("windows")]

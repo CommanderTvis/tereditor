@@ -2,17 +2,34 @@
 // `scripts/mise run check:packaged [-- args]`: runs the check gate against the packaged app. The checks are staged beside a copy of the
 // bundle's own files, so the native libraries under test are the ones that ship, and the gate runs the shipped NativeAOT binaries
 // (`--packaged` runs only that) and requires each payload to carry what the checks' own publish has for it. On Linux the bundle is the AppImage's payload, extracted from the image itself (`--linux` is the gate
-// to pass). On Windows the gate runs from the published package of `-RuntimeIdentifier win-x64|win-arm64` (win-x64 by default); the other arguments go to the checks.
+// to pass). The Hello sample plugin is built in a temporary folder against the package's plugin SDK, as a person without the source
+// would, and the gate runs it in the shipped host. On Windows the gate runs from the published package of `-RuntimeIdentifier win-x64|win-arm64` (win-x64 by default); the other arguments go to the checks.
 #:include ../lib/Tasks.cs
 using System.Runtime.InteropServices;
 using static Tasks;
 
 return Guard(() =>
 {
-    if (OperatingSystem.IsWindows()) return Windows();
     var stage = Path.Combine(".bench", $"packaged-{Environment.ProcessId}");
-    try { return OperatingSystem.IsLinux() ? Linux(stage) : Mac(stage); }
-    finally { DeleteAll(stage); }
+    // Outside the checkout, whose Directory.Build.props and packages would otherwise take part in the plugin's build.
+    var plugin = Directory.CreateTempSubdirectory("tereditor-hello-").FullName;
+    try { return OperatingSystem.IsWindows() ? Windows() : OperatingSystem.IsLinux() ? Linux(stage) : Mac(stage); }
+    finally { DeleteAll(stage, plugin); }
+
+    // Builds the sample with only the .NET SDK and the runner folder of the package, and answers its output: a plugin folder.
+    string Hello(string runner)
+    {
+        var project = Path.Combine(plugin, "hello");
+        Directory.CreateDirectory(Path.Combine(project, "assets"));
+        foreach (var pattern in new[] { "*.cs", "*.csproj", "tereditor-plugin.json", "assets/*" })
+            foreach (var file in Directory.EnumerateFiles(At("samples", "plugins", "hello"), pattern))
+                File.Copy(file, Path.Combine(project, Path.GetRelativePath(At("samples", "plugins", "hello"), file)));
+        var output = Path.Combine(plugin, "build");
+        // mise sets the locked restore for this repository's own projects only.
+        Check(Dotnet, ["build", Path.Combine(project, "Hello.csproj"), "-c", "Release", $"-p:TereditorPluginProps={Path.Combine(At(runner), "Tereditor.Plugin.props")}", "-o", output],
+            project, new Dictionary<string, string> { ["RestoreLockedMode"] = "false" });
+        return output;
+    }
 
     int Windows()
     {
@@ -32,6 +49,7 @@ return Guard(() =>
             ["TEREDITOR_PACKAGED_CLIENT"] = At("artifacts", directory, "client"),
             ["TEREDITOR_PACKAGED_HOST"] = At("artifacts", directory, "host"),
             ["TEREDITOR_PACKAGED_CHECKS"] = At("artifacts", directory, "checks"),
+            ["TEREDITOR_PACKAGED_PLUGIN"] = Hello(At("artifacts", directory, "client", PluginRunnerDirectory)),
         });
     }
 
@@ -54,6 +72,7 @@ return Guard(() =>
             ["TEREDITOR_PACKAGED_CLIENT"] = At(shipped),
             ["TEREDITOR_PACKAGED_CHECKS"] = At(checks),
             ["TEREDITOR_PACKAGED_APP"] = At(shipped),
+            ["TEREDITOR_PACKAGED_PLUGIN"] = Hello(Path.Combine(shipped, PluginRunnerDirectory)),
         });
     }
 
@@ -68,6 +87,10 @@ return Guard(() =>
         if (Directory.Exists("artifacts/host")) Environment.SetEnvironmentVariable("TEREDITOR_PACKAGED_HOST", At("artifacts", "host"));
         var staged = Path.Combine(stage, "tereditor.app", "Contents", "MacOS");
         Check("artifacts/checks/Tereditor.Checks", ["--stage-packaged", "artifacts/checks", staged]);
-        return Run(Path.Combine(staged, "Tereditor.Checks"), args, env: new Dictionary<string, string> { ["TEREDITOR_PACKAGED_APP"] = At(bundle) });
+        return Run(Path.Combine(staged, "Tereditor.Checks"), args, env: new Dictionary<string, string>
+        {
+            ["TEREDITOR_PACKAGED_APP"] = At(bundle),
+            ["TEREDITOR_PACKAGED_PLUGIN"] = Hello(Path.Combine(bundle, "Contents", "Resources", PluginRunnerDirectory)),
+        });
     }
 });

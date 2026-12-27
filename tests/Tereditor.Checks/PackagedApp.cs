@@ -42,7 +42,7 @@ internal static class PackagedApp
     /// <summary>Fails unless <paramref name="shipped"/> is a NativeAOT payload whose every file sits unchanged in <paramref name="running"/>.</summary>
     internal static int Verify(string shipped, string running, string executable, Func<string, AssemblyName?> identity)
     {
-        RequireNativeAot(shipped, executable, identity);
+        RequireNativeAot(shipped, executable, identity, runner: true);
         var count = 0;
         foreach (var file in Directory.EnumerateFiles(shipped, "*", SearchOption.AllDirectories))
         {
@@ -57,15 +57,17 @@ internal static class PackagedApp
 
     /// <summary>
     /// Fails unless <paramref name="directory"/> holds the <paramref name="executable"/> binary and nothing of a JIT payload:
-    /// no managed assembly, no runtimeconfig.json or deps.json, and no runtime or JIT library.
+    /// no managed assembly, no runtimeconfig.json or deps.json, and no runtime or JIT library. Only the desktop app may carry the
+    /// plugin runner, a JIT program in a folder of its own (<see cref="PackagedPlugins"/> checks it): <paramref name="runner"/>.
     /// </summary>
-    internal static void RequireNativeAot(string directory, string executable, Func<string, AssemblyName?> identity)
+    internal static void RequireNativeAot(string directory, string executable, Func<string, AssemblyName?> identity, bool runner = false)
     {
         Require(Directory.Exists(directory), "No packaged app at " + directory);
         Require(File.Exists(Path.Combine(directory, OperatingSystem.IsWindows() ? executable + ".exe" : executable)), $"The package at {directory} has no {executable} executable.");
         foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
         {
             var name = Path.GetFileName(file);
+            if (runner && Path.GetRelativePath(directory, file).StartsWith("plugin-runner" + Path.DirectorySeparatorChar, StringComparison.Ordinal)) continue;
             Require(!name.EndsWith(".runtimeconfig.json", StringComparison.Ordinal) && !name.EndsWith(".deps.json", StringComparison.Ordinal) &&
                 Path.GetFileNameWithoutExtension(name) is not ("libcoreclr" or "coreclr" or "libclrjit" or "clrjit" or "libhostfxr" or "hostfxr") &&
                 identity(file) is null, "The package is not NativeAOT: it ships " + Path.GetRelativePath(directory, file));

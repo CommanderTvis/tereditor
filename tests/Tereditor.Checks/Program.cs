@@ -105,6 +105,7 @@ internal static class Program
                 WindowsChecks.RunHost(root).GetAwaiter().GetResult();
                 AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
                 SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+                PackagedPlugins.Run(root);
                 WindowsChecks.RunUi(root);
             }
             finally { E2E.IsolatedGit.DeleteFixture(root); }
@@ -119,6 +120,7 @@ internal static class Program
                 LinuxChecks.RunHost(root).GetAwaiter().GetResult();
                 AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
                 SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+                PackagedPlugins.Run(root);
                 LinuxChecks.RunUi(root);
             }
             finally { E2E.IsolatedGit.DeleteFixture(root); }
@@ -1646,6 +1648,9 @@ internal static class Program
         {
             PackagedApp.Run();
             PackagedBinaries.Run(root).GetAwaiter().GetResult();
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            PackagedPlugins.Run(root);
             return;
         }
         if (args.SequenceEqual(["--startup"]))
