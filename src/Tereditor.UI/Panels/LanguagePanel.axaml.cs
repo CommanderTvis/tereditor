@@ -163,7 +163,7 @@ internal sealed partial class LanguagePanel : UserControl
         LanguageDependencyList.SetHostState(this, state);
         AddHandler(LanguageDependencyList.StatusEvent, (_, e) => SetStatus(e.Text));
         // Turn it on switched Runtimes on: start the server again, which downloads the tool with the pane's install progress and Stop.
-        AddHandler(LanguageDependencyList.TurnedOnEvent, async (_, e) => { if ((e.Source as Control)?.DataContext is ServerRow row) await RunAsync("retry", row.Server); });
+        AddHandler(LanguageDependencyList.TurnedOnEvent, async (_, e) => { if ((e.Source as Control)?.DataContext is ServerRow row) await StartAsync(row.Server); });
         this.FindControl<Tereditor.Plugins.UI.Kit.PathLine>("Workspace")!.Path = workspace;
         this.FindControl<TextBlock>("LifetimeNote")!.Text = LanguageNotes.Lifetime;
         if (plugins is not null) this.FindControl<StackPanel>("PaneBody")!.Children.Add(slot = new Tereditor.UI.Plugins.PluginSlot(plugins, Tereditor.Plugins.Api.UI.UiSlots.WorkspaceLanguages, workspace));
@@ -650,7 +650,12 @@ internal sealed partial class LanguagePanel : UserControl
             {
                 pending = null;
 #pragma warning disable TDT001 // A queued operation posted to the dispatcher; nothing awaits it, so a failure reaches the UI error guard.
-                Dispatcher.UIThread.Post(async () => await RunAsync(next.Operation, next.Target, next.AcceptanceReviewed));
+                Dispatcher.UIThread.Post(async () =>
+                {
+                    await RunAsync(next.Operation, next.Target, next.AcceptanceReviewed);
+                    // The caller's own refresh was dropped while this waited, so the row would keep its old state next to the new status line.
+                    if (!startBlocked) await RunAsync("servers");
+                });
 #pragma warning restore TDT001
             }
         }

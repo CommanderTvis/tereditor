@@ -78,6 +78,8 @@ internal static class LanguageDependencyChecks
         var detail = "";
         while (DateTime.UtcNow < deadline && !(detail = Row(state, workspace, "go").Detail).Contains("Needs Go", StringComparison.Ordinal)) Thread.Sleep(100);
         Require(detail.Contains("Needs Go", StringComparison.Ordinal), "A start without go did not name the missing dependency: " + detail);
+        Require(Row(state, workspace, "go").State == "error", "A start without go did not end in the error state.");
+        Require(new Tereditor.UI.Panels.LanguageDependencyList.DependencyRow(new("bun", "Bun", "found", "/cache/bun", "managed", "", ""), true).Text == "bun: /cache/bun (downloaded by tereditor)", "A downloaded tool is named as one from PATH.");
         Console.WriteLine("PASS dependency probe reports each declared tool missing on an empty PATH and a start names it");
 
         // The pane polls "servers" every few seconds: in steady state the poll walks no tree and searches no PATH, and an explicit action starts afresh.
@@ -124,7 +126,10 @@ internal static class LanguageDependencyChecks
         var state = new HostStateStore(Path.Combine(root, "ui-state"));
         using var shared = new SharedState(new LocalStateAdapter(state), new(), state.Current);
         shared.Start();
-        var pane = new Tereditor.UI.Panels.LanguagePanel(new LocalProjectAdapter(new ProjectServices(workspace, state)), workspace, _ => Task.CompletedTask, shared);
+        var host = System.Reflection.DispatchProxy.Create<IProjectServices, HeldReads>();
+        var reads = (HeldReads)(object)host;
+        reads.Inner = new LocalProjectAdapter(new ProjectServices(workspace, state));
+        var pane = new Tereditor.UI.Panels.LanguagePanel(host, workspace, _ => Task.CompletedTask, shared);
         var window = new Window { Width = 520, Height = 900, Content = pane };
         var previous = SynchronizationContext.Current; SynchronizationContext.SetSynchronizationContext(null);
         window.Show();
@@ -154,8 +159,41 @@ internal static class LanguageDependencyChecks
             StateWrites.Wait(() => shared.ChangeAsync(HostStateChange.Setting("language-tool:go", "")));
             E2E.E2eWorkspace.Until(() => Shows("ServerNeeds", "Needs Go"), "The Go row did not show Needs Go again after the path was cleared.");
             Console.WriteLine("PASS the row follows the host-wide go path on broadcast, set and cleared");
+            // From here the pane's own awaits must return to the UI thread, as in the app.
+            SynchronizationContext.SetSynchronizationContext(previous);
+            // A Start pressed while the pane reads waits its turn; the row then leaves its old state together with the message.
+            E2E.E2eWorkspace.Until(() => pane.Idle);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            reads.Hold = release.Task;
+            pane.RefreshNow();
+            Require(!pane.Idle, "The pane's read was not held.");
+            servers.SelectedItem = GoRow().Content;
+            servers.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Enter });
+            reads.Hold = Task.CompletedTask;
+            release.SetResult();
+            E2E.E2eWorkspace.Until(() => ((Tereditor.UI.Panels.LanguagePanel.ServerRow)GoRow().Content!).Server is { State: "error" } failed && failed.Detail.StartsWith("Needs Go.", StringComparison.Ordinal), "The Go row did not leave its starting state after Needs Go.");
+            Console.WriteLine("PASS a start without go ends in the error state, not in installing");
         }
         finally { window.Close(); SynchronizationContext.SetSynchronizationContext(previous); }
+    }
+
+    /// <summary>The project services with the pane's own list reads held back while <see cref="Hold"/> is open.</summary>
+    public class HeldReads : System.Reflection.DispatchProxy
+    {
+        internal IProjectServices Inner { get; set; } = null!;
+        internal Task Hold { get; set; } = Task.CompletedTask;
+
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args)
+        {
+            if (method!.Name == nameof(IProjectServices.LanguageAsync) && args![0] is LanguageRequest { Operation: "servers" } request && !Hold.IsCompleted) return Read(request, (CancellationToken)args[1]!);
+            return method.Invoke(Inner, args);
+        }
+
+        private async ValueTask<LanguageResult> Read(LanguageRequest request, CancellationToken token)
+        {
+            await Hold.WaitAsync(token);
+            return await Inner.LanguageAsync(request, token);
+        }
     }
 
     /// <summary>A Bun that is missing only because Runtimes is off shows Turn it on; the click switches the plugin on through host state and tells the row to start again. A missing tool of any other kind shows none.</summary>

@@ -23,7 +23,7 @@ internal sealed partial class LanguageDependencyList : UserControl
         public bool Missing => Dependency.State is "missing" or "rejected";
         public string Text => Dependency.State switch
         {
-            "found" => $"{Dependency.Executable}: {Dependency.Path} ({Dependency.Source switch { "override" => "your path", "home" => "from its home variable", _ => "PATH" }})"
+            "found" => $"{Dependency.Executable}: {Dependency.Path} ({Dependency.Source switch { "override" => "your path", "home" => "from its home variable", "managed" => "downloaded by tereditor", _ => "PATH" }})"
             ,
             "download" => Dependency.Problem,
             "rejected" => $"{Dependency.Executable}: your path cannot run. {Dependency.Problem}",
