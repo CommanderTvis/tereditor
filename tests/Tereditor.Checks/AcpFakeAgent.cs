@@ -12,6 +12,7 @@ namespace Tereditor.Checks;
 //   "write X" calls fs/write_text_file for path X.
 //   "run"     creates a terminal (echo hi), waits for exit and reports its output.
 //   "ask2"    asks permission for a file edit with locations, raw input, a new-file diff and four options (once, always, no, never).
+//   "ask-always"  as "ask2", with only the two options that last (always, never).
 //   "wait"    streams a chunk and then waits for session/cancel; stops with "cancelled".
 //   "wait-say"/"wait-error"/"wait-real"  as "wait", but the agent echoes the cancel as a message ("The request was cancelled by the client."), as a JSON-RPC error, or says a real sentence.
 /// <summary>What <c>session/new</c> offers: the modes, only config options (with grouped models, a thought level and a switch), only models, nothing, or exactly what GitHub Copilot CLI 1.0.112 sent (URL-valued modes, a permissions select, no models).</summary>
@@ -432,8 +433,11 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
                     await Say("outcome " + (outcome?["outcome"]?.GetValue<string>() == "selected" ? outcome["optionId"]!.GetValue<string>() : "cancelled"));
                     return Stop("end_turn");
                 }
-            case "ask2":
+            case "ask2" or "ask-always":
                 {
+                    var options = new[] { ("once", "Yes, once", "allow_once"), ("always", "Yes, always", "allow_always"), ("no", "No", "reject_once"), ("never", "Never", "reject_always") }
+                        .Where(option => text == "ask2" || option.Item3.EndsWith("_always", StringComparison.Ordinal))
+                        .Select(option => (JsonNode)new JsonObject { ["optionId"] = option.Item1, ["name"] = option.Item2, ["kind"] = option.Item3 }).ToArray();
                     var reply = await connection.RequestAsync("session/request_permission", new JsonObject
                     {
                         ["sessionId"] = id,
@@ -447,11 +451,7 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
                             ["rawInput"] = new JsonObject { ["command"] = new JsonArray("echo", "hi"), ["file_path"] = "/work/a.txt" },
                             ["content"] = new JsonArray(new JsonObject { ["type"] = "diff", ["path"] = "/work/a.txt", ["oldText"] = null, ["newText"] = "one\ntwo" })
                         },
-                        ["options"] = new JsonArray(
-                            new JsonObject { ["optionId"] = "once", ["name"] = "Yes, once", ["kind"] = "allow_once" },
-                            new JsonObject { ["optionId"] = "always", ["name"] = "Yes, always", ["kind"] = "allow_always" },
-                            new JsonObject { ["optionId"] = "no", ["name"] = "No", ["kind"] = "reject_once" },
-                            new JsonObject { ["optionId"] = "never", ["name"] = "Never", ["kind"] = "reject_always" })
+                        ["options"] = new JsonArray(options)
                     }, ct);
                     var outcome = reply?["outcome"];
                     await Say("outcome " + (outcome?["outcome"]?.GetValue<string>() == "selected" ? outcome["optionId"]!.GetValue<string>() : "cancelled"));

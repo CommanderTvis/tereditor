@@ -622,7 +622,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         foreach (var answer in waiting) answer.TrySetResult(optionId);
     }
 
-    /// <summary>Answers a permission card: an allow picks allow_always when the user asked to remember and the agent offered it, else allow_once; a deny picks reject_once.</summary>
+    /// <summary>Answers a permission card: an allow picks allow_always when the user asked to remember and the agent offered it, else allow_once; a deny picks reject_once. An answer for this one time never becomes a lasting one.</summary>
     public void Answer(string requestId, bool allow, bool remember)
     {
         (TaskCompletionSource<string?> Answer, IReadOnlyList<AcpPermissionOption> Options) entry;
@@ -630,7 +630,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         {
             if (!permissions.TryGetValue(requestId, out entry)) throw new InvalidOperationException("That permission request is no longer waiting.");
         }
-        string[] preference = allow ? (remember ? ["allow_always", "allow_once"] : ["allow_once", "allow_always"]) : ["reject_once", "reject_always"];
+        string[] preference = allow ? (remember ? ["allow_always", "allow_once"] : ["allow_once"]) : ["reject_once"];
         var option = preference.Select(kind => entry.Options.FirstOrDefault(o => o.Kind == kind)).FirstOrDefault(o => o is not null);
         // An agent that offers no option of the wanted kind is answered as cancelled rather than guessed at.
         entry.Answer.TrySetResult(option?.Id);
