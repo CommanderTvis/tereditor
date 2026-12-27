@@ -5,7 +5,7 @@ using Tereditor.Plugins.Api.Host;
 
 namespace Tereditor.Plugins.EnvDirenv.Host;
 
-/// <summary>Applies <c>direnv export json</c> for a workspace's <c>.envrc</c> to its shell, after mise so <c>use mise</c> sees the same tools.</summary>
+/// <summary>Applies <c>direnv export json</c> for a workspace's <c>.envrc</c> to its shell, after mise so <c>use mise</c> sees the same tools. It installs nothing.</summary>
 public sealed class EnvDirenvHost : PluginHostModule
 {
     private const string Rc = ".envrc";
@@ -42,6 +42,7 @@ public sealed class EnvDirenvHost : PluginHostModule
                 return;
             }
         }
+        // Denied by the user: never overridden, and nothing is applied or reported.
         else if (allowed is not null && allowed != Allowed) return;
         var result = await edit.RunAsync(direnv, ["export", "json"], null, cancellationToken);
         if (!result.Succeeded)

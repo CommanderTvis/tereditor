@@ -4,8 +4,8 @@ using Tereditor.Plugins.Api.Host;
 namespace Tereditor.Plugins.EnvJvm.Host;
 
 /// <summary>
-/// Points <c>JAVA_HOME</c> and PATH at the JDK a workspace chooses, so Gradle, Maven, language servers and agents in a
-/// worktree build with the JDK the project pins and not whichever one the host happens to have. A <c>.sdkmanrc</c>
+/// Points <c>JAVA_HOME</c> and PATH at the JDK a workspace chooses, so Gradle, Maven and agents in a worktree's terminals
+/// build with the JDK the project pins and not whichever one the host happens to have. Language servers do not get this environment. A <c>.sdkmanrc</c>
 /// (<c>java=21.0.2-tem</c>) names an sdkman candidate; a <c>.java-version</c> names a jenv version, or failing that an
 /// sdkman candidate by version prefix. A choice an earlier step made (direnv, mise) is kept. Nothing is installed.
 /// </summary>

@@ -35,6 +35,7 @@ public sealed class EnvPythonHost : PluginHostModule
         if (await Managed(edit, cancellationToken) is { } managed && File.Exists(Path.Combine(managed, "pyvenv.cfg"))) Venv(edit, managed);
     }
 
+    // The default workspace's environment is never activated for a worktree: a venv is not relocatable and belongs to its checkout.
     private static void Venv(IWorkspaceEnvironmentEdit edit, string directory)
     {
         edit.Set("VIRTUAL_ENV", directory);
@@ -65,6 +66,7 @@ public sealed class EnvPythonHost : PluginHostModule
     }
 
     // poetry and pipenv keep environments outside the project by default and report the path of the project's one.
+    // Both commands only report and create nothing, so there is no trust to carry over to a worktree.
     private static async ValueTask<string?> Managed(IWorkspaceEnvironmentEdit edit, CancellationToken cancellationToken)
     {
         (string Marker, string Tool, string[] Arguments)[] managers =

@@ -5,7 +5,7 @@ using Tereditor.Plugins.Api.Host;
 
 namespace Tereditor.Plugins.EnvMise.Host;
 
-/// <summary>Applies <c>mise env --json</c> to a workspace's shell: the tool versions' PATH and the <c>[env]</c> table of its mise configuration.</summary>
+/// <summary>Applies <c>mise env --json</c> to a workspace's shell: the tool versions' PATH and the <c>[env]</c> table of its mise configuration. It installs nothing.</summary>
 public sealed class EnvMiseHost : PluginHostModule
 {
     internal static readonly string[] Configuration =

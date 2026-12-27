@@ -10,7 +10,7 @@ namespace Tereditor.Plugins.EnvJavaScript.Host;
 /// node-modules linker and bun), the Node version a <c>.nvmrc</c> or <c>.node-version</c> names from nvm (including its
 /// aliases) or fnm, Volta's
 /// shims for a <c>package.json</c> that pins a toolchain, and Bun's or Deno's own install directory for a project that
-/// uses them. It never installs anything.
+/// uses them. It never installs anything, and it runs no tool, so there is no trust decision to carry over to a worktree.
 /// </summary>
 public sealed class EnvJavaScriptHost : PluginHostModule
 {
@@ -91,6 +91,7 @@ public sealed class EnvJavaScriptHost : PluginHostModule
         return null;
     }
 
+    // nvm is a shell function, so nothing is run: its alias files and version directories are read.
     // A number is a version; nvm's `node` and `stable` mean the newest installed, `lts/*` the newest LTS line, and any other
     // name is an alias file under $NVM_DIR/alias holding a version or another alias.
     private static string? Concrete(string nvm, string spec, Version[] installed, int depth)

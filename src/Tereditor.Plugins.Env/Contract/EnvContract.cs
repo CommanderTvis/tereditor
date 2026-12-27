@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 
 using Tereditor.Plugins.Api;
 
+// The step plugins are named Tereditor.Plugins.Env<Name>: an Environment namespace would shadow System.Environment.
 namespace Tereditor.Plugins.Env;
 
 public sealed record EnvSettings;
@@ -17,7 +18,10 @@ public sealed record EnvChipsChanged(string WorkspaceId, IReadOnlyList<EnvChip> 
 
 public static class EnvContract
 {
-    /// <summary>The order the steps run in: mise, direnv, Python, JavaScript, JVM. A step id not listed runs last.</summary>
+    /// <summary>
+    /// The order the steps run in: mise, direnv, Python, JavaScript, JVM. A step id not listed runs last. direnv thereby sees
+    /// mise's tools, and the project's own binaries end up first on PATH.
+    /// </summary>
     public static readonly IReadOnlyList<string> StepOrder = ["mise", "direnv", "python", "javascript", "jvm"];
 
     public const string Id = "env";
