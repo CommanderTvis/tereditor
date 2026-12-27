@@ -6,6 +6,7 @@ namespace Tereditor.Host.Abstractions;
 /// The wire-compatibility counter of this build. It rises whenever a host operation or message changes
 /// in a way an independently shipped client must know about. Each feature that an older host cannot serve
 /// records the version that introduced it here, so a newer client can hide that feature.
+/// A retired feature keeps its constant, so a newer host can still tell what an older client expects.
 /// </summary>
 public static class HostProtocol
 {

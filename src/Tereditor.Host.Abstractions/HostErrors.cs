@@ -13,7 +13,7 @@ public enum HostErrorCode
     FileChangedOnDisk
 }
 
-/// <summary>A named host failure; it reaches local and remote clients as this type, so they branch on <see cref="Code"/> instead of text.</summary>
+/// <summary>A named host failure; it reaches local and remote clients as this type, so they branch on <see cref="Code"/> instead of text. It is an <see cref="IOException"/>, so a caller that knows no code still sees an ordinary failure.</summary>
 public sealed class HostException(HostErrorCode code, string message) : IOException(message)
 {
     public HostErrorCode Code { get; } = code;

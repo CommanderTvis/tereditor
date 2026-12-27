@@ -9,7 +9,7 @@ public sealed record HostSettings
 {
     /// <summary>Whether clients use the bundled file-type icons instead of generic file glyphs.</summary>
     public bool FileTypeIconsEnabled { get; set; } = true;
-    /// <summary>The bundled icon set's look when <see cref="FileTypeIconsEnabled"/>: empty is plain (decoloured), <c>colored</c> tints it per file kind, <c>material</c> uses Material Icon Theme's own colours. With the toggle off, <c>hidden</c> means no icon at all rather than generic glyphs (protocol 20).</summary>
+    /// <summary>The bundled icon set's look when <see cref="FileTypeIconsEnabled"/>: empty is plain (decoloured), <c>colored</c> tints it per file kind, <c>material</c> uses Material Icon Theme's own colours. With the toggle off, <c>hidden</c> means no icon at all rather than generic glyphs (protocol 20). Store <c>hidden</c> only with the toggle off: an older client reads the unknown style as plain, and would show icons.</summary>
     public string FileTypeIconStyle { get; set; } = "";
     public string Theme { get; set; } = "";
     public string ThemeMode { get; set; } = "system";
@@ -63,9 +63,9 @@ public sealed record HostSettings
     public string CustomHighlighting { get; set; } = "";
     /// <summary>The syntax the user picked for single files, as a JSON object of absolute path to grammar scope (or <c>plain</c>); empty means none. At most 500 files. Protocol 33.</summary>
     public string FileLanguages { get; set; } = "";
-    /// <summary>Whether centre tabs use a vertical strip; null keeps an older client's preference.</summary>
+    /// <summary>Legacy: stored for older clients, and selects no layout any more. Null keeps an older client's preference.</summary>
     public bool? VerticalCenterTabs { get; init; }
-    /// <summary>Whether the vertical strip lives in Projects; null keeps an older client's preference.</summary>
+    /// <summary>Legacy, like <see cref="VerticalCenterTabs"/>. Null keeps an older client's preference.</summary>
     public bool? VerticalTabsInProjects { get; init; }
     /// <summary>
     /// How Linux clients frame their window: empty is automatic, <c>client</c> merges the header into the title bar, <c>system</c> keeps the
@@ -228,7 +228,7 @@ public sealed record HostState
     public IReadOnlyList<string> PluginPaths { get; init; } = [];
     /// <summary>The plugin roster as the host's runtime last reconciled it. Not persisted.</summary>
     public IReadOnlyList<PluginRosterEntry> Plugins { get; init; } = [];
-    /// <summary>The agent record of each terminal that has one; persisted, and dropped when its terminal closes.</summary>
+    /// <summary>The agent record of each terminal that has one; persisted, and dropped when its terminal closes. A plugin writes it: the host only stores and broadcasts it, and holds no agent behavior.</summary>
     public IReadOnlyList<TerminalAgent> TerminalAgents { get; init; } = [];
     /// <summary>
     /// The title of each terminal's tab, at most one per terminal: the strongest of a user rename, an agent's <c>set_title</c>

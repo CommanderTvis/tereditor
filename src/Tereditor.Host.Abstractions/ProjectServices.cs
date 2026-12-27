@@ -8,6 +8,7 @@ public static class FileLimits
     public const int PreviewBytes = 8 * 1024 * 1024;
     // WebSocket RPC carries a read as one message and a save as original plus new text.
     public const int ReadMessageBytes = EditableBytes + 16 * 1024 * 1024;
+    // RpcWire.MessageBytes in Protocol must equal this, or the largest save is refused. Protocol cannot reference this project, so keep the two in step by hand.
     public const int SaveMessageBytes = 2 * EditableBytes + 16 * 1024 * 1024;
 }
 
@@ -90,7 +91,7 @@ public record DiffSides(string Original, string Modified)
 public record ContentBytes(byte[] Data, ContentMetadata Info);
 /// <summary>One-based inclusive lines of a side; a zero count is an insertion point before <paramref name="Start"/>.</summary>
 public record LineSpan(int Start, int Count);
-/// <summary>A whole file when <see cref="Original"/> and <see cref="Modified"/> are null, otherwise the spans of one hunk.</summary>
+/// <summary>A whole file when <see cref="Original"/> and <see cref="Modified"/> are null, otherwise the spans of one hunk. A client names what it saw and never sends bytes or a patch, so it cannot dictate what the host writes.</summary>
 public record RevertTarget(LineSpan? Original = null, LineSpan? Modified = null)
 {
     public bool IsFile => Original is null && Modified is null;
@@ -98,7 +99,10 @@ public record RevertTarget(LineSpan? Original = null, LineSpan? Modified = null)
 /// <summary>The SHA-256 of each side the client rendered, null for an absent side.</summary>
 public record ChangeExpectation(string? OriginalHash, string? ModifiedHash);
 public record ChangeIdentity(string? Hash, long? ByteLength, int? Mode);
-/// <summary>Kind is revert or undo; Trashed is the claim path of a file moved to the system trash.</summary>
+/// <summary>
+/// Kind is revert or undo; Trashed is the claim path of a file moved to the system trash. The id is the undo token. An undo
+/// returns a receipt that can itself be undone, so redo needs no operation of its own.
+/// </summary>
 public record ChangeReceipt(string Id, string Path, string Kind, long At, ChangeIdentity Before, ChangeIdentity After, string? Trashed = null);
 public enum ChangeFailure { StaleView, ScopeImmutable, RangeInvalid, ReceiptUnknown, UnsupportedChange }
 /// <summary>A refused change write; clients branch on <see cref="Code"/> instead of matching text.</summary>
@@ -216,6 +220,10 @@ public partial interface IProjectServices
     ValueTask<SearchHits> SearchAsync(string query, CancellationToken cancellationToken = default);
     /// <summary>Go to file: files whose path matches <paramref name="query"/> (<see cref="FileNameMatch"/>), best first, at most 200; each hit has line 0 and no text. Since <see cref="HostProtocol.FileNameSearch"/>.</summary>
     ValueTask<SearchHits> FindFilesAsync(string query, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// A scope means the same in status and diff reads: <c>all</c>, <c>uncommitted</c>, <c>staged</c>, <c>commit</c> or
+    /// <c>pinned</c>. Diff reads also take <c>branch</c>, <c>working</c> and <c>untracked</c>.
+    /// </summary>
     ValueTask<GitSnapshot> GetGitAsync(string comparisonBranch = "", CancellationToken cancellationToken = default, string scope = "all");
     ValueTask<IReadOnlyList<GitCommit>> ListCommitsAsync(string comparisonBranch, CancellationToken cancellationToken = default);
     /// <summary>Reads one commit by hexadecimal id, independently of the comparison catalog; null when it no longer exists.</summary>
