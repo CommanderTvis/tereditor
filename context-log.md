@@ -13,6 +13,10 @@ build logs, step-by-step progress or rebase notes.
 
 Every runtime download for a plugin asks first, the JDK included, also at launch before the plugins started; Freehand's Download no longer asks again for uv. A `.venv` copied from another checkout is not activated and shows a `venv copied` chip that says how to make a new one (a copied conda prefix is still activated). A paired device's secret works only from its own Tailscale node, checked at each connection, and revoking it closes its connections. Checked in the cloud: build, format, `--runtimes`, `--runtimes-ui`, `--freehand`, `--environment`, `--tailscale`, each new case also against the old behavior. No real tailnet, macOS or Windows. Open: language servers' own archives still download on start without a prompt.
 
+## 2026-12-27 — Bugs found while the specs were removed
+
+Nineteen small fixes: local adapters hop off the UI thread, ACP answers never pick a lasting option by themselves, agent edits keep file modes, held language servers get no requests, Settings names the program that starts, Claude and Pi chat drafts survive a restart, linked folders find their Claude sessions, Git Graph refuses option-like commit names. A workspace cut from HEAD now has the caller's branch as its base and review target, from the tool and the dialog alike. Checked in the cloud: build, format, focused modes; each new check failed on the old code (the two label fixes have none). Open: `--branch-graph` with `TEREDITOR_TEST_GIT_SOURCE` set fails in its same-project switch, on the old code too. The Browser text fix was not built.
+
 ## 2026-12-22 — Claude settings reference regenerated
 
 The reference matches the live docs: 264 keys, 16 new, none dropped; `advisorModel` stays omitted. `feedbackDrafts` is now a removed key, so it is not offered. The generator also reads closed values listed under a bare "string". Checked in the cloud: build, `--setting-words`, `--claude-code`, `--settings`, format. Not seen in the running app.
