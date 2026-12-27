@@ -5,7 +5,8 @@ using System.Text.RegularExpressions;
 
 namespace Tereditor.Plugins.GitHub.Host;
 
-/// <summary>Posting comments and closing or reopening, and reading one job's log. Only a click in the UI reaches PostAsync.</summary>
+/// <summary>Posting comments and closing or reopening, and reading one job's log. Only a click in the UI reaches PostAsync.
+/// Re-running a run is not offered: it needs the <c>repo</c> write scope, and a run id does not fit the number of <c>ForgePostParams</c>.</summary>
 public sealed partial class GitHubBrowser
 {
     private const int LogStepLines = 5000;

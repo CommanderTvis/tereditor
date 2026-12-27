@@ -11,7 +11,7 @@ namespace Tereditor.Plugins.GitHub.Host;
 /// <summary>
 /// Read-only GitHub browsing through <c>gh api graphql</c>: issue and pull request lists in GitHub's own search syntax,
 /// and a conversation with its timeline. It keeps only a revision (a hash of the last answer) per view, so a caller that
-/// polls gets <c>Unchanged</c> instead of the same payload again.
+/// polls gets <c>Unchanged</c> instead of the same payload again. No ETag requests: the lists and conversations are GraphQL, which has none.
 /// </summary>
 public sealed partial class GitHubBrowser(ToolRunner run, ForgeCache? cache = null, ForgeAvatarStore? avatars = null)
 {
@@ -170,6 +170,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, ForgeCache? cache = nu
         var args = new List<string> { "api", "graphql", "-f", "query=" + query };
         foreach (var (name, value) in variables)
         {
+            // -F only for numbers: it reads a text that starts with @ as a file and converts true, false and digits. Typed text goes with -f.
             if (value is int number) { args.Add("-F"); args.Add(name + "=" + number.ToString(CultureInfo.InvariantCulture)); }
             else if (value is string text && text.Length == 0 && name == "after") continue;
             else { args.Add("-f"); args.Add(name + "=" + value); }
