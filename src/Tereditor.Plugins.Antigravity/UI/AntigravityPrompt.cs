@@ -7,6 +7,7 @@ namespace Tereditor.Plugins.Antigravity.UI;
 /// <summary>
 /// Reads Antigravity's prompt box on a screen: a <c>&gt;</c> between two horizontal rules (its docs' screenshots). Its menus and suggestion lists
 /// also mark their row with <c>&gt;</c>, under the box or in place of it, so a <c>&gt;</c> without a rule above and below is never the prompt.
+/// The layout is from the CLI's docs and program, not from a signed-in session.
 /// </summary>
 internal static class AntigravityPrompt
 {

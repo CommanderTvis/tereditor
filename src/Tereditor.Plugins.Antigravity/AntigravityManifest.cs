@@ -3,7 +3,7 @@ using Tereditor.Plugins.Api;
 
 namespace Tereditor.Plugins.Antigravity;
 
-/// <summary>Google Antigravity, a child of the ACP plugin (src/Tereditor.Plugins.Acp/Children.SPEC.md): it reads the agent's own files for ACP's pane and runs the <c>agy</c> CLI in terminal tabs.</summary>
+/// <summary>Google Antigravity, a child of the ACP plugin (<see cref="AcpChildProfile"/>): it reads the agent's own files for ACP's pane and runs the <c>agy</c> CLI in terminal tabs.</summary>
 public static class AntigravityManifest
 {
     public const string Id = "antigravity";

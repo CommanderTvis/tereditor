@@ -26,10 +26,13 @@ internal sealed record AntigravityPlace(string Home, string Folder)
     public string AcpDirectory => Path.Combine(Home, "antigravity-acp");
 }
 
-/// <summary>The instruction files Antigravity reads (its harness guide): the global <c>GEMINI.md</c>, then each folder from the repository root down to the working folder.</summary>
+/// <summary>
+/// The instruction files Antigravity reads (its harness guide): the global <c>GEMINI.md</c>, then each folder from the repository root down to the
+/// working folder. Its ACP server passes no rule paths to the harness, so for a chat this is not confirmed.
+/// </summary>
 internal static class AntigravityFiles
 {
-    /// <summary>Antigravity cuts each rule file at this many bytes.</summary>
+    /// <summary>Antigravity cuts each rule file at this many bytes (its harness guide).</summary>
     public const int Cut = 24_000;
 
     /// <summary>The folders from the repository root (the nearest one up that has <c>.git</c>) down to the folder; only the folder itself when there is no repository.</summary>

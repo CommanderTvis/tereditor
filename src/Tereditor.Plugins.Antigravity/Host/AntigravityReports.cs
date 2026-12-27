@@ -7,7 +7,8 @@ namespace Tereditor.Plugins.Antigravity.Host;
 
 /// <summary>
 /// The state Antigravity gives its title command (docs: CLI, Status line, Available JSON fields; the shape seen with 1.6.4), as a report. The
-/// payload also names the signed-in account; nothing but the fields below is read, kept or logged.
+/// payload also names the signed-in account; nothing but the fields below is read, kept or logged. The state of a real signed-in turn was not
+/// seen, so a state tereditor does not know says nothing.
 /// </summary>
 internal static class AntigravityReports
 {

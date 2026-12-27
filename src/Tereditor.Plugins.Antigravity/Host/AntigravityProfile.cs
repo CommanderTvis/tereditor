@@ -3,8 +3,8 @@ using Tereditor.Plugins.Acp;
 namespace Tereditor.Plugins.Antigravity.Host;
 
 /// <summary>
-/// What ACP needs to know about Antigravity's ACP server (antigravity-acp 1.5.2, read from its package, never run): its registry id and
-/// <c>agentInfo.name</c>, where it advertises and takes appended instructions, where session answers carry the plan, and the workspace
+/// What ACP needs to know about Antigravity's ACP server (antigravity-acp 1.5.2, the Linux x86_64 package, read and never run): its registry id
+/// and <c>agentInfo.name</c>, where it advertises and takes appended instructions, where session answers carry the plan, and the workspace
 /// folders that hold its hooks, rules, skills and settings.
 /// </summary>
 internal static class AntigravityProfile
@@ -12,7 +12,10 @@ internal static class AntigravityProfile
     /// <summary>The registry id, which is also the name the agent gives in <c>agentInfo.name</c>.</summary>
     public const string AgentId = "antigravity-acp";
 
-    /// <summary>The variable that moves the agent's home folder away from <c>~/.gemini</c>.</summary>
+    /// <summary>
+    /// The variable that moves the agent's home folder away from <c>~/.gemini</c>; an empty one counts as not set (<c>paths.py</c>). Tereditor never
+    /// sets it, so the user's skills, hooks and logins work in both places.
+    /// </summary>
     public const string HomeVariable = "GEMINI_HOME";
 
     /// <summary>The variable that makes the agent trust every workspace, so workspace hooks run without asking.</summary>
@@ -23,8 +26,10 @@ internal static class AntigravityProfile
         AgentIds = [AgentId],
         AgentNames = [AgentId],
         LaunchVariables = [HomeVariable, TrustOffVariable],
+        // On the "allow always" answer of a high-risk tool: {severity, risk, title, message} (server.py).
         OptionWarningKey = "agy.security.warning",
         CredentialVariables = [.. AntigravityAccount.Variables.Select(variable => variable.Name)],
+        // The server does not advertise the standard systemPrompt, so without these two it would get no instructions (system_prompt.py).
         InstructionsAdvertised = "agentCapabilities._meta.antigravity.systemPrompt.append",
         InstructionsPath = "_meta.antigravity.systemPrompt.append",
         PlanPath = "_meta.antigravity.tier.name",
@@ -34,7 +39,7 @@ internal static class AntigravityProfile
         UsageArgs = ["usage", "--json"],
         UsageFirstArg = "acp",
         // Without it the CLI starts a background update that replaces its own program (seen: 1.5.32 became 1.6.1), which would swap the
-        // checked registry install behind ACP's back.
+        // checked registry install behind ACP's back. Whether a chat's `antigravity acp` updates itself too was not checked.
         UsageVariables = new Dictionary<string, string> { ["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true" }
     };
 

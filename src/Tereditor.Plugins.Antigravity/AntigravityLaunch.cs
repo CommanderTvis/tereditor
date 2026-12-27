@@ -28,7 +28,7 @@ public sealed record AntigravityLaunchOptions
 
 /// <summary>
 /// The command line that runs the Antigravity CLI in a terminal, shared by the launcher, the start button and the host's revive prefill. Every
-/// flag is one <c>agy --help</c> lists (1.6.4). <c>--dangerously-skip-permissions</c> is never written.
+/// flag is one <c>agy --help</c> lists (1.6.4, run with an empty home and nobody signed in). <c>--dangerously-skip-permissions</c> is never written.
 /// </summary>
 public static partial class AntigravityLaunch
 {

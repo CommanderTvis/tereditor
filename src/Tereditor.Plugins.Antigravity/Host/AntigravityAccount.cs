@@ -7,6 +7,7 @@ namespace Tereditor.Plugins.Antigravity.Host;
 /// <summary>
 /// The Account tab's sign-in sources: the files each login leaves behind, by existence and modification time only (never opened, read or
 /// listed for the editor), and the credential variables by whether they are set. The agent picks the method; nothing here says which one it tries first.
+/// Antigravity's docs say the CLI keeps a login in the system keychain, which is never queried, and does not store the API key.
 /// </summary>
 internal static class AntigravityAccount
 {

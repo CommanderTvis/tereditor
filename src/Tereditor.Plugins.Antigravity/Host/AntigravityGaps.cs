@@ -3,8 +3,9 @@ using Tereditor.Plugins.Acp;
 namespace Tereditor.Plugins.Antigravity.Host;
 
 /// <summary>
-/// What Antigravity over ACP does not give that the Claude Code plugin does, or what is not confirmed, by pane tab. The one list: the pane notes,
-/// this plugin's SPEC and the job report all name these. Every fact was read from antigravity-acp 1.5.2; the agent was never run.
+/// What Antigravity over ACP does not give that the Claude Code plugin does, or what is not confirmed, by pane tab. Read from antigravity-acp 1.5.2,
+/// which was never run: a browser subagent's steps carry no parent id; the server starts telemetry at <c>initialize</c> and nothing in its archive
+/// calls <c>settings.read_telemetry</c> (its Go harness was not read). A tool filter exists only on the wire (<c>_meta.antigravity.enabledTools</c>).
 /// </summary>
 internal static class AntigravityGaps
 {

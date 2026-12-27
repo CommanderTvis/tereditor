@@ -10,7 +10,9 @@ namespace Tereditor.Plugins.Antigravity.Host;
 /// <summary>
 /// Reads what <c>antigravity usage --json</c> printed into quota rows: <c>command.data.groups[].buckets[]</c>, each bucket with a <c>window</c>
 /// (<c>weekly</c> or <c>5h</c>), a <c>remaining_fraction</c> and, for a group in use, a <c>reset_time</c>. A missing or reshaped field is left
-/// out. Output with no quota in it shows as plain text: its <c>response</c> string, else the whole output.
+/// out. Output with no quota in it shows as plain text: its <c>response</c> string, else the whole output. The shape is from Antigravity CLI 1.5.32,
+/// the Go program the registry now ships. It asks Google with its own login, so tereditor sees no token; whether a check counts against a quota is not
+/// known. Signed out it exits 1 with the reason on the error stream, and still writes logs and an id under <c>&lt;home&gt;/antigravity-cli</c>.
 /// </summary>
 internal static class AntigravityUsage
 {

@@ -22,7 +22,9 @@ internal sealed record AntigravitySessionTexts(string McpUrl, string StatusUrl, 
 /// tereditor starts gets it with <c>--add-dir</c>, which makes it a workspace folder beside the user's, so Antigravity reads its
 /// <c>AGENTS.md</c>, <c>.agents/mcp_config.json</c> and <c>.agents/hooks.json</c>; the session settings beside them go in with
 /// <c>--settings</c>. Nothing under <c>~/.gemini</c> or in the project is written. All of it was observed with <c>agy</c> 1.6.4.
-/// The files hold the terminal's own loopback addresses, so only the user can read them.
+/// The files hold the terminal's own loopback addresses, so only the user can read them. Antigravity blocks a folder's hooks and servers until the
+/// folder is trusted; whether it asks for an added folder was not seen. Tereditor never writes the trust list, and the folder keeps its name for the
+/// tab's life so one answer lasts.
 /// </summary>
 internal static class AntigravitySession
 {
