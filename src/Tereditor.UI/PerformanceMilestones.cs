@@ -63,6 +63,7 @@ public sealed partial class WorkbenchWindow
 {
     private readonly StartupMilestones? startupMilestones = StartupMilestones.Create();
 
+    // first-content-rendered means the render thread finished the composition batch. It does not prove the frame reached the screen.
     private async Task RecordFirstContentAsync(long request)
     {
         if (startupMilestones?.Matches(request) != true) return;
@@ -94,6 +95,8 @@ public sealed partial class WorkbenchWindow
         }
     }
 
+    // Observes startup and is never awaited by it. workspace-ready means the first file list and Git refresh both ended, and reports
+    // an error if either failed; statistics that load in the background are not part of it.
     private sealed class StartupMilestones
     {
         private long? initialRequest;

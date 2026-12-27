@@ -22,7 +22,11 @@ public sealed class WindowShortcut
     public bool Matches(KeyEventArgs e) => ActiveKeymap.Matches(Id, e);
 }
 
-/// <summary>The workbench window's commands, in the order they are tried; the chords are the active keymap's.</summary>
+/// <summary>
+/// The workbench window's commands, in the order they are tried; the chords are the active keymap's. Text editing, terminal, chat
+/// composer, find, save, list navigation and copy and paste keys are not in the keymap on purpose: they belong to the focused
+/// control, and rebinding them could take keys a terminal or a text field needs.
+/// </summary>
 public static class WindowShortcuts
 {
     public static readonly WindowShortcut OpenProject = new(KeymapActions.OpenProject);

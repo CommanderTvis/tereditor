@@ -10,6 +10,8 @@ namespace Tereditor.UI;
 /// compact unified toolbar and the native window keeps owning the corner clipping; no app-drawn radius is involved.
 /// Full screen has no corners, and AppKit draws a window's toolbar there as an opaque strip over the content, so the
 /// window drops the toolbar while it is in full screen and gets it back when it leaves.
+/// The large radius also needs an executable linked against the macOS 26 SDK. The stock .NET host is not, so packaging
+/// restamps the executable, and a run from source keeps the small corner whatever this class does.
 /// </summary>
 public static class MacWindowChrome
 {

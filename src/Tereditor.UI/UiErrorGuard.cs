@@ -68,7 +68,10 @@ internal sealed class UiErrorGuard
         TaskScheduler.UnobservedTaskException += (_, e) => { Log("unobserved-task", e.Exception, null); e.SetObserved(); };
     }
 
-    /// <summary>Hooks the UI dispatcher; call on the UI thread once the application exists.</summary>
+    /// <summary>
+    /// Hooks the UI dispatcher; call on the UI thread once the application exists. An exception a native callback raises outside a
+    /// dispatcher job never reaches this hook: it ends the process and is found in <c>crash.log</c>.
+    /// </summary>
     internal void InstallDispatcherHook() => Dispatcher.UIThread.UnhandledException += OnUnhandled;
 
     internal void RemoveDispatcherHook() => Dispatcher.UIThread.UnhandledException -= OnUnhandled;

@@ -97,7 +97,10 @@ public sealed class Workbench : IDisposable
     /// <summary>Leaves this host for the screen that chooses one; set by a client that has such a screen.</summary>
     public Action? ChangeHost { get; init; }
 #if !ANDROID && !BROWSER
-    /// <summary>Optional serving for this app's embedded host, shared by every window.</summary>
+    /// <summary>
+    /// Optional serving for this app's embedded host, shared by every window. Only the app that owns the listener can approve its
+    /// browser connections; a workbench connected to a remote host has none.
+    /// </summary>
     public Host.Remote.HostListener? Listener
     {
         get;

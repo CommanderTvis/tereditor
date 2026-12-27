@@ -81,6 +81,8 @@ public sealed partial class WorkbenchWindow
     // The composed catalog: core's tools stay owned by the layout; plugin tools follow the roster, withheld without Git when they need it.
     private void SyncPluginTools()
     {
+        // A failed read leaves it unknown whether this is a repository, so the Git panes stay and their Retry stays reachable. A
+        // pending read keeps the last answer, or Retry would remove the pane it was pressed in.
         if (!gitLoading) Layout.SetGitAvailable(git.IsRepository || gitError is not null);
         var openMenu = surface.GetLogicalDescendants().OfType<Control>().Select(control => control.ContextMenu).FirstOrDefault(menu => menu?.IsOpen == true);
         if (openMenu is not null)

@@ -19,6 +19,10 @@ public sealed partial record WindowLocation(string Project = "", string Workspac
     /// </summary>
     public string Tab { get; init; } = "";
 
+    /// <summary>
+    /// <c>#/v1[/projects/&lt;p&gt;[/workspaces/&lt;w&gt;[/resources/&lt;f&gt;]]]</c>, each id one percent-encoded segment. Links are kept outside
+    /// the app, so another shape needs another version.
+    /// </summary>
     public string Serialize() => "#/v1" + (Project.Length == 0 ? "" : "/projects/" + Uri.EscapeDataString(Project) +
         (Workspace.Length == 0 ? "" : "/workspaces/" + Uri.EscapeDataString(Workspace) +
         (Resource.Length == 0 ? "" : "/resources/" + Uri.EscapeDataString(Resource))));
@@ -135,6 +139,7 @@ public sealed partial class WorkbenchWindow
     /// <summary>
     /// A location is intent, checked against what exists now: a project the host no longer lists falls back to
     /// Welcome, a workspace that is gone to its Project Home, and a file that will not open to its workspace.
+    /// A workspace entry reached while one of its files is selected leaves that file selected, so that one step changes nothing.
     /// </summary>
     private async Task ApplyLocationAsync(WindowLocation target)
     {

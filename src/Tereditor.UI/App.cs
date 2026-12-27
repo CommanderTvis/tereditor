@@ -326,6 +326,7 @@ public sealed partial class App : Application
     }
 
 #if !ANDROID && !BROWSER
+    // The client is a second instance of the app beside the one with the embedded host, so it must not share that one's profile files.
     private static string TailscaleClientDirectory() => Path.Combine(Environment.GetEnvironmentVariable("TEREDITOR_PROFILE") ??
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".tereditor"), "tailscale-client");
 

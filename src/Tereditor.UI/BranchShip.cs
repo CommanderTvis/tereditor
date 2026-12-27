@@ -19,7 +19,7 @@ namespace Tereditor.UI;
 /// The header's Remote segment (ThinkRail #771): the segment turns the
 /// host's branch status into the branch's next step. The host owns the facts and every mutation; this only derives the
 /// action and runs it, binding it to the branch and commit it showed. A provider's pull request information and Review section
-/// are the plugin's.
+/// are the plugin's, and stay out of this segment: its size must not depend on what a plugin answers.
 /// </summary>
 public sealed partial class WorkbenchWindow
 {

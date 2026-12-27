@@ -83,7 +83,8 @@ public sealed partial class WorkbenchWindow
 
     /// <summary>
     /// One step of a trackpad pinch. The factor is captured when the gesture starts and the accumulated scale
-    /// is applied against that baseline, so updates never compound; the gesture ends when the steps stop.
+    /// is applied against that baseline, so updates never compound; the gesture ends when the steps stop, because Avalonia reports a pinch
+    /// as steps without a start or an end. The profile is saved once, at that end.
     /// </summary>
     public void PinchZoom(double delta)
     {

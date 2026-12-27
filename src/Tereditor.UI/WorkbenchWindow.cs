@@ -173,6 +173,8 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         {
             RememberGitSelection(); RememberFilesTree(); lifetime.Cancel(); StopWatching(); profile.Save();
             ClearDocumentContent(); ClearRetainedTools();
+            // Nothing app-wide may still point at a closed window: one that stays reachable stays subscribed to the application's
+            // resources, and every theme change then walks its whole tree.
             // Settings left open unsubscribes from app-wide events only when it closes; open, it would keep this window alive.
             openSettings?.Close();
         };
@@ -568,6 +570,8 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
                     timeline?.Mark("frame");
                 }
                 prepared = sessions.Prepare();
+                // The only host call a switch waits for before it mounts (Project Home may route once more). Files, Git and watching start
+                // after the first frame, so a slow one of them never holds a switch.
                 var workspace = await prepared.OpenProjectAsync(path, abandoned);
                 timeline?.Mark("host-open");
                 // A workspace removed while this open was in flight is not entered again.
@@ -1090,7 +1094,8 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         else { Layout.Visible(group.Region, true); if (group.Folded) Layout.Fold(group.Id); Layout.Select(group.Id, "files"); }
     }
 
-    /// <summary>System mode inherits the application's variant, which follows the operating system; fixed mode pins the theme's own.</summary>
+    /// <summary>System mode inherits the application's variant, which follows the operating system; fixed mode pins the theme's own.
+    /// A change of the system's appearance is never written to the host: two clients of one host may show different themes.</summary>
     private void ApplyTheme()
     {
         var system = Preferences.ThemeMode == "system";
