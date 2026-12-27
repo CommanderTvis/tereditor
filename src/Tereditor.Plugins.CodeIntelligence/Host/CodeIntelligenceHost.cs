@@ -7,8 +7,8 @@ namespace Tereditor.Plugins.CodeIntelligence.Host;
 
 /// <summary>
 /// The host half of the Code Intelligence plugin: the page's calls over the host's language service and settings, and the
-/// settings state every client shows. The language service, the lifecycle and the installation stay in the host; this only
-/// maps them to the contract's records, so no language behaviour is implemented here.
+/// settings state every client shows. The language service, the lifecycle and the installation stay in the host, because agent
+/// tools and headless need them whatever the interface shows; this only maps them to the contract's records, so no language behaviour is implemented here.
 /// </summary>
 public sealed class CodeIntelligenceHost : PluginHostModule
 {

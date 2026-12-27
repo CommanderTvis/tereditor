@@ -12,6 +12,8 @@ namespace Tereditor.Plugins.CodeIntelligence.UI;
 /// <summary>
 /// The host tools one language server declares, each with the user's ways to provide it: a host-wide path of their own, or the install hint.
 /// Paths change through the host, and the page refreshes on its broadcast.
+/// <c>Tereditor.UI/Panels</c> has twins of this list and of <c>LanguageTermsWindow</c> for the Code Intelligence pane: that docked tool stays
+/// in core on host types, since plugin methods would add a copy and a hop per poll and moving it would change saved layouts.
 /// </summary>
 internal sealed partial class LanguageDependencyList : UserControl
 {

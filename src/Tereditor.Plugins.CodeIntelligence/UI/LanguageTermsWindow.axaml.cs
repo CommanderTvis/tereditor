@@ -4,6 +4,7 @@ using Avalonia.Markup.Xaml;
 
 namespace Tereditor.Plugins.CodeIntelligence.UI;
 
+// Tereditor.UI/Panels has a twin of this window for the Code Intelligence pane; keep the two alike (see LanguageDependencyList).
 internal sealed partial class LanguageTermsWindow : Window
 {
     private readonly Func<LanguageTermsParams, CancellationToken, Task<LanguageTermsState>> terms;
