@@ -117,7 +117,9 @@ internal static class ChangesDiffE2E
         Until(() => Frames(app).Count(frame => frame.Classes.Contains("active")) == 1);
         var active = Frames(app).Single(frame => frame.Classes.Contains("active"));
         Require(RowPath(active) == LongPath, "The active diff's row must be the highlighted one.");
-        Require(active.Bounds.Width > RowButton(active).Bounds.Width, "The highlight must span the menu slot.");
+        var slot = active.GetLogicalDescendants().OfType<Button>().Single(button => button.Classes.Contains("change-actions"));
+        Require(Right(active, app.Window) >= Right(slot, app.Window), "The highlight must span the menu slot.");
+        Require(Right(Part(LongPath, "change-path-base"), app.Window) <= Right(Counts(LongPath), app.Window) && slot.TranslatePoint(default, app.Window)!.Value.X >= Right(Counts(LongPath), app.Window) - 1, "The menu slot must not cover the counts.");
         Require(!Transparent(active.Background), "The row wrapper must paint the highlight.");
         var presenter = RowButton(active).GetVisualDescendants().OfType<ContentPresenter>().First(item => item.Name == "PART_ContentPresenter");
         Require(Transparent(presenter.Background), "The inner row button must not paint over the wrapper highlight.");

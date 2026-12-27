@@ -334,7 +334,7 @@ public sealed partial class WorkbenchWindow
         }
         Ui.Place(row, path);
         // The room on the right belongs to the actions button, which shows on hover, so the counts line up with a folder row's.
-        var numbers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 0, 20, 0) };
+        var numbers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 0, ChangeActionsSize, 0) };
         numbers.Children.Add(new TextBlock { Name = "ChangeViewed", Text = "✓", Foreground = Ui.Muted, IsVisible = IsChangeViewed(change) });
         if (change.Pointer is { } pointer)
         {
@@ -380,8 +380,8 @@ public sealed partial class WorkbenchWindow
         var actions = new Button
         {
             Content = Ui.Icon("arrowDown"),
-            Width = 20,
-            Height = 20,
+            Width = ChangeActionsSize,
+            Height = ChangeActionsSize,
             Padding = new(0),
             Margin = new(0, 0, LayoutRoles.RowInset, 0),
             BorderThickness = new(0),
