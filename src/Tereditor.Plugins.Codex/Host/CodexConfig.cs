@@ -11,7 +11,7 @@ namespace Tereditor.Plugins.Codex.Host;
 
 /// <summary>
 /// Codex's layered config.toml (project when trusted, user, system), its AGENTS.md chain, the status hooks in
-/// hooks.json, and the in-place edit of one key. See this package's SPEC.md.
+/// hooks.json, and the in-place edit of one key.
 /// </summary>
 public static partial class CodexConfig
 {
@@ -50,7 +50,7 @@ public static partial class CodexConfig
     /// The writable roots of the user's own <c>config.toml</c> (<c>sandbox_workspace_write.writable_roots</c>, in any TOML spelling
     /// of that key) for a launch to keep. Nothing is added when the file is too large or unreadable, the key is not a list of
     /// strings, the profile in use sets its own roots (Codex's layering of those is not relied on), or the scratch folder is already listed.
-    /// A missing file or key means no roots. File contents are never logged.
+    /// A missing file or key means no roots. Roots a project's own <c>.codex/config.toml</c> sets are not read. File contents are never logged.
     /// </summary>
     public static CodexWritableRoots WritableRoots(string? scratch, string? profile, string? home = null)
     {

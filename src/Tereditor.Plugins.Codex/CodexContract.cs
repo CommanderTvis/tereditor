@@ -156,6 +156,7 @@ public sealed record CodexCreatedInstructions(string Path)
 public sealed record CodexSettings
 {
     public string Command { get; set; } = "codex";
+    // Unset is an empty string, not null: a null is left out of the settings update, so the merge would keep the earlier choice.
     public string Model { get; set; } = "";
     public string Effort { get; set; } = "";
     /// <summary>Tells sessions tereditor launches that they run in tereditor; POSIX shells only.</summary>
@@ -184,6 +185,10 @@ public sealed record CodexWritableRoots(IReadOnlyList<string> Roots, bool Add = 
 
 public static class CodexContract
 {
+    /// <summary>
+    /// Raise it for any change to the methods, channels or settings: halves that differ then stay dormant, while an older half would
+    /// reject a new settings field and fall back to the defaults without saying so.
+    /// </summary>
     public const int WireVersion = 9;
 
     public static readonly PluginMethod<CodexIdeReply, bool> IdeReply = new("ideReply");

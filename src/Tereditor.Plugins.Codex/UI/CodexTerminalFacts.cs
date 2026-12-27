@@ -43,6 +43,7 @@ public sealed class CodexTerminalFacts : ContentControl
         io = new TerminalIo(terminal);
         SetValue(FileDrop.AcceptsProperty, () => isCodex);
         SetValue(FileDrop.InsertPathProperty, path => terminal.Write(TerminalFacts.QuoteAttachPath(path) + " "));
+        // Codex takes plain paths, without the @ Claude Code needs.
         SetValue(FileDrop.AttachProperty, paths => terminal.Write(string.Join(" ", paths.Select(path => TerminalFacts.QuoteAttachPath(TerminalFacts.AttachPath(path, WorktreePath(), store.Session(terminal.WorkspaceId, terminal.TabKey)?.Cwd)))) + " "));
         Name = "CodexTerminalFacts";
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -118,6 +119,7 @@ public sealed class CodexTerminalFacts : ContentControl
 
     private void Update()
     {
+        // Null means the origin is unknown (as on Windows), so only a certain "no" is called a manual launch.
         if (launchNotice is not null) launchNotice.IsVisible = isCodex && Agent(context.Host())?.LaunchedByUi == false;
         if (isCodex && store.IdeContext(terminal.WorkspaceId, terminal.TabKey) is null)
         {
@@ -180,6 +182,7 @@ public sealed class CodexTerminalFacts : ContentControl
     }
 
     // Clicking only opens Codex's own /model picker; the user chooses inside it, and the chip keeps what Codex last reported.
+    // A picker of tereditor's own would have to read the running session's choices off the screen: Codex offers no other live source.
     private Button OpenerChip(string kind, string label, string title, bool working) =>
         TerminalFacts.OpenerChip(kind, label, title, working, "Codex", "Codex", "/model", "model and effort", () => _ = OpenPickerAsync());
 

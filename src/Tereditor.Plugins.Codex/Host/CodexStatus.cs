@@ -21,6 +21,7 @@ public static class CodexStatusReports
         ["PostToolUse"] = CodexStatus.Running,
         ["PermissionRequest"] = CodexStatus.Blocked,
         ["Stop"] = CodexStatus.Done,
+        // Codex reports no failed run, so a canceled one settles as idle and raises no notice.
         ["Interrupt"] = CodexStatus.Idle
     };
 

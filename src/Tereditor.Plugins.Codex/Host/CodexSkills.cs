@@ -9,6 +9,7 @@ namespace Tereditor.Plugins.Codex.Host;
 /// Activation copies the shipped ones there and disabling takes them away again. One stamp file in tereditor's state
 /// directory holds the SHA-256 of each text tereditor last wrote: a file still matching its stamp is tereditor's to
 /// refresh or remove, an edited one is the user's, and a skill of the same name tereditor never wrote is left alone.
+/// Codex has no skill folder a single launch could name, so every Codex session of the user sees them while the plugin is on.
 /// </summary>
 public static class CodexSkills
 {
@@ -90,7 +91,10 @@ public static class CodexSkills
         WriteStamps(stamps);
     }
 
-    /// <summary>Removes the files tereditor installed; an edited one stays, still known as tereditor's skill with the user's text.</summary>
+    /// <summary>
+    /// Removes the files tereditor installed; an edited one stays, still known as tereditor's skill with the user's text. The plugin's
+    /// disposer cannot tell disabling from the host shutting down, so the files may also go at quit and come back on the next start.
+    /// </summary>
     public static void Remove()
     {
         var stamps = ReadStamps();

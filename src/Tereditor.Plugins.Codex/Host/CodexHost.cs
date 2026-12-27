@@ -37,7 +37,10 @@ public sealed class CodexHost : PluginHostModule
         return pid is { } shell && ProcessSnapshot.Capture() is { } snapshot && snapshot.RunsInsideAgent(shell, CodexManifest.Id, record.Kind);
     }
 
-    /// <summary><c>codex login</c> for the launch command; a user on another computer gets <c>--device-auth</c>.</summary>
+    /// <summary>
+    /// <c>codex login</c> for the launch command. It waits for the browser on the host's own computer, so a user on another one gets
+    /// <c>--device-auth</c>, which prints a page and a one-time code (seen with 0.180.0).
+    /// </summary>
     internal static AgentSignInCommand SignInCommand(string command, AgentSignInParams request) => request.Remote
         ? new(CodexAppServer.Executable(command), ["login", "--device-auth"], new Dictionary<string, string>()) { ShowsPageCode = true }
         : new(CodexAppServer.Executable(command), ["login"], new Dictionary<string, string>());

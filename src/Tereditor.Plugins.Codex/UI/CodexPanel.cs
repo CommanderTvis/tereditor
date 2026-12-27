@@ -59,6 +59,7 @@ public static class CodexPanel
         Heading = "CodexContextHeading"
     };
 
+    // Sizes stay in bytes: Codex reports no token counts for these files.
     private static string FormatSize(long bytes) =>
         bytes < 1024 ? Units.Pair(bytes, "B") : Units.Pair(Math.Round(bytes / 1024.0, MidpointRounding.AwayFromZero).ToString("N0", CultureInfo.CurrentCulture), "KB");
 

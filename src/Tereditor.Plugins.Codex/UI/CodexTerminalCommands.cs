@@ -27,7 +27,7 @@ public static class CodexTerminalCommands
         "Improve documentation in @filename", "Run /review on my current changes"
     };
 
-    /// <summary>What Codex's composer shows on these screen rows (prompt glyph <c>›</c>).</summary>
+    /// <summary>What Codex's composer shows on these screen rows (prompt glyph <c>›</c>). Codex draws no box around it, so a draft whose first line is empty is not seen.</summary>
     public static PromptState Prompt(IReadOnlyList<string> lines) =>
         PromptGuard.Classify(lines, "›", PickerRow, text => Placeholders.Contains(text.TrimEnd('…', '.')) || Placeholders.Contains(text));
 

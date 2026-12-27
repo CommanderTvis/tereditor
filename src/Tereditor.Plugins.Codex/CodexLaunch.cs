@@ -88,7 +88,9 @@ public static partial class CodexLaunch
 
     private static string ConfigArg(string key, string value) => "-c " + ShellQuote(key + "=" + JsonSerializer.Serialize(value, CodexTextJson.Relaxed.String));
 
-    // The MCP URL is minted per terminal by core, so it is left for the shell to expand.
+    // The MCP URL is minted per terminal by core, so it is left for the shell to expand. Air Context's tools are approved even while that
+    // plugin is off, since it can be turned on during the session; the user's Codex config stays untouched. The line continuation keeps
+    // each line under the terminal's canonical input limit, so a launch does not depend on the shell already reading in raw mode.
     public const string McpOverride = "-c \"mcp_servers.tereditor.url=\\\"$THINKRAIL_MCP_URL\\\"\"" +
         " -c 'mcp_servers.tereditor.tools.set_title.approval_mode=\"approve\"'" +
         " -c 'mcp_servers.tereditor.tools.blueprint_check.approval_mode=\"approve\"'" +
@@ -106,6 +108,7 @@ public static partial class CodexLaunch
     {
         var executable = command.Trim() is { Length: > 0 } trimmed ? trimmed : "codex";
         var parts = new List<string> { options.Contributions.Count > 0 ? Tereditor.Plugins.Api.AgentLaunchComposition.Apply(executable, "codex", options.Contributions, options.Windows) : executable };
+        // Codex (0.163.0) takes no session id for a new session: the id comes from its hooks and rollout, and --last stands in without one.
         if (options.Resume) parts.AddRange(["resume", options.ResumeSessionId is { Length: > 0 } id ? ShellQuote(id) : "--last"]);
         else if (options.Preset?.Subcommand is { } subcommand) parts.Add(subcommand);
         static bool IsRemote(Match match) => match.Value is "--remote" || match.Value.StartsWith("--remote=", StringComparison.Ordinal);

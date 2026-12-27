@@ -33,6 +33,7 @@ public static class CodexEditorContext
             // The fork answers once per frontend, each with its own focus. Here the active window answers for its
             // workspace and is focused only while the app is; a background window showing the workspace answers
             // unfocused, so the host's 1200 ms fallback still finds it when the active window shows another.
+            // The open tabs are those of all windows, not only the answering one's.
             if (tracker.Read(request.WorkspaceId) is not { } shown) return;
             var ideContext = Build(shown.Editors, shown.Active, shown.Selection);
             var focused = shown.Focused;

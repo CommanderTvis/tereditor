@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
   <PropertyGroup Condition="'$(OS)' != 'Windows_NT'">
+    <!-- One path per SDK and target architecture, so arm64 and x64 builds never reuse each other's helper. -->
     <CodexProcessGroup>$(MSBuildProjectDirectory)/obj/$(Configuration)/native/$(NETCoreSdkRuntimeIdentifier)/$(RuntimeIdentifier)/tereditor-codex-process-group</CodexProcessGroup>
     <CodexProcessGroupCompiler>cc</CodexProcessGroupCompiler>
     <CodexProcessGroupCompiler Condition="'$(TereditorLinuxCc)' != ''">$(TereditorLinuxCc)</CodexProcessGroupCompiler>
