@@ -246,7 +246,7 @@ internal static class BranchGraphChecks
         app.Click(rows[0]);
         window.RevealToolFor(window.WorkspaceRoot, "changes");
         E2eWorkspace.Until(() => window.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "ChangesScope" && button.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text?.Contains(sha[..7], StringComparison.Ordinal) == true)));
-        window.Layout.RestoreTool(Tool);
+        window.RevealToolFor(window.WorkspaceRoot, Tool);
         var scroll = panel.GetLogicalDescendants().OfType<ScrollViewer>().Single();
         scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height);
         E2eWorkspace.Until(() => panel.Rows > 400);
@@ -298,7 +298,8 @@ internal static class BranchGraphChecks
         E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "ChangesScope" &&
             button.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text?.Contains(sha[..7], StringComparison.Ordinal) == true)));
         Require(app.Window.WorkspaceRoot == workspace, "The retained commit row must apply its scope to the newly selected worktree.");
-        app.Window.Layout.RestoreTool(Tool);
+        // Changes shares the graph's pane: RestoreTool only brings back a removed tool, it does not select a covered one.
+        app.Window.RevealToolFor(app.Window.WorkspaceRoot, Tool);
         var returning = app.Window.OpenProjectAsync(first);
         E2eWorkspace.Until(() => returning.IsCompleted);
         returning.GetAwaiter().GetResult();

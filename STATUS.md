@@ -28,11 +28,6 @@ Work that is still open.
 - The checks' own cleanup on Windows: an interrupted run can leave child processes behind.
 - Claude Code IDE actions and failures, settings dialogs, account views and review over MCP.
 
-## Failing checks
-
-- With `TEREDITOR_TEST_GIT_SOURCE` set, `--branch-graph` never shows the switch-back panel again and `--git-host`
-  gets the workspace badge total wrong. Both fail on the base too; the cause is not found.
-
 ## Not tried yet
 
 Nobody has recorded a run of these on the real system. Automated checks cover parts of some.

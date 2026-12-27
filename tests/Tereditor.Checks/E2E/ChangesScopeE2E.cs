@@ -45,13 +45,14 @@ internal static class ChangesScopeE2E
         string[] Badge() => app.Window.GetLogicalDescendants().OfType<Grid>().Where(item => item.Name == "WorkspaceItem" && Equals(item.Tag, workspace))
             .SelectMany(item => item.GetLogicalDescendants().OfType<StackPanel>()).Where(panel => panel.Name == "WorkspaceDiffStats" && panel.IsVisible)
             .SelectMany(panel => panel.Children.OfType<TextBlock>()).Select(text => text.Text ?? "").ToArray();
-        Until(() => Badge() is [var first, _] && first.StartsWith('+') && first != "+0");
         // Off the UI thread: the host resumes on the caller's context, which this blocking wait would hold.
         // The worktree's own session: the app's first host serves the project's Default checkout.
         var session = app.Window.Host;
         var listed = Task.Run(async () => await session.GetGitAsync(app.State!.Current.DiffBase(workspace))).GetAwaiter().GetResult().Changes.Where(change => change.IndexStatus != "?");
-        Require(Badge()[0] == "+" + listed.Sum(change => change.Added) && Badge()[1] == "−" + listed.Sum(change => change.Removed),
-            "The workspace badge must total the tracked changes of the Changes list: " + string.Join(" ", Badge()));
+        // The totals are read after the list is shown, so the badge may still hold those of an earlier refresh.
+        string[] totals = ["+" + listed.Sum(change => change.Added), "−" + listed.Sum(change => change.Removed)];
+        Require(totals[0] != "+0", "The worktree must have changed lines to total.");
+        Until(() => Badge().SequenceEqual(totals));
 
         PickTarget(app, "workspace-1");
         Until(() => app.State!.Current.DiffBase(workspace) == "workspace-1");
