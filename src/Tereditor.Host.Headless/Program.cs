@@ -61,6 +61,7 @@ if (command == "check-config")
     return 0;
 }
 foreach (var warning in config.Warnings) Console.Error.WriteLine("tereditor-headless: " + McpConfig.FileName + ": " + warning);
+// Always a directory: a state store without one turns language services off.
 var stateDirectory = Environment.GetEnvironmentVariable("TEREDITOR_STATE_DIR") is { Length: > 0 } configured ? Path.GetFullPath(configured)
     : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".tereditor", "headless");
 HostStateStore state;

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# The headless tereditor image: `tereditor-headless mcp` over stdio. The contract is in src/Tereditor.Host.Headless/SPEC.md.
+# The headless tereditor image: `tereditor-headless mcp` over stdio. docs/headless.md is the user's page.
 #
 # tereditor-headless is a NativeAOT binary (NativeAot.props). Linux links with the host's clang, so every
 # publish runs under scripts/mise, from a Linux or a macOS host. CI publishes outside Docker, once per architecture, and
@@ -64,11 +64,13 @@ RUN apt-get update \
          done
 
 # The base is the chiseled runtime-deps image of the same noble release: its digest is the multi-architecture index.
+# The .NET 10 tag is fine for a .NET 11 build: a NativeAOT binary carries its own runtime, and .NET 11 has base images for Ubuntu 26.04 only.
 # Its user is `app` with uid 1654 (APP_UID), so the image runs as that number; /cache and /workspace belong to it.
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-noble-chiseled@sha256:40eba5db69594d517c3a61e96bdacc2e3d6f8c99a44b52d55edee844d33518d0 AS base
 COPY --from=clangd --chmod=a+rX /out/ /opt/tereditor/preinstalled/clangd/
 COPY --from=native-deps /out/ /
 COPY --from=native-deps --chown=1654:1654 /dirs/ /
+# The base turns ICU off, so globalization is turned on again. Git trusts every directory because the mounted checkout may belong to another uid.
 ENV HOME=/cache/home \
     TEREDITOR_TOOLCHAINS=managed \
     TEREDITOR_MANAGED_CACHE=/cache/managed \
@@ -83,6 +85,7 @@ ENV HOME=/cache/home \
 USER 1654
 WORKDIR /workspace
 VOLUME /cache
+# No wrapper script: stdin and stdout must be the process's own, since they carry the protocol.
 ENTRYPOINT ["/opt/tereditor/tereditor-headless"]
 CMD ["mcp"]
 
