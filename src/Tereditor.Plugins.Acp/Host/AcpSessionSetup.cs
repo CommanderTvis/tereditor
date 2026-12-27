@@ -9,7 +9,8 @@ namespace Tereditor.Plugins.Acp.Host;
 /// code-intelligence tools) and the instruction text every tereditor agent gets. What the agent receives follows what it
 /// advertised in <c>initialize</c>, so no agent is special-cased: HTTP servers go to an agent with <c>mcpCapabilities.http</c>,
 /// the text to one with <c>sessionCapabilities.systemPrompt</c> (append mode), or, for an agent a child plugin serves, to the place its
-/// profile names when the agent advertises it there (Children.SPEC.md). The child is looked up when the session starts.
+/// profile names when the agent advertises it there. The child is looked up when the session starts. An agent that takes the text nowhere gets
+/// none: a preamble in its first prompt would fake a system prompt in the transcript.
 /// </summary>
 internal sealed record AcpSessionSetup(string? McpUrl, string? Instructions, AcpBridgeCommand? Bridge = null, Func<AcpAgentInfo, AcpChildProfile?>? ChildOf = null)
 {

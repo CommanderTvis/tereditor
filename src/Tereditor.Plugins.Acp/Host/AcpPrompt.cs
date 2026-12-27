@@ -69,6 +69,7 @@ internal static class AcpPromptBuilder
             else await MentionedAsync(full, root, embedded, blocks, notices, linked, cancellationToken);
         }
 
+        // The text stays the first block: an agent recognizes a slash command only there.
         var content = new JsonArray();
         if (text.Length > 0 || blocks.Count == 0) content.Add((JsonNode)new JsonObject { ["type"] = "text", ["text"] = text });
         foreach (var block in blocks) content.Add(block);

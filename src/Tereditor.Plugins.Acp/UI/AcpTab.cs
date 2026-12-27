@@ -10,7 +10,8 @@ namespace Tereditor.Plugins.Acp.UI;
 
 /// <summary>
 /// One tab of an ACP agent's content, drawn with the shared Agent UI parts so every ACP agent has the look of the other agents' panes. What the
-/// agent's child plugin says (Children.SPEC.md) is read off the UI thread when the tab is built and dropped when a newer tab replaced this one.
+/// agent's child plugin says is read off the UI thread when the tab is built and dropped when a newer tab replaced this one. No control crosses
+/// between plugins: a child sends data and ACP draws it.
 /// </summary>
 internal abstract class AcpTab : StackPanel
 {

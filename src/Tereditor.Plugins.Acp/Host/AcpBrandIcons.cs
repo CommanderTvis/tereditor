@@ -1,7 +1,7 @@
 namespace Tereditor.Plugins.Acp.Host;
 
 /// <summary>
-/// The registry's icons are all one color: every file uses <c>currentColor</c> and no hard-coded fill, so with Agent icons set to Colored they
+/// The registry's icons are all one color (checked on all 48 of them): every file uses <c>currentColor</c> and no hard-coded fill, so with Agent icons set to Colored they
 /// still draw in the text color. For an agent whose brand color is known, the color is put in here, once, where the icons are read, so every
 /// place that draws the icon (chips, tabs, menus, settings) gets it. An icon that already carries its own colors is left as it is.
 /// </summary>

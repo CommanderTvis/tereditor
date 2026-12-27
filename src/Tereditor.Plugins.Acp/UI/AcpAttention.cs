@@ -7,7 +7,7 @@ namespace Tereditor.Plugins.Acp.UI;
 /// <summary>
 /// Away notifications for every ACP agent, from the chat activity the host already pushes: a chat that was working and now waits for the
 /// user is blocked, one that was working and is now quiet finished. Only a change seen live counts: a chat already waiting when its
-/// workspace was first watched raises nothing. The workbench shows it only while the app is not focused and the chat's tab is still open.
+/// workspace was first watched raises nothing. The activity cannot tell a failed or canceled turn from a finished one, so both read finished. The workbench shows it only while the app is not focused and the chat's tab is still open.
 /// </summary>
 internal static class AcpAttention
 {

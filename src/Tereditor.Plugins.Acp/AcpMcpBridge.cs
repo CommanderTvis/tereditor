@@ -7,7 +7,8 @@ namespace Tereditor.Plugins.Acp;
 /// The stdio MCP server an ACP agent without HTTP MCP support starts: a relay of tereditor's HTTP MCP route. Every line on stdin is one
 /// JSON-RPC message, posted to the URL in <see cref="UrlVariable"/>; the answer is written as one line on stdout. A notification gets no
 /// answer. It is a hidden mode of the tereditor executable (<see cref="Argument"/>); the URL, which holds the chat's token, travels in the
-/// environment, never in the arguments.
+/// environment, never in the arguments. A plain relay is enough because the route takes one POST per message, answers JSON and has no SSE. The
+/// URL is a loopback address, so the bridge must run on the host's own machine, where the plugin's host starts the agent.
 /// </summary>
 public static class AcpMcpBridge
 {

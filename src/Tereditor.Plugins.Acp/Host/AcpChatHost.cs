@@ -341,7 +341,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
 
     /// <summary>
     /// The entry a chat starts with: for an agent whose child names launch variables, the chat's MCP address and the instruction text are added to its
-    /// environment (Children.SPEC.md). The values never reach a log; the address is one of the chat's known secrets already.
+    /// environment. The values never reach a log; the address is one of the chat's known secrets already.
     /// </summary>
     private AcpAgentEntry WithChildVariables(AcpAgentEntry entry, AcpChildProfile? child, string workspaceId, string chatId)
     {

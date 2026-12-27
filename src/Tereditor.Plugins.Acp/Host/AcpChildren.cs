@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace Tereditor.Plugins.Acp.Host;
 
 /// <summary>
-/// The child plugins that are on now, by plugin id (Children.SPEC.md). A child registers its profile when it activates and withdraws it when it
+/// The child plugins that are on now, by plugin id. A child registers its profile when it activates and withdraws it when it
 /// stops, so every lookup is made at the time of use: a child switched off stops counting at once. Nothing here names an agent.
 /// </summary>
 internal sealed class AcpChildren
@@ -48,7 +48,6 @@ internal sealed class AcpChildren
     /// <summary>The name the agent gave in <c>agentInfo.name</c> (not the title), or null.</summary>
     public static string? AgentName(AcpAgentInfo info) => ((info.Raw["agentInfo"] as JsonObject)?["name"] as JsonValue)?.TryGetValue<string>(out var name) == true ? name : null;
 
-    /// <summary>Why a write to a workspace-relative path needs a yes because it controls the child's agent, or null.</summary>
     /// <summary>The longest warning a card shows; the agent wrote it, so it is cut, not trusted.</summary>
     public const int WarningLength = 300;
 
@@ -70,6 +69,7 @@ internal sealed class AcpChildren
         string.Join(' ', new string([.. text.Select(c => char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format ? ' ' : c)])
             .Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
+    /// <summary>Why a write to a workspace-relative path needs a yes because it controls the child's agent, or null.</summary>
     public static string? ProtectedReason(AcpChildProfile? profile, string relativePath)
     {
         if (profile is null || profile.ProtectedFolders.Count == 0) return null;

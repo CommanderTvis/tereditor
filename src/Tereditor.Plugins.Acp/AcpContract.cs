@@ -43,7 +43,7 @@ public sealed record AcpAgentEntry(string Id, string Name, string Command)
     public string? Verification { get; init; }
     /// <summary>The mode a new chat with this agent switches to once the agent lists its modes; blank keeps the agent's own.</summary>
     public string DefaultMode { get; set; } = "";
-    /// <summary>The modes the agent listed the last time a chat started. The host fills it; the settings page offers these for <see cref="DefaultMode"/>.</summary>
+    /// <summary>The modes the agent listed the last time a chat started. The host fills it; the settings page offers these for <see cref="DefaultMode"/>. An id can be a URL (GitHub Copilot CLI).</summary>
     public IReadOnlyList<AcpKnownMode> KnownModes { get; set; } = [];
     /// <summary>What tereditor can give the agent, from its last start: "both", "tools" (MCP only), "instructions" (system prompt only) or "none"; blank before its first chat. The host fills it.</summary>
     public string TereditorSupport { get; set; } = "";
@@ -204,7 +204,7 @@ public static class AcpContract
     public static readonly PluginMethod<AcpWatchSignInParams, Ack> WatchSignIn = new("watchSignIn");
     /// <summary>The editor's answer to a <see cref="Buffer"/> request.</summary>
     public static readonly PluginMethod<AcpBufferReply, Ack> BufferReply = new("bufferReply");
-    /// <summary>A child plugin's profile for the agents it serves (Children.SPEC.md); called by the child's host half when it activates.</summary>
+    /// <summary>A child plugin's profile for the agents it serves; called by the child's host half when it activates.</summary>
     public static readonly PluginMethod<AcpChildProfile, Ack> ChildRegister = new("childRegister");
     /// <summary>Removes a child plugin's profile; called by the child when it stops.</summary>
     public static readonly PluginMethod<AcpChildWithdraw, Ack> ChildWithdraw = new("childWithdraw");

@@ -26,10 +26,13 @@ internal sealed record AcpAgentInfo(int ProtocolVersion, bool LoadSession, bool 
     /// <summary>
     /// What the agent offers for earlier conversations: "none" (neither <c>loadSession</c> nor <c>resume</c>: it cannot open one), "list" (it can open one and
     /// <c>session/list</c> names them) or "own" (it can open one but cannot list, so only sessions tereditor started are known). Kept on the agent's entry.
+    /// Seen on 2026-12-07 from the registry's pinned versions, <c>initialize</c> only and not signed in: most load and list; gemini 0.72.0,
+    /// codebuddy-code 2.189.0 and deepagents 0.1.7 load but cannot list; agoragentic-acp 1.3.0 does neither. Copilot CLI 1.0.121 answers
+    /// <c>session/list</c> without a sign-in, but <c>session/new</c> and <c>session/load</c> with -32000, and has no <c>session/resume</c>.
     /// </summary>
     public string ResumeSupport => !LoadSession && !CanResume ? AcpResume.None : CanListSessions ? AcpResume.List : AcpResume.Own;
 
-    /// <summary>Whether the agent takes a client system prompt (<c>sessionCapabilities.systemPrompt</c>, an unstable field; a bare object means append mode).</summary>
+    /// <summary>Whether the agent takes a client system prompt (<c>sessionCapabilities.systemPrompt</c>, an unstable field that claude-agent-acp takes since 0.108 and codex-acp since 2.7; a bare object means append mode).</summary>
     public bool SystemPromptAppend => ((Raw["agentCapabilities"] as JsonObject)?["sessionCapabilities"] as JsonObject)?["systemPrompt"] is JsonObject;
 }
 
@@ -44,7 +47,7 @@ internal sealed record AcpListedSession(string SessionId, string Cwd, string Tit
 
 /// <summary>
 /// A sign-in the agent offers. A terminal login is a method of <c>type</c> "terminal" (the client runs the agent program with <see cref="Args"/> and <see cref="Env"/>)
-/// or one with <c>_meta["terminal-auth"]</c> (its own <see cref="Command"/>); GitHub Copilot CLI sends the second form with no <c>type</c>.
+/// or one with <c>_meta["terminal-auth"]</c> (its own <see cref="Command"/>); GitHub Copilot CLI 1.0.112 sends the second form with no <c>type</c>.
 /// </summary>
 internal sealed record AcpAuthMethod(string Id, string Name, string? Description)
 {

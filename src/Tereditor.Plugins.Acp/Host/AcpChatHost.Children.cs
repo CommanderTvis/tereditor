@@ -6,7 +6,7 @@ using Tereditor.Plugins.Chat;
 
 namespace Tereditor.Plugins.Acp.Host;
 
-/// <summary>Child plugins (Children.SPEC.md): their profiles, and what ACP does with them for the agents they serve.</summary>
+/// <summary>Child plugins: their profiles, and what ACP does with them for the agents they serve.</summary>
 internal sealed partial class AcpChatHost
 {
     // The plan each agent named in its last session answer, by agent id; kept for this run of the app only.

@@ -279,7 +279,8 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                 folder.ApplyConfig(session["configOptions"] as JsonArray);
                 folder.Update(header => header with { SessionId = sessionId, Version = info.Version, Title = header.Title ?? info.Name, NoResume = info.ResumeSupport == AcpResume.None });
                 if (folder.Header.Status == ChatStatus.Starting) folder.SetStatus(ChatStatus.Idle);
-                // An agent that checks the sign-in at the prompt (Junie) opens a session anyway; only a prompt that works ends the wait for it.
+                // An agent that checks the sign-in at the prompt opens a session anyway; only a prompt that works ends the wait for it. Junie 4171.7
+                // does so (read from its package, never run): it refuses the prompt with "Authentication is required before this operation can be performed."
                 if (waiting is null) (waitingSignIn, waitingMcp, resuming) = (false, null, null);
                 FlushNow();
             }
@@ -389,6 +390,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     }
 
     // Callers hold the gate. A replay that failed puts the conversation back as it was, and the chat says the earlier conversation did not open.
+    // It never falls back to a new session by itself: the record keeps the session id, so Restart opens the same conversation again.
     private void Restored(StartState state, AcpFailure? failure)
     {
         if (state.Saved is { } saved) folder.Restore(saved);
@@ -566,6 +568,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         throw new AcpException(AcpException.MethodNotFound, method);
     }
 
+    // Nothing is approved without the user, and the answer is an option id only: ACP has no field for a reason.
     private async Task<JsonNode?> PermissionAsync(JsonObject parameters, CancellationToken cancellationToken)
     {
         var warningKey = link?.OptionWarningKey?.Invoke() ?? "";
@@ -899,7 +902,8 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
 
     /// <summary>
     /// The card's Sign in with button: the agent signs in on this chat's own connection, as the protocol has it (a chat whose agent is gone
-    /// starts it again first). It answers at once; the chat reports the rest, so no call waits for the user to finish in the browser.
+    /// starts it again first). It answers at once; the chat reports the rest, so no call waits for the user to finish in the browser
+    /// (a remote client's calls have a deadline).
     /// </summary>
     public void SignIn(string methodId)
     {

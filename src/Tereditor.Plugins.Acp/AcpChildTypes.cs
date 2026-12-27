@@ -1,7 +1,7 @@
 namespace Tereditor.Plugins.Acp;
 
 /// <summary>
-/// What a child plugin tells ACP about the agent it serves (Children.SPEC.md): which agents it matches and where that agent reads and writes the
+/// What a child plugin tells ACP about the agent it serves: which agents it matches and where that agent reads and writes the
 /// few things ACP's wire does not cover. Sent with <see cref="AcpContract.ChildRegister"/> when the child activates; names and paths only, never a value.
 /// A path is dotted (<c>_meta.vendor.systemPrompt.append</c>): each part is one JSON property name.
 /// </summary>
@@ -34,7 +34,8 @@ public sealed record AcpChildProfile(string PluginId, string Label)
     public string ProtectedWhy { get; init; } = "";
     /// <summary>
     /// For an agent that reads tereditor's server from its own configuration: ACP sets this launch variable to the chat's MCP address and leaves
-    /// tereditor's own entry out of <c>mcpServers</c> (an agent that refuses a session server named like one of its own needs this). Empty for none.
+    /// tereditor's own entry out of <c>mcpServers</c> (an agent that refuses a session server named like one of its own needs this). It is set when
+    /// the process starts, from the child that serves the agent then. Empty for none.
     /// </summary>
     public string McpVariable { get; init; } = "";
     /// <summary>
@@ -72,8 +73,8 @@ public sealed record AcpChildTerminal(string Kind, string Command)
 /// <summary>Removes a child's profile: the child stopped. Its agents go back to what ACP gives every agent.</summary>
 public sealed record AcpChildWithdraw(string PluginId);
 /// <summary>
-/// ACP asks a child about one agent's files (Children.SPEC.md): the agent, its working folder and the launch variables the child named, with their
-/// values. Only the child named by <see cref="PluginId"/> answers, with <see cref="AcpContract.ChildAnswer"/> and the same <see cref="QueryId"/>.
+/// ACP asks a child about one agent's files, over a channel because ACP cannot call a plugin that depends on it: the agent, its working
+/// folder and the launch variables the child named, with their values. Only the child named by <see cref="PluginId"/> answers, with <see cref="AcpContract.ChildAnswer"/> and the same <see cref="QueryId"/>.
 /// </summary>
 public sealed record AcpChildAsk(string QueryId, string PluginId, string AgentId, string WorkspaceId, string Folder, IReadOnlyDictionary<string, string> Variables)
 {

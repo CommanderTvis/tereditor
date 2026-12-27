@@ -7,7 +7,7 @@ using Tereditor.Plugins.Api.Host;
 namespace Tereditor.Plugins.Acp.Host;
 
 /// <summary>
-/// Check usage (Children.SPEC.md): the agent's own program prints the account's usage when its child names the arguments. It runs only when the
+/// Check usage: the agent's own program prints the account's usage when its child names the arguments. It runs only when the
 /// user presses the button, once at a time per agent, and the last reading stays in memory for this run of the app.
 /// </summary>
 internal sealed partial class AcpChatHost

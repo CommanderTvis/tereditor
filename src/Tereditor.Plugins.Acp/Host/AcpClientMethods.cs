@@ -89,6 +89,7 @@ internal sealed class AcpClientMethods(string root, Func<string, CancellationTok
                         if (ask is null || !await ask(relative, why, before, content, cancellationToken))
                             throw new AcpException(AcpException.InvalidParams, $"The user did not allow a write to {relative}. {why}");
                     }
+                    // To the disk only: an open editor sees an external change, so unsaved text of the user's is never replaced.
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                     await File.WriteAllTextAsync(path, content, new UTF8Encoding(false), cancellationToken);
                     return new JsonObject();
@@ -165,7 +166,10 @@ internal sealed class AcpClientMethods(string root, Func<string, CancellationTok
     }
 }
 
-/// <summary>One command an agent started: its merged output (cut at the agent's byte limit from the front) and its exit.</summary>
+/// <summary>
+/// One command an agent started: its merged output (cut at the agent's byte limit from the front) and its exit. It is a plain child process, run
+/// without a shell and owned by the chat. The owned-process registry does not know it, since that is keyed by terminal tab.
+/// </summary>
 internal sealed class AcpTerminal
 {
     private readonly Process process;

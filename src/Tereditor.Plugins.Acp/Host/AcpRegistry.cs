@@ -3,7 +3,11 @@ using System.Text.Json.Nodes;
 
 namespace Tereditor.Plugins.Acp.Host;
 
-/// <summary>The registry document: parsing the registry JSON and choosing a distribution for this machine.</summary>
+/// <summary>
+/// The registry document (schema 1.0.0): parsing the registry JSON and choosing a distribution for this machine. The schema offers nothing to
+/// verify but an optional <c>sha256</c> per binary target: no signature and no digest for packages. Its <c>preview</c> channel and
+/// <c>extensions</c> are ignored.
+/// </summary>
 internal static class AcpRegistry
 {
     public const string Url = "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json";

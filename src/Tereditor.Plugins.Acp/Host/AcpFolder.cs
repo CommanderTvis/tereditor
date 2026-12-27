@@ -257,6 +257,7 @@ internal sealed partial class AcpFolder
     /// <summary>
     /// The subagent call an update happened inside. ACP version 1 has no subagent record; Claude Code's adapter stamps every update of a subagent
     /// with <c>_meta.claudeCode.parentToolUseId</c>, the id of the Task or Agent tool call. The item id of that call is "t" + the id.
+    /// Other adapters report no parent, so their subagent work stays a flat list of calls.
     /// </summary>
     private static string? ParentOf(JsonObject update) =>
         Str((update["_meta"] as JsonObject)?["claudeCode"], "parentToolUseId") is { Length: > 0 } parent ? "t" + parent : null;
@@ -393,7 +394,8 @@ internal sealed partial class AcpFolder
     /// <summary>
     /// The agent's session options, which replace <c>modes</c> and <c>models</c> for the same purpose. The option that sets the model and the one that
     /// sets the mode fill the header's model and mode lists (an option with no category is told by its id); every other select or boolean option
-    /// is listed as an option of its own (thought level, model parameters, anything custom).
+    /// is listed as an option of its own (thought level, model parameters, anything custom). An agent may offer no model list at all: GitHub
+    /// Copilot CLI sends a mode option, an Allow All select and <c>modes</c>.
     /// </summary>
     public void ApplyConfig(JsonArray? options)
     {
@@ -472,7 +474,7 @@ internal sealed partial class AcpFolder
         });
     }
 
-    /// <summary>A permission request as the card shows it: the tool's title and kind, the files, the diffs it would apply and the agent's own answers.</summary>
+    /// <summary>A permission request as the card shows it: the tool's title and kind, the files, the diffs it would apply and the agent's own answers. It never nests in a subagent's thread, where the user would not see it.</summary>
     public ChatPermissionItem AddPermission(string requestId, JsonObject toolCall, IReadOnlyList<AcpPermissionOption> options)
     {
         CloseStreaming();

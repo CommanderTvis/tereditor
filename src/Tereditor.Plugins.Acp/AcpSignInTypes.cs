@@ -65,9 +65,9 @@ public sealed record AcpSignInInfo(string AgentId, IReadOnlyList<AcpSignInLine> 
     /// <summary>The lines under the heading "Signs in with", ready to show.</summary>
     public IReadOnlyList<string> Display() => [.. Lines.Select(line => line.Display())];
 
-    /// <summary>The first terminal login the agent offered, if any.</summary>
     /// <summary>The methods whose sign-in the agent does itself when asked.</summary>
     public IEnumerable<AcpSignInMethod> Authenticable => Methods.Where(method => method.Authenticate);
 
+    /// <summary>The first terminal login the agent offered, if any.</summary>
     public AcpSignInMethod? Terminal => Methods.FirstOrDefault(method => method.CommandLine is { Length: > 0 });
 }
