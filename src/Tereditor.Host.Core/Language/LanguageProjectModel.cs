@@ -1,5 +1,9 @@
 namespace Tereditor.Host.Core.Language;
 
+/// <summary>
+/// The build manifests found in a bounded walk. They are evidence for setup and coverage texts, not a module graph: finding one proves neither that
+/// the server imported it nor which files belong to it.
+/// </summary>
 internal sealed record LanguageProjectModel(string Workspace, string Server, string[] Manifests, bool Truncated)
 {
     private static readonly HashSet<string> Excluded = [".git", ".tools", ".bench", "node_modules", "bin", "obj", "target", "vendor", ".venv", "venv", "dist", "build", ".gradle", ".idea", ".dart_tool", ".next", ".cache"];

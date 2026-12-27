@@ -14,9 +14,12 @@ public sealed partial class LanguageService : IAsyncDisposable
     private readonly object startGate = new();
     /// <summary>The host-wide provider choice: <c>standard</c>, or the id of a server that replaces others (H21); absent, each workspace chooses.</summary>
     internal Func<string>? GlobalProvider { get; init; }
+    // An entry stays after its server exits, so a crash is shown and neither a request nor a poll of the list starts the server again: that takes
+    // a retry, a restart or an agent launch.
     private readonly ConcurrentDictionary<string, Entry> entries = new();
     private readonly ConcurrentDictionary<string, LanguageLog> logs = new();
     private readonly ConcurrentDictionary<string, bool> stopped = new();
+    // Files outside the checkout that a result named. Each grants read access to exactly that file for that workspace, nothing around it.
     private readonly ConcurrentDictionary<(string Workspace, string Path), bool> exposed = new();
     private readonly ConcurrentDictionary<string, LanguageRequest[]> drafts = new();
     internal bool AllowsRead(string workspace, string path) => exposed.ContainsKey((workspace, path));
@@ -101,7 +104,6 @@ public sealed partial class LanguageService : IAsyncDisposable
     /// <summary>Whether <c>standard</c> is offered as the Java and Kotlin provider while only some of the servers it stands for are present (a host that serves no Java server).</summary>
     internal Func<bool>? StandardWithAnyReplaced { get; init; }
 
-    // Operations the Code Intelligence pane and the lifecycle make; per-keystroke editor operations are not logged.
     /// <summary>A sentence naming the servers that found no symbols while another server found some, so one server's silence is not read as "nothing exists".</summary>
     internal static string SilentServers(IReadOnlyList<LanguageResult> results)
     {
@@ -110,6 +112,7 @@ public sealed partial class LanguageService : IAsyncDisposable
         return silent.Length == 0 || silent.Length == byServer.Length ? "" : $"{string.Join(", ", silent)} returned no symbols while {string.Join(", ", byServer.Select(group => group.Key).Except(silent))} did; the silent server may still be importing its project or its import may have failed (lsp_status). ";
     }
 
+    // Operations the Code Intelligence pane and the lifecycle make; per-keystroke editor operations are not logged.
     private static bool Lifecycle(string operation) => operation is "servers" or "retry" or "restart" or "stop" or "release" or "configure" or "configuration" or "configurationSchema" or "projects" or "catalog" or "logs" or "status" or "capabilities" or "setProjectHidden" or "javaKotlinProvider" or "provision";
 
     public async ValueTask<LanguageResult> ExecuteAsync(LanguageRequest request, CancellationToken token = default)

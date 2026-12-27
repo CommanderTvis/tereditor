@@ -13,9 +13,11 @@ internal sealed partial class LanguageSession
             ? Hover(response, request) : symbols ? Symbols(response, request.Path) : Locations(response, request.Path);
         var scope = request.Scope.Length == 0 ? "workspace" : request.Scope;
         var scoped = request.Operation is "references" or "implementation" or "workspaceSymbols" || request.Scope.Length > 0;
+        // LSP has no module graph, and the folder of the nearest manifest is not a module, so module scope is refused rather than guessed.
         if (scoped && scope == "module")
             return result with { State = "unsupported", Detail = "This provider does not expose reliable module ownership. Choose workspace, file or dependencies scope.", Coverage = projectModel.Description, Freshness = "partial" };
         string Absolute(string path) => Path.GetFullPath(Path.Combine(workspace, path));
+        // Filtered before totals and paging, so a page and its count speak of the same set.
         if (scoped && scope is not ("all" or "dependencies")) navigation = navigation.Where(item => scope switch
         {
             "file" => item.Path == request.Path || !IsVirtual(request.Path) && !IsVirtual(item.Path) && Path.GetRelativePath(Absolute(request.Path), Absolute(item.Path)) == ".",
@@ -65,6 +67,7 @@ internal sealed partial class LanguageSession
                 item = item with { Preview = preview };
                 if (request.Operation == "symbolBody" && result.State == "ready")
                 {
+                    // An older SymbolInformation answer has only a location, whose range need not cover the body.
                     if (item.Kind == "location")
                         return result with { State = "unsupported", Detail = "This server provides symbol locations without reliable body ranges. Use the outline and read the source range instead." };
                     var start = Offset(lines, item.Line, item.Column);

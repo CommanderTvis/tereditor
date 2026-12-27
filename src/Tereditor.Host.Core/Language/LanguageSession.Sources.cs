@@ -7,6 +7,8 @@ namespace Tereditor.Host.Core.Language;
 
 internal sealed partial class LanguageSession
 {
+    // The exact non-file URIs (jar:, jrt:) this session returned. Only these may be read back, only from this session, and a restart ends the
+    // grant; the text comes from the server, so no archive is ever extracted to disk.
     private readonly ConcurrentDictionary<string, byte> virtualLocations = new(StringComparer.Ordinal);
     private sealed record DependencySource(string Text, string Language);
 

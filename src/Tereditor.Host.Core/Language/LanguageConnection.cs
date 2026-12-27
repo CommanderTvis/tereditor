@@ -8,6 +8,10 @@ using Tereditor.Host.Abstractions;
 
 namespace Tereditor.Host.Core.Language;
 
+/// <summary>
+/// The JSON-RPC link to one server process. Messages are written from JSON nodes, never from reflected objects, so the host
+/// can be published with NativeAOT.
+/// </summary>
 internal sealed class LanguageConnection : IAsyncDisposable
 {
     private readonly ILanguageProcess process;
@@ -67,6 +71,7 @@ internal sealed class LanguageConnection : IAsyncDisposable
             process = new OsLanguageProcess(started);
             LanguageProcesses.Started(started, start);
         }
+        // Drained for the whole life of the process: a server that floods stderr would otherwise stall on a full pipe.
         errors = Task.Run(async () =>
         {
             var buffer = new char[2048];
@@ -124,6 +129,7 @@ internal sealed class LanguageConnection : IAsyncDisposable
         }
     }
 
+    // Method names and ids only: exit records are stored and copied into reports, so no payload or source text may reach them.
     private void Trace(string text)
     {
         lock (trace)
@@ -309,6 +315,7 @@ internal sealed class LanguageConnection : IAsyncDisposable
         JsonNode? result = method switch
         {
             "workspace/workspaceFolders" => WorkspaceFolders?.Invoke() ?? new JsonArray(new JsonObject { ["uri"] = new Uri(workspace + Path.DirectorySeparatorChar).AbsoluteUri, ["name"] = Path.GetFileName(workspace) }),
+            // An unset section answers null, so the server applies its own default; an empty object would replace that default.
             "workspace/configuration" => new JsonArray([.. (parameters?["items"] as JsonArray ?? []).Select(item => Configuration?.Invoke(item?["section"]?.ToString() ?? "")?.DeepClone())]),
             "window/showMessageRequest" => ClientRequest?.Invoke(method, parameters?.DeepClone()),
             "window/showDocument" when AcceptsShowDocument => ClientRequest?.Invoke(method, parameters?.DeepClone()),
@@ -329,6 +336,7 @@ internal sealed class LanguageConnection : IAsyncDisposable
             }, lifetime.Token);
     }
 
+    /// <summary>Ends the server by killing its process. By design no <c>shutdown</c> or <c>exit</c> is sent first.</summary>
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0) return;

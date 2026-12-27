@@ -2,6 +2,10 @@ using Tereditor.Host.Abstractions;
 
 namespace Tereditor.Host.Core.Language;
 
+/// <summary>
+/// The newest output of one server in one workspace. It survives stops and retries until the workspace closes, and stays
+/// readable while language services are off. Protocol payloads and source text are never added.
+/// </summary>
 internal sealed class LanguageLog
 {
     private const int Capacity = 32 * 1024;

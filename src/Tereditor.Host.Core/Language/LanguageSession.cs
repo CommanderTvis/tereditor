@@ -9,6 +9,10 @@ using Tereditor.Plugins.Api.Host;
 
 namespace Tereditor.Host.Core.Language;
 
+/// <summary>
+/// One initialized server for one workspace. A cross-file answer comes only from the server's own project model: a text search never stands in for
+/// it, and the detected manifests only say how far to trust it.
+/// </summary>
 internal sealed partial class LanguageSession : IAsyncDisposable, ILanguageServerSession
 {
     private readonly LanguageConnection connection;
@@ -133,6 +137,7 @@ internal sealed partial class LanguageSession : IAsyncDisposable, ILanguageServe
                         ? new JsonObject { ["workDoneProgress"] = true, ["showDocument"] = new JsonObject { ["support"] = true } }
                         : new JsonObject { ["workDoneProgress"] = true },
                     ["experimental"] = new JsonObject(server.Spec.ExperimentalClientCapabilities.Select(name => KeyValuePair.Create(name, (JsonNode?)true))),
+                    // workspace.fileOperations is not declared: whether a server is asked about a move follows from its own filters (Covered).
                     ["workspace"] = new JsonObject
                     {
                         ["applyEdit"] = true,
@@ -408,6 +413,7 @@ internal sealed partial class LanguageSession : IAsyncDisposable, ILanguageServe
             {
                 if ((capabilities["documentSymbolProvider"] is null || capabilities["documentSymbolProvider"]!.ToJsonString() == "false") && !registeredCapabilities.Values.Contains("textDocument/documentSymbol"))
                     return result with { State = "unsupported", Detail = "Symbol-selected navigation requires a document outline. Use an explicit position." };
+                // Read again on every request, after the buffer was synchronized. A name that is missing or ambiguous never falls back to a guessed position.
                 var outline = await connection.RequestAsync("textDocument/documentSymbol", TextDocument(uri), token);
                 // An exact qualified name wins; otherwise a simple or partly qualified name matches the end of the outline name.
                 var selections = SymbolSelections(outline).ToArray();
@@ -502,6 +508,7 @@ internal sealed partial class LanguageSession : IAsyncDisposable, ILanguageServe
     bool ILanguageServerSession.SupportsCommand(string command) =>
         capabilities["executeCommandProvider"]?["commands"] is JsonArray commands && commands.Any(value => value?.ToString() == command);
 
+    // Parameters that are not a JsonNode need a type that a registered PluginJson context names; an anonymous object has no metadata and fails.
     Task<JsonNode?> ILanguageServerSession.RequestAsync(string method, object? parameters, CancellationToken token, TimeSpan? timeout) =>
         connection.RequestAsync(method, parameters as JsonNode ?? (parameters is null ? null : JsonSerializer.SerializeToNode(parameters, PluginJson.TypeInfo(parameters.GetType()))), token, timeout);
 
@@ -595,6 +602,7 @@ internal sealed partial class LanguageSession : IAsyncDisposable, ILanguageServe
 
     private bool SemanticColoring => capabilities["semanticTokensProvider"] is JsonObject semantic && semantic["full"] is { } full && full.ToJsonString() != "false";
 
+    // Modifiers come only from the bits the server set, read with its own legend; a role such as static is never guessed from a name.
     private static LanguageItem[] Semantic(JsonNode? data, JsonNode? legend, JsonNode? modifierLegend, string path)
     {
         if (data is not JsonArray values || legend is not JsonArray types) return [];
