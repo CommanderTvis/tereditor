@@ -2,7 +2,7 @@
   <say>Change shared state through the host, keep the UI thread free, and take a host feature through every layer.</say>
   <topic id="develop-change-host">
     <say>A host feature needs a public API, a host implementation, a wire contract, a server adapter and a client adapter.</say>
-    <fact>Each <c>Host.*</c> below means <c>src/Tereditor.Host.*</c>. Domain records belong in Abstractions, serialized DTOs in Protocol. Keep both adapters consistent with the public API and check local and remote parity.</fact>
+    <fact><c>Host.*</c> is short for <c>src/Tereditor.Host.*</c>. Domain records belong in Abstractions, serialized DTOs in Protocol. Keep both adapters consistent with the public API and check local and remote parity.</fact>
     <steps>
       <topic id="develop-change-api">
       <say>Declare the feature in the <c>Host.Abstractions</c> interfaces.</say>

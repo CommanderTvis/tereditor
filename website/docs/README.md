@@ -29,4 +29,6 @@ One XML file holds one `<topic>`. A topic is a short sentence and what a reader 
 
 The build refuses anything else and names the file and line. `tereditor.md` beside the page is the same documentation as plain Markdown for agents; the page shows its address. A topic longer than 40,000 characters becomes an index that links one `{id}.md` for each topic under it.
 
+A sentence speaks about tereditor, never about the page: no "zoom in", "the table below" or "see the picture".
+
 A diagram is the exception. Steps are `<steps>`, choices and "if this, then that" are a list whose sentences name the condition, and parts are a list. Use `<map>` only where the connections themselves are what the reader has to understand, such as how tereditor is built. In the part for users a screenshot nearly always says more.

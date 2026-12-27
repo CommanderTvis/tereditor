@@ -16,7 +16,7 @@
     <fact>A UI check never runs inside an async check that <c>Program.cs</c> blocks on with <c>GetResult()</c>, or the run hangs. Call UI checks from the mode branch in <c>Program.cs</c>, after the headless setup.</fact>
   </topic>
   <topic id="develop-checks-modes">
-    <say>Run one mode with <c>-- --mode</c>: each table below says what the mode covers.</say>
+    <say>Every part of tereditor has its own check modes, and <c>-- --mode</c> runs one of them.</say>
     <fact>Run one with <c>dotnet run --project tests/Tereditor.Checks -c Release -- &lt;mode&gt;</c>.</fact>
     <topic id="develop-modes-agents">
       <say>Check agent plugins, chats and providers with modes such as <c>--claude-code</c>, <c>--acp</c> and <c>--providers</c>.</say>

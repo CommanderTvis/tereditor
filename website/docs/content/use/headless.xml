@@ -15,7 +15,7 @@
       </topic>
       <topic id="headless-cloud-network">
         <say>Set <b>Network access</b> to <b>Limited</b> with <b>Allow package managers</b>, and add the extra domains that language servers download from.</say>
-        <fact>Add the domains below, one per line. Each language downloads its server on first use.</fact>
+        <fact>Allowed domains takes one domain per line. Each language downloads its server on first use.</fact>
         <code label="Allowed domains"><![CDATA[
           builds.dotnet.microsoft.com
           globalcdn.nuget.org
@@ -24,7 +24,7 @@
         ]]></code>
         <topic id="headless-cloud-domains">
           <say>C# needs the .NET and NuGet domains, Kotlin and IntelliJ need JetBrains', and most other languages need GitHub.</say>
-          <fact>The box above leaves out domains that <b>Allow package managers</b> already allows. Add them yourself if you clear it.</fact>
+          <fact><b>Allow package managers</b> already allows the package registries. If you clear it, add them yourself.</fact>
           <table>
             <row><cell>You need it for</cell><cell>Domains</cell></row>
             <row><cell>C#</cell><cell><c>builds.dotnet.microsoft.com</c>, <c>globalcdn.nuget.org</c>, <c>api.nuget.org</c></cell></row>

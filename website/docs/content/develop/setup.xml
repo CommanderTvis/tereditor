@@ -1,7 +1,7 @@
 <topic id="develop-setup">
   <say>Run <c>scripts/mise run build</c> after you install Git 2.36 and your system's C++ tools. The first task downloads every other pinned tool.</say>
   <steps>
-    <fact>Install Git 2.36 or newer and the few things your system needs, below.</fact>
+    <fact>You install only Git 2.36 or newer and the few things your system needs.</fact>
     <fact>Run <c>scripts/mise run build</c>. On Windows, run <c>scripts\mise.cmd run build</c>.</fact>
     <fact>Run the app with <c>scripts/mise run dev</c>. Agents never launch the app.</fact>
   </steps>

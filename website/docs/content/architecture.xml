@@ -1,6 +1,6 @@
 <topic id="architecture">
   <say>Tereditor has two parts: a host works next to your files, and a client shows you the result.</say>
-  <fact>On your own computer both run in one app. Zoom into any box.</fact>
+  <fact>On your own computer both run in one app.</fact>
   <map>
     <row>
       <topic id="architecture-you">
