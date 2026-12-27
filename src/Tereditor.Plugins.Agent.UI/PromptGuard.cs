@@ -51,6 +51,7 @@ public static partial class PromptGuard
     /// <param name="pickerRow">Matches an open picker's highlighted row, which means the prompt is not in front.</param>
     /// <param name="isPlaceholder">Whether the agent's own wording is one of its placeholders.</param>
     /// <returns>The state; the first prompt line from the bottom is the one read, plus its continuation lines down to the box's bottom border.</returns>
+    /// <remarks>Codex draws no box border, so a draft there whose first line is empty reads as <see cref="PromptState.Empty"/>.</remarks>
     public static PromptState Classify(IReadOnlyList<string> lines, string glyph, Regex pickerRow, Func<string, bool> isPlaceholder)
     {
         var prompt = new Regex(@"^\s*[│┃|]?\s*" + Regex.Escape(glyph) + @"[\s ]?(.*)$", RegexOptions.CultureInvariant);

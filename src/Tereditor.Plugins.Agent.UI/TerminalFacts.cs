@@ -54,7 +54,10 @@ public static class TerminalFacts
         return absolute.StartsWith(cwd + "/", StringComparison.Ordinal) ? absolute[(cwd.Length + 1)..] : absolute;
     }
 
-    /// <summary>Quotes a file reference containing whitespace, quotes or control characters for prompt insertion.</summary>
+    /// <summary>
+    /// Quotes a file reference containing whitespace, quotes or control characters for prompt insertion. Control characters are
+    /// escaped, so a dropped file name cannot submit or split the prompt.
+    /// </summary>
     public static string QuoteAttachPath(string path) => path.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || c is '\"' or '\\' or '\'')
         ? System.Text.Json.JsonSerializer.Serialize(path, AgentUIJson.Relaxed.String) : path;
 

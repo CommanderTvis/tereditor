@@ -16,7 +16,7 @@ internal sealed record AgentSignInChoice(string Kind, string Label);
 /// <summary>
 /// The Sign in button of an agent's Account tab and what follows it: the progress, the page's link, the code the program shows or asks for,
 /// Cancel, and why it failed. The plugin's host runs the program; this view asks how it goes while it is shown, so a view that comes back,
-/// or a new one, takes up the sign-in that runs.
+/// or a new one, takes up the sign-in that runs. The view opens no page without a click; the program itself may.
 /// </summary>
 internal sealed class AgentSignInView : StackPanel
 {
