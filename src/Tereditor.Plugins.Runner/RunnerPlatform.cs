@@ -33,7 +33,7 @@ internal static class RunnerPlatform
 #pragma warning restore RS0030
     }
 
-    /// <summary>Applies a client's kit theme (the JSON <c>RemoteSurface</c> writes) to the whole process, unless it is the one applied.</summary>
+    /// <summary>Applies a client's kit theme (the JSON <c>RemoteSurface</c> writes) to the whole process, unless it is the one applied: the kit's brushes are process-wide, so the last client to push one sets it for all.</summary>
     public static void ApplyTheme(string json)
     {
         if (json.Length == 0 || json == appliedTheme) return;

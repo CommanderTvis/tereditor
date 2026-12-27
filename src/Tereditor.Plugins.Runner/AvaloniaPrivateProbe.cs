@@ -7,7 +7,7 @@ namespace Tereditor.Plugins.Runner;
 
 /// <summary>
 /// Registers a stub windowing platform the way a custom remote backend would (an [Unstable] interface bound through the
-/// [PrivateApi] locator) and checks that Avalonia resolves it. That it compiles at all is the finding the spec records.
+/// [PrivateApi] locator) and checks that Avalonia resolves it.
 /// </summary>
 internal static class AvaloniaPrivateProbe
 {

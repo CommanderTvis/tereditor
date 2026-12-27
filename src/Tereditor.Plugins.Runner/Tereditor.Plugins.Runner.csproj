@@ -3,7 +3,11 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>Tereditor.PluginRunner</AssemblyName>
     <RootNamespace>Tereditor.Plugins.Runner</RootNamespace>
-    <!-- Avalonia's [Unstable] platform interfaces and [PrivateApi] locator, for the remote backend: Security.SPEC.md, UI halves. -->
+    <!--
+      The remote backend implements Avalonia's [Unstable] platform interfaces, which its reference assemblies hide: against those the
+      build fails with CS0535 and CS9044, which cannot be suppressed. This is the only project that may turn the access on. It is
+      also the only one that loads plugin assemblies and so the only JIT process.
+    -->
     <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
     <NoWarn>$(NoWarn);AVA3001</NoWarn>
     <TereditorIsolation>runner</TereditorIsolation>
@@ -12,12 +16,12 @@
   <ItemGroup>
     <ProjectReference Include="../Tereditor.Plugins.Isolation/Tereditor.Plugins.Isolation.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Isolation.UI/Tereditor.Plugins.Isolation.UI.csproj" />
-    <!-- Shared with every plugin it loads, so a plugin's types and the runner's are one: Security.SPEC.md, the runner's shared set. -->
+    <!-- Shared with every plugin it loads, so a plugin's types and the runner's are one (PluginLoadContext). -->
     <ProjectReference Include="../Tereditor.Plugins.UI.Kit/Tereditor.Plugins.UI.Kit.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Chat/Tereditor.Plugins.Chat.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Chat.UI/Tereditor.Plugins.Chat.UI.csproj" />
     <PackageReference Include="Avalonia" />
-    <!-- The remote platform backend renders plugin views with Skia's CPU raster and shapes text with HarfBuzz (Security.SPEC.md, UI halves). -->
+    <!-- The remote platform backend renders plugin views with Skia's CPU raster and shapes text with HarfBuzz. -->
     <PackageReference Include="Avalonia.HarfBuzz" />
     <PackageReference Include="Avalonia.Skia" />
   </ItemGroup>

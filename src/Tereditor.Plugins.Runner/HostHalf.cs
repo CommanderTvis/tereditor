@@ -12,7 +12,7 @@ namespace Tereditor.Plugins.Runner;
 
 /// <summary>
 /// An external plugin's host half in its own process (Developer Mode). The plugin gets the generated
-/// <see cref="IsolatedPluginHostContext"/>; what this slice implements is local to the process
+/// <see cref="IsolatedPluginHostContext"/>; what it implements is local to the process
 /// (<see cref="IPluginHostContextLocal"/>): its id, log, directories, state files and settings, and its own methods,
 /// channels and tools, kept here with their typed handlers. The host learns only names, JSON and schemas
 /// (<see cref="RunnerPlugin"/>). The UI half in the same process reaches these methods and channels directly.
