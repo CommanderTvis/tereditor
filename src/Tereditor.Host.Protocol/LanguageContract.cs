@@ -5,6 +5,7 @@ public sealed class LanguageRequestDto
 {
     [ProtoMember(1)] public string Workspace { get; set; } = "";
     [ProtoMember(2)] public string Path { get; set; } = "";
+    /// <summary>A string, so a new operation needs no protocol version: an older host answers it with the state <c>unsupported</c>.</summary>
     [ProtoMember(3)] public string Operation { get; set; } = "inspect";
     [ProtoMember(4)] public int Line { get; set; }
     [ProtoMember(5)] public int Column { get; set; }

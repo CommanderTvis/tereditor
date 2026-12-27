@@ -19,7 +19,10 @@ public static class ReplayHeaders
     /// </summary>
     public const string Resume = "x-tereditor-resume";
 
-    /// <summary>The operations that change something and are therefore replayed under one id rather than retried.</summary>
+    /// <summary>
+    /// The operations that change something and are therefore replayed under one id rather than retried. The host must run
+    /// exactly these through its <c>RequestReplayCache</c>, or a replay runs twice.
+    /// </summary>
     public static bool IsReplayable(string method) =>
         method is "SaveFile" or "ApplyGitAction" or "ApplyBranchAction" or "ApplySubmoduleAction" or "ExcludeTereditorDirectory" or "RevertChange" or "UndoChange" or "OpenPr"
             or "OpenInEditor" or "ApplyWorkspaceAction" or "ImportFiles" or "SavePromptImage" or "Change";

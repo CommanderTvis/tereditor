@@ -121,7 +121,7 @@ public sealed class PluginFileReply
     [ProtoMember(2)] public byte[] Data { get; set; } = [];
 }
 
-// One client's session with an external plugin's process and the surfaces it shows (Plugin API spec, UI halves).
+// One client's session with an external plugin's process and the surfaces it shows.
 // A message with a Seq above 0 is reliable: each side numbers its own from 1, acknowledges the other's in Ack, and
 // after a resume sends again every message the other has not acknowledged. Frames and frame acknowledgements are not
 // numbered; a resumed client asks for a keyframe instead. Payload and Json are the plugin channel's JSON; Error is its
@@ -135,7 +135,8 @@ public enum PluginSurfaceEndKind { Closed = 0, Broken = 1, Failed = 2 }
 
 public static class PluginSurfaceWire
 {
-    // No Frame message of a surface session passes 1 MiB, so a frame is split into several.
+    // No Frame message of a surface session passes 1 MiB, so a frame is split into several. A terminal on the same
+    // connection waits behind these messages, so a larger limit makes it stall longer.
     public const int MessageBytes = 1024 * 1024;
     // Tile bytes in one Frame message, leaving room for the tile list of up to 4,096 tiles.
     public const int FrameDataBytes = 896 * 1024;

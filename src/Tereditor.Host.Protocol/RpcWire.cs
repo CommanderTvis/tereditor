@@ -11,6 +11,7 @@ public sealed class RpcFrame
     [ProtoMember(3)] public string Method { get; set; } = "";
     [ProtoMember(4)] public Dictionary<string, string> Headers { get; set; } = [];
     [ProtoMember(5)] public byte[] Payload { get; set; } = [];
+    /// <summary>The time left until the caller's deadline, not a clock time: the two machines' clocks may differ.</summary>
     [ProtoMember(6)] public long TimeoutMilliseconds { get; set; }
     [ProtoMember(7)] public StatusCode Code { get; set; }
     [ProtoMember(8)] public string Detail { get; set; } = "";
@@ -22,7 +23,9 @@ public static class RpcWire
     public const string Subprotocol = "tereditor.rpc.v1";
     public const int ChunkBytes = 32 * 1024;
     public const int FrameBytes = ChunkBytes + 16 * 1024;
+    // Must equal FileLimits.SaveMessageBytes in Abstractions, which this project cannot reference.
     public const int MessageBytes = 144 * 1024 * 1024;
+    // Covers the receive buffers a connection holds plus its serialized sends still waiting.
     public const int ConnectionBytes = 192 * 1024 * 1024;
     public const int MaxCalls = 64;
     public const int CallWindow = 16;
@@ -34,7 +37,11 @@ public static class RpcWire
         Writer<T>()(writer, value);
         return writer.ToArray();
     }
-    /// <summary>The length <see cref="Encode"/> would return, without the size limit and without holding the bytes.</summary>
+    /// <summary>
+    /// The length <see cref="Encode"/> would return, without the size limit and without holding the bytes. The host's replay
+    /// cache needs this and <see cref="WriteTo"/>: a replayed upload may be near the message limit, and a second copy of it
+    /// would escape <see cref="ConnectionBytes"/>.
+    /// </summary>
     public static long Measure<T>(T value)
     {
         if (value is null) return 0;

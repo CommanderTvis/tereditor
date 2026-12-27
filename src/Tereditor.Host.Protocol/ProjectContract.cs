@@ -46,7 +46,7 @@ public static class ProjectHeaders
     /// <summary>Trailer naming the <c>ChangeFailure</c> of a refused change write.</summary>
     public const string ChangeCode = "x-tereditor-change-code";
 
-    /// <summary>Binary metadata carrying the UTF-8 workspace root a client last opened; the host resolves each call against it.</summary>
+    /// <summary>Binary metadata carrying the UTF-8 workspace root a client last opened, so a non-ASCII path survives; the host resolves each call against it.</summary>
     public const string Root = "x-tereditor-root-bin";
 }
 

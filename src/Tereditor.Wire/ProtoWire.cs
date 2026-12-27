@@ -3,11 +3,14 @@ using System.Text;
 
 namespace Tereditor.Wire;
 
-/// <summary>Marks a wire message; <c>scripts/generate-rpc.cs</c> emits its codec into the owning project's <c>*Codec.Generated.cs</c>.</summary>
+/// <summary>Marks a wire message; <c>scripts/generate-rpc.cs</c> emits its codec into the owning project's <c>*Codec.Generated.cs</c>. After a change to a message, run <c>scripts/mise run rpc</c>.</summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class ProtoContractAttribute : Attribute;
 
-/// <summary>A wire field number; <see cref="IsRequired"/> writes the value even when it is zero.</summary>
+/// <summary>
+/// A wire field number; <see cref="IsRequired"/> writes the value even when it is zero. Host and app ship independently, so
+/// never reuse or renumber a number, keep a comment where one is retired, and choose a default that reads as the old behavior.
+/// </summary>
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class ProtoMemberAttribute(int tag) : Attribute
 {
@@ -31,6 +34,8 @@ internal delegate void ProtoSink(ReadOnlySpan<byte> bytes);
 /// Writes protobuf fields into a growing buffer that refuses to pass a byte limit. A measuring writer only counts
 /// the bytes and records each sub-message's size; its streaming writer replays those sizes, so a second write of
 /// the same value reaches a sink in small chunks and the message is never held whole.
+/// The bytes must stay those of protobuf-net 2.4.8, which older hosts and apps still use. It was replaced because it builds
+/// its serializers with reflection and dynamic code, which NativeAOT cannot run, so use neither here.
 /// </summary>
 internal sealed class ProtoWriter
 {
@@ -194,7 +199,10 @@ internal sealed class ProtoWriter
     }
 }
 
-/// <summary>Reads protobuf fields: unknown fields are skipped, sub-messages may be length-delimited or groups.</summary>
+/// <summary>
+/// Reads protobuf fields: unknown fields are skipped, sub-messages may be length-delimited or groups. It accepts and refuses
+/// what protobuf-net 2.4.8 did, so an integer may also arrive as fixed32 or fixed64.
+/// </summary>
 internal ref struct ProtoReader(ReadOnlySpan<byte> data)
 {
     private readonly ReadOnlySpan<byte> data = data;

@@ -17,6 +17,10 @@ public sealed class StateChangeRequest
     [ProtoMember(1)] public List<StateChangeMessage> Changes { get; set; } = [];
 }
 
+/// <summary>
+/// A member missing from an older host must read as the old behavior. So invert a flag whose default is on, make a member
+/// nullable when the client must tell an older host apart, and set <c>IsRequired</c> when zero is a real value.
+/// </summary>
 [ProtoContract]
 public sealed class SettingsMessage
 {
@@ -34,12 +38,15 @@ public sealed class SettingsMessage
     [ProtoMember(25)] public bool TerminalKeepAfterExit { get; set; }
     /// <summary>Always written, so zero (undo off) differs from a host that predates the setting.</summary>
     [ProtoMember(26, IsRequired = true)] public int TerminalUndoCloseSeconds { get; set; } = 5;
+    /// <summary>Inverted so a host that predates the setting reads as on, its default.</summary>
     [ProtoMember(15)] public bool FileTypeIconsDisabled { get; set; }
     /// <summary>Empty, from a host that predates styles, is plain.</summary>
     [ProtoMember(28)] public string FileTypeIconStyle { get; set; } = "";
     /// <summary>Inverted so a host that predates the setting reads as integrating, its default.</summary>
     [ProtoMember(27)] public bool ShellIntegrationDisabled { get; set; }
+    /// <summary>Inverted so a host that predates the setting reads as on, its default.</summary>
     [ProtoMember(10)] public bool NotificationsDisabled { get; set; }
+    /// <summary>Inverted so a host that predates the setting reads as on, its default.</summary>
     [ProtoMember(22)] public bool TerminalNotificationsDisabled { get; set; }
     [ProtoMember(29)] public bool TerminalOptionAsAlt { get; set; }
     /// <summary>Empty, from a host that predates bell features, is the default.</summary>
