@@ -11,7 +11,7 @@ INPUT=$(cat)
 
 # A continuation's Stop still ENDS a turn, so the badge must settle either way — returning early here is
 # what left it spinning after an auto-mode run. Only the desktop notification is suppressed, since that
-# is the part that would fire twice. See SPEC.md.
+# is the part that would fire twice.
 STOP_HOOK_ACTIVE=$(echo "$INPUT" | jq -r '.stop_hook_active // false' 2>/dev/null)
 if [ "$STOP_HOOK_ACTIVE" = "true" ]; then
 	BODY=$(build_payload "$INPUT" "stop" --argjson notify false)

@@ -13,6 +13,9 @@
 # Windows). Silent without tereditor's MCP server (THINKRAIL_MCP_URL), where the tools it names do not exist, and while
 # that server lists no lsp_navigate (language servers turned off in Settings). It asks each time, so the switch applies
 # to running sessions; without curl or an answer the reminder stays.
+#
+# hooks.json starts this for Bash only when an "if" condition names one of the search tools. Claude Code before 2.1.85
+# ignores "if" and runs it for every Bash call, which only costs a process: the script checks the command itself.
 
 [ -n "${THINKRAIL_MCP_URL:-}" ] || exit 0
 

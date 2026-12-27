@@ -48,7 +48,7 @@ build_payload() {
 	fi
 
 	# The caller's own `--arg model` wins over the transcript's: an event that knows which model the
-	# session switched to is a better answer than the last turn that ran. See SPEC.md.
+	# session switched to is a better answer than the last turn that ran.
 	jq -nc \
 		--argjson v "$PLUGIN_PROTOCOL_VERSION" \
 		--arg agent "claude" \

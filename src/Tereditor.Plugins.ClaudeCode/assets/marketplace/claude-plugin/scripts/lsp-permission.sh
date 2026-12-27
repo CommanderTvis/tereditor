@@ -1,7 +1,9 @@
 #!/bin/sh
 # PreToolUse on tereditor's language tools: approves the calls that only read, so they run without a permission prompt,
 # as Claude Code's built-in LSP tool does. A call that writes files or changes servers or their settings gets no decision
-# and keeps Claude Code's normal permission flow. Deny and ask rules still apply to an approved call.
+# and keeps Claude Code's normal permission flow. Deny and ask rules still apply to an approved call. The tools' MCP
+# readOnlyHint would not do: Claude Code uses it only to retry and parallelize calls. That built-in tool stays off, since
+# it would start a second set of language servers.
 #
 #   lsp_navigate, lsp_diagnostics           approved (read-only; diagnostics may start the file's server)
 #   lsp_status                              approved for status, servers, catalog, capabilities, configurationSchema,

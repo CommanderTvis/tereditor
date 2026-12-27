@@ -5,7 +5,7 @@
 # address carrying a token minted for that tab. Outside a tereditor terminal the variable is absent and
 # this is silent — which is the whole point. The previous transport was OSC 777, whose original meaning
 # is "show a desktop notification", so every other terminal that implements it rendered our payload as
-# one; nothing filters on a target string, and a plugin installed in ~/.claude is global. See ../SPEC.md.
+# one; nothing filters on a target string, and a plugin installed in ~/.claude is global.
 
 report_status() {
 	local body="$1"

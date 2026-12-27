@@ -10,6 +10,7 @@
 [ -n "${THINKRAIL_MCP_URL:-}" ] || exit 0
 command -v curl >/dev/null 2>&1 || exit 0
 
+# Above the host's own 8 s deadline and below the hook's 10 s timeout in hooks.json, so the late note can still be printed.
 LIMIT=${EDIT_DIAGNOSTICS_TIMEOUT:-9}
 case $LIMIT in '' | *[!0-9]*) LIMIT=9 ;; esac
 BODY=$(curl --silent --fail --max-time "$LIMIT" --header "Content-Type: application/json" --data-binary @- \
