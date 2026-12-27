@@ -2,6 +2,7 @@ using System.Reflection;
 
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 
 using Tereditor.UI.Docking;
 using Tereditor.UI.Panels;
@@ -29,6 +30,8 @@ internal static class WelcomeE2E
         app.Window.GetLogicalDescendants().OfType<DockSurface>().Single().RefreshEmptyContents();
         Require(!app.Window.WorkspaceMounted && app.Tabs.Count == 0, "A fresh start must not mount a workspace or open center tabs.");
         Require(WelcomeTitle(app) == "tereditor", "The clean Welcome must show the product title.");
+        var waiting = app.Window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Name is "WorkspaceLoading" or "NoProject").Select(text => text.Text).ToArray();
+        Require(waiting.Length > 0 && waiting.All(text => text == "No project is open."), "Without a project a tool pane must not wait for a workspace: " + string.Join('|', waiting));
         var cta = app.Find<Button>("WelcomeCta");
         Require(Text(cta).Contains("Open project", StringComparison.Ordinal) && !Buttons(app).Any(button => button.Name == "WelcomeAction"),
             "The clean Welcome offers only Open project.");

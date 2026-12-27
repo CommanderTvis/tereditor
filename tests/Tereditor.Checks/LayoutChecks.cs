@@ -116,6 +116,13 @@ internal static class LayoutChecks
         empty.ReconcileTerminals("empty", [new("peer", "Peer terminal")], new HashSet<string>());
         Require(empty.Tabs(center).Any(tab => tab.Id == "peer") && empty.Tabs(hiddenSide).All(tab => tab.Id != "peer"),
             "Projects must retain access to catalog terminals whose side region is hidden.");
+        empty.Visible("right", true);
+        Require(empty.Move("peer", center, toolSide, 0, "after"), "A shared terminal can create its own side pane again.");
+        var ended = empty.View.Documents.Single(pair => pair.Value.Any(tab => tab.Id == "peer")).Key;
+        Require(ended != center && ended != toolSide, "The terminal has a pane of its own.");
+        empty.ReconcileTerminals("empty", [], new HashSet<string>());
+        Require(empty.State.Groups.All(group => group.Id != ended) && empty.State.Groups.Any(group => group.Id == toolSide) && empty.State.Center.Leaves().Single() == center,
+            "A pane whose last terminal ended goes with it; tool panes and the center stay.");
         ProjectPaneChecks.Model();
         CheckTerminalTitles();
         CheckTerminalNumbers();

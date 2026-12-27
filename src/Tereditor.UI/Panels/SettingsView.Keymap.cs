@@ -178,7 +178,7 @@ public sealed partial class SettingsView
         static KeyChord Chord(string key, KeyMods extra = KeyMods.None) => new(KeyMods.Mod | extra, key);
         var list = new List<(string, string, KeyChord)>
         {
-            ("Save", "Save", Chord("S")), ("Find", "Find in the editor, terminal or chat", Chord("F")),
+            ("Save", "Save", Chord("S")), ("Find", "Find in the editor or chat", Chord("F")),
             ("Undo", "Undo", Chord("Z")), ("Redo", "Redo", Chord("Z", KeyMods.Shift)),
             ("Cut", "Cut", Chord("X")), ("Copy", "Copy", Chord("C")), ("Paste", "Paste", Chord("V")), ("SelectAll", "Select all", Chord("A")),
             ("CloseWindow", "Close window", Chord("W", KeyMods.Shift)),

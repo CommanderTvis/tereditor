@@ -45,8 +45,8 @@ internal sealed class SkiaTerminal : Border, ITerminalBackend, ITerminalResumeHi
             {
                 Typeface = TerminalTheme.Typeface.Value,
                 Colors = TerminalTheme.Colors(),
-                ClipboardImageDirectory = launch.ClipboardDirectory,
-                SaveClipboardImage = OperatingSystem.IsBrowser() || OperatingSystem.IsAndroid() ? bytes => terminals.SaveClipboardImageAsync(launch.SessionId, bytes, lifetime.Token).AsTask() : null,
+                // The host stores a pasted image: the program that reads the path runs there, not on this computer.
+                SaveClipboardImage = bytes => terminals.SaveClipboardImageAsync(launch.SessionId, bytes, lifetime.Token).AsTask(),
                 Name = "TerminalSkiaView",
                 ResolveFileLinks = (text, token) => TerminalFileLinks.Resolve(terminals, launch, text, token),
                 ResolveHighlightedLinks = (text, token) => TerminalFileLinks.Resolve(terminals, launch, text, token),

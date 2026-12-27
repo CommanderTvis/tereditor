@@ -937,13 +937,22 @@ public sealed partial class WorkbenchWindow
         ShowNotification(message);
     }
 
-    // Plugins' items for a terminal tab's menu, read as the menu opens so their labels and availability are current.
+    // The reset of a zoomed terminal and plugins' items for a terminal tab's menu, read as the menu opens so their labels and
+    // availability are current. The reset is here because the native macOS terminal has no menu of its own.
     internal List<Control> TabMenuItems(DockTab tab, string? workspace = null)
     {
         if (tab.Kind == PluginDocumentKind) return DocumentMenuItems(tab, workspace);
-        if (tab.Kind != "terminal" || Plugins.TerminalTabActions.Count == 0) return [];
+        if (tab.Kind != "terminal") return [];
+        List<Control> items = [];
+        if (documentContent.GetValueOrDefault((workspace ?? workspaceRoot) + ":" + tab.Id) is Terminal.TerminalView { FontSizeOffset: not 0 } zoomed)
+        {
+            var reset = Ui.Menu("Reset Font Size", zoomed.ResetFontSize);
+            reset.Name = "TerminalResetFontSize";
+            items.Add(reset);
+        }
+        if (Plugins.TerminalTabActions.Count == 0) return items;
         var terminal = (TerminalTabRef)TabRef(tab, workspace);
-        return [.. Plugins.TerminalTabActionsFor(terminal).Select(offer =>
+        return [.. items, .. Plugins.TerminalTabActionsFor(terminal).Select(offer =>
         {
             var item = Ui.Menu(offer.Label, () =>
             {

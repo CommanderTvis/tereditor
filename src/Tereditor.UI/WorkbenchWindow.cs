@@ -182,10 +182,13 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         AddHandler(KeyDownEvent, (_, e) => { if (RunZoomShortcut(e)) e.Handled = true; }, RoutingStrategies.Tunnel);
         // Settings in the overlay is modal: the workbench commands behind it stay out of reach.
         AddHandler(KeyDownEvent, (_, e) => { if (openSettings is null && dialogsOpen == 0 && (workbench.Commands.KeyDown(this, e) || RunTabShortcut(e))) e.Handled = true; }, RoutingStrategies.Tunnel);
-        // A Command chord bound to an app command wins over a terminal: on the way down, before a renderer encodes it. Ctrl chords stay the shell's.
+        // A Command chord bound to an app command wins over a terminal: on the way down, before a renderer encodes it. Ctrl chords stay the
+        // shell's, but Ctrl+Shift ones are the app's off macOS, as in other terminal apps. Copy and paste stay the terminal's own.
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.KeyModifiers.HasFlag(KeyModifiers.Meta) && e.Source is Visual source && source.FindAncestorOfType<Terminal.TerminalView>(true) is not null &&
+            var command = e.KeyModifiers.HasFlag(KeyModifiers.Meta) || ActiveKeymap.Platform != KeymapPlatform.Mac && !ActiveKeymap.Recording &&
+                e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && e.Key is not (Key.C or Key.V);
+            if (command && e.Source is Visual source && source.FindAncestorOfType<Terminal.TerminalView>(true) is not null &&
                 dialogsOpen == 0 && (openSettings is null || WindowShortcuts.Settings.Matches(e)) && RunShortcut(e)) e.Handled = true;
         }, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (_, e) => workbench.Commands.KeyUp(e), RoutingStrategies.Tunnel);
@@ -751,10 +754,15 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
     }
 
     // Centered, muted, and the same size in both loading branches so the swap to real content does not shift.
-    internal static Control LoadingPlaceholder()
+    internal static Control LoadingPlaceholder() => Placeholder("WorkspaceLoading", "Loading workspace…");
+
+    // The Welcome page has no project, so nothing loads and the pane would wait forever.
+    private static Control NoProjectPlaceholder() => Placeholder("NoProject", "No project is open.");
+
+    private static Control Placeholder(string name, string message)
     {
-        var text = Ui.Text("Loading workspace…", Ui.Muted, 12);
-        text.Name = "WorkspaceLoading";
+        var text = Ui.Text(message, Ui.Muted, 12);
+        text.Name = name;
         text.HorizontalAlignment = HorizontalAlignment.Center;
         text.VerticalAlignment = VerticalAlignment.Center;
         return text;
@@ -809,6 +817,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         }
         if (tab.IsTool)
         {
+            if (cleanWelcome && tab.Id != "projects") return NoProjectPlaceholder();
             // Projects is useful while routing; other panes would be discarded as soon as the workspace mounts.
             if (!WorkspaceMounted && tab.Id != "projects") return LoadingPlaceholder();
             if (!toolContent.TryGetValue(tab.Id, out var content))

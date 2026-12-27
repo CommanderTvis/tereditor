@@ -3,7 +3,9 @@ using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Input.TextInput;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 
 namespace Ghostty.Avalonia;
@@ -63,6 +65,29 @@ public sealed partial class GhosttyTextureView
         if (!disposed) Native.Focus(terminal.Handle, false);
     }
 
+    /// <summary>
+    /// When set, stores a pasted image's PNG bytes where the terminal's program runs and returns the path to paste.
+    /// Without it Ghostty saves the image in <see cref="GhosttyLaunch.ClipboardImageDirectory"/>.
+    /// </summary>
+    public Func<ReadOnlyMemory<byte>, Task<string>>? SaveClipboardImage { get; set; }
+
+    private async Task PasteAsync(Func<ReadOnlyMemory<byte>, Task<string>> save)
+    {
+        try
+        {
+            if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard && await clipboard.TryGetBitmapAsync() is { } image)
+            {
+                using var bytes = new MemoryStream();
+                using (image) image.Save(bytes, PngBitmapEncoderOptions.Default);
+                var path = await save(bytes.ToArray());
+                if (!disposed) terminal.Paste("'" + path.Replace("'", "'\\''") + "'");
+            }
+            else if (!disposed) Native.Action(terminal.Handle, "paste_from_clipboard");
+        }
+        // Not OperationFailed: its owner replaces the renderer, and a refused image is no reason for that.
+        catch (Exception error) { Console.Error.WriteLine("The image could not be pasted: " + error.Message); }
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
@@ -79,7 +104,8 @@ public sealed partial class GhosttyTextureView
         }
         if (e.KeyModifiers == KeyModifiers.Meta && e.Key is Key.C or Key.V)
         {
-            Native.Action(terminal.Handle, e.Key == Key.C ? "copy_to_clipboard" : "paste_from_clipboard");
+            if (e.Key == Key.V && SaveClipboardImage is { } save) _ = PasteAsync(save);
+            else Native.Action(terminal.Handle, e.Key == Key.C ? "copy_to_clipboard" : "paste_from_clipboard");
             e.Handled = true;
             return;
         }

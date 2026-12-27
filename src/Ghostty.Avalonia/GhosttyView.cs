@@ -96,6 +96,9 @@ public sealed partial class GhosttyView : NativeControlHost, IDisposable
         set { field = value; if (view != 0) Native.SetAgentNewline(view, value); }
     }
 
+    /// <summary>Pastes text, bracketed when the program asks for it.</summary>
+    internal void Paste(string text) { if (view != 0) Native.Input(view, text); }
+
     // For renderers that deliver keys themselves: false when a negotiated protocol should encode Shift+Enter.
     internal bool SendAgentNewline() => view != 0 && Native.AgentNewline(view);
 

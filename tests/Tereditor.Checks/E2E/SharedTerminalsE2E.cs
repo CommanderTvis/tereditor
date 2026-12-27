@@ -125,12 +125,28 @@ internal static class SharedTerminalsE2E
             // chord stands aside for it; Ghostty's terminal input then encodes it (GhosttySkiaChecks covers the encoding).
             a.Window.Layout.Select(bottom, TerminalTabs(a)[0].Id);
             Ready(a, TerminalTabs(a)[0]);
-            View(a, TerminalTabs(a)[0]).FocusTerminal();
+            var zoomed = View(a, TerminalTabs(a)[0]);
+            MenuItem Reset() => a.Window.TabMenuItems(TerminalTabs(a)[0]).OfType<MenuItem>().Single(item => item.Name == "TerminalResetFontSize");
+            Require(a.Window.TabMenuItems(TerminalTabs(a)[0]).All(item => item.Name != "TerminalResetFontSize"), "A terminal at its own size has nothing to reset.");
+            zoomed.ChangeFontSize(2);
+            Reset().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            Require(zoomed.FontSizeOffset == 0, "The tab menu's Reset Font Size must return the terminal to its base size.");
+            zoomed.FocusTerminal();
             a.Window.KeyPress(Avalonia.Input.Key.Z, Avalonia.Input.RawInputModifiers.Control, Avalonia.Input.PhysicalKey.Z, null);
             Settle(300);
             Require(TerminalTabs(a).Length == 2 && a.Window.CanUndoClose() && !a.Window.UndoCloseFocusAllows(control: true) && a.Window.UndoCloseFocusAllows(control: false),
                 "Ctrl+Z in a focused terminal must stay the shell's and reopen nothing.");
             Console.WriteLine("PASS undo close: Ctrl+Z in a focused terminal is left to the shell");
+            if (!OperatingSystem.IsMacOS())
+            {
+                // Ctrl+Shift chords are the app's, as in other terminal apps: no shell program can tell them from the plain Ctrl ones.
+                a.Window.KeyPress(Avalonia.Input.Key.T, Avalonia.Input.RawInputModifiers.Control | Avalonia.Input.RawInputModifiers.Shift, Avalonia.Input.PhysicalKey.T, "T");
+                Until(() => Ids(a).SequenceEqual(order) && Ids(b).Order().SequenceEqual(order.Order()));
+                Console.WriteLine("PASS undo close: Ctrl+Shift+T in a focused terminal reopens the closed one");
+                CloseTab(a, middle);
+                Until(() => TerminalTabs(a).Length == 2 && TerminalTabs(b).Length == 2 && host.Pty.ClosingCount == 1);
+                Settle(300);
+            }
 
             // Off macOS the command key is Ctrl, which the focused terminal keeps, so undo is pressed with focus on the group's chrome.
             a.Find<Button>("NewTerminal_" + bottom).Focus();

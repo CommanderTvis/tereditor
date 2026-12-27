@@ -58,7 +58,7 @@ internal sealed class GhosttyTerminal : Border, ITerminalBackend, ITerminalResum
         try
         {
             var child = new GhosttyLaunch(launch.WorkspaceRoot, command,
-                new(TerminalRelay.ConnectionVariable, connectionPath), launch.ClipboardDirectory);
+                new(TerminalRelay.ConnectionVariable, connectionPath));
 
             texture = new GhosttyTextureView(child)
             {
@@ -67,7 +67,9 @@ internal sealed class GhosttyTerminal : Border, ITerminalBackend, ITerminalResum
                 FontSizeOffset = fontSizeOffset,
                 ResolveFileLinks = (text, token) => TerminalFileLinks.Resolve(remote.Terminals, launch, text, token),
                 ResolveHighlightedLinks = (text, token) => TerminalFileLinks.Resolve(remote.Terminals, launch, text, token),
-                OpenFileLink = launch.OpenFileLink
+                OpenFileLink = launch.OpenFileLink,
+                // The program that reads the path runs on the host, so the host stores a pasted image.
+                SaveClipboardImage = bytes => remote.Terminals.SaveClipboardImageAsync(launch.SessionId, bytes).AsTask()
             };
             texture.Exited += (_, code) => Ended(code);
             texture.OperationFailed += TextureFailed;

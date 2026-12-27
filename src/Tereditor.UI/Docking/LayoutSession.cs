@@ -198,7 +198,8 @@ public sealed partial class LayoutSession
     /// without taking selection or focus. Saved agent titles override catalog titles. Every cataloged terminal is placed,
     /// because a second device is expected to show the first one's. A tab the catalog lacks goes without asking
     /// <see cref="CanRemoveDocument"/>, since whoever closed it already ended its shell; <paramref name="pending"/> names
-    /// the tabs created here that the host has not recorded yet, which stay.
+    /// the tabs created here that the host has not recorded yet, which stay. A side pane whose last terminal went this way goes
+    /// too, when no workspace has a tab in it: nobody is there to close it.
     /// </summary>
     public bool ReconcileTerminals(string workspace, IReadOnlyList<TerminalTab> catalog, IReadOnlySet<string> pending, IReadOnlyDictionary<string, string>? titles = null)
     {
@@ -208,6 +209,7 @@ public sealed partial class LayoutSession
         var changed = !view.TerminalsShared;
         view.TerminalsShared = true;
         var known = catalog.ToDictionary(tab => tab.Key, tab => titles?.GetValueOrDefault(tab.Key) ?? tab.Title);
+        var emptied = new HashSet<string>();
         foreach (var (groupId, tabs) in view.Documents.ToArray())
         {
             foreach (var tab in tabs.Where(tab => tab.Kind == "terminal" && !known.ContainsKey(tab.Id) && !pending.Contains(tab.Id)).ToArray())
@@ -215,7 +217,7 @@ public sealed partial class LayoutSession
                 var before = next.Groups.Any(group => group.Id == groupId) ? ProjectTabs(next, view, groupId) : [.. tabs];
                 var position = Array.FindIndex(before, item => item.Id == tab.Id);
                 var remaining = before.Where(item => item.Id != tab.Id).ToArray();
-                tabs.Remove(tab); view.BeforeToolByTabId.Remove(tab.Id); changed = true;
+                tabs.Remove(tab); view.BeforeToolByTabId.Remove(tab.Id); emptied.Add(groupId); changed = true;
                 if ((view.Selected.GetValueOrDefault(groupId) ?? before.FirstOrDefault()?.Id) != tab.Id) continue;
                 if (remaining.Length == 0) view.Selected.Remove(groupId);
                 else view.Selected[groupId] = remaining[Math.Clamp(position, 0, remaining.Length - 1)].Id;
@@ -223,6 +225,10 @@ public sealed partial class LayoutSession
             for (var i = 0; i < tabs.Count; i++)
                 if (tabs[i].Kind == "terminal" && known.TryGetValue(tabs[i].Id, out var title) && tabs[i].Title != title) { tabs[i] = tabs[i] with { Title = title }; changed = true; }
         }
+        foreach (var groupId in emptied)
+            if (view.Documents[groupId].Count == 0 && next.Groups.FirstOrDefault(group => group.Id == groupId) is { Region: not "center", Tools.Count: 0 } &&
+                next.Workspaces.Values.All(other => (other.Documents.GetValueOrDefault(groupId)?.Count ?? 0) == 0))
+                RemoveGroupIn(next, groupId);
         var placed = view.Documents.Values.SelectMany(tabs => tabs).Select(tab => tab.Id).ToHashSet();
         var leaves = next.Center.Leaves().ToArray();
         var focused = leaves.Contains(view.FocusedCenter) ? view.FocusedCenter : leaves[0];

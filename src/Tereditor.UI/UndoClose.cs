@@ -107,15 +107,14 @@ public sealed partial class WorkbenchWindow
 
     /// <summary>
     /// Whether the undo-close chords may act on this focus: a text box or editor keeps its own undo, and off macOS a terminal
-    /// keeps Ctrl+Z (suspend) for its shell.
+    /// keeps Ctrl+Z (suspend) for its shell. Mod+Shift+T collides with none of them.
     /// </summary>
     internal bool UndoCloseAllowed()
     {
         var control = ActiveKeymap.Platform != Tereditor.Host.Abstractions.KeymapPlatform.Mac;
-        // Only the Z chords collide with an editor's or a text box's own undo and redo. Mod+Shift+T is ours alone, and it is the chord
-        // that matters right after closing a file: the keyboard then sits in the next tab's editor.
-        if (pressedKey is { } key && Tereditor.UI.KeyboardChords.FromEvent(key) is { Key: not "Z" })
-            return !(control && FocusManager?.GetFocusedElement() is Visual focused && focused.FindAncestorOfType<Terminal.TerminalView>(true) is not null);
+        // Only the Z chords collide with an editor's or a text box's own undo and redo, or with a shell's Ctrl+Z. Mod+Shift+T is ours
+        // alone, and it is the chord that matters right after closing a tab: the keyboard then sits in the next tab.
+        if (pressedKey is { } key && Tereditor.UI.KeyboardChords.FromEvent(key) is { Key: not "Z" }) return true;
         return UndoCloseFocusAllows(control);
     }
 
