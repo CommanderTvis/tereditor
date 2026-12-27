@@ -23,7 +23,10 @@ internal sealed record ProcessInputs(
     internal IReadOnlyList<(DateTimeOffset At, string Text)> GuardEvents { get; init; } = [];
 }
 
-/// <summary>What a stop on a row does: end a process, or stop a language server through the language service.</summary>
+/// <summary>
+/// What a stop on a row does: end a process, or stop a language server through the language service. <paramref name="Command"/> is the
+/// full command line of the snapshot, which guards against a pid that another process has taken since.
+/// </summary>
 internal sealed record StopTarget(int? Pid, string Command, string? Workspace, string? ServerId);
 
 /// <summary>The last <see cref="ProcessesPlugin.TrendLength"/> CPU samples of each row, in memory only.</summary>
@@ -42,11 +45,14 @@ internal sealed class ProcessHistory
 }
 
 /// <summary>
-/// The tree (spec, Tree model): Language servers, AI agents and daemons, Spawned processes. Pure: it reads only its inputs and the usage it is given.
+/// The tree: Language servers, AI agents and daemons, Spawned processes. Pure: it reads only its inputs and the usage it is given.
 /// </summary>
 internal static class ProcessModel
 {
-    /// <summary>How long a process of a terminal without an agent must have been running to be listed; shorter ones are commands that come and go.</summary>
+    /// <summary>
+    /// How long a process of a terminal without an agent must have been running to be listed; shorter ones are commands that come and go.
+    /// Windows gives no elapsed time, so none is listed there for its age.
+    /// </summary>
     internal static readonly TimeSpan LongRunning = TimeSpan.FromSeconds(10);
 
     internal const string LanguageGroup = "group:language", AgentGroup = "group:agents", SpawnedGroup = "group:spawned", GuardGroup = "group:guard";

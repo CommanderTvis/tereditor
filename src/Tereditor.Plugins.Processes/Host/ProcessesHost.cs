@@ -5,7 +5,8 @@ namespace Tereditor.Plugins.Processes.Host;
 
 /// <summary>
 /// The host half: the process snapshot and stop methods, and the agent-facing owned-process management that this plugin owns
-/// (the report and release tools, the prompt section and the registry's switch). Disabled, none of it exists.
+/// (the report and release tools, the prompt section and the registry's switch). Disabled, none of it exists. The registry and the
+/// memory guard themselves run in the host core: closing a tab and quitting stop processes, and that must not depend on a plugin.
 /// </summary>
 public sealed class ProcessesHost : PluginHostModule
 {
@@ -48,6 +49,7 @@ public sealed class ProcessesHost : PluginHostModule
                 async (_, call, token) => new PluginToolResult(await Task.Run(() => processes.MemoryGuardReport(call.WorkspaceId), token))));
             context.Prompt(new PromptContribution
             {
+                // A project's .tereditor/instructions.toml names this section as plugin.processes.owned-processes, so renaming it breaks those files.
                 Id = "owned-processes",
                 Title = "Owned processes",
                 Description = "Report long-running background processes with owned_process_report, release them with owned_process_release.",

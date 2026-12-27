@@ -70,13 +70,13 @@ internal sealed class ProcessSampler(IProcessSource source)
         }
     }
 
+    /// <summary>Whether stopping an agent row also stops what it forked (the plugin setting); read per stop.</summary>
+    internal Func<bool> StopAgentChildren { get; init; } = () => true;
+
     /// <summary>
     /// Stops the processes and language servers at or below a node of the last snapshot; an id the snapshot does not hold stops nothing,
     /// so a stale or forged id can never name an arbitrary pid. Language servers go through the language service, never a signal.
     /// </summary>
-    /// <summary>Whether stopping an agent row also stops what it forked (the plugin setting); read per stop.</summary>
-    internal Func<bool> StopAgentChildren { get; init; } = () => true;
-
     internal async Task<int> StopAsync(string id, CancellationToken cancellationToken)
     {
         (string Id, StopTarget Target)[] targets;
