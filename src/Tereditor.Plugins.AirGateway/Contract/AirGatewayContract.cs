@@ -33,6 +33,7 @@ public sealed record AirAgent(string Id, string Label, bool Chosen, string? Laun
 /// <param name="ReadAt">When the host read them from Central, Unix milliseconds.</param>
 public sealed record AirCredits(double Remaining, double Total, double TopUp = 0, long? RefillNext = null, long? ReadAt = null);
 
+/// <summary>What the status channel pushes to every client, so it never carries the signed-in email or the license name.</summary>
 /// <param name="Credits">Only while Central governs an agent and is signed in, and only when the last check could read them; otherwise <see langword="null"/>.</param>
 /// <param name="Pi">connected or not-connected: whether Central's Pi extension is installed (<c>central add pi</c>); null when it was not read.</param>
 public sealed record AirStatus(AirCentral Central, IReadOnlyList<AirAgent> Agents, bool Busy = false, string? Detail = null, AirCredits? Credits = null, string? Pi = null);
@@ -90,7 +91,8 @@ public static class AirLaunch
     /// <summary>
     /// The contribution for a launcher, or <see langword="null"/> when the agent's Model source is not JetBrains (Air Gateway) or the
     /// launcher is unknown. Once chosen it always governs, failing closed: the agent is wrapped with the bare name when Central has
-    /// not been found, so a missing CLI fails the launch in the shell.
+    /// not been found, so a missing CLI fails the launch in the shell. The exception is a custom command in the agent's settings: it is
+    /// never rewritten, so it is not governed.
     /// </summary>
     public static AgentLaunchContribution? Contribution(IReadOnlySet<string> chosen, string launcherId, string? centralPath, AirPiConnection? pi = null) =>
         Enabled(chosen, launcherId) && launcherId == "pi" ? PiContribution(pi)

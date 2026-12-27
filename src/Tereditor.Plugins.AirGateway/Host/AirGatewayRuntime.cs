@@ -8,7 +8,8 @@ namespace Tereditor.Plugins.AirGateway.Host;
 /// <summary>
 /// The plugin's behaviour apart from the host context: detecting Central and the actions the user triggers on it
 /// (sign in and out, start the proxy, update, list and switch the AI access source). The plugin never edits an
-/// agent's configuration: governed launches are `central run` in the command line, built by the agent's own plugin.
+/// agent's configuration: governed launches are `central run` in the command line, built by the agent's own plugin. The one exception is
+/// Pi's extension, which `central add pi` and `central remove pi` write or remove only when the user clicks.
 /// Central runs only from a status check (the read-only `central status` and, while an agent's Model source is JetBrains (Air Gateway) and Central is signed in, `central limit --json`, which the pane repeats automatically) or a method the user triggered, and no Central output is stored; the identity and credits reach only the governed agents' Account tabs, on request.
 /// </summary>
 internal sealed class AirGatewayRuntime : IDisposable
@@ -211,7 +212,8 @@ internal sealed class AirGatewayRuntime : IDisposable
 
     /// <summary>
     /// Lists the sources through the signed-in session (see <see cref="AirAccessLister"/>), one listing at a time
-    /// so two requests never refresh the same credential concurrently. Runs only from the user's button.
+    /// so two requests never refresh the same credential concurrently. The pane asks for it on its own, but only while Central governs an
+    /// agent and is signed in.
     /// </summary>
     public async Task<AirAccessList> AccessSourcesAsync(CancellationToken cancellationToken)
     {
@@ -229,7 +231,7 @@ internal sealed class AirGatewayRuntime : IDisposable
 
     /// <summary>
     /// Switches serialise behind the gate. A request for the source already queued last shares that switch; any other
-    /// source queues its own, so A, B, A runs all three in order and ends on A.
+    /// source queues its own, so A, B, A runs all three in order and ends on A. A switch affects every app that uses this user's Central.
     /// </summary>
     public Task<AirOutcome> SwitchAccessAsync(string id)
     {

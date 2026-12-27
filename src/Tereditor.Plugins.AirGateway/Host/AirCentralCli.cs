@@ -39,6 +39,7 @@ internal sealed record AirVersion(int Major, int Minor, int Patch)
 /// The adapter around the user's <c>central</c> binary, ported from the fork's <c>jbcentral</c> module: bounded
 /// output, per-call timeouts, the version gate and the status-row parse. Its output is untrusted data: only the
 /// version, the sign-in and proxy verdicts and sanitized access-source names ever leave this class.
+/// It never passes <c>--accept-tos</c>, and <see cref="InstallCommand"/> is only shown, never run: both are the user's decisions.
 /// </summary>
 internal sealed partial class AirCentralCli(AirEnvironment environment)
 {
@@ -173,7 +174,7 @@ internal sealed partial class AirCentralCli(AirEnvironment environment)
     [GeneratedRegex("\u001b\\[[0-9;]*m")]
     private static partial Regex Ansi();
 
-    /// <summary>The Auth and Proxy rows of <c>central status</c>; only a positively observed negative sets a flag.</summary>
+    /// <summary>The Auth and Proxy rows of <c>central status</c>; only a positively observed negative sets a flag. The format is the fork's, not checked against the real CLI.</summary>
     public static (string Auth, string Proxy) ParseStatus(string output)
     {
         string auth = "unknown", proxy = "unknown";

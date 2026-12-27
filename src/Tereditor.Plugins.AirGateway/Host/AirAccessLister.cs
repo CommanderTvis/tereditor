@@ -31,6 +31,11 @@ internal sealed record AirAccessListing(IReadOnlyList<AirAccessSource>? Sources,
 /// rotated refresh token. Credentials live only in locals and buffers cleared after the request; nothing is logged,
 /// stored or put in a message.
 /// </summary>
+/// <remarks>
+/// Known risk: the exchange refreshes Central's credential behind its back. If the server rotates the token (RFC 6749 section 6 allows it),
+/// refusing the new one does not undo that, and every app that shares Central's session could be signed out. A live check got the same token
+/// twice. Only a listing command of Central's own would remove the risk; the text <c>central access</c> prints is not parsed.
+/// </remarks>
 internal static partial class AirAccessLister
 {
     internal const int MaxResponse = 64 * 1024;
