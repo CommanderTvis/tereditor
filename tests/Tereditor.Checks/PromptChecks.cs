@@ -203,6 +203,11 @@ internal static class PromptChecks
                 "Saving dropped an unknown id or another key.");
             Require(Claude() == full.Claude && Codex() == full.Codex, "With only unknown ids listed the text is not the full text.");
 
+            // The example a wrong entry is answered with is a section that exists.
+            File.WriteAllText(file, "version = 1\ndisabled = [3]\n");
+            var hint = ProjectInstructionsFile.Read(root).Diagnostics.Single();
+            Require(listed.Sections.Any(section => hint.Contains($"\"{section.Id}\"", StringComparison.Ordinal)), "The hint names a section that does not exist: " + hint);
+
             // A broken file turns nothing off and is never overwritten.
             File.WriteAllText(file, "version = 1\ndisabled = [\"core.workspaces\"");
             Require(Claude() == full.Claude && runtime.InstructionSections(ClaudeCodeContract.Id, project).Diagnostics.Count == 1, "A broken file changed the text or went unreported.");

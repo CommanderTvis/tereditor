@@ -92,7 +92,7 @@ internal static class ProjectInstructionsFile
                     {
                         if (!disabled.Contains(id, StringComparer.Ordinal)) disabled.Add(id);
                     }
-                    else diagnostics.Add($"disabled entry {item?.ToJsonString() ?? "null"} is not a section identifier such as \"core.visualize\"; it is ignored.");
+                    else diagnostics.Add($"disabled entry {item?.ToJsonString() ?? "null"} is not a section identifier such as \"core.workspaces\"; it is ignored.");
                 }
                 break;
             default:
