@@ -338,7 +338,7 @@
         <row><cell><c>--mermaid-render</c></cell><cell>Merman loads on macOS, Windows and Linux and 16 diagram types render in both themes into <c>artifacts/mermaid/</c>. Gate case <c>mermaid-render</c>.</cell></row>
         <row><cell><c>--threading-races [case]</c></cell><cell>Known races and deadlocks, each forced into its bad order; prints PROVEN, REFUTED or ERROR per case and fails while any is not refuted. A case marked fixed also runs in the gate (case <c>threading-races</c>). Unix only; headless; a full run takes a few minutes because every proven hang waits out its bound.</cell></row>
         <row><cell><c>--runner</c></cell><cell>The runner itself.</cell></row>
-        <row><cell><c>--results-selftest</c></cell><cell>The result file and the flake comparer (also the <c>results</c> gate case): a TRX with a passing and a failing case (counters, message, stack trace, stable ids), a real runner process writing one with every case announced by a <c>START</c> line, a seeded order that repeats and differs per seed, and <c>scripts/flaky-compare.cs</c> on fixture runs (names the case that changed outcome, passes identical runs).</cell></row>
+        <row><cell><c>--results-selftest</c></cell><cell>The result file and the flake comparer (also the <c>results</c> gate case): a TRX with a passing and a failing case (counters, message, stack trace, stable ids), a real runner process writing one with every case announced by a <c>START</c> line, a seeded order that repeats and differs per seed, host cases that wait after UI cases in one shuffled process, and <c>scripts/flaky-compare.cs</c> on fixture runs (names the case that changed outcome, passes identical runs).</cell></row>
         <row><cell><c>--check-root</c></cell><cell>Where fixtures live, and that every way a run can end leaves nothing behind.</cell></row>
         <row><cell><c>--fake-agent-launch</c>, <c>--terminal-relay</c>, <c>--check-root-child</c>, <c>--fake-lsp</c>, <c>--fake-lsp-push</c>, <c>--fake-stderr-flood</c>, <c>--fake-jbcontext</c>, <c>--fake-context-mcp</c>, <c>--font-fallback-child</c>, <c>--tree-fixture</c>, <c>--tree-fixture-leaf</c>, <c>--reaper</c>, <c>--stacks &lt;pid&gt;</c>, <c>--stage-packaged</c></cell><cell>Fixtures and helpers, not checks: processes the checks start (fake agents and servers, the terminal relay, process trees, the reaper, the stack printer) and the packaged-app staging step. The runner owns the last ones (<c>Runner.cs</c>).</cell></row>
       </table>
@@ -399,6 +399,7 @@
     <fact>To remove a case, delete its <c>Gate.Case</c> and its line. Later cases move to another shard, so check shard times in the next CI run. To rename, change both places.</fact>
     <fact>When two branches both add a case, keep both in both files, in the same order, with the one already on <c>main</c> first. Never edit the file to make an insertion or reorder pass.</fact>
     <fact>A gate case must close every window it opens. One left open fails the case.</fact>
+    <fact>The gate gives each case the synchronization context of the place it is written, in any order, and puts back the context, the working folder and the environment after it. A case restores static state itself.</fact>
   </topic>
   <topic id="develop-checks-results">
     <say>Read results in the log, TRX files and CI summaries.</say>

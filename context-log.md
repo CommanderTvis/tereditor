@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into the code, `docs/` or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-27 — Shuffled check runs no longer hang
+
+With `--order-seed`, host cases ran after the headless setup and waited under Avalonia's synchronization context, so the weekly flaky run hung. A gate case now runs under the context of the place it is written, and the gate restores context, directory and environment after each case. The `results` case covers it. Also fixed: three cases that left static state behind, a wrapped-links check that did not wait for the grid resize, and a product race that could drop the added PATH folders. Checked in the cloud: seeds 1, 2 and 3 over all cases, in twelfths of the gate. Not checked: whole thirds in one process, as the workflow runs them, and the workflow itself.
+
 ## 2026-12-27 — Zoomable documentation on the website
 
 `website/docs` holds the documentation as XML; `scripts/mise run site:build` checks it, builds it with the pinned bun and puts it under `docs/` of the site, and the home page links to its topics. A page starts as one sentence and every click adds detail; `tereditor.md` beside it is the same text for agents. Diagrams stay only where connections are the point. Checked locally: types, content, site build, headless Chrome at 1200 and 390 px. Open: the old `docs/` folder is still there because code, scripts and AGENTS.md point to it; screenshots from a Mac and an Android phone are missing (`shot:` comments in the XML); the plugin pages change once the packages include the plugin runner.
