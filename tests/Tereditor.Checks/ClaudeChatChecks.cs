@@ -57,7 +57,7 @@ internal static partial class ClaudeChatChecks
         MODEL=$(echo "$*" | sed -n 's/.*--model \([^ ]*\).*/\1/p'); [ -z "$MODEL" ] && MODEL=fake-model
         MODE=$(echo "$*" | sed -n 's/.*--permission-mode \([^ ]*\).*/\1/p'); [ -z "$MODE" ] && MODE=default
         EFFORT=$(echo "$*" | sed -n 's/.*--effort \([^ ]*\).*/\1/p')
-        env | grep -E '^(TEREDITOR_UI_LAUNCH|THINKRAIL_MCP_URL|CLAUDE_CODE_SSE_PORT)=' | sort >> "$D/env.log"
+        env | grep -E '^(TEREDITOR_UI_LAUNCH|TEREDITOR_MCP_URL|CLAUDE_CODE_SSE_PORT)=' | sort >> "$D/env.log"
         # A check can script a failed start: the exit code and what the child says on stderr.
         if [ -f "$D/exit" ]; then case "$*" in *stream-json*) [ -f "$D/stderr" ] && cat "$D/stderr" >&2; exit "$(cat "$D/exit")" ;; esac; fi
         emit() { printf '%s\n' "$1"; }
@@ -691,8 +691,8 @@ internal static partial class ClaudeChatChecks
         var failed = await Card("echo hello; echo oops 1>&2; exit 3", card => !card.Running, "the failing command to finish");
         Require(failed.Category == ChatNoticeKinds.BashOutput && Section(failed, "Output") == "hello" && Section(failed, "Error output") == "oops" && Section(failed, "Exit code") == "3",
             "A command's card has its output, its error output and the exit code of a failure.");
-        await fixture.Call(ChatContract.RunShell, new ChatShellParams(project, chat, "pwd; printf '%s|%s|%s' \"$TERM\" \"${TEREDITOR_TOKEN:-none}\" \"$THINKRAIL_MCP_URL\""));
-        var where = await Card("pwd; printf '%s|%s|%s' \"$TERM\" \"${TEREDITOR_TOKEN:-none}\" \"$THINKRAIL_MCP_URL\"", card => !card.Running, "the environment command to finish");
+        await fixture.Call(ChatContract.RunShell, new ChatShellParams(project, chat, "pwd; printf '%s|%s|%s' \"$TERM\" \"${TEREDITOR_TOKEN:-none}\" \"$TEREDITOR_MCP_URL\""));
+        var where = await Card("pwd; printf '%s|%s|%s' \"$TERM\" \"${TEREDITOR_TOKEN:-none}\" \"$TEREDITOR_MCP_URL\"", card => !card.Running, "the environment command to finish");
         var lines = Section(where, "Output").Split('\n');
         Require(Path.GetFileName(lines[0]) == Path.GetFileName(project), $"The command runs in the chat's directory ({lines[0]}).");
         Require(lines[1].StartsWith("xterm-256color|none|", StringComparison.Ordinal), $"The shell gets a terminal's sanitised environment: {lines[1]}");
@@ -825,7 +825,7 @@ internal static partial class ClaudeChatChecks
             Require(!(" " + Spawns().Last() + " ").Contains(" -p ", StringComparison.Ordinal) && !Spawns().Last().Contains("--print", StringComparison.Ordinal) && !File.Exists(Path.Combine(directory, "fake", "tty.log")),
                 "A chat child runs without -p or --print and with piped stdin, as the Agent SDK starts it; a terminal stdin would start the TUI.");
             var environment = File.ReadAllText(Path.Combine(directory, "fake", "env.log"));
-            Require(environment.Contains("TEREDITOR_UI_LAUNCH=claude", StringComparison.Ordinal) && environment.Contains("THINKRAIL_MCP_URL=http://127.0.0.1:1", StringComparison.Ordinal) &&
+            Require(environment.Contains("TEREDITOR_UI_LAUNCH=claude", StringComparison.Ordinal) && environment.Contains("TEREDITOR_MCP_URL=http://127.0.0.1:1", StringComparison.Ordinal) &&
                 environment.Contains("/mcp/chat-fixture-token", StringComparison.Ordinal) && environment.Contains("CLAUDE_CODE_SSE_PORT=", StringComparison.Ordinal),
                 "The child gets tereditor's launch marker, its MCP address and the IDE bridge port.");
             Require((await fixture.Call(ChatContract.Open, new ChatOpenParams(project, chat))).SessionId == ready.Header.SessionId && Spawns().Length == 1, "Open is idempotent per chat id.");

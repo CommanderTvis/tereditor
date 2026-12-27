@@ -395,7 +395,7 @@ internal sealed class ClaudeChatHost
         // The setting's own variables come first, then other plugins' contributions, then tereditor's: the last one wins.
         var own = new Dictionary<string, string>(pluginEnvironment(terminal))
         {
-            ["THINKRAIL_MCP_URL"] = $"{loopbackRoot()}/mcp/{context.TerminalToken(terminal)}",
+            ["TEREDITOR_MCP_URL"] = $"{loopbackRoot()}/mcp/{context.TerminalToken(terminal)}",
             ["TEREDITOR_UI_LAUNCH"] = "claude",
             // The chat reports its own status from the stream; the hook plugin must not report it a second time.
             [ClaudeCodeContract.StatusUrlVariable] = ""

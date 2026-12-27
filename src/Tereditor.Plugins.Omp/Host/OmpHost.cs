@@ -36,7 +36,7 @@ public sealed partial class OmpHost : PluginHostModule
         {
             ["mcpServers"] = new JsonObject
             {
-                ["tereditor"] = new JsonObject { ["type"] = "http", ["url"] = "${THINKRAIL_MCP_URL}" }
+                ["tereditor"] = new JsonObject { ["type"] = "http", ["url"] = "${TEREDITOR_MCP_URL}" }
             }
         }.ToJsonString(new() { WriteIndented = true }) + "\n";
         OwnedFile.Write(path, text);

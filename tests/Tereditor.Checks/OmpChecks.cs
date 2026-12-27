@@ -165,11 +165,11 @@ internal static class OmpChecks
         var path = OmpHost.ProfileMcpPath(root);
         Require(path == Path.Combine(root, ".omp", "profiles", "tereditor", "agent", "mcp.json"), "the profile's MCP file path: " + path);
         var server = JsonDocument.Parse(File.ReadAllText(path)).RootElement.GetProperty("mcpServers").GetProperty("tereditor");
-        Require(server.GetProperty("type").GetString() == "http" && server.GetProperty("url").GetString() == "${THINKRAIL_MCP_URL}",
+        Require(server.GetProperty("type").GetString() == "http" && server.GetProperty("url").GetString() == "${TEREDITOR_MCP_URL}",
             "the server's URL is each terminal's own, expanded by omp");
         File.WriteAllText(path, "{}");
         OmpHost.WriteProfileMcp(root);
-        Require(File.ReadAllText(path).Contains("THINKRAIL_MCP_URL", StringComparison.Ordinal) && Directory.GetFiles(Path.GetDirectoryName(path)!).Length == 1,
+        Require(File.ReadAllText(path).Contains("TEREDITOR_MCP_URL", StringComparison.Ordinal) && Directory.GetFiles(Path.GetDirectoryName(path)!).Length == 1,
             "a rewrite replaces the file whole and leaves no temporary file");
     }
 

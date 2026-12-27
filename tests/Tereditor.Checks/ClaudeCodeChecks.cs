@@ -223,7 +223,7 @@ internal static class ClaudeCodeChecks
         // They are one context entry with the PROJECT chip, not a launch-flag file row beside a separate card.
         E2eWorkspace.Until(() => Sections() is not null);
         Require(!app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name is "ClaudeLaunchFlagChip" ||
-                control.Name == "ClaudeContextLayer" && control.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text?.Contains("thinkrail-prompt", StringComparison.Ordinal) == true)) &&
+                control.Name == "ClaudeContextLayer" && control.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text?.Contains("tereditor-prompt", StringComparison.Ordinal) == true)) &&
             Sections()!.GetLogicalDescendants().OfType<Border>().Any(chip => chip.Name == "InstructionSectionsScopeChip" && Equals(chip.Tag, "project")) &&
             !Sections()!.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "SHARED WITH THE TEAM"),
             "tereditor's instructions are a single context entry with the PROJECT chip.");
@@ -283,7 +283,7 @@ internal static class ClaudeCodeChecks
         File.Delete(instructionsFile);
         Console.WriteLine("PASS instruction sections view: one PROJECT row counting its sections, a dialog of compact checkboxes with disclosed text, toggles write .tereditor/instructions.toml");
         // The generated file itself opens read-only under a notice that points to the toggles, and the host refuses to save it.
-        var promptPath = Path.Combine(GeneratedInstructions.StateDirectory(), ClaudeCodeContract.Id, "thinkrail-prompt-claude.md");
+        var promptPath = Path.Combine(GeneratedInstructions.StateDirectory(), ClaudeCodeContract.Id, "tereditor-prompt-claude.md");
         E2eWorkspace.Until(() => File.Exists(promptPath));
         var openPrompt = app.Window.OpenDocumentAsync(promptPath, true);
         E2eWorkspace.Until(() => openPrompt.IsCompleted); openPrompt.GetAwaiter().GetResult();
@@ -1659,7 +1659,7 @@ internal static class ClaudeCodeChecks
         foreach (var empty in new[] { "", "   ", null })
             Require(ClaudeCommandLine.Parse(empty).Executable == "claude" && ClaudeCommandLine.Parse(empty).Rest == "", "An empty command means claude.");
         Require(ClaudeCommandLine.Parse("A=1").Executable == "claude", "Only assignments still run claude.");
-        Require(ClaudeCommandLine.Parse("TEREDITOR_UI_LAUNCH=x THINKRAIL_MCP_URL=y B=1 claude").Environment.Keys.SequenceEqual(["B"]), "Reserved names are ignored.");
+        Require(ClaudeCommandLine.Parse("TEREDITOR_UI_LAUNCH=x TEREDITOR_MCP_URL=y B=1 claude").Environment.Keys.SequenceEqual(["B"]), "Reserved names are ignored.");
         var contribution = new AgentLaunchContribution { Environment = new Dictionary<string, string> { ["G"] = "gateway" }, Arguments = ["--x"] };
         var line = ClaudeLaunch.SessionCommand("A=1 claude --model opus", "", false, false, contributions: [contribution]);
         Require(line.StartsWith("TEREDITOR_UI_LAUNCH=claude A=1 G=gateway claude --x --model opus ", StringComparison.Ordinal), "The terminal line keeps the setting's variables and still takes contributions: " + line);
@@ -1932,8 +1932,8 @@ internal static class ClaudeCodeChecks
                 start.Environment["CODE_INTEL_STATE"] = state;
                 if (promptFile is not null) start.Environment[ClaudeCodeContract.PromptFileVariable] = promptFile;
                 else start.Environment.Remove(ClaudeCodeContract.PromptFileVariable);
-                if (managed) start.Environment["THINKRAIL_MCP_URL"] = "http://127.0.0.1:1/mcp";
-                else start.Environment.Remove("THINKRAIL_MCP_URL");
+                if (managed) start.Environment["TEREDITOR_MCP_URL"] = "http://127.0.0.1:1/mcp";
+                else start.Environment.Remove("TEREDITOR_MCP_URL");
                 using var process = System.Diagnostics.Process.Start(start)!;
                 // A hook that does not read stdin (session start) may exit before the write: a broken pipe then only means it was done.
                 try { await process.StandardInput.WriteAsync(input); process.StandardInput.Close(); }
@@ -2002,7 +2002,7 @@ internal static class ClaudeCodeChecks
         {
             var start = new System.Diagnostics.ProcessStartInfo("sh") { RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false };
             start.ArgumentList.Add(Path.Combine(plugin, "scripts", script));
-            if (url is null) start.Environment.Remove("THINKRAIL_MCP_URL"); else start.Environment["THINKRAIL_MCP_URL"] = url;
+            if (url is null) start.Environment.Remove("TEREDITOR_MCP_URL"); else start.Environment["TEREDITOR_MCP_URL"] = url;
             if (timeout is null) start.Environment.Remove("EDIT_DIAGNOSTICS_TIMEOUT"); else start.Environment["EDIT_DIAGNOSTICS_TIMEOUT"] = timeout;
             using var process = System.Diagnostics.Process.Start(start)!;
             try { await process.StandardInput.WriteAsync(input); process.StandardInput.Close(); }

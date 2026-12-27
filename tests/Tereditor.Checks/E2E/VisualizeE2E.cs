@@ -78,7 +78,7 @@ internal static class VisualizeE2E
         {
             var backend = app.Terminals.Views.Last(view => view.SessionId == terminal.Launch.SessionId);
             Until(() => backend.Started.IsCompletedSuccessfully);
-            terminal.Write("printf 'VISUALIZE_MCP_%s_\\n' \"$THINKRAIL_MCP_URL\"\r");
+            terminal.Write("printf 'VISUALIZE_MCP_%s_\\n' \"$TEREDITOR_MCP_URL\"\r");
             const string pattern = @"VISUALIZE_MCP_(http://127\.0\.0\.1:\d+/mcp/[0-9a-f]+)_";
             Until(() => Regex.IsMatch(backend.Text, pattern));
             mcpUrl = Regex.Match(backend.Text, pattern).Groups[1].Value;

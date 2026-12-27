@@ -26,7 +26,7 @@ public sealed record PiLaunchOptions
     public string? Model { get; init; }
     public string? Thinking { get; init; }
     public bool Codemode { get; init; }
-    /// <summary>The host's copy of tereditor's MCP extension, loaded with <c>-e</c>; it reads the terminal's <c>THINKRAIL_MCP_URL</c>.</summary>
+    /// <summary>The host's copy of tereditor's MCP extension, loaded with <c>-e</c>; it reads the terminal's <c>TEREDITOR_MCP_URL</c>.</summary>
     public string? McpExtension { get; init; }
     /// <summary>A new or revived session's id (<c>--session-id</c>): Pi opens the project session with it, or creates one.</summary>
     public string? SessionId { get; init; }

@@ -10,20 +10,20 @@
 #                            CODE_INTEL_EVERY-th code-symbol search) with a counter under $TMPDIR.
 #
 # POSIX sh and awk only (no jq), so it runs wherever Claude Code runs hooks (sh on macOS/Linux, Git Bash on
-# Windows). Silent without tereditor's MCP server (THINKRAIL_MCP_URL), where the tools it names do not exist, and while
+# Windows). Silent without tereditor's MCP server (TEREDITOR_MCP_URL), where the tools it names do not exist, and while
 # that server lists no lsp_navigate (language servers turned off in Settings). It asks each time, so the switch applies
 # to running sessions; without curl or an answer the reminder stays.
 #
 # hooks.json starts this for Bash only when an "if" condition names one of the search tools. Claude Code before 2.1.85
 # ignores "if" and runs it for every Bash call, which only costs a process: the script checks the command itself.
 
-[ -n "${THINKRAIL_MCP_URL:-}" ] || exit 0
+[ -n "${TEREDITOR_MCP_URL:-}" ] || exit 0
 
 # True only when the server answered with a tool list that has no lsp_navigate.
 lsp_off() {
 	command -v curl >/dev/null 2>&1 || return 1
 	LISTED=$(curl --silent --fail --noproxy '*' --max-time 2 --header "Content-Type: application/json" \
-		--data-binary '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' "$THINKRAIL_MCP_URL" 2>/dev/null) || return 1
+		--data-binary '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' "$TEREDITOR_MCP_URL" 2>/dev/null) || return 1
 	case $LISTED in
 		*'"name":"lsp_navigate"'*) return 1 ;;
 		*'"tools":['*) return 0 ;;

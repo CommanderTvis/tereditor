@@ -160,7 +160,7 @@ internal static class PiChecks
             if [ "$1" = "--version" ]; then echo "0.99.1"; exit 0; fi
             printf '%s\n' "$@" > "$(dirname "$0")/argv.txt"
             printf '%s' "$PI_CODING_AGENT_DIR" > "$(dirname "$0")/agentdir.txt"
-            printf '%s' "$THINKRAIL_MCP_URL" > "$(dirname "$0")/mcpurl.txt"
+            printf '%s' "$TEREDITOR_MCP_URL" > "$(dirname "$0")/mcpurl.txt"
             while IFS= read -r line; do
               id=$(printf '%s' "$line" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
               case "$line" in
@@ -251,7 +251,7 @@ internal static class PiChecks
         await Until(() => withMcp.Header.Status == ChatStatus.Idle, "A chat with the tereditor server starts.");
         var extension = Path.Combine(mcpDirectory, "tereditor-mcp.mjs");
         Require(File.ReadAllLines(Path.Combine(directory, "argv.txt")).Skip(6).SequenceEqual(["-e", extension]), "Pi is told to load the per-run extension with -e, after its own flags.");
-        Require(File.ReadAllText(extension).Contains("registerMcpServer(\"tereditor\"", StringComparison.Ordinal) && File.ReadAllText(extension).Contains("THINKRAIL_MCP_URL", StringComparison.Ordinal), "The extension registers the server named by THINKRAIL_MCP_URL.");
+        Require(File.ReadAllText(extension).Contains("registerMcpServer(\"tereditor\"", StringComparison.Ordinal) && File.ReadAllText(extension).Contains("TEREDITOR_MCP_URL", StringComparison.Ordinal), "The extension registers the server named by TEREDITOR_MCP_URL.");
         Require(File.ReadAllText(Path.Combine(directory, "mcpurl.txt")) == "http://127.0.0.1:1/mcp/token-1", "The chat's MCP address reaches Pi through its environment.");
         Require(!Directory.Exists(Path.Combine(directory, "profile")) && Directory.GetFiles(mcpDirectory).Length == 1, "Nothing is written to the agent directory, and no temporary file stays.");
         await withMcp.CloseAsync();

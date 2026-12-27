@@ -1166,7 +1166,7 @@ internal static partial class PluginHostChecks
             lock (events)
                 Require(events.OfType<TerminalPromptChanged>().First() is { Terminal: var marked, AtPrompt: false, Foreground: false } && marked == tab,
                     "the shell's own running mark comes first, not from a foreground program: " + string.Join(", ", events.OfType<TerminalPromptChanged>()));
-            await attached.WriteAsync("printf 'MCP_%s_\\n' \"$THINKRAIL_MCP_URL\"\r"u8.ToArray());
+            await attached.WriteAsync("printf 'MCP_%s_\\n' \"$TEREDITOR_MCP_URL\"\r"u8.ToArray());
             var url = await Await(@"MCP_(http://127\.0\.0\.1:\d+/mcp/[0-9a-f]+)_");
             Require(context.TerminalForToken(url[(url.LastIndexOf('/') + 1)..]) == tab && context.TerminalToken(tab) == url[(url.LastIndexOf('/') + 1)..],
                 "The terminal's MCP token resolves to its tab, and minting it again returns the same token.");

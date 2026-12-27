@@ -12,9 +12,9 @@
 #   lsp_rename, lsp_format                  approved for preview; not for apply
 #
 # Fails closed: every "operation" key anywhere in the input must name an approved operation (none means the tool's
-# read-only default), else no decision. POSIX sh and awk only. Silent without tereditor's MCP server (THINKRAIL_MCP_URL).
+# read-only default), else no decision. POSIX sh and awk only. Silent without tereditor's MCP server (TEREDITOR_MCP_URL).
 
-[ -n "${THINKRAIL_MCP_URL:-}" ] || exit 0
+[ -n "${TEREDITOR_MCP_URL:-}" ] || exit 0
 
 awk '
 function values(name,    rest, out, value, keys, found) {

@@ -122,8 +122,8 @@ public static partial class CodexResume
     [GeneratedRegex(@"^\w+=")]
     private static partial Regex Assignment();
 
-    // Every override tereditor writes, or wrote under its earlier server name, is dropped and written anew, so repeated resumes do not pile them up.
-    [GeneratedRegex("""^['"]?mcp_servers\.(?:tereditor|thinkrail)\.(?:url|tools\.(?:set_title|spec_get|spec_graph|spec_grep|spec_validate|blueprint_check|lsp_navigate|lsp_diagnostics|lsp_status|lsp_code_actions|lsp_rename|lsp_format|context_search|context_status|context_index)\.approval_mode)=""")]
+    // Every override tereditor writes is dropped and written anew, so repeated resumes do not pile them up.
+    [GeneratedRegex("""^['"]?mcp_servers\.tereditor\.(?:url|tools\.(?:set_title|spec_get|spec_graph|spec_grep|spec_validate|blueprint_check|lsp_navigate|lsp_diagnostics|lsp_status|lsp_code_actions|lsp_rename|lsp_format|context_search|context_status|context_index)\.approval_mode)=""")]
     private static partial Regex McpOverride();
 
     [GeneratedRegex("""^['"]?developer_instructions=""")]

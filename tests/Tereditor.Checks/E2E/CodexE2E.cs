@@ -71,7 +71,7 @@ internal static class CodexE2E
         RawInput();
         Out("codex command input ready\r\n› Ask Codex to do anything\r\n");
         using (var http = new HttpClient())
-            http.PostAsync(Environment.GetEnvironmentVariable("THINKRAIL_CODEX_STATUS_URL"),
+            http.PostAsync(Environment.GetEnvironmentVariable("TEREDITOR_CODEX_STATUS_URL"),
                 new StringContent("{\"hook_event_name\":\"SessionStart\",\"session_id\":\"codex-ide-command-test\"}", Encoding.UTF8, "application/json")).GetAwaiter().GetResult();
         var buffer = new byte[64];
         int read;
@@ -177,7 +177,7 @@ internal static class CodexE2E
         }
 
         public void Hook(HostTerminal terminal, object body) =>
-            terminal.Run($"curl -s -o /dev/null -H 'Content-Type: application/json' -d '{JsonSerializer.Serialize(body)}' \"$THINKRAIL_CODEX_STATUS_URL\"");
+            terminal.Run($"curl -s -o /dev/null -H 'Content-Type: application/json' -d '{JsonSerializer.Serialize(body)}' \"$TEREDITOR_CODEX_STATUS_URL\"");
 
         public void Dispose()
         {
@@ -657,7 +657,7 @@ internal static class CodexE2E
         Require(content.Contains("`workspace_delete`", StringComparison.Ordinal), "The launch instructions direct workspace cleanup through the tool.");
         E2eWorkspace.Until(() => Has(panel, "CodexLaunchSource"));
         Require(Equals(ToolTip.GetTip(One<Button>(panel, "CodexLaunchSource")), CodexSystemPrompt.FilePath()) &&
-            !All<Control>(panel, "CodexInstructions").Any(row => Texts(row).Contains("thinkrail-prompt-codex.md", StringComparison.Ordinal)),
+            !All<Control>(panel, "CodexInstructions").Any(row => Texts(row).Contains("tereditor-prompt-codex.md", StringComparison.Ordinal)),
             "the launch file is tereditor's instructions entry, not a separate file row");
         var app = codex.App;
         var terminal = app.Window.Layout.Tabs(app.Center).Single(tab => tab.Kind == "terminal");

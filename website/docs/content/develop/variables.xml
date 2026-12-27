@@ -28,7 +28,7 @@
       <row><cell><c>TEREDITOR_WINDOW_DECORATIONS</c></cell><cell>Linux: <c>system</c>, <c>client</c> or unset for automatic.</cell></row>
       <row><cell><c>TEREDITOR_PERFORMANCE</c></cell><cell><c>1</c> records startup marks and workspace switch timings.</cell></row>
       <row><cell><c>TEREDITOR_MEMORY_*</c></cell><cell>Memory switches. See <a href="https://github.com/CommanderTvis/tereditor/blob/main/scripts/README.md">scripts/README.md</a>.</cell></row>
-      <row><cell><c>THINKRAIL_MCP_URL</c></cell><cell>Set by tereditor in a terminal: the address of its MCP server for that terminal.</cell></row>
+      <row><cell><c>TEREDITOR_MCP_URL</c></cell><cell>Set by tereditor in a terminal: the address of its MCP server for that terminal.</cell></row>
     </table>
   </topic>
   <topic id="develop-variables-headless" name="Headless">

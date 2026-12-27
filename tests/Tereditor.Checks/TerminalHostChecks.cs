@@ -55,7 +55,7 @@ internal static partial class TerminalHostChecks
     // An outer tereditor's per-terminal status URLs are not inherited; the inner host's own contribution and a user's configuration stay.
     private static void OuterIdentityIsStripped()
     {
-        string[] names = ["THINKRAIL_CODEX_STATUS_URL", "TEREDITOR_AGENT_STATUS_URL", "TEREDITOR_OMP_IDE_URL", "TEREDITOR_STATE_DIR"];
+        string[] names = ["TEREDITOR_CODEX_STATUS_URL", "TEREDITOR_AGENT_STATUS_URL", "TEREDITOR_OMP_IDE_URL", "TEREDITOR_STATE_DIR"];
         var saved = names.Select(Environment.GetEnvironmentVariable).ToArray();
         try
         {
@@ -670,7 +670,7 @@ internal static partial class TerminalHostChecks
         string url;
         try
         {
-            await screen.Run("printf 'MCP_%s_\\n' \"$THINKRAIL_MCP_URL\"");
+            await screen.Run("printf 'MCP_%s_\\n' \"$TEREDITOR_MCP_URL\"");
             url = await screen.WaitForMatch(@"MCP_(http://127\.0\.0\.1:\d+/mcp/[0-9a-f]+)_", "remote");
             // A host started from inside a Claude Code session keeps its configuration but not its identity.
             await screen.Run("printf 'CLAUDE_%s_%s_%s_\\n' \"$CLAUDECODE\" \"$CLAUDE_CODE_CHILD_SESSION\" \"$CLAUDE_CONFIG_DIR\"");

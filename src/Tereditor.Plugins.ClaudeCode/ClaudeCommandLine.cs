@@ -10,7 +10,7 @@ public sealed record ClaudeAssignment(string Name, string Value, string Source);
 /// The Claude Code launch command setting read as a shell would read its start: leading <c>NAME=value</c> assignments,
 /// the executable, then its own arguments, with single and double quotes honoured. Nothing is run by a shell. Every
 /// background run of the binary (auth, usage, chat, context reads) and the terminal launch line take their parts from here.
-/// Names starting with <c>TEREDITOR_</c> or <c>THINKRAIL_</c> are dropped: they belong to tereditor. Variables that tereditor
+/// Names starting with <c>TEREDITOR_</c> are dropped: they belong to tereditor. Variables that tereditor
 /// or another plugin's launch contribution set for the same run win over an assignment of the setting.
 /// </summary>
 public sealed partial record ClaudeCommandLine(IReadOnlyList<ClaudeAssignment> Assignments, string Executable, IReadOnlyList<string> Arguments, string Rest)
@@ -60,7 +60,7 @@ public sealed partial record ClaudeCommandLine(IReadOnlyList<ClaudeAssignment> A
     }
 
     private static bool Reserved(string name) =>
-        name.StartsWith("TEREDITOR_", StringComparison.Ordinal) || name.StartsWith("THINKRAIL_", StringComparison.Ordinal);
+        name.StartsWith("TEREDITOR_", StringComparison.Ordinal);
 
     /// <summary>
     /// The assignments as a prefix of a command line for the shell that will read it, with a trailing space, or empty

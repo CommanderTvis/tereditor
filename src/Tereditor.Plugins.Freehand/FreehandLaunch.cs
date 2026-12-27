@@ -40,7 +40,7 @@ public static class FreehandLaunch
     /// ACP sets this to the chat's MCP address (<c>AcpChildProfile.McpVariable</c>); a terminal has it already. The home's <c>tereditor</c> server
     /// reads it. ACP must not pass a server of that name as well: Freehand refuses the whole <c>session/new</c> (-32602) for a name the home has.
     /// </summary>
-    public const string McpVariable = "THINKRAIL_MCP_URL";
+    public const string McpVariable = "TEREDITOR_MCP_URL";
     /// <summary>ACP sets this to the workspace's instruction text (<c>AcpChildProfile.InstructionsVariable</c>); the session hook appends it to the session's system prompt.</summary>
     public const string InstructionsVariable = "TEREDITOR_FREEHAND_INSTRUCTIONS";
     /// <summary>The program sets this to tereditor's instruction file, which the hook reads when <see cref="InstructionsVariable"/> is not set (a terminal).</summary>

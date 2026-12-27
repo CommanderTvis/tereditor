@@ -190,7 +190,7 @@ internal static class CodexChecks
         Equal(CodexConfig.SetKeyPath("[profiles.fast]\nmodel = 'x'\n", ["model"], Value("y")), "model = \"y\"\n[profiles.fast]\nmodel = 'x'\n", "a same-named key in a table");
         var refused = false;
         try { CodexConfig.SetKeyPath("model = [\n \"a\",\n]\n", ["model"], Value("b")); }
-        catch (InvalidOperationException error) when (error.Message.Contains("edit the file by hand", StringComparison.Ordinal)) { refused = true; }
+        catch (InvalidOperationException error) when (error.Message.Contains("Edit the file by hand", StringComparison.Ordinal)) { refused = true; }
         Require(refused, "a multi-line value is left for the user");
 
         // The project layer wins only when the project is trusted.
@@ -474,7 +474,7 @@ internal static class CodexChecks
                 var line = CodexLaunch.Line(command, new(false, false) { AppendSystemPrompt = true, WritableRoots = answer });
                 var start = new ProcessStartInfo("/bin/sh", ["-c", line]) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
                 start.Environment[CodexLaunch.PromptJsonVariable] = JsonSerializer.Serialize("instructions");
-                start.Environment["THINKRAIL_CODEX_STATUS_URL"] = "http://localhost/status/token";
+                start.Environment["TEREDITOR_CODEX_STATUS_URL"] = "http://localhost/status/token";
                 start.Environment[CodexLaunch.ScratchVariable] = "/scratch probe";
                 using var process = Process.Start(start)!;
                 var output = process.StandardOutput.ReadToEnd();
@@ -514,11 +514,11 @@ internal static class CodexChecks
         static (string Value, string Url, string Line) Run(string? extra, bool append = true)
         {
             // Prints each argument NUL-terminated, then the status URL the command saw.
-            var command = "sh -c 'for a; do printf \"%s\\0\" \"$a\"; done; printf \"%s\" \"$THINKRAIL_CODEX_STATUS_URL\"' sh";
+            var command = "sh -c 'for a; do printf \"%s\\0\" \"$a\"; done; printf \"%s\" \"$TEREDITOR_CODEX_STATUS_URL\"' sh";
             var line = CodexLaunch.Line(command, new(false, false) { AppendSystemPrompt = append, SystemPrompt = extra });
             var start = new ProcessStartInfo("/bin/sh", ["-c", line]) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
             start.Environment[CodexLaunch.PromptJsonVariable] = JsonSerializer.Serialize(instructions);
-            start.Environment["THINKRAIL_CODEX_STATUS_URL"] = "http://localhost/status/token";
+            start.Environment["TEREDITOR_CODEX_STATUS_URL"] = "http://localhost/status/token";
             start.Environment[CodexLaunch.ScratchVariable] = "/scratch probe";
             using var process = Process.Start(start)!;
             var output = process.StandardOutput.ReadToEnd();
@@ -531,7 +531,7 @@ internal static class CodexChecks
 
         var plain = Run(null);
         Equal(plain.Value, instructions, "the host-encoded instructions arrive as one TOML string");
-        Equal(plain.Url, "http://localhost/status/token?thinkrail_prompt=1", "the status URL is tagged");
+        Equal(plain.Url, "http://localhost/status/token?tereditor_prompt=1", "the status URL is tagged");
         Require(CodexLaunch.HasTereditorPrompt(plain.Line), "the line says it carries tereditor's instructions");
         const string extra = "Be brief.\n\"quotes\" 'apostrophe' \\path $HOME $(exit 91) `exit 92` ✨";
         Equal(Run(extra).Value, instructions + "\n\n" + extra, "extra instructions join the same override, quotes and shell syntax intact");
@@ -582,7 +582,7 @@ internal static class CodexChecks
         Require(CodexConfig.Resolve(worktree, outside).Instructions.Last() == new CodexInstructions(CodexInstructionsScope.Project, Path.Combine(outside, "AGENTS.md"), 15),
             "a file outside the worktree opens by its absolute path");
 
-        var prompt = Path.Combine(home, "thinkrail-prompt-codex.md");
+        var prompt = Path.Combine(home, "tereditor-prompt-codex.md");
         File.WriteAllText(prompt, "tereditor guidance");
         var launched = CodexConfig.Resolve(worktree, worktree, [prompt]);
         Require(launched.Instructions[^1] == new CodexInstructions(CodexInstructionsScope.Launch, prompt, 18), "the launch file follows the AGENTS chain");
@@ -627,14 +627,14 @@ internal static class CodexChecks
 
         Equal(Command("codex", null, mcp: true), CodexLaunch.Line("codex", new(true, false) { Resume = true }), "MCP comes from the shared composer");
         Equal(Command("codex", null, mcp: true, windows: true), "codex resume --last", "Windows has no MCP override");
-        var refreshed = Command("codex -c 'mcp_servers.thinkrail.url=\"http://old\"'", null, mcp: true);
+        var refreshed = Command("codex -c 'mcp_servers.tereditor.url=\"http://old\"'", null, mcp: true);
         Equal(refreshed, CodexLaunch.Line("codex", new(true, false) { Resume = true }), "a stale MCP override is replaced");
-        Equal(Command("codex -c 'mcp_servers.tereditor.url=\"http://old\"' -c 'mcp_servers.thinkrail.tools.set_title.approval_mode=\"approve\"'", null, mcp: true),
-            refreshed, "revival replaces both current and legacy launcher-owned overrides");
+        Equal(Command("codex -c 'mcp_servers.tereditor.url=\"http://old\"' -c 'mcp_servers.tereditor.tools.set_title.approval_mode=\"approve\"'", null, mcp: true),
+            refreshed, "revival replaces every launcher-owned override");
         Equal(Command(refreshed ?? "", null, mcp: true), refreshed, "repeated revival does not accumulate overrides");
         Equal(Command(refreshed ?? "", null), "codex resume --last", "turning MCP off drops it");
-        Equal(Command("codex -c 'mcp_servers.thinkrail.tools.spec_create.approval_mode=\"prompt\"'", null),
-            "codex -c 'mcp_servers.thinkrail.tools.spec_create.approval_mode=\"prompt\"' resume --last",
+        Equal(Command("codex -c 'mcp_servers.tereditor.tools.spec_create.approval_mode=\"prompt\"'", null),
+            "codex -c 'mcp_servers.tereditor.tools.spec_create.approval_mode=\"prompt\"' resume --last",
             "revival preserves other tools' policies");
 
         // tereditor's instructions are regenerated from the current setting exactly once; the user's own override stays.
@@ -779,7 +779,7 @@ internal static class CodexChecks
         if (!rest.SequenceEqual(["app-server"]))
         {
             if (Control().ArgsLog is { } argsLog) File.WriteAllText(argsLog, JsonSerializer.Serialize(rest));
-            if (Control().ReportSession && Environment.GetEnvironmentVariable("THINKRAIL_CODEX_STATUS_URL") is { Length: > 0 } url)
+            if (Control().ReportSession && Environment.GetEnvironmentVariable("TEREDITOR_CODEX_STATUS_URL") is { Length: > 0 } url)
             {
                 using var http = new System.Net.Http.HttpClient();
                 http.PostAsync(url, new System.Net.Http.StringContent("""{"hook_event_name":"SessionStart","session_id":"fake-session"}""",
@@ -1080,7 +1080,7 @@ internal static class CodexChecks
         {
             var body = JsonSerializer.SerializeToNode(new { hook_event_name = "SessionStart", session_id = "codex-session" })!.AsObject();
             foreach (var (key, value) in JsonSerializer.SerializeToNode(extra)!.AsObject()) body[key] = value?.DeepClone();
-            return await RouteHandler!(new("POST", "status/token", appended ? "thinkrail_prompt=1" : "", new Dictionary<string, string>(), Encoding.UTF8.GetBytes(body.ToJsonString())), CancellationToken.None);
+            return await RouteHandler!(new("POST", "status/token", appended ? "tereditor_prompt=1" : "", new Dictionary<string, string>(), Encoding.UTF8.GetBytes(body.ToJsonString())), CancellationToken.None);
         }
 
         private sealed class Quiet : IPluginLogger
@@ -1108,10 +1108,10 @@ internal static class CodexChecks
         // Activation writes tereditor's developer instructions where every terminal's JSON value is read from.
         var tagged = new FakeHostContext(root);
         var stopTagged = await new CodexHost().ActivateAsync(tagged);
-        Equal(File.ReadAllText(Path.Combine(home, "codex", "thinkrail-prompt-codex.md")), CodexSystemPrompt.Text, "the instructions file is written");
+        Equal(File.ReadAllText(Path.Combine(home, "codex", "tereditor-prompt-codex.md")), CodexSystemPrompt.Text, "the instructions file is written");
         var skill = Path.Combine(CodexSkills.Root(), "asking-user-questions", "SKILL.md");
         Require(File.Exists(skill), "activation installs the workflow skills");
-        var instructions = Path.Combine(home, "codex", "thinkrail-prompt-codex.md");
+        var instructions = Path.Combine(home, "codex", "tereditor-prompt-codex.md");
         Require(OperatingSystem.IsWindows() || File.GetAttributes(instructions).HasFlag(FileAttributes.ReadOnly), "the instructions file is read-only on disk");
         File.SetAttributes(instructions, File.GetAttributes(instructions) & ~FileAttributes.ReadOnly);
         File.WriteAllText(instructions, "my own instructions\n");

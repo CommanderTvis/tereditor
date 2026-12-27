@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Tereditor.Plugins.Api.Host;
 
 /// <summary>
-/// The instruction files tereditor generates for agent sessions (<c>thinkrail-prompt-*.md</c> and Claude Code's
+/// The instruction files tereditor generates for agent sessions (<c>tereditor-prompt-*.md</c> and Claude Code's
 /// per-workspace <c>workspaces/*.md</c> under the state directory). They are never the user's to edit: they are rewritten
 /// atomically from the sections on every write, left read-only on disk, and the host opens them read-only.
 /// </summary>
@@ -17,7 +17,7 @@ public static partial class GeneratedInstructions
         Environment.GetEnvironmentVariable("TEREDITOR_STATE_DIR") is { Length: > 0 } configured ? configured
             : Path.Combine(Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } home ? home : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".tereditor");
 
-    [GeneratedRegex(@"^[^/]+/(thinkrail-prompt-[a-z]+\.md|workspaces/[0-9A-F]{16}\.md)$")]
+    [GeneratedRegex(@"^[^/]+/(tereditor-prompt-[a-z]+\.md|workspaces/[0-9A-F]{16}\.md)$")]
     private static partial Regex GeneratedPath();
 
     /// <summary>Whether <paramref name="path"/> is a generated instructions file.</summary>

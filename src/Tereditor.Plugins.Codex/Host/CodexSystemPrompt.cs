@@ -30,14 +30,14 @@ public static class CodexSystemPrompt
         Environment.GetEnvironmentVariable("TEREDITOR_STATE_DIR") is { Length: > 0 } configured ? configured
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".tereditor");
 
-    public static string FilePath() => Path.Combine(StateDirectory(), CodexManifest.Id, "thinkrail-prompt-codex.md");
+    public static string FilePath() => Path.Combine(StateDirectory(), CodexManifest.Id, "tereditor-prompt-codex.md");
 
     // The hash of the text tereditor last wrote. A file that no longer matches it was edited by hand, which earlier
     // versions honoured; those edits are kept aside once (IgnoredEditsPath) and the file is regenerated.
     private static string StampPath() => FilePath() + ".tereditor-default";
 
     /// <summary>Where the user's earlier hand edits of the file are kept once tereditor stopped using them.</summary>
-    public static string IgnoredEditsPath() => Path.Combine(Path.GetDirectoryName(FilePath())!, "thinkrail-prompt-codex.custom.md");
+    public static string IgnoredEditsPath() => Path.Combine(Path.GetDirectoryName(FilePath())!, "tereditor-prompt-codex.custom.md");
 
     /// <summary>The kept copy of earlier hand edits, or null when there were none.</summary>
     public static string? IgnoredEdits() => File.Exists(IgnoredEditsPath()) ? IgnoredEditsPath() : null;

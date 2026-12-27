@@ -2,7 +2,7 @@
 	"mcpServers": {
 		"tereditor": {
 			"type": "http",
-			"url": "${THINKRAIL_MCP_URL}"
+			"url": "${TEREDITOR_MCP_URL}"
 		}
 	}
 }

@@ -183,7 +183,7 @@ public sealed class CodexHost : PluginHostModule
             if (CodexStatusReports.Parse(body) is not { } report || StartedByAnotherAgent(context, owner)) return Text(200, "ignored");
 
             // Only launches with tereditor's instructions tag their status URL; the record keeps that in its command.
-            var appended = request.Query.Contains("thinkrail_prompt=1", StringComparison.Ordinal);
+            var appended = request.Query.Contains("tereditor_prompt=1", StringComparison.Ordinal);
             CodexRolloutFacts? facts = null;
             if (report.TranscriptPath is { } transcript)
             {

@@ -37,7 +37,7 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
         var taken = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (name, value) in context.AgentLaunchContributions(PiManifest.Id).SelectMany(contribution => contribution.Environment))
             if (name.Length > 0 && (char.IsAsciiLetter(name[0]) || name[0] == '_') && name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')
-                && !name.StartsWith("TEREDITOR_", StringComparison.Ordinal) && !name.StartsWith("THINKRAIL_", StringComparison.Ordinal))
+                && !name.StartsWith("TEREDITOR_", StringComparison.Ordinal))
                 taken.TryAdd(name, value);
         return taken;
     }

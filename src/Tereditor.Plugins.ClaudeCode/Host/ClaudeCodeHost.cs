@@ -231,7 +231,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
                 .Where(item => item.Kind == ClaudeCapabilityKind.Mcp).Select(item => item.Name).ToHashSet();
             // The health check reports tereditor's own MCP server broken unless it carries the token a real terminal would.
             var probe = $"{LoopbackRoot()}/mcp/{context.TerminalToken(new(p.WorkspaceId, McpListProbeTabKey))}";
-            var entries = await McpList.ListAsync(Command(), scope.Root, new Dictionary<string, string> { ["THINKRAIL_MCP_URL"] = probe });
+            var entries = await McpList.ListAsync(Command(), scope.Root, new Dictionary<string, string> { ["TEREDITOR_MCP_URL"] = probe });
             mcp.Forget(p.WorkspaceId, mark);
             return new McpListResult(McpList.Capabilities(entries, declared, scope.Root)) { Declared = McpList.Declared(entries, declared) };
         });
@@ -549,7 +549,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
         }
         var environment = new Dictionary<string, string>(ClaudeCommands.ClaudeEnvironment(Command()))
         {
-            ["THINKRAIL_MCP_URL"] = $"{LoopbackRoot()}/mcp/{context.TerminalToken(new(workspaceId, McpListProbeTabKey))}",
+            ["TEREDITOR_MCP_URL"] = $"{LoopbackRoot()}/mcp/{context.TerminalToken(new(workspaceId, McpListProbeTabKey))}",
             // The measuring run must not report status as if it were the tab's session.
             [ClaudeCodeContract.StatusUrlVariable] = ""
         };

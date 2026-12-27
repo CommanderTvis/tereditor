@@ -17,9 +17,9 @@ public static partial class CodexConfig
 {
     public static readonly IReadOnlyList<string> HookEvents = ["SessionStart", "UserPromptSubmit", "PostToolUse", "PermissionRequest", "Stop", "Interrupt"];
 
-    public const string StatusUrlEnv = "THINKRAIL_CODEX_STATUS_URL";
+    public const string StatusUrlEnv = "TEREDITOR_CODEX_STATUS_URL";
 
-    // The same command ThinkRail installs, so one hooks.json entry (and the user's one trust review of it) serves both.
+    // Codex asks the user to trust this command once; changing its text makes it ask again.
     public const string HookCommand = "[ -z \"$" + StatusUrlEnv + "\" ] || curl -fsS -m 2 -H 'content-type: application/json' --data-binary @- \"$" + StatusUrlEnv + "\" >/dev/null 2>&1; true";
 
     private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -376,7 +376,7 @@ public static partial class CodexConfig
         try { after = Parse(next); }
         catch (TomlException) { }
         if (after is null || !SameValue(after, expected))
-            throw new InvalidOperationException($"Couldn't edit {string.Join(".", keyPath)} in place — edit the file by hand");
+            throw new InvalidOperationException($"Couldn't edit {string.Join(".", keyPath)} in place. Edit the file by hand.");
         return next;
     }
 

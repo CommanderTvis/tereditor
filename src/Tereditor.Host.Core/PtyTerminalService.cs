@@ -948,10 +948,10 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         "CLAUDE_CODE_SSE_PORT", "CLAUDE_PID", "CLAUDE_EFFORT"
     ];
 
-    // Plugins name per-terminal endpoints TEREDITOR_*_STATUS_URL or TEREDITOR_*_IDE_URL (or THINKRAIL_*), so a plugin's variable is covered without listing it here.
+    // Plugins name per-terminal endpoints TEREDITOR_*_STATUS_URL or TEREDITOR_*_IDE_URL, so a plugin's variable is covered without listing it here.
     internal static bool IsTerminalIdentityVariable(string name) =>
         (name.EndsWith("_STATUS_URL", StringComparison.Ordinal) || name.EndsWith("_IDE_URL", StringComparison.Ordinal)) &&
-        (name.StartsWith("TEREDITOR_", StringComparison.Ordinal) || name.StartsWith("THINKRAIL_", StringComparison.Ordinal));
+        name.StartsWith("TEREDITOR_", StringComparison.Ordinal);
 
     internal static string?[] ShellEnvironment(string? mcpUrl = null, IReadOnlyDictionary<string, string>? contributed = null, string shell = "") =>
         ShellEnvironment(mcpUrl, contributed, shell, null, out _);
@@ -985,10 +985,9 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         // The PTY registers no utmpx record, so a login shell without LOGNAME asks getlogin(), which reads
         // whatever stale record the reused device carries. The name comes from the uid instead.
         variables["USER"] = variables["LOGNAME"] = Environment.UserName;
-        // The name the ThinkRail Claude Code plugin's .mcp.json expands, so it works unchanged here. An inherited one is removed:
-        // it would lead an agent to an outer tereditor's tools.
-        if (mcpUrl is null) variables.Remove("THINKRAIL_MCP_URL");
-        else variables["THINKRAIL_MCP_URL"] = mcpUrl;
+        // An inherited address is removed: it would lead an agent to an outer tereditor's tools.
+        if (mcpUrl is null) variables.Remove("TEREDITOR_MCP_URL");
+        else variables["TEREDITOR_MCP_URL"] = mcpUrl;
         // Without a UTF-8 locale line editing works on bytes, and a backspace over a multi-byte character corrupts the line.
         var locale = variables.GetValueOrDefault("LC_ALL") is { Length: > 0 } all ? all
             : variables.GetValueOrDefault("LC_CTYPE") is { Length: > 0 } ctype ? ctype : variables.GetValueOrDefault("LANG") ?? "";

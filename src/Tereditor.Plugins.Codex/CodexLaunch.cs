@@ -57,7 +57,7 @@ public static partial class CodexLaunch
     /// <summary>A command-scoped marker distinguishing UI launches from commands typed into a terminal.</summary>
     public const string UiLaunchPrefix = "TEREDITOR_UI_LAUNCH=codex";
     /// <summary>Tags the inherited status URL, so the first hook report says the session got tereditor's instructions.</summary>
-    public const string PromptLaunchPrefix = "THINKRAIL_CODEX_STATUS_URL=\"$THINKRAIL_CODEX_STATUS_URL?thinkrail_prompt=1\"";
+    public const string PromptLaunchPrefix = "TEREDITOR_CODEX_STATUS_URL=\"$TEREDITOR_CODEX_STATUS_URL?tereditor_prompt=1\"";
 
     public static bool HasTereditorPrompt(string command) => command.StartsWith(PromptLaunchPrefix + " ", StringComparison.Ordinal);
 
@@ -91,7 +91,7 @@ public static partial class CodexLaunch
     // The MCP URL is minted per terminal by core, so it is left for the shell to expand. Air Context's tools are approved even while that
     // plugin is off, since it can be turned on during the session; the user's Codex config stays untouched. The line continuation keeps
     // each line under the terminal's canonical input limit, so a launch does not depend on the shell already reading in raw mode.
-    public const string McpOverride = "-c \"mcp_servers.tereditor.url=\\\"$THINKRAIL_MCP_URL\\\"\"" +
+    public const string McpOverride = "-c \"mcp_servers.tereditor.url=\\\"$TEREDITOR_MCP_URL\\\"\"" +
         " -c 'mcp_servers.tereditor.tools.set_title.approval_mode=\"approve\"'" +
         " -c 'mcp_servers.tereditor.tools.blueprint_check.approval_mode=\"approve\"'" +
         " -c 'mcp_servers.tereditor.tools.lsp_navigate.approval_mode=\"approve\"'" +
@@ -157,8 +157,8 @@ public static partial class CodexLaunch
         {
             [
                 new("resume-last", "Continue the last session") { Subcommand = "resume --last" },
-                new("resume", "Resume a session") { Subcommand = "resume" },
-                new("fork", "Fork a session") { Subcommand = "fork" }
+                new("resume", "Resume a session…") { Subcommand = "resume" },
+                new("fork", "Fork a session…") { Subcommand = "fork" }
             ],
             [.. (enumValues("sandbox_mode") ?? []).Select(mode => new CodexLaunchPreset($"sandbox-{mode}", $"Sandbox: {mode}") { Args = $"-s {mode}" })],
             [new("full-auto", "Workspace write (approval on request)") { Args = "--sandbox workspace-write --ask-for-approval on-request" }],

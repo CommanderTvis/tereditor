@@ -70,7 +70,7 @@ internal static class FreehandChecks
         Require(manifest.AgentRouting!.Accepts.Select(api => api.Kind).Order().SequenceEqual(new[] { ModelApiKinds.AnthropicMessages, ModelApiKinds.OpenAiChat, ModelApiKinds.OpenAiResponses }.Order()),
             "Freehand takes the OpenAI Responses, Anthropic Messages and OpenAI Chat APIs.");
         Require(FreehandHost.Profile.AgentIds.SequenceEqual([FreehandLaunch.AgentId]) && FreehandHost.Profile.AgentNames.Count == 0
-            && FreehandHost.Profile.McpVariable == "THINKRAIL_MCP_URL" && FreehandHost.Profile.InstructionsVariable.Length > 0, "The child profile matches only the agent it keeps (a custom freehand agent has no tereditor server in its home) and names its two launch variables.");
+            && FreehandHost.Profile.McpVariable == "TEREDITOR_MCP_URL" && FreehandHost.Profile.InstructionsVariable.Length > 0, "The child profile matches only the agent it keeps (a custom freehand agent has no tereditor server in its home) and names its two launch variables.");
         Require(FreehandLaunch.Unsupported(windows: true) is { Length: > 0 } reason && reason.Contains("Windows", StringComparison.Ordinal) && FreehandLaunch.Unsupported(windows: false) is null, "Windows is unavailable with the reason.");
     }
 
@@ -123,7 +123,7 @@ internal static class FreehandChecks
         var config = JsonNode.Parse(File.ReadAllText(home.Config))!.AsObject();
         Require(config["model"]!.GetValue<string>() == "mine" && config["projects"]!["/p"]!.GetValue<string>() == "trusted" && config["mcp_servers"]!["docs"] is not null && config["hooks"]!["post_turn"] is not null, "Freehand's own keys stay.");
         var server = config["mcp_servers"]!["tereditor"]!;
-        Require(server["command"]!.GetValue<string>() == "/app/tereditor" && server["env"]![AcpMcpBridge.UrlVariable]!.GetValue<string>() == "${THINKRAIL_MCP_URL}", "tereditor's server runs the bridge with the launch's address.");
+        Require(server["command"]!.GetValue<string>() == "/app/tereditor" && server["env"]![AcpMcpBridge.UrlVariable]!.GetValue<string>() == "${TEREDITOR_MCP_URL}", "tereditor's server runs the bridge with the launch's address.");
         var starts = config["hooks"]!["on_session_start"]!.AsArray();
         Require(starts.Count == 2 && starts[0]!.GetValue<string>() == "mine.sh" && starts[1]!["command"]!.GetValue<string>() == FreehandLaunch.ShellQuote(home.Hook), "The user's start hook stays and tereditor's follows it.");
         Require(config["shell_environment_policy"]!["inherit"]!.GetValue<string>() == "core" && config["shell_environment_policy"]!["exclude"]!.AsArray().Single()!.GetValue<string>() == FreehandLaunch.KeyPattern, "The key variable is kept out of the agent's commands.");

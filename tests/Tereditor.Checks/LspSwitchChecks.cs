@@ -94,7 +94,7 @@ internal static class LspSwitchChecks
         var start = new System.Diagnostics.ProcessStartInfo("sh") { RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false };
         start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "plugins", ClaudeCodeContract.Id, "assets", "marketplace", "claude-plugin", "scripts", "code-intel.sh"));
         start.ArgumentList.Add(mode);
-        start.Environment["THINKRAIL_MCP_URL"] = url;
+        start.Environment["TEREDITOR_MCP_URL"] = url;
         start.Environment.Remove(ClaudeCodeContract.PromptFileVariable);
         if (counters is not null) start.Environment["CODE_INTEL_STATE"] = counters;
         using var process = System.Diagnostics.Process.Start(start)!;
