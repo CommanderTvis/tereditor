@@ -548,6 +548,7 @@ public sealed partial class SettingsView : UserControl
             modes.Children.Add(Choice("ThemeMode_" + mode, label, description, preferences.ThemeMode == mode, () =>
             {
                 if (preferences.ThemeMode == mode) return;
+                // Fixed sends only the mode, so the light and dark pair is still there when Match system comes back.
                 ShareTheme(mode == "system"
                     ? [HostStateChange.Setting("theme-mode", mode), HostStateChange.Setting("system-light", pair.Light), HostStateChange.Setting("system-dark", pair.Dark)]
                     : [HostStateChange.Setting("theme-mode", mode)]);
@@ -577,6 +578,7 @@ public sealed partial class SettingsView : UserControl
                 var resolution = Themes.Resolve(systemPreferences, slot);
                 SystemThemeSelector(panel, slot, resolution, id =>
                 {
+                    // Built from the configured ids, not the resolved ones: a theme this device lacks shows a fallback, which must not replace it.
                     var next = new SystemThemePair { Light = slot == "light" ? id : pair.Light, Dark = slot == "dark" ? id : pair.Dark };
                     if (next.Light == pair.Light && next.Dark == pair.Dark) return;
                     ShareTheme(HostStateChange.Setting("system-light", next.Light), HostStateChange.Setting("system-dark", next.Dark));

@@ -70,6 +70,7 @@ internal sealed partial class LanguageConfigurationView
         if (refreshingFields) return;
         try
         {
+            // Edits the one key inside the JSON text, so options this form does not know survive a change made through its fields.
             var editor = Find<TextBox>(field.Section == "settings" ? "ServerSettings" : "InitializationOptions");
             var document = JsonNode.Parse(editor.Text ?? "{}")!.AsObject();
             var keys = field.Path.Split('.');

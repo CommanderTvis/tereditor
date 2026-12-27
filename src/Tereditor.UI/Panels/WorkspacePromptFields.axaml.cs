@@ -12,6 +12,7 @@ namespace Tereditor.UI.Panels;
 
 public sealed partial class WorkspacePromptFields : UserControl
 {
+    // Kept in memory until the dialog is submitted, so a canceled draft leaves no files behind.
     private readonly List<(byte[] Data, Bitmap Preview)> images = [];
     private int pendingPastes;
     public bool IsPasting => pendingPastes > 0;

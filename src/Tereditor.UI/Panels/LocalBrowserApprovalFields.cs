@@ -8,6 +8,10 @@ public sealed partial class LocalBrowserApprovalFields : UserControl
     public LocalBrowserApprovalFields() => AvaloniaXamlLoader.Load(this);
 
 #if !ANDROID && !BROWSER
+    /// <summary>
+    /// Asks whether <paramref name="origin"/> may connect. Only the Allow button grants: Escape, closing the window, a stopped
+    /// listener and having no window to ask in all deny, and the Deny button has the focus.
+    /// </summary>
     internal static async Task<bool> Confirm(Workbench workbench, string origin, CancellationToken cancellationToken)
     {
         var completion = Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>

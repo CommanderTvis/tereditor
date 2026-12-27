@@ -332,6 +332,7 @@ internal sealed partial class LanguagePanel : UserControl
 
     /// <summary>
     /// Hides or unhides a server in this project through the host; the rows follow the broadcast (or the reply, without shared state).
+    /// Hiding is personal, so it is host state and never written to the project's shared <c>language.toml</c>.
     /// Hiding a running server stops it first, since a hidden server is not shown, suggested or started for agents.
     /// </summary>
     private async Task SetHiddenAsync(ServerRow row, bool hide)

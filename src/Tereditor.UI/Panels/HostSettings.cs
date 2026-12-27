@@ -80,6 +80,7 @@ public sealed partial class SettingsView
         var codeImage = PageControl<QrCodeView>(page, "HostCodeImage");
         var codeDetail = PageControl<TextBlock>(page, "HostCodeDetail");
         showCode.Content = Ui.Icon("qrCode", Ui.TextBrush);
+        // Only the switch below is saved. Address, port and token live in memory: each run starts from the defaults and a new token.
         address.Text = listener.Address.ToString();
         port.Text = listener.Port.ToString(CultureInfo.InvariantCulture);
         token.Text = listener.Token;
