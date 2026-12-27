@@ -126,8 +126,6 @@ jobs:
         with:
           path: ~/.nuget/packages
           key: nuget-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/packages.lock.json', 'Directory.Packages.props') }}
-      # The build uses the repo's pinned JDK and Android SDK (`scripts/tool jdk`, `scripts/tool android-sdk`), which installs
-      # its pinned packages; the image's JAVA_HOME and ANDROID_HOME would override them.
       # The APK's versionCode: minutes since the Unix epoch, taken when this job runs. F-Droid clients offer an update only when
       # it goes up. Android's limit is 2100000000.
       - id: version
@@ -135,6 +133,8 @@ jobs:
           code=$(($(date -u +%s) / 60))
           [[ "$code" =~ ^[1-9][0-9]{0,9}$ ]] && [ "$code" -le 2100000000 ] || { echo "::error::bad versionCode '$code'"; exit 1; }
           echo "code=$code" >> "$GITHUB_OUTPUT"
+      # The build uses the repo's pinned JDK and Android SDK (`scripts/tool jdk`, `scripts/tool android-sdk`), which installs
+      # its pinned packages; the image's JAVA_HOME and ANDROID_HOME would override them.
       - run: sh scripts/mise x -- dotnet run --file scripts/ci-run.cs -- "Package Android" sh scripts/mise run package:android
         env:
           JAVA_HOME: ""
