@@ -28,7 +28,15 @@ public sealed class ChildProcessStart
 /// standard output and error. It leads its own session (Unix) or job (Windows): its group, which a child can leave, is
 /// killed when it exits or is killed, and its job, which a child cannot leave, when it is killed or disposed.
 /// The exit is observed and the process reaped exactly once, by a thread that waits for it.
+/// It is spawned directly because <see cref="Process.Start()"/> can neither place a descriptor nor keep a handle out of
+/// every other child.
 /// </summary>
+/// <remarks>
+/// No sandbox confines the process yet, so a host starts one only for plugins the user trusts (Developer Mode). For any other
+/// plugin the operating system has to be the boundary, never the language (WebAssembly, an IL check), and a host that cannot
+/// apply its sandbox must refuse the plugin. On Linux that means Landlock and seccomp, not namespaces: Ubuntu 24.04 restricts
+/// unprivileged user namespaces.
+/// </remarks>
 public sealed class ChildProcess : IAsyncDisposable
 {
     /// <summary>Output beyond this rate is dropped and counted.</summary>
@@ -299,7 +307,8 @@ public sealed class ChildProcess : IAsyncDisposable
             input = Native.Windows.CreateFile("NUL", Native.Windows.GenericRead, Native.Windows.FileShareReadWrite, 0, Native.Windows.OpenExisting, 0, 0);
             if (input.IsInvalid) throw new Win32Exception();
             Check(Native.Windows.CreatePipe(out logRead, out logWrite, 0, 0));
-            // Only these three are inheritable, and only while the process is created; the handle list names them all.
+            // Only these three are inheritable, and only while the process is created; the handle list names them all. A
+            // Process.Start on another thread in that instant could still inherit them.
             SafeHandle[] inherited = [client, input, logWrite];
             foreach (var handle in inherited) Check(Native.Windows.SetHandleInformation(handle, Native.Windows.HandleFlagInherit, Native.Windows.HandleFlagInherit));
             list = Marshal.AllocHGlobal(IntPtr.Size * inherited.Length);

@@ -5,7 +5,7 @@ using Microsoft.Win32.SafeHandles;
 namespace Tereditor.Plugins.Isolation;
 
 /// <summary>
-/// One surface's frames in memory both processes map (Plugin API spec, UI halves): a few slots, each one whole frame of
+/// One surface's frames in memory both processes map: a few slots, each one whole frame of
 /// premultiplied BGRA at the surface's size. The host makes it, as an unnamed file (unlinked at once on Unix, deleted on
 /// close on Windows, under <c>/dev/shm</c> where Linux has it), and lends its descriptor to the runner with the answer to
 /// <see cref="SurfaceProtocol.Buffer"/>; a runner never sends one. The runner renders into a slot the client is not

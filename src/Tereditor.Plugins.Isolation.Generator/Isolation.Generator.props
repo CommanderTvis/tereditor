@@ -1,7 +1,8 @@
 <Project>
   <!--
     Imported by the projects the isolation generator writes into; each sets TereditorIsolation to runner, trusted-host or
-    trusted-ui first. The pending list is one file for all of them (Security.SPEC.md, Calls across the boundary).
+    trusted-ui first. The pending list is one file for all of them, so the tables of a runner and
+    of the trusted side have the same hash unless one is stale.
   -->
   <ItemGroup>
     <ProjectReference Include="$(MSBuildThisFileDirectory)Tereditor.Plugins.Isolation.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

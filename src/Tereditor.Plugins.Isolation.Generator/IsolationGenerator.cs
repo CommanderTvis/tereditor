@@ -27,6 +27,7 @@ public sealed class IsolationGenerator : IIncrementalGenerator
         var options = context.AnalyzerConfigOptionsProvider.Select((provider, _) =>
         {
             provider.GlobalOptions.TryGetValue("build_property.TereditorIsolation", out var mode);
+            // Generated types go into the project's root namespace: the runner's and the trusted side's have the same names.
             provider.GlobalOptions.TryGetValue("build_property.RootNamespace", out var space);
             return (Mode: mode ?? "", Namespace: string.IsNullOrEmpty(space) ? "Tereditor.Plugins.Isolation" : space!);
         });
@@ -57,6 +58,7 @@ public sealed class IsolationGenerator : IIncrementalGenerator
             foreach (var diagnostic in table.Diagnostics) output.ReportDiagnostic(diagnostic);
             output.AddSource(Short(root) + "Members.g.cs", SourceText.From(Emitter.Table(table, space), Encoding.UTF8));
         }
+        // One root alone does not reach the other's pending members, so only the runner can tell a stale entry.
         if (tables.Count == 2)
             foreach (var diagnostic in ModelBuilder.Stale(pending, tables)) output.ReportDiagnostic(diagnostic);
         foreach (var diagnostic in DefaultMembers(compilation, tables)) output.ReportDiagnostic(diagnostic);

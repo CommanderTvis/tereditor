@@ -127,7 +127,10 @@ internal static unsafe class Unix
         return (fds[0], fds[1]);
     }
 
-    /// <summary>A connected stream socket pair whose ends no other child inherits.</summary>
+    /// <summary>
+    /// A connected stream socket pair whose ends no other child inherits, but for one gap: macOS cannot create it close-on-exec,
+    /// so a <c>Process.Start</c> on another thread before the ends are marked can inherit them.
+    /// </summary>
     internal static (int First, int Second) OpenSocketPair()
     {
         var fds = stackalloc int[2];

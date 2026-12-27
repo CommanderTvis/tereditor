@@ -22,7 +22,7 @@ public interface IIsolatedUIHost
 /// </summary>
 public interface IIsolatedUISession : IAsyncDisposable
 {
-    /// <summary>The member tables' hash the runner introduced itself with: the host context's, a dot, the UI context's.</summary>
+    /// <summary>The member tables' hash the runner introduced itself with: the host context's, a dot, the UI context's. The host checks its own and the client the UI's, whose table needs Avalonia, which a host never references.</summary>
     string ApiTableHash { get; }
 
     /// <summary>What <c>Activate</c> registered on this context, in order.</summary>

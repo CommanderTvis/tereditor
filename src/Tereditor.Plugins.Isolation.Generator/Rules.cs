@@ -2,7 +2,10 @@ using Microsoft.CodeAnalysis;
 
 namespace Tereditor.Plugins.Isolation.Generator;
 
-/// <summary>The crossing rules, SRI001 to SRI006 (Plugin API spec, Calls across the boundary).</summary>
+/// <summary>
+/// The crossing rules, SRI001 to SRI006. Each stops the build before a wrong proxy or dispatcher exists. They cover the root
+/// contexts' own members and what the members that are not pending reach, so pending parts need no further classification.
+/// </summary>
 internal static class Rules
 {
     private const string Category = "Isolation";

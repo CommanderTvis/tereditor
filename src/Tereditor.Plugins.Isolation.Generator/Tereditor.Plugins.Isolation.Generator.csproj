@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- A Roslyn component: compiled for the compiler's own runtime, so it is netstandard2.0 and outside the NativeAOT analysis (Directory.Build.props). -->
+  <!--
+    A Roslyn component: compiled for the compiler's own runtime, so it is netstandard2.0 and outside the NativeAOT analysis
+    (Directory.Build.props). Its Microsoft.CodeAnalysis.CSharp stays below the pinned SDK's compiler, which could not load it otherwise.
+  -->
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
     <LangVersion>latest</LangVersion>

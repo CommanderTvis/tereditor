@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- The trusted side's half that names UI API types, which reference Avalonia: a host project never references it. -->
   <PropertyGroup>
     <TereditorIsolation>trusted-ui</TereditorIsolation>
   </PropertyGroup>

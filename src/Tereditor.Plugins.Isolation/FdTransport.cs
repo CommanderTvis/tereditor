@@ -275,6 +275,7 @@ internal sealed unsafe class UnixFdTransport(SafeFileHandle socket, bool acceptD
                 {
                     if (!acceptDescriptors)
                     {
+                        // Closed as it arrives, even in a frame that never completes, so a runner cannot fill the host's descriptor table.
                         Unix.Close(data[index]);
                         refused = true;
                         continue;
@@ -377,7 +378,10 @@ internal sealed class StreamFdTransport(Stream stream, Func<SafeHandle, long>? e
     }
 }
 
-/// <summary>Windows named pipes: one instance, this user only, connected end to end by the host.</summary>
+/// <summary>
+/// Windows named pipes: one instance, this user only, connected end to end by the host. The runner gets the client handle and
+/// never opens a pipe by name.
+/// </summary>
 [SupportedOSPlatform("windows")]
 internal static class WindowsPipe
 {

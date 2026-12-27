@@ -123,6 +123,7 @@ internal sealed class ModelBuilder
     private const string CrossingAttribute = "Tereditor.Plugins.Api.PluginCrossingAttribute";
     private const string AmbientAttribute = "Tereditor.Plugins.Api.PluginAmbientAttribute";
     private const string PermissionAttribute = "Tereditor.Plugins.Api.PluginPermissionAttribute";
+    // Source generators do not see each other's output, so these contexts list each crossing type by hand (SRI003).
     private static readonly string[] JsonContexts =
     [
         "Tereditor.Plugins.Api.PluginApiJson",
