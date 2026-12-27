@@ -22,6 +22,8 @@ public sealed partial class ProjectServices
         internal long CompletedAt;
         /// <summary>The address the answer is about; a branch that moved to another remote is asked again.</summary>
         internal string Url { get; init; } = "";
+        /// <summary>The plugin that answered. Once it is off, another provider of the same address is asked itself.</summary>
+        internal required string Plugin { get; init; }
     }
 
     private static readonly ConcurrentDictionary<string, Lookup> Lookups = new();
@@ -37,12 +39,12 @@ public sealed partial class ProjectServices
         lock (Lookups)
         {
             var now = Environment.TickCount64;
-            if (Lookups.TryGetValue(key, out var existing) && existing.Url == remote.Url &&
+            if (Lookups.TryGetValue(key, out var existing) && existing.Url == remote.Url && existing.Plugin == route.PluginId &&
                 (!existing.Task.IsCompleted || !fresh && existing.CompletedAt != 0 && now - existing.CompletedAt < LookupTtl.TotalMilliseconds))
                 entry = existing;
             else
             {
-                entry = new Lookup(Task.Run(() => LookupFromProviderAsync(currentRoot, branch, remote, route, fresh))) { Url = remote.Url };
+                entry = new Lookup(Task.Run(() => LookupFromProviderAsync(currentRoot, branch, remote, route, fresh))) { Url = remote.Url, Plugin = route.PluginId };
                 Lookups[key] = entry;
                 var created = entry;
                 _ = created.Task.ContinueWith(task =>

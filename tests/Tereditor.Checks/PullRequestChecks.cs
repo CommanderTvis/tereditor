@@ -179,6 +179,19 @@ internal static class PullRequestChecks
         Require((await Git(bare, "rev-parse", "refs/heads/feature")).Trim() == featureBefore, "A rejected base still pushed.");
     }
 
+    private sealed class FixedProvider(int number) : RepoHostProvider
+    {
+        public override bool Recognizes(string remoteUrl) => true;
+        public override ValueTask<RepoHostSignIn> SignInAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public override ValueTask<Tereditor.Plugins.Api.Host.PullRequest?> FindAsync(RepoHostBranch branch, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Tereditor.Plugins.Api.Host.PullRequest?>(new(number, "T", "https://forge.test/" + number, "open", false, "", "", "", [], true));
+        public override ValueTask<RepoHostOutcome> CreateOrUpdateAsync(RepoHostBranch branch, RepoHostRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public override ValueTask ReadyAsync(RepoHostBranch branch, Tereditor.Plugins.Api.Host.PullRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public override ValueTask ReopenAsync(RepoHostBranch branch, Tereditor.Plugins.Api.Host.PullRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public override ValueTask MergeAsync(RepoHostBranch branch, Tereditor.Plugins.Api.Host.PullRequest request, string method, string head, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public override string CompareUrl(RepoHostBranch branch, RepoHostRequest request) => "";
+    }
+
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     private static async Task GitHub(string parent, string shim, string gitOnly)
     {
@@ -201,6 +214,16 @@ internal static class PullRequestChecks
         Require(await OpenReview(host, true) is null, "A failing gh must degrade to no review.");
         File.Delete(Path.Combine(shim, "fail-list"));
         Require(await OpenReview(host, false) is { Number: 7 }, "A failure must not be cached.");
+
+        // The answer belongs to the provider that gave it: with that one off, another provider of the same remote is asked at once.
+        var owner = new RepoHostRoute("first", new FixedProvider(31));
+        IProjectServices switched = new LocalProjectAdapter(new ProjectServices(work, repoHosts: _ => owner));
+        await switched.OpenProjectAsync(work);
+        await Git(work, "checkout", "-b", "two-forges");
+        Require(await OpenReview(switched, false) is { Number: 31 }, "The first provider answers.");
+        owner = new("second", new FixedProvider(32));
+        Require(await OpenReview(switched, false) is { Number: 32 }, "A provider that is off still answers for the remote.");
+        await Git(work, "checkout", "feature");
 
         // Concurrent lookups share one gh call.
         await File.WriteAllTextAsync(Path.Combine(shim, "slow"), "");
