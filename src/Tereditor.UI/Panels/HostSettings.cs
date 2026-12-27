@@ -168,7 +168,7 @@ public sealed partial class SettingsView
         };
         copyEndpoint.Click += async (_, _) =>
         {
-            if (listener.Endpoint is { } endpoint && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(endpoint.ToString());
+            if (listener.Endpoint is { } endpoint && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(new UriBuilder("http://" + State.HostLink.Reachable(endpoint)).Uri.ToString());
         };
         copyToken.Click += async (_, _) =>
         {

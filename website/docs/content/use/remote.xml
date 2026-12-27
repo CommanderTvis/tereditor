@@ -111,7 +111,7 @@
       <topic id="remote-qr-type">
         <say>Without a camera, type the host address and the token from Copy token on the phone, then press Connect.</say>
         <fact>Send the token to your phone in a safe way. The fields are Host address and Session token. Android uses port 54123 when you give none.</fact>
-        <fact>Copy endpoint copies the address the host listens on. With <c>0.0.0.0</c>, use your computer's real address instead.</fact>
+        <fact>Copy endpoint copies the address the host listens on. With <c>0.0.0.0</c>, it copies the first network address of your computer.</fact>
       </topic>
     </steps>
     <topic id="remote-qr-restart" name="After a restart">

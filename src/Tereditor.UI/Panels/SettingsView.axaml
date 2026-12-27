@@ -114,7 +114,7 @@
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                   <StackPanel Spacing="2">
                     <TextBlock Text="Serve on start" Classes="settings-label" />
-                    <TextBlock Text="Start listening when the app starts. It uses the address and port above, and a new token each time." Classes="settings-description" />
+                    <TextBlock Text="Start listening when the app starts, on 127.0.0.1 and port 54123, with a new token each time. Only this computer can connect." Classes="settings-description" />
                   </StackPanel>
                   <rendering:Switch x:Name="HostServeOnStart" Grid.Column="1" Label="Serve on start" />
                 </Grid>

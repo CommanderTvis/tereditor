@@ -4,7 +4,7 @@
              x:Class="Tereditor.UI.Panels.LocalBrowserApprovalFields">
   <StackPanel Spacing="16">
     <SelectableTextBlock x:Name="LocalBrowserOrigin" TextWrapping="Wrap" />
-    <TextBlock Text="Allow this browser to access this app’s projects, files, settings, plugins and terminals? Access lasts until you revoke it or stop listening."
+    <TextBlock Text="Allow this browser to access this app's projects, files, settings, plugins and terminals? Access lasts until you revoke it or stop listening. The request expires after two minutes."
                Foreground="{x:Static kit:Ui.Muted}" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
       <Button x:Name="LocalBrowserDeny" Content="Deny" IsCancel="True" />
