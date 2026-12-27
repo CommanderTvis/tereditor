@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace Tereditor.Host.Core.Plugins.Isolation;
 
 /// <summary>
-/// Where a shipping host finds the plugin runner and the .NET runtime it starts on (Developer Mode, website/docs/content/plugins.xml). A package
+/// Where a shipping host finds the plugin runner and the .NET runtime it starts on (Developer Mode). A package
 /// carries a runner with its own runtime, which starts on that one whatever is installed, so nothing is looked for. A source
 /// build's runner needs an installed runtime; the host itself may be NativeAOT, so it is looked for rather than taken from
 /// this process.

@@ -1,6 +1,6 @@
 <Project>
   <!--
-    The tereditor plugin SDK. Import it in a plugin's project: website/docs/content/plugins/reference.xml. The tereditor app
+    The tereditor plugin SDK. Import it in a plugin's project: "Write your own plugin" in the tereditor documentation. The tereditor app
     carries this file in its plugin runner's folder and shows the path in Settings, Plugins; building a plugin with it needs
     the .NET SDK and no tereditor source. In a tereditor checkout, import sdk/plugins/Tereditor.Plugin.props after you built
     tereditor (scripts/mise run build).
