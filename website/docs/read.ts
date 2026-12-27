@@ -8,11 +8,11 @@ import { diagram } from "./diagram.ts";
 import { type Arrow, type Block, type Inline, plain, type Topic } from "./model.ts";
 import { code, type Language, languageOf, languages } from "./highlight.ts";
 
-const limits = { first: 110, fact: 340, parts: 14, row: 4, arrow: 28 };
+const limits = { first: 150, fact: 340, parts: 14, row: 4, arrow: 28, meaning: 200 };
 
 interface Node { name: string; attributes: Record<string, string>; children: (Node | string)[]; file: string; line: number }
 
-export interface Library { root: Topic; files: string[]; images: Map<string, string> }
+export interface Library { root: Topic; files: string[]; images: Map<string, string>; /** What each term means, by its name. */ terms: Record<string, string> }
 
 /** With `lenient`, for the local page while files are being written, problems are only reported. */
 export function read(entry: string, base: string, repository: string, lenient = false): Library {
@@ -22,6 +22,9 @@ export function read(entry: string, base: string, repository: string, lenient = 
   const images = new Map<string, string>();
   const ids = new Map<string, Node>();
   const references: [string, Node][] = [];
+  const terms = new Map<string, { meaning: string; node: Node; used: boolean }>();
+  const forms = new Map<string, string>();
+  let anyTerm: RegExp | undefined;
   const fail = (node: Pick<Node, "file" | "line">, text: string) => { problems.push(`${relative(base, node.file)}:${node.line}: ${text}`); };
 
   function parse(file: string, from?: Node): Node | undefined {
@@ -56,14 +59,53 @@ export function read(entry: string, base: string, repository: string, lenient = 
     return value ?? "";
   };
 
-  function inline(node: Node): Inline[] {
+  /** The terms.xml beside the entry: the words that the page explains. */
+  function readTerms(file: string) {
+    const root = parse(file);
+    for (const node of root ? elements(root) : []) {
+      if (node.name !== "term") { fail(node, "This file holds <term>."); continue; }
+      allow(node, "name", "also");
+      const name = need(node, "name"), meaning = plain(inline(node));
+      if (meaning.length > limits.meaning) fail(node, `A meaning has at most ${limits.meaning} characters, this one has ${meaning.length}.`);
+      terms.set(name, { meaning, node, used: false });
+      for (const form of [name, ...(node.attributes.also?.split(", ") ?? [])]) {
+        if (forms.has(form)) fail(node, `"${form}" is explained twice.`);
+        forms.set(form, name).set(form + "s", name);
+      }
+    }
+    const words = [...forms.keys()].sort((a, b) => b.length - a.length).map(form => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    if (words.length > 0) anyTerm = new RegExp(`(?<![\\w./~-])(?:${words.join("|")})(?![\\w/]|\\.\\w)`, "g");
+  }
+
+  /** The text with its terms marked, each once in a sentence. */
+  function explained(text: string, seen: Set<string>): Inline[] {
+    if (!anyTerm) return [text];
+    const result: Inline[] = [];
+    let from = 0;
+    for (const match of text.matchAll(anyTerm)) {
+      const name = forms.get(match[0])!;
+      if (seen.has(name)) continue;
+      seen.add(name);
+      terms.get(name)!.used = true;
+      result.push(text.slice(from, match.index), { term: name, text: [match[0]] });
+      from = match.index + match[0].length;
+    }
+    return [...result, text.slice(from)];
+  }
+
+  function inline(node: Node, seen = new Set<string>()): Inline[] {
     const result: Inline[] = [];
     for (const child of node.children) {
-      if (typeof child === "string") { result.push(child.replace(/\s+/g, " ")); continue; }
+      if (typeof child === "string") {
+        const text = child.replace(/\s+/g, " ");
+        // A link has its own meaning, and code is not prose.
+        result.push(...["see", "a", "c", "key", "arrow", "term"].includes(node.name) ? [text] : explained(text, seen));
+        continue;
+      }
       switch (child.name) {
         case "c": allow(child); result.push({ code: plain(inline(child)) }); break;
         case "key": allow(child); result.push({ key: plain(inline(child)) }); break;
-        case "b": allow(child); result.push({ strong: inline(child) }); break;
+        case "b": allow(child); result.push({ strong: inline(child, seen) }); break;
         case "see": allow(child, "ref"); references.push([need(child, "ref"), child]); result.push({ see: child.attributes.ref ?? "", text: inline(child) }); break;
         case "a": allow(child, "href"); result.push({ href: need(child, "href"), text: inline(child) }); break;
         default: fail(child, `<${child.name}> cannot stand inside a sentence.`);
@@ -209,10 +251,12 @@ export function read(entry: string, base: string, repository: string, lenient = 
     }
   }
 
+  readTerms(resolve(dirname(entry), "terms.xml"));
   const first = parse(entry);
   const root = first ? topic(first) : undefined;
   for (const [id, node] of references) if (!ids.has(id)) fail(node, `No topic has the id "${id}".`);
+  for (const [name, term] of terms) if (!term.used) fail(term.node, `No sentence uses "${name}".`);
   if (!root || (problems.length > 0 && !lenient)) throw new Error(problems.join("\n"));
   if (problems.length > 0) console.error(problems.join("\n"));
-  return { root, files, images };
+  return { root, files, images, terms: Object.fromEntries([...terms].map(([name, term]) => [name, term.meaning])) };
 }

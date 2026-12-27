@@ -1,9 +1,9 @@
 <topic id="plugins">
-  <say>Extend it: let an agent write a plugin for you.</say>
-  <fact>Describe what you miss, and your agent writes the plugin. You do not have to read any code.</fact>
+  <say>Your agent can write a plugin that adds what you miss, and you do not have to read any code.</say>
+  <fact>Describe what you want in your own words. The agent writes the plugin and builds it.</fact>
   <fact>A plugin is a separate folder on your own computer. You add its path in tereditor's settings. You do not fork tereditor or change its code.</fact>
   <topic id="plugins-start">
-    <say>From an idea to a running plugin.</say>
+    <say>You get the source once, describe your idea to an agent, and add the folder it built in Settings › Plugins.</say>
     <steps>
       <topic id="plugins-checkout">
         <say>Get the tereditor source and build it once. You will not change it.</say>
@@ -37,39 +37,39 @@
     </steps>
   </topic>
   <topic id="plugins-ideas">
-    <say>What a plugin can do.</say>
+    <say>A plugin can add panes, settings, file viewers and header buttons, and give tools to your agents.</say>
     <topic id="plugins-ui-half">
-      <say>The UI half is what you see.</say>
-      <fact>Side tools, settings, viewers for your own file types, and buttons in the header.</fact>
+      <say>A plugin's UI half draws what you see: side tools, settings and viewers.</say>
+      <fact>It can also open your own file types and add buttons to the header.</fact>
       <image src="../images/plugins-hello.png" alt="The Hello sample plugin with its counter in a side tool" />
     </topic>
     <topic id="plugins-host-half">
-      <say>The host half does the work.</say>
-      <fact>It runs next to your project, may read files and start programs, and remembers its own state.</fact>
+      <say>A plugin's host half works next to your project: it may read files and start programs.</say>
+      <fact>It also remembers its own state between runs.</fact>
     </topic>
     <topic id="plugins-tools">
-      <say>Your agents get its tools.</say>
-      <fact>The host half can offer MCP tools, and every agent that has tereditor's tools can call them.</fact>
+      <say>Every agent that has tereditor's tools can call the tools a plugin adds.</say>
+      <fact>They are MCP tools, and the host half offers them.</fact>
     </topic>
     <fact>Either half may be missing. A plugin with only a tool for agents needs no UI half.</fact>
     <topic id="plugins-limits">
-      <say>Some things are not possible yet.</say>
-      <fact>Your own plugins cannot use tereditor's terminals, workspaces, Git, language servers, menus, commands or prompts yet. Calling one fails with a message that names it.</fact>
+      <say>Your own plugins cannot use terminals, workspaces, Git, language servers, menus, commands or prompts yet.</say>
+      <fact>Calling one of these fails with a message that names it.</fact>
       <fact>The Android and browser apps do not show a plugin's UI half. The plugin itself still runs on the host.</fact>
       <fact>The plugin API may change with any version. Then rebuild the plugin, or ask your agent to adapt it.</fact>
     </topic>
   </topic>
   <topic id="plugins-trouble">
-    <say>If it does not work.</say>
-    <fact>The plugin's card says what is wrong. Log on the card shows what the plugin wrote. Copy it to your agent.</fact>
+    <say>If a plugin does not work, its card in Settings › Plugins says what is wrong.</say>
+    <fact>Log on the card shows what the plugin wrote. Copy it to your agent.</fact>
     <fact>A crash stops only that plugin. Retry on its card starts it again.</fact>
     <fact>Tereditor stops a plugin that uses more than 2 GB of memory, or whose UI half does not answer for 15 seconds.</fact>
     <fact>If the card says the plugin runner is missing, you are not using the app you built from source.</fact>
     <fact>To see two working plugins without touching your own settings, run <c>scripts/mise run plugins:demo</c>.</fact>
   </topic>
   <topic id="plugins-safety">
-    <say>Only add plugins you trust.</say>
-    <fact>There is no sandbox and no permission question: a plugin can read your files and run programs, like any program you start.</fact>
+    <say>Only add plugins you trust: a plugin can read your files and run programs.</say>
+    <fact>There is no sandbox and no permission question. It is like any program you start.</fact>
   </topic>
   <topic src="plugins/reference.xml" />
 </topic>

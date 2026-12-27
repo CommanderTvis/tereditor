@@ -1,12 +1,10 @@
 <topic id="show">
-  <say>Let the agent show you instead of telling.</say>
-  <fact>The agent draws diagrams, compares options or asks you to fill in a form, and you answer by clicking.</fact>
-  <fact>It all appears in a pane beside the agent's terminal or chat.</fact>
-  <fact>For bigger plans, turn on Blueprint and edit the plan together.</fact>
+  <say>An agent can draw diagrams, compare options and ask you to fill in a form, in a pane beside its terminal or chat.</say>
+  <fact>You answer a form by clicking.</fact>
+  <fact>For bigger plans, turn on the Blueprint plugin and edit the plan together with the agent.</fact>
   <topic id="show-ask">
-    <say>Just ask: "draw this" or "give me a form".</say>
-    <fact>Plain words are enough, such as "Draw how a request travels through this project" or "Compare three ways to store sessions".</fact>
-    <fact>The first drawing or form opens a pane beside the agent's tab by itself.</fact>
+    <say>Ask in plain words, such as "draw this", and the first drawing or form opens a pane beside the agent by itself.</say>
+    <fact>For example: "Draw how a request travels through this project" or "Compare three ways to store sessions".</fact>
     <image src="../../images/show-diagram-beside-terminal.png" alt="A diagram in the pane beside an agent's terminal" />
     <fact>Claude Code, Codex, omp and other agents that get tereditor's tools can use it, in terminals and chats.</fact>
     <fact>Later drawings and changes update the same pane in place.</fact>
@@ -14,45 +12,37 @@
     <fact>In a narrow window the pane sits below the agent.</fact>
   </topic>
   <topic id="show-draw">
-    <say>Diagrams, comparisons, documents and pictures.</say>
-    <fact>A drawing is a Mermaid diagram, an SVG picture, a formatted document or a comparison of options.</fact>
-    <fact>Each agent tab has one drawing at a time, and a new one replaces it.</fact>
+    <say>An agent draws a Mermaid diagram, SVG picture, formatted document or comparison, one drawing for each agent tab.</say>
+    <fact>A new drawing replaces the one before it.</fact>
     <topic id="show-compare">
-      <say>Comparisons put the choices side by side.</say>
-      <fact>Each option has a name, a short description, pros, cons and sometimes a diagram.</fact>
-      <fact>The one the agent recommends is marked Recommended.</fact>
+      <say>A comparison shows options side by side with pros and cons, and marks the one the agent suggests as Recommended.</say>
+      <fact>Each option also has a name, a short description and sometimes a diagram.</fact>
       <fact>A wide pane shows two columns, a narrow one shows one.</fact>
       <image src="../../images/show-comparison.png" alt="A comparison of three options with one marked Recommended" />
     </topic>
     <topic id="show-diagram">
-      <say>Zoom, move around and copy from a diagram.</say>
-      <fact>Drag to move the diagram.</fact>
-      <fact>To zoom, pinch, turn the wheel while you hold <key>⌘</key> (macOS) or <key>Ctrl</key> (elsewhere), or use the buttons on the diagram.</fact>
-      <fact>Right-click to copy its text or its source.</fact>
+      <say>Drag a diagram to move it, pinch or use its buttons to zoom, and right-click it to copy its text or source.</say>
+      <fact>You can also zoom with the wheel while you hold <key>⌘</key> (macOS) or <key>Ctrl</key> (elsewhere).</fact>
       <image src="../../images/show-diagram-menu.png" alt="The right-click menu of a diagram" />
       <fact>A diagram inside a comparison, a document or a form also has a Full screen button.</fact>
     </topic>
-    <topic id="show-select">
-      <say>Select something and ask about "this".</say>
-      <fact>This works for text you select in a drawing or a form, as it does for text in a file.</fact>
-    </topic>
+    <fact id="show-select">Select text in a drawing or form and ask about "this": the agent knows what you selected.</fact>
     <topic id="show-draw-safe">
-      <say>A broken redraw keeps the last good drawing.</say>
-      <fact>The agent is told what to fix.</fact>
+      <say>If a new drawing fails to draw, the last good one stays on screen and the agent is told what to fix.</say>
       <fact>Resume an agent session, and its last drawing comes back. The agent can also remove its drawing, and then it stays gone.</fact>
       <fact>Where tereditor cannot draw Mermaid diagrams, the diagram says so.</fact>
     </topic>
   </topic>
   <topic id="show-forms">
-    <say>Forms and cards you can fill in and press.</say>
-    <fact>A form can hold choices, text fields, checkboxes, sliders, dates, tabs, pictures and buttons.</fact>
-    <fact>You click instead of typing a long answer, and Tereditor draws the controls in its own style.</fact>
+    <say>An agent can show a form with choices, fields, sliders and buttons, so you click instead of typing a long answer.</say>
+    <fact>A form can also hold checkboxes, dates, tabs and pictures.</fact>
+    <fact>Forms use <a href="https://a2ui.org">A2UI</a> 1.0 and its basic catalog. Version 0.9 is not accepted.</fact>
+    <fact>Tereditor draws the controls in its own style.</fact>
     <image src="../../images/show-form.png" alt="A form from an agent with choices, a text field and a button" />
     <image src="../../images/agent-visualization.png" alt="A demo screen from an agent with tabs, formatted text, a table, code and a diagram, and Preview, Source and close buttons at the top" />
     <topic id="show-forms-pane">
-      <say>Several forms share one column.</say>
-      <fact>You scroll the column, which also holds the drawing. It stays on the item you are using.</fact>
-      <fact>When something else changes out of sight, an "Updated:" button takes you there.</fact>
+      <say>Forms and the drawing share one scrolling column, and an "Updated:" button leads to changes out of sight.</say>
+      <fact>The column stays on the item you are using.</fact>
       <image src="../../images/show-updated.png" alt="The button that leads to what changed out of sight" />
       <fact>Preview and Source switch between the form and its raw description.</fact>
       <fact>The close button removes a form for good, and the agent is told you closed it.</fact>
@@ -61,70 +51,59 @@
     <fact>In a chat, a form can also appear directly in the conversation.</fact>
   </topic>
   <topic id="show-answers">
-    <say>Press a button, and the agent gets your answer.</say>
-    <fact>The agent can read what you type at any time, even before you press.</fact>
+    <say>Press a button in a form and the agent gets your answer. It can read what you type even before you press.</say>
     <topic id="show-answers-now">
-      <say>If the agent is free, it gets your press at once.</say>
-      <fact>An agent is free when it is waiting for your answer, sits at an empty prompt, or is an idle chat.</fact>
+      <say>An agent that waits for your answer, sits at an empty prompt or is an idle chat gets your button press at once.</say>
       <fact>A chat that is working gets the press into the running turn.</fact>
       <fact>An agent added through ACP stops its turn and runs your press first.</fact>
     </topic>
     <topic id="show-answers-wait">
-      <say>If the agent is busy or asking you something, your press waits until it is done.</say>
+      <say>A button press waits while a terminal agent works, or while any agent asks you something, and is sent afterward.</say>
       <image src="../../images/show-waiting-press.png" alt="A note that a button press is waiting, with a Discard button" />
-      <fact>A press waits while a terminal agent is working, and while any agent asks you a question or for permission.</fact>
       <fact>Discard drops the presses that wait. Dismiss only closes a note.</fact>
     </topic>
     <topic id="show-answers-unsent">
-      <say>In some cases Tereditor types your press into the prompt, and you press <key>Enter</key> to send it.</say>
-      <fact>This happens when the prompt already holds your text, or Tereditor cannot tell what the agent is doing.</fact>
+      <say>If the prompt holds your text or Tereditor cannot read the agent, it types your button press there for you to send.</say>
       <fact>Your own unsent text is never sent for you. In a chat, the press goes as its own message and your draft stays in the box.</fact>
-      <fact>This also happens with other terminal agents, and when the agent's tab is not open in this window.</fact>
+      <fact>Tereditor also only types the press for other terminal agents, and when the agent's tab is not open in this window.</fact>
     </topic>
     <fact>A note at the bottom of the pane tells you when a press waits or was not sent.</fact>
-    <fact>Terminals of Claude Code, Codex and Antigravity, and chats, can receive presses this way.</fact>
+    <fact>Terminals of Claude Code, Codex and Antigravity, and chats, can have a button press sent for you.</fact>
     <fact>Only your own clicks are sent. A form cannot press its own buttons.</fact>
   </topic>
   <topic id="show-safety">
-    <say>What the agent shows cannot run code.</say>
-    <fact>A link in a form opens only after you see its address and choose Open.</fact>
+    <say>Drawings and forms cannot run code, and a link opens only after you see its address and choose Open.</say>
     <image src="../../images/show-link-question.png" alt="The question before a link opens" />
     <fact>Only <c>http</c> and <c>https</c> links open.</fact>
     <topic id="show-safety-media">
-      <say>Web images load only when you allow them.</say>
-      <fact>Click Load image to see one.</fact>
-      <fact>To load them all, turn on Settings › Visualize › Always load web images.</fact>
-      <fact>Files from your project show at once, up to 10 MB.</fact>
+      <say>A web image loads only after you click Load image, while files from your project show at once, up to 10 MB.</say>
+      <fact>To load all web images, turn on Settings › Visualize › Always load web images.</fact>
       <image src="../../images/show-web-image.png" alt="A web image that waits for your click" />
       <fact>Video and audio show as a card with an Open button. Tereditor does not play them.</fact>
     </topic>
   </topic>
   <topic id="show-off">
-    <say>Turn it off if you want plain text only.</say>
-    <fact>The switch is Visualize, in Settings › Plugins.</fact>
-    <fact>While it is off, agents get no drawing or form tools, no pane opens, and forms in chats show as plain text.</fact>
-    <fact>Turn it on again at any time, without a restart. Forms that agents made before are still there.</fact>
+    <say>Turn off Visualize in Settings › Plugins, and agents get no drawing or form tools.</say>
+    <fact>While Visualize is off, no pane opens and forms in chats show as plain text.</fact>
+    <fact>Turn Visualize on again at any time, without a restart. Forms that agents made before are still there.</fact>
     <topic id="show-off-missing">
-      <say>If nothing shows, check the agent's tools.</say>
-      <fact>Visualize must be on, and the agent must get Tereditor's tools.</fact>
+      <say>If no drawing or form shows up, check that Visualize is on and that the agent gets Tereditor's tools.</say>
       <fact>Codex, omp and Antigravity have a setting for the tools on their settings pages.</fact>
-      <fact>Start a new session after you change it.</fact>
+      <fact>Start a new agent session after you change that setting.</fact>
       <fact>Tereditor cannot give its tools to Codex on Windows.</fact>
     </topic>
   </topic>
   <topic id="show-blueprint">
-    <say>Plan together in one file, BLUEPRINT.md.</say>
-    <fact>Claude Code or Codex writes the plan, and you change it by clicking.</fact>
+    <say>With Blueprint on, Claude Code or Codex writes a plan in BLUEPRINT.md, and you change its decisions by clicking.</say>
     <fact>Blueprint is off by default. Turn it on in Settings › Plugins.</fact>
-    <fact>The pane beside the agent shows each decision as a control you can change.</fact>
-    <fact>The file is ordinary Markdown that you can read anywhere and keep in Git.</fact>
+    <fact><c>BLUEPRINT.md</c> is ordinary Markdown that you can read anywhere and keep in Git.</fact>
     <image src="../../images/show-blueprint-pane.png" alt="A plan beside the agent, with live controls for its decisions" />
     <fact><c>BLUEPRINT.md</c> holds the text and the current value of every decision, and it is the only copy of the plan.</fact>
     <steps>
       <topic id="show-blueprint-start">
-        <say>Choose Draft a blueprint to start.</say>
-        <fact>The button is on Project Home, and a workspace has a pencil and ruler button.</fact>
-        <fact>Pick where to start and which agent writes, then choose Draft it or Take it over.</fact>
+        <say>Choose Draft a blueprint on Project Home, pick an idea, this project or a document, and an agent writes the plan.</say>
+        <fact>A workspace also has a pencil and ruler button for this.</fact>
+        <fact>You also pick which agent writes, then choose Draft it or Take it over.</fact>
         <image src="../../images/show-blueprint-start.png" alt="The dialog that starts a blueprint" />
         <table>
           <row><cell>Start from</cell><cell>What the agent does</cell></row>
@@ -138,32 +117,30 @@
         <fact>Claude Code may ask you to trust the folder on its first run. Answer in the terminal.</fact>
       </topic>
       <topic id="show-blueprint-decide">
-        <say>Change a decision.</say>
-        <fact>You can pick another option, tick a box or move a slider.</fact>
-        <fact>Tereditor saves the change to the file and tells the agent, which brings the rest of the plan into line.</fact>
+        <say>Pick another option, tick a box or move a slider, and the agent brings the rest of the plan into line.</say>
+        <fact>Tereditor saves your change to the file and tells the agent.</fact>
         <fact>Choices and checkboxes are saved at once. Text and sliders are saved after a short pause or when you leave the field.</fact>
         <fact>Tereditor types the message into the agent's terminal and sends it at once.</fact>
         <fact>Before you make a change, answer any question the agent is asking, and send or clear your unsent text there.</fact>
       </topic>
       <topic id="show-blueprint-edit">
-        <say>Rewrite any passage of the plan yourself.</say>
-        <fact>Point at the passage, click the pencil and write Markdown.</fact>
+        <say>Click the pencil by any passage to rewrite it, then choose Confirm edits to write your text to the file.</say>
+        <fact>The pencil appears when you point at a passage, and you write Markdown.</fact>
         <fact>To finish, click outside or press <key>⌘Enter</key> (<key>Ctrl+Enter</key> elsewhere). <key>Esc</key> cancels.</fact>
-        <fact>Choose Confirm edits to write your changes to the file, or Revert to drop them.</fact>
+        <fact>Choose Revert to drop your edits instead.</fact>
         <image src="../../images/show-blueprint-edits.png" alt="A rewritten passage that waits for Confirm edits" />
         <fact>If the agent changed a passage while you were writing it, your text is kept aside. Choose Copy my text, then Revert.</fact>
         <fact>Revert drops every waiting edit, so choose Confirm edits first if you have others.</fact>
       </topic>
       <topic id="show-blueprint-review">
-        <say>See what the agent changed.</say>
-        <fact>After a rewrite, a bar lists what is new, dropped or changed, including values you had set. Click an item to jump to its control. Changed controls have a highlighted border.</fact>
+        <say>After the agent rewrites the plan, a bar lists what is new, dropped or changed.</say>
+        <fact>The bar also marks values you had set. Click an item to jump to its control, which has a highlighted border.</fact>
         <image src="../../images/show-blueprint-changes.png" alt="The list of what the agent changed" />
       </topic>
     </steps>
     <topic id="show-blueprint-more">
-      <say>Come back to the plan any time.</say>
-      <fact>Opening <c>BLUEPRINT.md</c> from the files shows the plan again, and continues the agent's session when it can.</fact>
-      <fact>Outline lists the headings. Open raw source opens the file in the editor.</fact>
+      <say>Open BLUEPRINT.md from the files to get the plan back, with the agent's session continued when it can be.</say>
+      <fact>The Outline button lists the headings, and Open raw source opens the file in the editor.</fact>
       <fact>If a control does not show, the pane gives the reason in its place. Ask the agent to run its blueprint check, which lists each problem with its line number.</fact>
       <fact>If you see "No agent took this", open the agent's terminal for this blueprint, then press the button again.</fact>
     </topic>

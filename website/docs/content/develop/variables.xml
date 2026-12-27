@@ -1,8 +1,7 @@
 <topic id="develop-variables">
-  <say>Environment variables and folders you can set.</say>
-  <fact>Check variables are read by the checks, the rest by the app, the hosts or the scripts.</fact>
+  <say>Environment variables change the build, the app, headless tereditor and the checks.</say>
   <topic id="develop-variables-build">
-    <say>Some variables change how the build works.</say>
+    <say><c>TEREDITOR_CONFIGURATION=Debug</c> makes a Debug build, and <c>TEREDITOR_CACHE_DIR</c> moves the caches.</say>
     <table>
       <row><cell>Variable</cell><cell>What it does</cell></row>
       <row><cell><c>TEREDITOR_CONFIGURATION</c></cell><cell><c>Debug</c> makes <c>scripts/mise run dev</c> debug.</cell></row>
@@ -13,7 +12,7 @@
     </table>
   </topic>
   <topic id="develop-variables-app">
-    <say>The app and the hosts read their settings from variables too.</say>
+    <say><c>TEREDITOR_PROFILE</c>, <c>TEREDITOR_STATE_DIR</c> and <c>TEREDITOR_BIND</c> move your state and set up the host.</say>
     <table>
       <row><cell>Variable</cell><cell>What it does</cell></row>
       <row><cell><c>TEREDITOR_PROFILE</c>, <c>TEREDITOR_ROOT</c></cell><cell>Profile folder and folder to open.</cell></row>
@@ -21,6 +20,8 @@
       <row><cell><c>TEREDITOR_REMOTE</c></cell><cell>Address of a remote host for the app.</cell></row>
       <row><cell><c>TEREDITOR_BIND</c>, <c>TEREDITOR_PORT</c>, <c>TEREDITOR_TOKEN</c>, <c>TEREDITOR_BROWSER_ROOT</c></cell><cell>Standalone remote host: address, port, bearer token (without it only paired browsers connect) and browser client files.</cell></row>
       <row><cell><c>TEREDITOR_HEADLESS_MCP</c></cell><cell><c>1</c> makes the remote host serve <c>POST /mcp</c> for one fixed root.</cell></row>
+      <row><cell><c>TEREDITOR_PLUGIN_RUNNER</c></cell><cell>Runs external plugins with this runner executable instead of the staged one.</cell></row>
+      <row><cell><c>DOTNET_ROOT</c></cell><cell>Where the plugin runner looks for the .NET runtime first.</cell></row>
       <row><cell><c>TEREDITOR_LSP_DISABLE</c></cell><cell><c>1</c> turns language services off.</cell></row>
       <row><cell><c>TEREDITOR_GH_OFFLINE</c></cell><cell><c>1</c> keeps the GitHub plugin offline.</cell></row>
       <row><cell><c>TEREDITOR_OMP_HOME</c>, <c>TEREDITOR_DISCORD_IPC_DIR</c></cell><cell>Other folders for omp and Discord IPC.</cell></row>
@@ -31,7 +32,7 @@
     </table>
   </topic>
   <topic id="develop-variables-headless">
-    <say>Headless tereditor is configured by variables as well as its file.</say>
+    <say><c>TEREDITOR_TOOLS_DISABLE</c>, <c>TEREDITOR_LOG</c> and <c>TEREDITOR_OFFLINE</c> set up headless tereditor.</say>
     <table>
       <row><cell>Variable</cell><cell>What it does</cell></row>
       <row><cell><c>TEREDITOR_ROOT</c></cell><cell>The workspace when there is no <c>--workspace</c>.</cell></row>
@@ -45,7 +46,7 @@
     </table>
   </topic>
   <topic id="develop-variables-checks">
-    <say>The checks have their own variables.</say>
+    <say><c>TEREDITOR_CHECKS_KEEP=1</c> keeps check fixtures, and <c>TEREDITOR_TEST_GIT_SOURCE</c> adds Git cases.</say>
     <table>
       <row><cell>Variable</cell><cell>What it does</cell></row>
       <row><cell><c>TEREDITOR_TEST_GIT_SOURCE</c></cell><cell>A local clone, to include the Git fixtures.</cell></row>

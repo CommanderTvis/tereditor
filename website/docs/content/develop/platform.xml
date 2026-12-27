@@ -1,10 +1,9 @@
 <topic id="develop-platform">
-  <say>Know the limits of .NET 11, NativeAOT and the targets.</say>
-  <fact>These rules explain build settings that look odd.</fact>
+  <say>.NET 11 and NativeAOT set the limits: runtime async stays off and nothing uses reflection.</say>
   <topic id="develop-platform-dotnet">
-    <say>Every project targets .NET 11 (SDK 11.0.100).</say>
+    <say>Every project targets .NET 11 (SDK 11.0.100), and x64 builds need an x86-64-v2 CPU.</say>
     <fact>It is a standard-term release: support ends on 2028-11-14.</fact>
-    <fact>x64 builds need an x86-64-v2 CPU (SSE4.2, POPCNT). Windows ARM64 needs LSE. Apple silicon is unaffected.</fact>
+    <fact>x86-64-v2 means SSE4.2 and POPCNT. Windows ARM64 needs LSE. Apple silicon is unaffected.</fact>
     <fact>NativeAOT for <c>osx-x64</c> does not link on 11.0.0 (<a href="https://github.com/dotnet/runtime/issues/136007">dotnet/runtime#136007</a>), so no package ships it.</fact>
     <fact>A macOS NativeAOT publish prints <c>dsymutil</c> warnings from the runtime pack (<a href="https://github.com/dotnet/runtime/issues/138018">#138018</a>). They do not fail the build.</fact>
     <fact>Android runs on CoreCLR. ReadyToRun needs a trimmed app, so the APK is JIT compiled on the device.</fact>
@@ -12,8 +11,8 @@
     <fact>The browser client publishes with <c>Microsoft.NET.Sdk.WebAssembly</c> and runs on one thread: the threaded runtime corrupts its heap (<a href="https://github.com/dotnet/runtime/issues/137903">#137903</a>). <c>Tereditor.Browser.csproj</c> says what threads need.</fact>
   </topic>
   <topic id="develop-platform-async">
-    <say>Runtime async is off.</say>
-    <fact><c>TereditorRuntimeAsync</c> in <c>Directory.Build.targets</c> defaults to <c>false</c>, because .NET 11.0.0 has known defects in such methods.</fact>
+    <say>Runtime async is off, because .NET 11.0.0 has defects in such methods.</say>
+    <fact><c>TereditorRuntimeAsync</c> in <c>Directory.Build.targets</c> defaults to <c>false</c>.</fact>
     <fact>The defects: a <c>ref struct</c> local with object fields kept across a suspension can corrupt the GC heap (<a href="https://github.com/dotnet/runtime/issues/136000">#136000</a>), native memory leaks (<a href="https://github.com/dotnet/runtime/pull/137437">#137437</a>), and unoptimized code can lose a local across <c>await</c> (<a href="https://github.com/dotnet/runtime/issues/137356">#137356</a>, open, milestone 12.0).</fact>
     <fact>The switch covers only what this repo builds. The CoreCLR and NativeAOT runtime packs, the ASP.NET Core pack and Android's runtime already ship compiled with it, and no runtime setting was found to turn it off.</fact>
     <fact>To turn it on after 11.0.1, check that release for the three defects and change the default to <c>true</c>. It then applies to every CoreCLR and NativeAOT build.</fact>
@@ -22,7 +21,7 @@
     <fact>When it is on: <c>async void</c> and async iterators keep state machines, custom <c>SynchronizationContext</c> continuations can take one extra thread-pool hop (<a href="https://github.com/dotnet/runtime/issues/137351">#137351</a>), and the compiler does not report a <c>Span</c> or <c>ref struct</c> local used across <c>await</c>, which loses the value (<a href="https://github.com/dotnet/roslyn/issues/86469">roslyn#86469</a>). Do not write one.</fact>
   </topic>
   <topic id="develop-platform-aot">
-    <say>The app and both hosts are NativeAOT. Checks and the plugin runner are JIT.</say>
+    <say>The app and both hosts are NativeAOT, so a trim or AOT warning fails the build.</say>
     <fact><c>NativeAot.props</c> holds the publish settings. <c>PackagedBinaries</c> in the checks says what the packaged gate requires. See <a href="https://github.com/CommanderTvis/tereditor/blob/main/scripts/README.md">scripts/README.md</a>.</fact>
     <fact>Every <c>src</c> project except the Android and Browser heads, <c>Tereditor.Plugins.Runner</c>, the isolation generator and <c>Tereditor.Analyzers</c> sets <c>IsAotCompatible</c>, so a new IL2xxx or IL3xxx warning fails the build. An analyzer build plus NativeAOT publishes of the remote host and the app are the authority.</fact>
     <fact>No runtime reflection: JSON and TOML use source-generated metadata (Tomlyn through <c>TomlSerializerContext</c>), the RPC codec is generated, and host endpoints are plain request delegates that read route values themselves.</fact>
@@ -32,8 +31,8 @@
     <fact>The browser hybrid AOT build is no evidence: it silences trim warnings and keeps the interpreter.</fact>
   </topic>
   <topic id="develop-platform-ios">
-    <say>There is no iOS build. These decisions hold for one.</say>
-    <fact>Extensions stay open: a C# assembly nobody knew at publish time. A fixed compiled-in catalog must not replace that quietly.</fact>
+    <say>There is no iOS build, and one must still load extension assemblies it did not ship with.</say>
+    <fact>A fixed catalog compiled into the app must not replace that quietly.</fact>
     <fact>Bundled code runs precompiled and extension code runs in an interpreter, since iOS allows no JIT. Extensions reach only the platform-neutral C# host contract, never iOS APIs. That limits the API but is no sandbox.</fact>
     <fact>Avalonia stays the UI. CoreCLR is preferred, Mono AOT with its interpreter is the fallback.</fact>
     <fact>Before choosing, run a Release build on a real iPhone without JIT: load an assembly that is not in the app, resolve its dependencies and call it through the host contract with reflection, generics and async. A simulator or MAUI proves nothing.</fact>

@@ -1,6 +1,7 @@
 import { type ReactNode, createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Arrow, type Block, type Inline, parts, plain, type Topic, zooms } from "../model.ts";
 import { MapView } from "./Map.tsx";
+import { Meaning } from "./Meaning.tsx";
 
 /** The topics that show what is under their sentence. */
 type Open = ReadonlySet<string>;
@@ -28,7 +29,7 @@ function index(root: Topic) {
 const upTo = (open: Open, topics: Topics, level: number): Open => new Set([...open].filter(id => topics.get(id)!.path.length < level));
 
 /** `agents` is the address of the plain text for agents. */
-export function App({ root, agents }: { root: Topic; agents: string }) {
+export function App({ root, terms, agents }: { root: Topic; terms: Record<string, string>; agents: string }) {
   const topics = useMemo(() => index(root), [root]);
   const [opened, setOpened] = useState<Open>(new Set<string>());
   /** The level under the slider while it is held. Letting go makes that the deepest one, so the right end moves there. */
@@ -96,6 +97,7 @@ export function App({ root, agents }: { root: Topic; agents: string }) {
       <div className="tools">{deep > 0 && <Slider names={names(topics, opened, recent, deep)} at={held ?? deep} hold={setHeld}
         release={level => { setHeld(undefined); setOpened(now => upTo(now, topics, level)); }} />}</div>
       <main ref={page} id="main-content" tabIndex={-1}><TopicView topic={root} root /></main>
+      <Meaning page={page} terms={terms} />
     </Zoom.Provider>
   );
 }
@@ -108,6 +110,8 @@ const TopicView = memo(function TopicView({ topic, root }: { topic: Topic; root?
       <p id={topic.id} data-line className={more ? "zooms" : undefined}
         onClick={more ? event => {
           if ((event.target as Element).closest("a, button") || String(getSelection())) return;
+          // A finger cannot hover: its tap on a term shows the meaning.
+          if ((event.nativeEvent as PointerEvent).pointerType === "touch" && (event.target as Element).closest(".term")) return;
           actions.zoom(topic, !open);
         } : undefined}>
         <span className="say"><Words inline={topic.say} /></span>
@@ -208,6 +212,7 @@ function Words({ inline }: { inline: Inline[] }): ReactNode {
     : "code" in part ? <code key={at}>{part.code}</code>
     : "key" in part ? <kbd key={at}>{part.key}</kbd>
     : "strong" in part ? <strong key={at}><Words inline={part.strong} /></strong>
+    : "term" in part ? <span key={at} className="term" data-term={part.term} tabIndex={0}>{part.text[0]}</span>
     : "see" in part ? <a key={at} href={"#" + part.see} onClick={event => { event.preventDefault(); actions.reveal(part.see); }}><Words inline={part.text} /></a>
     : <a key={at} href={part.href}><Words inline={part.text} /></a>);
 }
@@ -322,6 +327,7 @@ export function Everything({ topic }: { topic: Topic }) {
     : "code" in part ? <code key={at}>{part.code}</code>
     : "key" in part ? <kbd key={at}>{part.key}</kbd>
     : "strong" in part ? <strong key={at}>{words(part.strong)}</strong>
+    : "term" in part ? part.text[0]
     : <a key={at} href={"see" in part ? "#all-" + part.see : part.href}>{words(part.text)}</a>);
   return <li id={"all-" + topic.id}>{words(topic.say)}
     {topic.body.length > 0 && <ul>{topic.body.map((block, at) => block.kind === "topic" ? <Everything key={at} topic={block.topic} />

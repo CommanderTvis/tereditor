@@ -1,8 +1,8 @@
 <topic id="develop-debug">
-  <say>Look into a running app: memory, traces and freezes.</say>
+  <say>Use <c>scripts/mise run instrumented-native</c> for memory and traces, and the code intelligence log for freezes.</say>
   <fact>Agents never run the profiling builds.</fact>
   <topic id="develop-debug-instrumented">
-    <say>Build an instrumented app for memory questions.</say>
+    <say><c>scripts/mise run instrumented-native</c> builds an app with symbols for memory questions.</say>
     <code lang="shellscript" label="Terminal">
     scripts/mise run instrumented-native [--no-run] [--print] [--malloc-stack-logging]
     </code>
@@ -11,7 +11,7 @@
     <fact><c>scripts/mise run memory-footprint</c> runs this build with chosen <c>TEREDITOR_MEMORY_*</c> switches and prints a table per run. See "Memory switches" in <a href="https://github.com/CommanderTvis/tereditor/blob/main/scripts/README.md">scripts/README.md</a>.</fact>
   </topic>
   <topic id="develop-debug-attach">
-    <say>Attach the .NET diagnostic tools.</say>
+    <say>Attach <c>dotnet-counters</c>, <c>dotnet-trace</c> and <c>dotnet-gcdump</c> to the running NativeAOT app.</say>
     <code lang="shellscript" label="Install once">
     dotnet tool install dotnet-counters --tool-path ~/.tereditor/diag-tools
     dotnet tool install dotnet-trace --tool-path ~/.tereditor/diag-tools
@@ -36,8 +36,7 @@
     <fact><c>dotnet-dump</c> does not work on NativeAOT, and there is no live-object histogram by type: use the allocation sampling of <c>dotnet-trace</c>.</fact>
   </topic>
   <topic id="develop-debug-freeze">
-    <say>Read a freeze in the code intelligence log.</say>
-    <fact>Open <c>~/.tereditor/logs/code-intelligence.log</c>.</fact>
+    <say>Find a freeze in <c>~/.tereditor/logs/code-intelligence.log</c>: search for <c>ui-lag</c> and unfinished calls.</say>
     <steps>
       <fact>Search for <c>ui-lag</c>. It means the UI thread stalled.</fact>
       <fact>Look for <c>still-waiting</c> lines, and <c>.begin</c> lines without an <c>.end</c> of the same <c>id</c>: a call never finished.</fact>

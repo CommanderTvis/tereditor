@@ -3,22 +3,21 @@
   <fact>Agents work in terminals and chats. Around them you see their files, changes, plans, tools and everything they know.</fact>
   <image src="../images/desktop-workbench.png" alt="The tereditor workbench: projects and agent worktrees on the left, a Claude Code terminal and its task board in the center, the file tree and the Claude Code context pane on the right" />
   <topic id="why">
-    <say>It shows what an agent in a terminal cannot.</say>
-    <fact>Forms you click, real diagrams, and a live view of everything the agent has in its context.</fact>
+    <say>Your agent can show you forms, diagrams and its whole context, which a plain terminal cannot.</say>
     <topic id="know-your-harness">
-      <say>You see what your agent sees.</say>
-      <fact>Its instructions, memory, tools and skills, and how many tokens each one costs you.</fact>
+      <say>You see everything your agent has loaded, and how many tokens each item costs you.</say>
+      <fact>That is its instructions, memory, tools and skills. You can turn most of them off or change them.</fact>
     </topic>
     <topic id="many-agents">
-      <say>Several agents can work at once without getting in each other's way.</say>
-      <fact>Each gets its own copy of the project on its own Git branch, called a worktree, so nobody overwrites anybody.</fact>
+      <say>Several agents can work at once, because each gets its own copy of the project.</say>
+      <fact>The copy is a Git worktree with its own branch, so nobody overwrites anybody.</fact>
     </topic>
     <topic id="no-lock-in">
-      <say>You choose the agent and the model.</say>
-      <fact>Claude Code, Codex, Pi, omp, Google Antigravity and any agent that speaks ACP run here, with their own account or with your own API key.</fact>
+      <say>You can use Claude Code, Codex, Pi, omp, Google Antigravity or any agent that speaks ACP.</say>
+      <fact>Each runs with its own account or with your own API key, so you choose the model too.</fact>
     </topic>
     <fact>It is a native app, not a web page in a window. It does not use Electron.</fact>
-    <fact>It is an alpha version, free and open source. macOS comes first. Windows, Linux, Android and the browser work too.</fact>
+    <fact>It is an alpha version, free, and its source is public. macOS comes first. Windows, Linux, Android and the browser work too.</fact>
     <fact>The name joins TERminal and EDITOR.</fact>
   </topic>
   <topic src="use.xml" />

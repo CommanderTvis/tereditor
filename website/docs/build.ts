@@ -34,7 +34,7 @@ export async function build(extra = "", lenient = false): Promise<Library> {
   const agents = `${base}${library.root.id}.md`;
   const about = plain(library.root.say);
   // "<" cannot end the script element early.
-  const data = JSON.stringify(library.root).replaceAll("<", "\\u003c");
+  const data = JSON.stringify({ root: library.root, terms: library.terms }).replaceAll("<", "\\u003c");
   await Bun.write(join(output, "index.html"), `<!doctype html>
 <html lang="en">
 <head>
@@ -48,7 +48,7 @@ export async function build(extra = "", lenient = false): Promise<Library> {
 <link rel="stylesheet" href="docs.css">
 </head>
 <body>
-<div id="page">${renderToString(createElement(App, { root: library.root, agents }))}</div>
+<div id="page">${renderToString(createElement(App, { root: library.root, terms: library.terms, agents }))}</div>
 <noscript><ul>${renderToStaticMarkup(createElement(Everything, { topic: library.root }))}</ul></noscript>
 <script type="application/json" id="docs" data-agents="${agents}">${data}</script>
 <script type="module" src="${name}"></script>${extra}

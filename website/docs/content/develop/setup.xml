@@ -1,6 +1,5 @@
 <topic id="develop-setup">
-  <say>Set up your computer, then build once.</say>
-  <fact>There is no bootstrap step. The first task installs the pinned tools it needs.</fact>
+  <say>Run <c>scripts/mise run build</c> after you install Git 2.36 and your system's C++ tools. The first task downloads every other pinned tool.</say>
   <steps>
     <fact>Install Git 2.36 or newer and the few things your system needs, below.</fact>
     <fact>Run <c>scripts/mise run build</c>. On Windows, run <c>scripts\mise.cmd run build</c>.</fact>
@@ -11,7 +10,7 @@
     <fact>The build fetches pinned sources with it, and the app needs <c>git worktree list -z</c>.</fact>
   </topic>
   <topic id="develop-setup-macos">
-    <say>macOS: the Xcode command-line tools and the Metal Toolchain.</say>
+    <say>A macOS build needs the Xcode command-line tools and the Metal Toolchain.</say>
     <fact>For <c>build</c>, <c>dev</c>, <c>package:macos</c> and <c>check:terminal</c>. <c>bash</c> and <c>curl</c> come with the system.</fact>
     <code lang="shellscript" label="Terminal">
     xcode-select --install
@@ -21,33 +20,33 @@
     <fact>The Metal Toolchain compiles the Metal shaders of libghostty. No installed Ghostty app is required.</fact>
   </topic>
   <topic id="develop-setup-linux">
-    <say>Linux: a few base tools, and clang to package.</say>
-    <fact>For the build you need <c>bash</c>, <c>curl</c>, <c>tar</c>, POSIX <c>sh</c>, <c>patch</c> and <c>shasum</c>.</fact>
+    <say>A Linux build needs <c>bash</c>, <c>curl</c>, <c>tar</c>, <c>patch</c> and <c>shasum</c>, and packaging also needs <c>clang</c>.</say>
+    <fact>The build also needs a POSIX <c>sh</c>.</fact>
     <fact>To run the app you need glibc 2.35 or newer (Ubuntu 22.04 or newer), an X11 or XWayland session, <c>libX11</c>, <c>libXcursor</c>, <c>libXrandr</c>, <c>libXi</c>, <c>fontconfig</c> and a GL or software Skia stack.</fact>
     <fact>Package the AppImage on a computer of the target architecture. NativeAOT links with the system clang: install <c>clang</c> and <c>zlib1g-dev</c> on Ubuntu.</fact>
     <fact><c>TEREDITOR_APPDIR_ONLY=1</c> only assembles the AppDir, on any host.</fact>
   </topic>
   <topic id="develop-setup-windows">
-    <say>Windows: Git, PowerShell, and Visual Studio C++ build tools.</say>
-    <fact>Windows 10 1809 or later, or Windows 11, x64 or ARM64, with Git for Windows, Windows PowerShell and <c>tar.exe</c>.</fact>
+    <say>A Windows build needs Git, PowerShell and Visual Studio's C++ build tools with a Windows SDK.</say>
+    <fact>Windows 10 1809 or later, or Windows 11, x64 or ARM64. It also needs <c>tar.exe</c>.</fact>
     <fact>Install Visual Studio 2022 or its Build Tools with the C++ tools for your architecture (<c>Microsoft.VisualStudio.Component.VC.Tools.x86.x64</c> or <c>.ARM64</c>) and a Windows SDK.</fact>
     <fact>The first build compiles the Mermaid library (<c>TereditorMermaid.dll</c>) from source with the pinned Rust. The result is cached by its inputs. Zig compiles the other native libraries.</fact>
     <fact>You cannot build Android on Windows: the pinned NDK has no Windows archive.</fact>
   </topic>
   <topic id="develop-setup-android">
-    <say>Android builds need macOS or Linux, and nothing else to install.</say>
-    <fact>The Android SDK, JDK, NDK and Rust come from mise. The .NET <c>android</c> workload installs on first use.</fact>
+    <say>Android builds run on macOS or Linux, and mise installs the Android SDK, JDK, NDK and Rust for you.</say>
+    <fact>The .NET <c>android</c> workload installs on first use.</fact>
     <fact>The task installs <c>platforms;android-37.0</c>, <c>build-tools;37.0.0</c> and <c>platform-tools</c> into the pinned SDK and records the SDK license from a pinned hash, so it never asks you to accept it.</fact>
     <fact>The first build compiles Merman for both ABIs, about 11 minutes each on four cores, then reuses it.</fact>
     <fact>Set <c>ANDROID_HOME</c> only to use another SDK: the task installs nothing into it. Set <c>JAVA_HOME</c> only to use another JDK 17 or 21.</fact>
     <fact>You need a device or an emulator for <c>scripts/mise run android run</c>.</fact>
   </topic>
   <topic id="develop-setup-mise">
-    <say>mise provides the toolchain. Yours runs as is, or the repo downloads one.</say>
-    <fact><c>scripts/mise</c> uses a mise from <c>PATH</c>, Homebrew or <c>~/.local/bin</c> with your own configuration. It must meet <c>min_version</c> in <c>mise.toml</c>.</fact>
-    <fact>Without one, it downloads the pinned, checksum-verified release, as CI does.</fact>
-    <fact>mise installs tools from <c>mise.toml</c>, <c>mise.android.toml</c> and <c>mise.browser.toml</c> on first use. The <c>.lock</c> files hold versions and SHA-256 per platform. Every checkout and worktree shares the tools, by default in <c>~/.local/share/mise</c>.</fact>
-    <fact><c>scripts/tool &lt;name&gt;</c> prints where a pinned tool lives and installs it if it is missing. In a tereditor terminal <c>dotnet</c> is already the pinned SDK. Elsewhere prefix <c>scripts/mise x --</c>.</fact>
+    <say><c>scripts/mise</c> uses your own mise, or downloads a pinned one, and mise installs the pinned tools on first use.</say>
+    <fact>A mise on <c>PATH</c>, in Homebrew or in <c>~/.local/bin</c> runs with your own configuration. It must meet <c>min_version</c> in <c>mise.toml</c>.</fact>
+    <fact>The downloaded release is checksum-verified, and CI uses it too.</fact>
+    <fact>mise reads <c>mise.toml</c>, <c>mise.android.toml</c> and <c>mise.browser.toml</c>. The <c>.lock</c> files hold versions and SHA-256 per platform. Every checkout shares the tools, by default in <c>~/.local/share/mise</c>.</fact>
+    <fact><c>scripts/tool &lt;name&gt;</c> (<c>scripts\tool.cmd</c> on Windows) prints where a pinned tool lives and installs it if it is missing. In a tereditor terminal <c>dotnet</c> is already the pinned SDK. Elsewhere prefix <c>scripts/mise x --</c>.</fact>
     <fact><c>global.json</c> must name the same .NET SDK as <c>mise.toml</c>.</fact>
     <table>
       <row><cell>Tools (<c>scripts/tool</c> name)</cell><cell>Pinned in</cell><cell>Used by</cell></row>
@@ -58,9 +57,9 @@
     </table>
   </topic>
   <topic id="develop-setup-fetched">
-    <say>The build also fetches sources, and keeps caches outside the checkout.</say>
+    <say>Build caches and fetched sources live in <c>~/.cache/tereditor</c>, outside the checkout and shared by all of them.</say>
     <fact>It fetches Ghostty sources and Zig packages pinned by commit or checksum (a mirror archive, else upstream), and Go for the Android Tailscale bridge.</fact>
-    <fact>Downloads and build caches live in <c>TEREDITOR_CACHE_DIR</c> (<c>~/.cache/tereditor</c>, or <c>%LOCALAPPDATA%\tereditor\cache</c> on Windows), shared by every checkout. Nothing goes into a <c>.tools</c> folder in the repo.</fact>
+    <fact><c>TEREDITOR_CACHE_DIR</c> moves them. On Windows they are in <c>%LOCALAPPDATA%\tereditor\cache</c>. Nothing goes into a <c>.tools</c> folder in the repo.</fact>
     <fact>NuGet packages come from nuget.org only and restore in locked mode. Android and Browser are not locked. See <a href="https://github.com/CommanderTvis/tereditor/blob/main/scripts/README.md">scripts/README.md</a>.</fact>
     <fact>The app downloads managed language servers at run time, not the build.</fact>
   </topic>

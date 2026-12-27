@@ -1,16 +1,12 @@
 <topic id="fit">
-<say>Make it fit you, and fix what does not work.</say>
+<say>You set themes, editor, layout, shortcuts and plugins in Settings, and tereditor keeps them in <c>~/.tereditor</c>.</say>
 <topic id="fit-look">
-<say>Change how it looks.</say>
-<fact>It is in Settings › Appearance.</fact>
-<fact>By default tereditor follows your system’s light or dark setting.</fact>
+<say>Tereditor follows your system’s light or dark setting; change themes, colors and text size in Settings › Appearance.</say>
 <fact>Open Settings with <key>⌘,</key>, or <key>Ctrl+Alt+S</key> on Windows and Linux.</fact>
 <image src="../../images/fit-appearance.png" alt="The Appearance page of Settings with theme mode, theme pickers and accent colors" />
 <topic id="fit-themes">
-<say>Choose one theme, or follow your device’s light and dark setting.</say>
-<fact>Fixed uses one theme everywhere.</fact>
-<fact>Match system lets you pick a light theme and a dark theme.</fact>
-<fact>Themes: Dark, Light, High Contrast Dark, High Contrast Light, Minimal Dark and Minimal Light.</fact>
+<say>Use one theme everywhere (Fixed), or a light and a dark theme that follow your device (Match system).</say>
+<fact>The themes are Dark, Light, High Contrast Dark, High Contrast Light, Minimal Dark and Minimal Light.</fact>
 <fact>Theme, accent color and icons are shared by every window and client of the same host.</fact>
 <topic id="fit-accent">
 <say>Pick the accent color for buttons, selections, focus and links.</say>
@@ -19,22 +15,19 @@
 </topic>
 </topic>
 <topic id="fit-icons">
-<say>Choose file and agent icons.</say>
-<fact>File type icons can be Plain, Colored, Material, None or Hidden. Agent icons can be Plain or Colored.</fact>
+<say>File icons can be Plain, Colored, Material, None or Hidden, and agent icons Plain or Colored.</say>
 <fact>None shows only generic file icons. Hidden shows no icons beside file names.</fact>
 <fact>Colored agent icons apply to Claude Code, Pi, omp and ACP agents. Others stay plain.</fact>
 </topic>
 <topic id="fit-size">
-<say>Make text bigger or smaller.</say>
+<say><key>⌘+</key> and <key>⌘−</key> (<key>Ctrl++</key> and <key>Ctrl+−</key> on Windows and Linux) zoom the whole tereditor window.</say>
 <fact>Set Interface font size from 10 to 24.</fact>
-<fact>Zoom the whole interface with <key>⌘+</key> and <key>⌘−</key>, or <key>Ctrl++</key> and <key>Ctrl+−</key> on Windows and Linux.</fact>
 <fact><key>⌘0</key> or <key>Ctrl+0</key> returns to actual size.</fact>
 <fact>Zoom belongs to this device only. Terminals have their own settings page.</fact>
 </topic>
 </topic>
 <topic id="fit-editor">
-<say>Set up how code, diffs and rendered Markdown look.</say>
-<fact>It is in Settings › Editor.</fact>
+<say>Settings › Editor sets the font, indentation and wrapping of code, diffs and rendered Markdown.</say>
 <image src="../../images/fit-editor-settings.png" alt="The Editor page of Settings with font and indentation choices" />
 <table>
 <row><cell>Setting</cell>
@@ -61,69 +54,59 @@
 </table>
 <fact>Everything except the font size is shared by every window and client of the host.</fact>
 <topic id="fit-indent">
-<say>Files keep their own indentation.</say>
-<fact>This is Detect from file, on by default.</fact>
-<fact>A <c>.editorconfig</c> file wins over both the file’s indentation and your setting.</fact>
+<say>Tereditor follows each file’s own indentation, and a <c>.editorconfig</c> file wins over it and your setting.</say>
+<fact>The setting for this is Detect from file, on by default.</fact>
 </topic>
 <topic id="fit-wrap">
-<say>Wrap long lines.</say>
-<fact>Under Soft wrap, turn on Wrap editor lines at the pane edge or Wrap diff lines at the pane edge.</fact>
+<say>Long lines in editors and diffs wrap at the pane edge when you turn it on under Soft wrap in Settings › Editor.</say>
+<fact>Editors and diffs each have their own switch: Wrap editor lines at the pane edge and Wrap diff lines at the pane edge.</fact>
 <fact>A line width limit wraps at a column you choose.</fact>
 <fact>You can set a limit for File lines and another for Markdown, from 40 to 240.</fact>
 </topic>
 <topic id="fit-highlighting">
-<say>Add syntax highlighting for your own file type.</say>
-<fact>In Settings › Highlighting, give filename patterns and a TextMate grammar in JSON, then choose Add highlighting.</fact>
+<say>Add highlighting for your own file type in Settings › Highlighting with filename patterns and a TextMate grammar.</say>
+<fact>Give the grammar in JSON, then choose Add highlighting.</fact>
 <fact>Ask Claude to add it and Ask Codex to add it start an agent that does this for you.</fact>
 </topic>
 <fact>To turn off pinch and <key>Ctrl</key> or <key>⌘</key> wheel zoom in editors, clear Zoom the editor with pinch or Ctrl/Cmd + wheel.</fact>
 </topic>
 <topic id="fit-layout">
-<say>Arrange the screen.</say>
+<say>Projects are on the left, your tabs in the middle and tool panes on the right, and each window keeps its own layout.</say>
 <image src="../../images/fit-layout.png" alt="The workbench with Projects on the left, two panes of tabs in the middle and tool panes on the right" />
 <fact>Drag tabs, split the tab area, hide side panes or open more windows.</fact>
-<fact>Each window keeps its own layout.</fact>
 <fact id="fit-screen-left">On the left, Projects lists your projects, workspaces and their open tabs. Choose one to open its tab in the middle.</fact>
 <topic id="fit-screen-center">
-<say>Terminals, files, diffs and chats open as tabs in the middle.</say>
-<fact>You can show tabs together as columns or rows.</fact>
+<say>Terminals, files, diffs and chats open as tabs in the middle, and you can show them in columns or rows.</say>
 <fact>Right-click a tab for Move to pane, Split, Group with, Keep open, Rename… and Close.</fact>
 <image src="../../images/fit-tab-menu.png" alt="The menu of a tab with choices to move and split it" />
 </topic>
 <topic id="fit-screen-right">
-<say>Tool panes on the right, such as Files and Forge, open files and diffs as tabs in the middle.</say>
-<fact>You also find the agent’s pane there, and Review when its plugin is on.</fact>
-<fact>A rail of buttons shows or hides the panes.</fact>
-<fact>The − button on a pane hides it. Its rail button brings it back.</fact>
+<say>Tool panes such as Files and Forge sit on the right, and a rail of buttons shows or hides them.</say>
+<fact>The agent’s pane is on the right too, and Review when its plugin is on.</fact>
+<fact>The − button on a pane hides it, and its rail button brings it back. Files and diffs you pick in a pane open as tabs in the middle.</fact>
 </topic>
 <topic id="fit-panes">
-<say>Hide and show the side panes.</say>
-<fact>Toggle the left panel with <key>⌘1</key> and the right panel with <key>⌘J</key>, or <key>Ctrl+1</key> and <key>Ctrl+J</key> on Windows and Linux.</fact>
+<say><key>⌘1</key> hides or shows the left panel and <key>⌘J</key> the right one (<key>Ctrl+1</key> and <key>Ctrl+J</key> on Windows and Linux).</say>
 <fact>Right-click a pane for Hide pane, New pane before and New pane after.</fact>
 </topic>
 <topic id="fit-layout-settings">
-<say>Set how panes behave.</say>
-<fact>Settings › Layout sets whether tabs shown together open as Columns or Rows, and whether previews are used.</fact>
+<say>Settings › Layout sets columns or rows for tabs shown together, preview tabs and the side group limit.</say>
 <fact>With Preview tabs on, a single click opens a file in one reusable tab, and a double click keeps it.</fact>
-<fact>It also limits side groups, 6 by default. The limit applies to new groups.</fact>
+<fact>The side group limit is 6 by default and applies to new groups.</fact>
 </topic>
 <topic id="fit-windows">
-<say>Open more windows.</say>
-<fact>Press <key>⌘⇧N</key>, or <key>Ctrl+Shift+N</key> on Windows and Linux.</fact>
-<fact>Windows share projects and settings.</fact>
+<say><key>⌘⇧N</key> (<key>Ctrl+Shift+N</key> on Windows and Linux) opens another window with the same projects and settings.</say>
 <fact>The app reopens your windows the next time you start it.</fact>
 </topic>
 <topic id="fit-undo-close">
-<say>Bring back a closed tab.</say>
-<fact>Press <key>⌘⇧T</key> or <key>⌘Z</key>, or <key>Ctrl+Shift+T</key> or <key>Ctrl+Z</key> on Windows and Linux.</fact>
+<say><key>⌘⇧T</key> or <key>⌘Z</key> (<key>Ctrl+Shift+T</key> or <key>Ctrl+Z</key> on Windows and Linux) brings back a closed tab.</say>
 <fact>A closed terminal keeps running for a short time, so you can get it back.</fact>
 <fact>Set that time in Settings › Terminal › Undo close: Off, 5 seconds by default, 15 seconds or 1 minute.</fact>
 <fact><key>⌘W</key> or <key>Ctrl+W</key> closes a tab.</fact>
 </topic>
 </topic>
 <topic id="fit-keymap">
-<say>Change any keyboard shortcut.</say>
-<fact>Settings › Keymap has the built-in IntelliJ keymap. When you change it, tereditor makes your own copy.</fact>
+<say>You can change any shortcut in Settings › Keymap; tereditor copies the built-in IntelliJ keymap when you change it.</say>
 <image src="../../images/fit-keymap.png" alt="The Keymap page with a preset picker, a search box and actions with their shortcuts" />
 <steps>
 <fact>Open Settings › Keymap and type in Search actions.</fact>
@@ -132,10 +115,12 @@
 <fact>If another action already uses it, choose Reassign or cancel.</fact>
 </steps>
 <fact>Each action holds up to two shortcuts. Keys that terminals need, such as <key>Ctrl+C</key>, are refused.</fact>
+<fact>The keys for typing in the editor, terminal and chat box, and for find and save, are fixed and not listed.</fact>
+<fact>If you turn a plugin off, tereditor keeps its shortcuts and lists them under Plugin not available.</fact>
 <topic id="fit-presets">
-<say>Keep several presets.</say>
+<say>You can keep several keymap presets, and the one you pick applies to every window at once.</say>
 <fact>Choose New preset…, Rename…, Duplicate or Delete next to the preset list. Reset to preset puts one row back, and Reset group a whole group.</fact>
-<fact>The choice applies to every window at once. IntelliJ itself cannot be edited.</fact>
+<fact>The built-in IntelliJ preset cannot be edited.</fact>
 </topic>
 <table>
 <row><cell>Action</cell>
@@ -178,30 +163,26 @@
 <fact>Text editing, terminal and chat input keys, Save and editor Find are fixed. The page lists them under Fixed shortcuts.</fact>
 </topic>
 <topic id="fit-notifications">
-<say>Get told when an agent needs you.</say>
-<fact>You get a desktop notification when an agent asks a question, finishes or fails and no tereditor window is focused.</fact>
-<fact>This works on macOS and Linux only.</fact>
+<say>On macOS and Linux you get a desktop notification when an agent asks, finishes or fails while tereditor is not focused.</say>
 <image src="../../images/fit-notifications.png" alt="The Notifications page with the Enable notifications switch" />
 <fact>Settings › Notifications › Enable notifications is on by default. Also allow tereditor in your system’s notification settings.</fact>
-<fact>On Windows, the tab still shows the agent’s status.</fact>
+<fact>Windows has no desktop notifications, but the tab still shows the agent’s status.</fact>
 <fact>Linux uses <c>notify-send</c>, and clicking a notification does not bring the app back.</fact>
 <topic id="fit-bell">
-<say>Terminal programs and the bell.</say>
-<fact>Settings › Terminal has Desktop notifications from programs.</fact>
-<fact>A terminal bell can mark the tab, request attention or play the system alert sound. Choose this on the same page.</fact>
+<say>Settings › Terminal controls notifications from terminal programs and what the terminal bell does.</say>
+<fact>A terminal bell can mark the tab, request attention or play the system alert sound.</fact>
 <fact>Programs can notify only while their terminal is out of view.</fact>
 </topic>
 </topic>
 <topic id="fit-plugins">
-<say>Turn features on and off.</say>
-<fact>Almost every feature is a plugin, managed in Settings › Plugins without restarting the app.</fact>
+<say>Almost every feature is a plugin that you turn on or off in Settings › Plugins without restarting the app.</say>
 <image src="../../images/fit-plugins.png" alt="The Plugins page with plugin cards grouped by category, each with a switch" />
 <fact>A plugin may need another one. Turning it on asks to turn that one on too. Turning a plugin off also turns off what depends on it.</fact>
 <fact>If a plugin fails to load, its card says why. Choose Retry to load it again. Your own plugins also have Restart and Log.</fact>
 <fact>Your own plugins need Developer Mode. See <see ref="plugins">write a plugin</see>.</fact>
 <fact>Most plugins run programs on a computer, so the browser Playground does not have them.</fact>
 <topic id="fit-plugins-agents">
-<say>Plugins for coding agents and the providers of their models.</say>
+<say>Claude Code, Codex, Pi, omp, ACP and Freehand are off until you turn on their plugins in Settings › Plugins.</say>
 <table>
 <row><cell>Plugin</cell>
 <cell>What it is for</cell>
@@ -262,8 +243,7 @@
 </table>
 </topic>
 <topic id="fit-plugins-env">
-<say>Plugins that give terminals and agents the right tools, variables and runtimes.</say>
-<fact>All of them are on by default.</fact>
+<say>Plugins for mise, direnv, Python, JavaScript and Java environments are all on by default.</say>
 <table>
 <row><cell>Plugin</cell>
 <cell>What it is for</cell>
@@ -298,10 +278,10 @@
 <cell>Yes</cell>
 </row>
 </table>
-<fact><see ref="environments">What new shells get</see>.</fact>
+<fact><see ref="environments">New shells get your project’s environment</see>.</fact>
 </topic>
 <topic id="fit-plugins-code">
-<say>Plugins for hover, go to definition and diagnostics.</say>
+<say>Hover, go to definition and diagnostics work by default, and the Air Context code search is off.</say>
 <table>
 <row><cell>Plugin</cell>
 <cell>What it is for</cell>
@@ -377,7 +357,7 @@
 </table>
 </topic>
 <topic id="fit-plugins-other">
-<say>Plugins for Git, forges, documents and other services.</say>
+<say>GitHub, Gitea, Git Graph and Visualize are on by default; Review, Blueprint, EPUB, Tailscale and Discord are off.</say>
 <table>
 <row><cell>Plugin</cell>
 <cell>What it is for</cell>
@@ -423,10 +403,9 @@
 </topic>
 </topic>
 <topic id="fit-storage">
-<say>See where your settings are kept.</say>
+<say>Your settings are in <c>~/.tereditor</c>, and setup your team shares is in the project’s <c>.tereditor/</c> folder.</say>
 <topic id="fit-store-home">
-<say><c>~/.tereditor</c> holds your own settings and data.</say>
-<fact>It keeps the project list, window layouts, logs and pasted images.</fact>
+<say><c>~/.tereditor</c> holds your own settings, project list, window layouts, logs and pasted images.</say>
 <fact>On Windows the folder is <c>%USERPROFILE%\.tereditor</c>.</fact>
 <table>
 <row><cell>File</cell>
@@ -447,13 +426,11 @@
 </table>
 </topic>
 <topic id="fit-store-host">
-<say>A remote or headless host keeps its own state, in the same kind of files.</say>
-<fact>A standalone host uses <c>~/.tereditor/host</c>, and headless tereditor <c>~/.tereditor/headless</c>.</fact>
-<fact>Set <c>TEREDITOR_STATE_DIR</c> to use another folder.</fact>
+<say>A standalone host keeps its own state in <c>~/.tereditor/host</c>, and headless tereditor in <c>~/.tereditor/headless</c>.</say>
+<fact>Set <c>TEREDITOR_STATE_DIR</c> to use another folder. On Windows, <c>~</c> here is <c>%USERPROFILE%</c>.</fact>
 </topic>
 <topic id="fit-store-project">
-<say>A project’s <c>.tereditor/</c> folder holds setup your team shares.</say>
-<fact>Its files are TOML, and you can commit them.</fact>
+<say>Commit the TOML files in a project’s <c>.tereditor/</c> folder to share its setup with your team.</say>
 <fact>What they set adds to your own settings.</fact>
 <table>
 <row><cell>File</cell>
@@ -472,16 +449,15 @@
 <cell>Settings of headless tereditor</cell>
 </row>
 </table>
-<fact><see ref="workspace-toml">Copy ignored folders</see>.</fact>
+<fact><see ref="workspace-toml">New worktrees can copy folders that Git ignores</see>.</fact>
 </topic>
 <fact>Settings and state files of a plugin stay when you turn it off.</fact>
 </topic>
 <topic id="fit-fix">
-<say>Fix what does not work.</say>
+<say>For a missing tool check Tool PATH in Settings › Host, and for errors read the logs in <c>~/.tereditor/logs</c>.</say>
 <topic id="fit-tool-path">
-<say>A tool is not found: check Tool PATH.</say>
+<say>If a tool is not found, add its folder in Settings › Host, under Tool PATH.</say>
 <fact>Tereditor searches the PATH of your login shell for <c>git</c>, <c>gh</c>, language servers and agent programs.</fact>
-<fact>See and change it in Settings › Host, under Tool PATH.</fact>
 <image src="../../images/fit-tool-path.png" alt="The Tool PATH block with the folders searched, Read again and Extra folders" />
 <steps>
 <fact>Check that the tool’s folder is in the list.</fact>
@@ -490,11 +466,11 @@
 </steps>
 <fact>It also searches the usual folders, such as Homebrew, <c>~/.local/bin</c>, cargo, mise and, on Windows, WinGet and scoop.</fact>
 <fact>With a remote host, the PATH that counts is the host’s.</fact>
+<fact>Tereditor sets <c>TEREDITOR_RESOLVING_ENVIRONMENT=1</c> while it asks your shell, so a slow start-up file can skip work.</fact>
 </topic>
 <topic id="fit-logs">
-<say>Something broke: read the logs.</say>
+<say>When something breaks, tereditor writes the details to logs in <c>~/.tereditor/logs</c>.</say>
 <fact>If a screen action fails, tereditor shows a notice and keeps running.</fact>
-<fact>The logs are in <c>~/.tereditor/logs</c>.</fact>
 <table>
 <row><cell>File</cell>
 <cell>What is in it</cell>
@@ -512,40 +488,34 @@
 <fact>A terminal that dies may have been stopped by the <see ref="memory-guard">memory guard</see>.</fact>
 </topic>
 <topic id="fit-report">
-<say>Report a problem from Settings › About.</say>
-<fact>Choose Copy details, then Report an issue, and paste the details into the new GitHub issue.</fact>
+<say>To report a problem, use Copy details and Report an issue in Settings › About.</say>
+<fact>Paste the copied details into the new GitHub issue.</fact>
 <image src="../../images/fit-about.png" alt="The About page with the version, a Report an issue link and Copy details" />
 <fact>Add what you did, what you expected and what happened. Check logs for private paths before you attach them.</fact>
 </topic>
-<topic id="fit-setup-guide">
-<say>Run the setup guide again.</say>
-<fact>Choose Open the setup guide in Settings › About.</fact>
-</topic>
+<fact id="fit-setup-guide">Settings › About has Open the setup guide, which runs the setup again.</fact>
 </topic>
 <topic id="fit-platforms">
-<say>Windows and Linux differ a little.</say>
-<fact><key>Ctrl</key> takes the place of <key>⌘</key>.</fact>
+<say>On Windows and Linux <key>Ctrl</key> takes the place of <key>⌘</key>, and terminals, notifications and window frames differ.</say>
 <topic id="fit-windows-os">
-<say>Windows uses PowerShell and has no desktop notifications.</say>
-<fact>Terminals use PowerShell 7 if you have it, otherwise Windows PowerShell.</fact>
+<say>On Windows, terminals run PowerShell 7 or Windows PowerShell, and there are no desktop notifications.</say>
 <fact>Set <c>SHELL</c> to use another program.</fact>
 <fact>You need Git for Windows with <c>git.exe</c> on PATH.</fact>
 <fact>Deleted files go to the Recycle Bin.</fact>
 <fact>If Windows says it protected your PC, choose More info, then Run anyway.</fact>
+<fact>A relative path in terminal output may not be a link on Windows. A full path is.</fact>
+<fact>Closing a terminal can ask first when only a background program still runs in it.</fact>
 </topic>
 <topic id="fit-linux-os">
-<say>Linux needs an X11 or XWayland session.</say>
-<fact>You also need glibc 2.35 or newer and Git 2.36 or newer. Older Git shows an error in Changes.</fact>
+<say>Linux needs X11 or XWayland, glibc 2.35 or newer and Git 2.36 or newer.</say>
+<fact>Git older than 2.36 shows an error in Changes.</fact>
 <topic id="fit-linux-frame">
-<say>The window frame depends on your desktop.</say>
-<fact>On GNOME, KDE, Cinnamon, Budgie, Pantheon, Unity, Deepin, COSMIC and XFCE, the header is also the title bar. Elsewhere you get the system title bar.</fact>
+<say>On GNOME, KDE and similar desktops the header is the title bar; elsewhere the system title bar stays.</say>
+<fact>Those desktops are GNOME, KDE, Cinnamon, Budgie, Pantheon, Unity, Deepin, COSMIC and XFCE.</fact>
 <fact>Change it in Settings › Appearance › Window decorations: Automatic, Integrated header or System title bar.</fact>
 <fact>If the frame looks wrong, start with <c>TEREDITOR_WINDOW_DECORATIONS=system</c>. It overrides the setting.</fact>
 </topic>
 </topic>
-<topic id="fit-mac-only">
-<say>Some settings exist only on macOS.</say>
-<fact>They are the Metal terminal renderer, Option key acts as Alt, and secure keyboard entry at password prompts.</fact>
-</topic>
+<fact id="fit-mac-only">The Metal terminal renderer, Option key acts as Alt and secure keyboard entry at password prompts exist only on macOS.</fact>
 </topic>
 </topic>

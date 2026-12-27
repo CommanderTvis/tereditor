@@ -3,5 +3,5 @@ import type { Topic } from "../model.ts";
 import { App } from "./App.tsx";
 
 const data = document.getElementById("docs")!;
-const root = JSON.parse(data.textContent!) as Topic;
-hydrateRoot(document.getElementById("page")!, <App root={root} agents={data.dataset.agents!} />);
+const { root, terms } = JSON.parse(data.textContent!) as { root: Topic; terms: Record<string, string> };
+hydrateRoot(document.getElementById("page")!, <App root={root} terms={terms} agents={data.dataset.agents!} />);

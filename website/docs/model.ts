@@ -5,6 +5,8 @@ export type Inline =
   | { key: string }
   | { strong: Inline[] }
   | { see: string; text: Inline[] }
+  /** A word of terms.xml, by its name there. */
+  | { term: string; text: [string] }
   | { href: string; text: Inline[] };
 
 export type Block =

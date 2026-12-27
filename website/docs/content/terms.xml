@@ -1,0 +1,66 @@
+<!-- Words a programmer may not know. The page underlines each one and shows its meaning; also="…" lists other forms, plurals work by themselves. -->
+<terms>
+  <term name="NativeAOT" also="AOT">A .NET build that compiles the app to machine code in advance. It starts faster and needs no .NET on the computer, but cannot create code while it runs.</term>
+  <term name="JIT">Just-in-time compilation: the program is turned into machine code while it runs.</term>
+  <term name="CoreCLR">The usual .NET runtime: the program that runs .NET code and manages its memory.</term>
+  <term name="ReadyToRun">A .NET build that carries machine code made in advance and can still compile while it runs.</term>
+  <term name="Avalonia">A framework for app windows in .NET. The same code draws them on macOS, Windows, Linux, Android and in the browser.</term>
+  <term name="XAML" also="AXAML">An XML language that describes the layout and look of app windows.</term>
+  <term name="Skia">The library that draws the text and shapes. Chrome and Android use it too.</term>
+  <term name="Metal">Apple's interface for drawing with the graphics chip.</term>
+  <term name="IOSurface">A piece of graphics memory on macOS that several programs can share.</term>
+  <term name="HarfBuzz">The library that chooses and places the glyphs of a text.</term>
+  <term name="Scintilla">The code editor component that also runs in Notepad++.</term>
+  <term name="TextMate">An editor whose format for syntax highlighting rules many other editors use.</term>
+  <term name="mise">A program that installs the exact versions of tools a project names, and runs its tasks.</term>
+  <term name="direnv">A program that sets environment variables when you enter a folder.</term>
+  <term name="MSBuild">The build system of .NET. It reads the project files and starts the compiler.</term>
+  <term name="NuGet">The package registry of .NET.</term>
+  <term name="Zig">A programming language whose toolchain also builds C code for other systems.</term>
+  <term name="ABI">How compiled code calls other compiled code: names, argument order and sizes. A changed one breaks a library that was built before.</term>
+  <term name="WASM" also="WebAssembly">A compact code format that browsers run at nearly the speed of a native program.</term>
+  <term name="CORS">Browser rules that let a web page read an answer from another site only if that site allows it.</term>
+  <term name="CA2008">A .NET code rule: a new task must say where it runs.</term>
+  <term name="EventPipe">The part of .NET that sends traces and counters of a running program to a tool.</term>
+  <term name="TRX">The XML file in which .NET test runs keep their results.</term>
+  <term name="RPC">Remote procedure call: one program calls a function of another, here over a network connection.</term>
+  <term name="DTO">Data transfer object: a simple type that only carries data between two programs.</term>
+  <term name="WebSocket">A connection that stays open, so both sides can send messages at any time.</term>
+  <term name="PTY">Pseudo-terminal: what a program sees as its terminal when an app draws the window.</term>
+  <term name="OSC">An escape sequence a program prints to tell the terminal something, such as a title or a link.</term>
+  <term name="shell integration">Small scripts that let the terminal know where a prompt starts, which folder you are in and when a command ends.</term>
+  <term name="SIGTERM">The signal that asks a program to stop. The program may still save its work.</term>
+  <term name="SIGINT">The signal that Ctrl+C sends to a program.</term>
+  <term name="FSEvents">The macOS service that reports changed files.</term>
+  <term name="POSIX">The common rules of Unix systems, such as macOS and Linux.</term>
+  <term name="XWayland">The part of a Wayland desktop that runs apps made for the older X11 window system.</term>
+  <term name="AppImage">One file that holds a whole Linux app. You make it executable and run it.</term>
+  <term name="FUSE">A Linux feature that lets an ordinary program provide a file system.</term>
+  <term name="APFS">The macOS file system. It copies a file without using more space until one of the copies changes.</term>
+  <term name="XFS">A Linux file system that can copy a file without using more space until one of the copies changes.</term>
+  <term name="MCP">Model Context Protocol: the common way to give an agent extra tools and data.</term>
+  <term name="ACP">Agent Client Protocol: the common way for an app to talk to a coding agent.</term>
+  <term name="A2UI">A format in which an agent describes a form or a card, and the app draws it.</term>
+  <term name="LSP">Language Server Protocol: how an editor asks another program about code, such as where a name is defined.</term>
+  <term name="language server">A program that understands one programming language and answers questions about your code: definitions, uses, errors.</term>
+  <term name="JDT LS">The language server for Java, made by the Eclipse project.</term>
+  <term name="worktree">A second folder of the same Git repository with its own branch, so two tasks do not touch each other's files.</term>
+  <term name="submodule">A Git repository inside another one, fixed to one of its commits.</term>
+  <term name="rebase">Moving your commits so that they start from the newest state of another branch.</term>
+  <term name="forge">A site that hosts Git repositories with issues and pull requests, such as GitHub, Gitea or Forgejo.</term>
+  <term name="headless">Running without a window.</term>
+  <term name="harness">The program around a model that gives it instructions, tools and files, such as Claude Code or Codex.</term>
+  <term name="daemon">A program that keeps running in the background.</term>
+  <term name="loopback">The network address of your own computer. Other computers cannot reach it.</term>
+  <term name="reverse proxy">A server that takes requests for another one behind it and passes them on.</term>
+  <term name="tailnet">Your private Tailscale network. Only your devices are in it.</term>
+  <term name="Tailscale">A service that joins your devices in a private encrypted network, wherever they are.</term>
+  <term name="Headscale">An open source server that you run instead of Tailscale's own.</term>
+  <term name="MagicDNS">The Tailscale feature that gives each device a name instead of only a number.</term>
+  <term name="OAuth">Signing in on a provider's own page, so the app gets a key and never sees your password.</term>
+  <term name="shard">One of several equal parts of a test run, so that machines can share the work.</term>
+  <term name="trimmed" also="trimming">Leaving code out of a build that nothing seems to use.</term>
+  <term name="sandbox">A closed area where a program can reach only what it is given.</term>
+  <term name="WinGet">The package manager of Windows.</term>
+  <term name="SourceKit">Apple's language server for Swift.</term>
+</terms>

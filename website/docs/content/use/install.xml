@@ -1,38 +1,35 @@
 <topic id="install">
-  <say>Install tereditor on macOS, Windows, Linux or Android, or try it in the browser.</say>
+  <say>Tereditor installs on macOS, Windows, Linux and Android from nightly builds, and the Playground runs it in a browser.</say>
   <fact>A computer gets the full app. Your projects and agents run on it, with no other device.</fact>
   <fact>On a computer you need Git, and each agent's own program.</fact>
   <topic id="install-try">
-    <say>Try it without installing anything.</say>
-    <fact>Open the <a href="https://commandertvis.github.io/tereditor/app/">Playground</a>.</fact>
-    <fact>It is tereditor in a browser tab, with a file system of its own.</fact>
-    <fact>A browser tab can also <see ref="remote">connect to a computer</see> that runs tereditor.</fact>
+    <say>The Playground runs tereditor in a browser tab with nothing to install, and keeps your files in that browser.</say>
+    <fact>The <a href="https://commandertvis.github.io/tereditor/app/">Playground</a> is a web page that needs no computer to connect to.</fact>
+    <fact>Reloading keeps your files, Git history and API keys. Clearing the site data deletes them.</fact>
+    <fact>Its terminal is a simulated shell with no node or npm, and Pi and that shell can read every file in the tab.</fact>
   </topic>
   <topic id="install-macos">
-    <say>macOS: a Homebrew cask or a <c>.dmg</c>.</say>
-    <fact>It runs on Apple silicon.</fact>
-    <fact>With the <c>.dmg</c> you also tell macOS that you trust the app.</fact>
-    <!-- shot: install-macos-app.png | the macOS desktop app just after its first start, with the welcome screen and the Open project card | tereditor after the first start on macOS -->
+    <say>On a Mac with Apple silicon, install tereditor with Homebrew or from a <c>.dmg</c>.</say>
+            <!-- shot: install-macos-app.png | the macOS desktop app just after its first start, with the welcome screen and the Open project card | tereditor after the first start on macOS -->
     <code lang="shellscript" label="Homebrew">
       brew trust --tap commandertvis/homebrew
       brew tap commandertvis/homebrew https://github.com/CommanderTvis/homebrew
       brew install --cask commandertvis/homebrew/tereditor
     </code>
     <topic id="install-macos-update">
-      <say>Update it with one command.</say>
+      <say>Homebrew updates tereditor with <c>brew upgrade</c>, which needs <c>--greedy</c>.</say>
       <code>brew upgrade --cask --greedy commandertvis/homebrew/tereditor</code>
     </topic>
     <topic id="install-macos-dmg">
-      <say>With the <c>.dmg</c>, one more command is needed.</say>
-      <fact>Download <a href="https://github.com/CommanderTvis/tereditor/releases/download/nightly/tereditor-nightly.dmg">tereditor-nightly.dmg</a> and move the app to Applications.</fact>
-      <fact>Then run this in Terminal, because macOS blocks the app otherwise.</fact>
-      <code lang="shellscript" label="Terminal">xattr -dr com.apple.quarantine /Applications/tereditor.app</code>
+      <say>With the <c>.dmg</c>, move the app to Applications and remove the quarantine mark, or macOS blocks it.</say>
+      <fact>The file is <a href="https://github.com/CommanderTvis/tereditor/releases/download/nightly/tereditor-nightly.dmg">tereditor-nightly.dmg</a>.</fact>
+            <code lang="shellscript" label="Terminal">xattr -dr com.apple.quarantine /Applications/tereditor.app</code>
     </topic>
   </topic>
   <topic id="install-windows">
-    <say>Windows: WinGet or a ZIP.</say>
-    <fact>It needs Windows 10 (1809 or later) or 11, on x64 or ARM64.</fact>
-    <fact>You also need <a href="https://git-scm.com/download/win">Git for Windows</a>.</fact>
+    <say>On Windows 10 or 11, install tereditor with WinGet or a ZIP, and install Git for Windows too.</say>
+    <fact>Windows 10 needs version 1809 or later. Both x64 and ARM64 work.</fact>
+    <fact>Git for Windows is free at <a href="https://git-scm.com/download/win">git-scm.com</a>.</fact>
     <code lang="powershell" label="WinGet, in Terminal (Admin)">
       winget source add --name commandertvis --arg https://commandertvis-winget.vercel.app --type Microsoft.Rest
       winget install --id CommanderTvis.Tereditor --exact --source commandertvis --scope user
@@ -40,17 +37,16 @@
     <fact>Add the WinGet source once.</fact>
     <fact>WinGet adds no command, so open <c>client\tereditor.exe</c> in the install folder.</fact>
     <topic id="install-windows-zip">
-      <say>With the ZIP, extract it and open <c>client\tereditor.exe</c>.</say>
-      <fact>Download the ZIP for <a href="https://github.com/CommanderTvis/tereditor/releases/download/nightly/tereditor-nightly-win-x64.zip">x64</a> or <a href="https://github.com/CommanderTvis/tereditor/releases/download/nightly/tereditor-nightly-win-arm64.zip">ARM64</a>, and choose Extract All.</fact>
+      <say>With the Windows ZIP, choose Extract All and open <c>client\tereditor.exe</c>.</say>
+      <fact>Download the ZIP for <a href="https://github.com/CommanderTvis/tereditor/releases/download/nightly/tereditor-nightly-win-x64.zip">x64</a> or <a href="https://github.com/CommanderTvis/tereditor/releases/download/nightly/tereditor-nightly-win-arm64.zip">ARM64</a>.</fact>
       <fact>If Windows says it protected your PC, click More info, then Run anyway.</fact>
     </topic>
     <fact>Terminals use PowerShell 7 when it is installed, otherwise Windows PowerShell. Set <c>SHELL</c> to use another program.</fact>
     <fact>.NET is included. Your settings live in <c>%USERPROFILE%\.tereditor</c>.</fact>
   </topic>
   <topic id="install-linux">
-    <say>Linux: an AppImage.</say>
-    <fact>It runs on x64 or ARM64.</fact>
-    <fact>It needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36), X11 or XWayland, and Git 2.36 or newer.</fact>
+    <say>On Linux, download the AppImage for x64 or ARM64, make it executable with <c>chmod +x</c> and run it.</say>
+        <fact>It needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36), X11 or XWayland, and Git 2.36 or newer.</fact>
     <code lang="shellscript" label="x64. On ARM64 the file name ends in arm64.">
       chmod +x tereditor-nightly-linux-x64.AppImage
       ./tereditor-nightly-linux-x64.AppImage
@@ -58,27 +54,25 @@
     <fact>With Git older than 2.36, such as the one in Ubuntu 22.04, Changes shows a Git error. Update Git.</fact>
     <fact>Downloads: <a href="https://github.com/CommanderTvis/tereditor/releases/download/nightly/tereditor-nightly-linux-x64.AppImage">x64</a> and <a href="https://github.com/CommanderTvis/tereditor/releases/download/nightly/tereditor-nightly-linux-arm64.AppImage">ARM64</a>.</fact>
     <fact>Without FUSE, for example in a container, add <c>--appimage-extract-and-run</c>.</fact>
+    <fact>Without FUSE you can also unpack it once with <c>--appimage-extract</c>, then run <c>squashfs-root/AppRun</c>.</fact>
+    <fact>From your system it needs only X11, fontconfig and OpenGL libraries.</fact>
     <topic id="linux-title-bar">
-      <say>If the window frame looks wrong, change the title bar.</say>
-      <fact>Choose Automatic, Integrated header or System title bar in Settings › Appearance › Window decorations.</fact>
+      <say>If the window frame looks wrong on Linux, change Settings › Appearance › Window decorations.</say>
+      <fact>The choices are Automatic, Integrated header and System title bar.</fact>
       <fact>To force one at start, set <c>TEREDITOR_WINDOW_DECORATIONS</c> to <c>system</c> or <c>client</c>.</fact>
     </topic>
   </topic>
   <topic id="install-android">
-    <say>Android: an app that connects to the tereditor on your computer and shows it.</say>
-    <fact>Install the <a href="https://github.com/CommanderTvis/tereditor/releases/download/nightly/tereditor-nightly.apk">APK</a> on Android 7.0 or later.</fact>
+    <say>The Android APK, for Android 7.0 or later, connects to tereditor on your computer and shows it.</say>
+    <fact>Download the <a href="https://github.com/CommanderTvis/tereditor/releases/download/nightly/tereditor-nightly.apk">APK</a> and install it.</fact>
     <fact>Then <see ref="remote">connect it</see> to your computer.</fact>
     <!-- shot: install-android-connect.png | the Android app's connect screen with the Tailscale choice, Scan QR code and the address and token fields | The Android connect screen -->
   </topic>
-  <topic id="install-first-start">
-    <say>After installing, open a project.</say>
-    <fact>Start tereditor and <see ref="first">open your first project</see>.</fact>
-    <fact>Your settings and state are kept in <c>.tereditor</c> in your home folder.</fact>
-  </topic>
+  <fact id="install-first-start">After installing, start tereditor and <see ref="first">open a project</see>. Your settings stay in <c>.tereditor</c> in your home folder.</fact>
   <topic id="nightly">
-    <say>Every download is a nightly build.</say>
-    <fact>The <a href="https://github.com/CommanderTvis/tereditor/releases/tag/nightly">nightly release</a> changes every night.</fact>
-    <fact>If you need files that never change, take a dated one, such as <c>nightly-2026-11-15</c>, from the <a href="https://github.com/CommanderTvis/tereditor/releases">releases page</a>.</fact>
+    <say>Every download is a nightly build that changes each night. Dated releases keep files that never change.</say>
+    <fact>Downloads come from the <a href="https://github.com/CommanderTvis/tereditor/releases/tag/nightly">nightly release</a>.</fact>
+    <fact>A dated one, such as <c>nightly-2026-11-15</c>, is on the <a href="https://github.com/CommanderTvis/tereditor/releases">releases page</a>.</fact>
     <fact>Sometimes a night has no ARM64 or Windows file. Take one from an earlier dated release.</fact>
   </topic>
 </topic>

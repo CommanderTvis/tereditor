@@ -1,30 +1,21 @@
 <topic id="remote">
-  <say>Use it from your phone or another computer.</say>
-  <fact>Your files, Git, terminals and agents stay on one computer, the host.</fact>
+  <say>Your phone, a browser or a second computer can work on your computer, where files, terminals and agents stay and keep running.</say>
+  <fact>The computer that does the work is called the host.</fact>
   <fact>Work keeps running on the host when you close the client or lose the network.</fact>
-  <fact>You can connect from Android, a browser or a second desktop. There is no iOS app.</fact>
+  <fact>There is no iOS app.</fact>
   <topic id="remote-how">
-    <say>Every device reaches the same host, by one of three ways.</say>
-    <fact>Your phone, browser or second computer only shows the work.</fact>
-    <fact id="remote-how-host">The host is the desktop app, or a <see ref="remote-headless">host without a window</see>.</fact>
-    <topic id="remote-how-tailnet">
-      <say>Over Tailscale, the connection is encrypted.</say>
-      <fact>If you use Android, a browser or a second desktop this way, you approve each device once. See <see ref="remote-tailscale">how to pair</see>.</fact>
-    </topic>
+    <say>Connect over Tailscale, with an address and token, or from a browser on the same computer. Your device only shows the work.</say>
+        <fact id="remote-how-host">The host is the desktop app, or a <see ref="remote-headless">host without a window</see>.</fact>
+    <fact id="remote-how-tailnet">Over <see ref="remote-tailscale">Tailscale</see> the connection is encrypted, and you approve each Android, browser or desktop client once.</fact>
     <topic id="remote-how-address">
-      <say>With an address and token, the connection is not encrypted.</say>
-      <fact>Use it only on a network you trust. An Android phone can scan these as a QR code, and a second desktop can take them at start. See <see ref="remote-qr">the QR code and token</see>.</fact>
+      <say>With an address and token the connection is not encrypted, so use it only on a network you trust.</say>
+      <fact>An Android phone can scan these as <see ref="remote-qr">a QR code</see>, and a second desktop can take them at start.</fact>
     </topic>
-    <topic id="remote-how-local">
-      <say>A browser on the host computer connects without a token.</say>
-      <fact>It asks the app for approval, or uses a pairing code. See <see ref="remote-browser">the browser</see>.</fact>
-    </topic>
+    <fact id="remote-how-local">A <see ref="remote-browser">browser on the host computer</see> needs no token: you press Allow in the app, or type a pairing code.</fact>
   </topic>
   <topic id="remote-choose">
-    <say>Use Tailscale for daily use, and a QR code for a quick try.</say>
-    <fact>Tailscale encrypts the connection, and pairing survives restarts.</fact>
-    <fact>A QR code or typed token is quicker to try, but the token changes each time the desktop app restarts.</fact>
-    <table>
+    <say>Use Tailscale daily: it is encrypted and reconnects after restarts. A QR code is quicker to try, but its token changes.</say>
+            <table>
       <row><cell>You want to</cell><cell>Use</cell><cell>After a host restart</cell></row>
       <row><cell>Use a phone or computer from anywhere</cell><cell><see ref="remote-tailscale">Tailscale pairing</see></cell><cell>Connects again</cell></row>
       <row><cell>Connect a phone on a network you trust</cell><cell><see ref="remote-qr">QR code</see></cell><cell>Scan the new code</cell></row>
@@ -33,29 +24,24 @@
     </table>
   </topic>
   <topic id="remote-tailscale">
-    <say>Pair over Tailscale, with no addresses or tokens to copy.</say>
-    <fact>You approve each device once.</fact>
-    <fact>Both devices must be on the same tailnet.</fact>
-    <steps>
+    <say>Tailscale pairing needs no address or token: devices on one tailnet, the Tailscale plugin on, and one approval each.</say>
+            <steps>
       <topic id="remote-tailscale-host">
-        <say>On the host, turn on the Tailscale plugin.</say>
-        <fact>Sign in to Tailscale on the host first.</fact>
-        <fact>Turn on the plugin in Settings › Plugins, then open Settings › Tailscale. It should say it is ready to pair.</fact>
+        <say>On the host, sign in to Tailscale and turn on the Tailscale plugin in Settings › Plugins.</say>
+                <fact>Then open Settings › Tailscale. It should say it is ready to pair.</fact>
         <fact>You do not need to start the listener.</fact>
         <fact>The host needs the Tailscale command line tool, and TCP port 54124 free on its Tailscale address.</fact>
         <fact>Your tailnet policy must let your devices reach the host.</fact>
         <image src="../../images/remote-tailscale-settings.png" alt="The Tailscale settings page on the host, ready to pair" />
       </topic>
       <topic id="remote-tailscale-find">
-        <say>On the other device, find the host.</say>
-        <fact>On Android or in a browser, choose Connect over Tailscale and sign in.</fact>
-        <fact>Then press Find hosts, pick your computer and press Pair and connect.</fact>
-        <fact>Android and the browser need no Tailscale app or VPN.</fact>
+        <say>On the other device, choose Connect over Tailscale, press Find hosts, pick your computer and press Pair and connect.</say>
+        <fact>On Android and in the browser, you sign in to Tailscale first.</fact>
+                <fact>Android and the browser need no Tailscale app or VPN.</fact>
         <fact>In the browser, first press Download Tailscale. The browser keeps the download.</fact>
         <topic id="remote-tailscale-desktop">
-          <say>A second desktop connects from Settings › Host.</say>
-          <fact>The second computer needs Tailscale installed and connected, and the Tailscale plugin on.</fact>
-          <fact>Choose Settings › Host › Connect to a Tailscale host. A second tereditor window opens. Press Find hosts, then Pair and connect.</fact>
+          <say>A second desktop connects from Settings › Host › Connect to a Tailscale host, with Tailscale and the plugin on.</say>
+                    <fact>A second tereditor window opens. Press Find hosts there, then Pair and connect.</fact>
           <fact>On macOS you can also use Connect to a Tailscale Host… in the Window menu.</fact>
           <fact>You can also start the app with <c>--tailscale</c>.</fact>
         </topic>
@@ -63,8 +49,8 @@
         <!-- shot: remote-android-tailscale.png | Android app on the connect screen after choosing Connect over Tailscale, showing the Sign in to Tailscale button and the control server button; no account | The Tailscale sign-in step on an Android phone -->
       </topic>
       <topic id="remote-tailscale-approve">
-        <say>Compare the codes and approve the device on the host.</say>
-        <fact>The other device and a prompt on the host each show a short code. If they match, press Approve.</fact>
+        <say>If the codes on the host and the other device match, press Approve on the host within two minutes.</say>
+        <fact>The other device and a prompt on the host each show a short code.</fact>
         <fact>You can also approve under Waiting for approval in Settings › Tailscale.</fact>
         <fact>A request expires after two minutes. Start the pairing again if you miss it.</fact>
         <fact>Press Decline for a device you do not know.</fact>
@@ -72,9 +58,9 @@
       </topic>
     </steps>
     <topic id="remote-headscale">
-      <say>You can use your own Headscale server (experimental, untested).</say>
+      <say>Your own Headscale server can replace Tailscale's (experimental, untested). Enter its https address on Android or in the browser.</say>
       <fact>Headscale is a Tailscale control server that you run.</fact>
-      <fact>Nobody has tried this with a real Headscale server.</fact>
+      <fact>Sign-in opens only a page on that exact address. If the page shows a command, your server's administrator runs it to approve the device.</fact>
       <fact>On Android and in the browser, press Use a Headscale server (experimental, untested), enter an address such as <c>https://headscale.example.com</c> and press Save.</fact>
       <fact>Only https addresses without a path work. Leave the field empty for Tailscale's own server.</fact>
       <fact>Changing the server signs the device out and forgets its pairing. Pair again. In a browser where Tailscale already started, reload the page.</fact>
@@ -82,10 +68,9 @@
       <fact>Keep the default Headscale address ranges, <c>100.64.0.0/10</c> and <c>fd7a:115c:a1e0::/48</c>. Tereditor accepts no others.</fact>
       <!-- shot: remote-headscale.png | Android Tailscale screen with the Headscale server editor open and https://headscale.example.com typed in | The field for a Headscale server address -->
       <topic id="remote-headscale-browser">
-        <say>The browser client needs one extra header on your Headscale server.</say>
+        <say>For the browser client, the reverse proxy in front of Headscale must send <c>Access-Control-Allow-Origin</c> on <c>GET /key</c>.</say>
         <fact>A browser blocks the page unless your server names the page's origin.</fact>
-        <fact>Add <c>Access-Control-Allow-Origin</c> to <c>GET /key</c> in the reverse proxy in front of Headscale.</fact>
-        <fact>Desktop, Android and the host need nothing.</fact>
+                <fact>Desktop, Android and the host need nothing.</fact>
         <fact>For the published page, the origin is <c>https://commandertvis.github.io</c>. For your own copy, use its scheme, host and port. Do not use <c>*</c>, do not allow credentials, and add the header to no other path.</fact>
         <code label="Caddy, with Headscale on 127.0.0.1:8080">
           headscale.example.com {
@@ -106,108 +91,105 @@
     </topic>
   </topic>
   <topic id="remote-qr">
-    <say>Or connect a phone with a QR code or a token.</say>
-    <fact>You start listening in Settings › Host and scan the code with the Android app.</fact>
-    <fact>The connection is not encrypted, so do this only on a network you trust.</fact>
+    <say>To connect a phone without Tailscale, start listening in Settings › Host and scan the QR code. It is not encrypted.</say>
+        <fact>Do this only on a network you trust.</fact>
     <steps>
       <topic id="remote-qr-listen">
-        <say>Open Settings › Host and start listening.</say>
-        <fact>The default Bind address, <c>127.0.0.1</c>, only accepts this computer. Replace it with your computer's network address, such as <c>192.168.1.20</c>, or <c>0.0.0.0</c> for every network. Then press Start listening.</fact>
-        <fact>The Port is 54123. Enter 0 to take any free port.</fact>
+        <say>In Settings › Host, set Bind address to your computer's network address and press Start listening. The port is 54123.</say>
+        <fact>The default Bind address, <c>127.0.0.1</c>, only accepts this computer. A network address looks like <c>192.168.1.20</c>. Use <c>0.0.0.0</c> for every network.</fact>
+        <fact>Enter port 0 to take any free port.</fact>
         <fact>The app fills in a new random Session token. You can type your own.</fact>
         <fact>While you listen, the window header shows Listening.</fact>
         <image src="../../images/remote-host-listening.png" alt="The Host settings page while the app is listening" />
       </topic>
       <topic id="remote-qr-scan">
-        <say>Press the QR code button, then scan it on the phone.</say>
-        <fact>On the phone, press Scan QR code on the first screen. It fills in the address and token and connects. The code contains the token, so show it only to devices you trust.</fact>
+        <say>Press the QR code button on the computer, then Scan QR code on the phone. The code holds the token, so keep it private.</say>
+        <fact>Scan QR code is on the first screen of the phone app. It fills in the address and token and connects.</fact>
         <fact>If you listen on <c>0.0.0.0</c>, the code uses the first network address of your computer. With a VPN or several networks that can be the wrong one. Enter the right address as Bind address instead.</fact>
         <image src="../../images/remote-host-qr.png" alt="A QR code that connects a phone" />
       </topic>
       <topic id="remote-qr-type">
-        <say>No camera? Type the address and token.</say>
-        <fact>On the computer, press Copy token and send it to your phone in a safe way. On the phone, fill in Host address and Session token and press Connect. Android uses port 54123 when you give none.</fact>
+        <say>Without a camera, type the host address and the token from Copy token on the phone, then press Connect.</say>
+        <fact>Send the token to your phone in a safe way. The fields are Host address and Session token. Android uses port 54123 when you give none.</fact>
         <fact>Copy endpoint copies the address the host listens on. With <c>0.0.0.0</c>, use your computer's real address instead.</fact>
       </topic>
     </steps>
     <topic id="remote-qr-restart">
-      <say>After the host app restarts, a phone must connect again.</say>
-      <fact>Address, port and token are not saved. Each time the app starts they return to <c>127.0.0.1</c>, 54123 and a new token.</fact>
+      <say>After the desktop app restarts, the listener is back on <c>127.0.0.1</c> with a new token, so connect a phone again.</say>
+      <fact>Address, port and token are not saved. The port returns to 54123.</fact>
       <fact>For a phone, enter your network address again, or use Tailscale.</fact>
       <fact>Serve on start starts the listener with the app, but on <c>127.0.0.1</c> only. That helps a browser on the same computer, not a phone.</fact>
     </topic>
   </topic>
   <topic id="remote-android">
-    <say>The Android app is your workbench on a phone or tablet.</say>
-    <fact>You can browse and edit files, review changes, and use the host's terminals and agents.</fact>
-    <fact><see ref="install-android">Install the APK</see>, then connect to your host.</fact>
+    <say>The Android app on a phone or tablet edits files, reviews changes and runs terminals and agents on your host.</say>
+        <fact><see ref="install-android">Install the APK</see>, then connect to your host.</fact>
     <fact>It needs Android 7.0 or later, on arm64 or x86-64.</fact>
     <!-- shot: remote-android-connect.png | Android app first screen "Connect to a host" with Host address, Session token, Connect, Scan QR code and Connect over Tailscale | The first screen of the Android app -->
     <topic id="remote-android-phone">
-      <say>A phone shows one page at a time.</say>
-      <fact>A bar at the bottom switches between Projects, the current Terminal or Editor, Tools and Settings. You can also swipe sideways. Tabs that share a group appear as chips at the top.</fact>
+      <say>On a phone, a bottom bar or a sideways swipe switches between Projects, Terminal or Editor, Tools and Settings.</say>
+      <fact>Tabs that share a group appear as chips at the top.</fact>
       <!-- shot: remote-android-terminal.png | Android phone, Terminal page of a sample project with a shell terminal, chips for two tabs and the bottom bar | A terminal on a phone -->
       <!-- shot: remote-android-tools.png | Android phone, Tools page of a sample project with Files open and Changes and Review below | The Tools page on a phone -->
       <!-- shot: remote-android-editor.png | Android phone, Editor page showing a source file of a sample project | A file open on a phone -->
       <fact>Long lines always wrap. The back gesture closes Settings or returns to the current tab.</fact>
     </topic>
     <topic id="remote-android-wide">
-      <say>A tablet or large window looks like the desktop.</say>
-      <fact>This needs a window at least 600 dp wide and 480 dp high, where projects, tabs and side tools show together. On a large screen 360 dp high is enough.</fact>
-      <fact>It covers tablets, open foldables and desktop mode on a monitor.</fact>
+      <say>A window of 600 by 480 dp or more, such as on a tablet, shows the desktop layout with projects, tabs and side tools.</say>
+      <fact>On a large screen, 360 dp of height is enough.</fact>
+      <fact>This covers tablets, open foldables and desktop mode on a monitor, where a mouse and keyboard work as on a desktop.</fact>
       <fact>The layout changes as you resize, turn or unfold. With unsaved edits it waits until you save or discard them.</fact>
       <!-- shot: remote-android-tablet.png | Android tablet in landscape with the project list, a terminal in the center and Files on the right, sample project | The desktop layout on an Android tablet -->
     </topic>
     <topic id="remote-android-keys">
-      <say>Extra keys appear above the phone keyboard in a terminal.</say>
-      <fact>They are Esc, Tab, Ctrl, Alt, the four arrows, Home, End, PgUp and PgDn.</fact>
-      <fact>Ctrl and Alt stay pressed until your next key.</fact>
+      <say>In an Android terminal, a row above the keyboard adds Esc, Tab, Ctrl, Alt, arrows, Home, End, PgUp and PgDn.</say>
+            <fact>Ctrl and Alt stay pressed until your next key.</fact>
       <fact>Swipe the row sideways to see all keys.</fact>
       <!-- shot: remote-android-keys.png | Android phone with a focused terminal, the on-screen keyboard open and the extra key row above it | The extra terminal keys above the keyboard -->
     </topic>
+    <topic id="remote-android-share">
+      <say>Share a file, screenshot or text from another Android app to tereditor, and your last used agent terminal gets it.</say>
+      <fact>Without a ready agent terminal, it waits for one. One share can be up to 64 MB.</fact>
+    </topic>
     <topic id="remote-android-leave">
-      <say>The app reconnects to your host by itself.</say>
-      <fact>The app remembers the last host and connects when you open it.</fact>
-      <fact>To switch hosts, press the connection status in the header and choose Change host…</fact>
+      <say>The Android app remembers the last host and connects to it when you open the app.</say>
+            <fact>To switch hosts, press the connection status in the header and choose Change host…</fact>
       <fact>To forget the token, use Settings › Host › Disconnect.</fact>
-      <fact>If the host stays unreachable for 45 seconds while the app is open, you return to the connect screen.</fact>
+      <fact>If the host stays unreachable for 45 seconds while the app is open, you return to the connect screen, with the host still filled in.</fact>
       <fact>Disconnect also forgets the Tailscale pairing with that host. Sign out of Tailscale is a separate button on the Tailscale screen.</fact>
       <fact>The Android app sends no system notifications.</fact>
     </topic>
   </topic>
   <topic id="remote-browser">
-    <say>Open your host in a browser.</say>
-    <fact>Open the <a href="https://commandertvis.github.io/tereditor/app/">browser client</a>.</fact>
-    <fact>It connects to a host on the same computer, or to another computer over Tailscale.</fact>
-    <fact>The published page uses https, so browsers normally block a plain connection to another computer. Use Connect over Tailscale for that.</fact>
+    <say>The browser client connects to a host on the same computer, or to another computer over Tailscale.</say>
+    <fact>The <a href="https://commandertvis.github.io/tereditor/app/">browser client</a> is a web page, with nothing to install.</fact>
+        <fact>The published page uses https, so browsers normally block a plain connection to another computer. Use Connect over Tailscale for that.</fact>
     <image src="../../images/remote-browser-connect.png" alt="The first screen of the browser client" />
     <topic id="remote-browser-app">
-      <say>Connect to the desktop app on the same computer.</say>
-      <fact>Start listening on <c>127.0.0.1</c> in the app. In the page, enter <c>localhost:54123</c>, leave the token and code blank and press Connect.</fact>
-      <fact>Press Allow in the question that appears in the app.</fact>
-      <fact>The request expires after two minutes. Deny is selected by default.</fact>
+      <say>For the desktop app on the same computer, enter <c>localhost:54123</c> in the page and press Allow in the app.</say>
+      <fact>First start listening on <c>127.0.0.1</c> in the app. In the page, leave the token and code blank and press Connect.</fact>
+            <fact>The request expires after two minutes. Deny is selected by default.</fact>
       <fact>Access ends after one hour without use, after twelve hours in any case, or when the app stops listening.</fact>
       <fact>To end it now, press Revoke access under Local browser access in Settings › Host.</fact>
       <image src="../../images/remote-browser-allow.png" alt="The app asks before a browser may connect" />
     </topic>
     <topic id="remote-browser-code">
-      <say>A host without a window prints a pairing code.</say>
+      <say>A host without a window prints an address and a pairing code to enter in the browser, with the token blank. The code works once, for 5 minutes.</say>
       <fact>Press Start a host on this computer to see the commands for your system, and run one in your project folder.</fact>
-      <fact>Enter the printed address and pairing code, and leave the token blank.</fact>
-      <fact>The code works once, for five minutes. Press Enter in the host's terminal for a new one. After five wrong tries the host replaces it.</fact>
+            <fact>Press Enter in the host's terminal for a new code. After five wrong tries the host replaces it.</fact>
       <image src="../../images/remote-browser-commands.png" alt="The commands that start a host" />
     </topic>
     <topic id="remote-browser-permission">
-      <say>Allow local network access if the browser asks.</say>
-      <fact>Chrome, Edge and Brave ask for Local network access, or to access other apps and services on this device. Click Allow.</fact>
+      <say>If Chrome, Edge or Brave ask for Local network access, click Allow, or the page cannot reach your computer.</say>
+      <fact>The question may also say: access other apps and services on this device.</fact>
       <fact>If you blocked it, open Site settings from the icon left of the address bar, set it to Allow and reload.</fact>
       <fact>Safari and Firefox may not ask. If they cannot connect, turn off content blockers for the page.</fact>
     </topic>
     <fact>No host at all? Press Open Playground on the first screen. See <see ref="install-try">try it without installing</see>.</fact>
   </topic>
   <topic id="remote-headless">
-    <say>Run a host without a window, with one command.</say>
-    <fact>A script downloads the nightly build, checks it and starts a host for the folder you are in.</fact>
+    <say>One command downloads the nightly tereditor and starts a host without a window for the folder you are in.</say>
+    <fact>The script checks the download before it starts the host.</fact>
     <fact>It needs a normal user and changes nothing system-wide.</fact>
     <fact>Ctrl+C stops the host.</fact>
     <code lang="shellscript" label="macOS (Apple silicon) and Linux (x64, ARM64)">
@@ -219,9 +201,8 @@
     <image src="../../images/remote-host-terminal.png" alt="The host prints its address and a pairing code" />
     <fact>Run the same command again to start the installed host. To get a newer nightly, uninstall first.</fact>
     <topic id="remote-headless-remove">
-      <say>One command removes the host too.</say>
-      <fact>The command stops the host and removes the install folder.</fact>
-      <fact>Then it asks if it should also delete the host's settings, project list and workspaces, including uncommitted work in them. Answer N to keep them.</fact>
+      <say>The start script with <c>uninstall</c> added stops the host and removes it.</say>
+            <fact>Then it asks if it should also delete the host's settings, project list and workspaces, including uncommitted work in them. Answer N to keep them.</fact>
       <code lang="shellscript" label="macOS and Linux">
         curl -fsSL https://raw.githubusercontent.com/CommanderTvis/tereditor/main/scripts/host.sh | bash -s -- uninstall
       </code>
@@ -231,17 +212,16 @@
       <fact>The program lives in <c>~/.tereditor/host-install</c>, or <c>%LOCALAPPDATA%\tereditor-host</c> on Windows. The data lives in <c>~/.tereditor/host</c>.</fact>
     </topic>
     <topic id="remote-headless-installed">
-      <say>An installed app can run as a host too.</say>
-      <fact>Start the app with only <c>--host-only</c> to get a host without a window.</fact>
+      <say>An installed desktop app runs as a host without a window when you start it with <c>--host-only</c>.</say>
+      <fact>Give it no other arguments.</fact>
       <fact>The Windows ZIP also contains <c>host\tereditor-host.exe</c>.</fact>
       <code lang="shellscript" label="macOS, in your project folder">
         /Applications/tereditor.app/Contents/MacOS/tereditor --host-only
       </code>
     </topic>
     <topic id="remote-headless-settings">
-      <say>Set the folder, address, port and token with variables.</say>
-      <fact>By default the host serves the current folder on <c>127.0.0.1:54123</c>.</fact>
-      <fact>To accept other computers, set both the address and a token.</fact>
+      <say>The host serves the current folder on <c>127.0.0.1:54123</c>. Variables change the folder, address, port and token.</say>
+            <fact>To accept other computers, set both the address and a token.</fact>
       <fact>Without a token, only a browser on the same computer can connect, with the pairing code.</fact>
       <table>
         <row><cell>Variable</cell><cell>What it sets</cell></row>
@@ -250,16 +230,17 @@
         <row><cell><c>TEREDITOR_PORT</c></cell><cell>The port, 54123 by default</cell></row>
         <row><cell><c>TEREDITOR_TOKEN</c></cell><cell>The session token clients must send</cell></row>
         <row><cell><c>TEREDITOR_STATE_DIR</c></cell><cell>Where settings and projects are kept</cell></row>
-        <row><cell><c>TEREDITOR_BROWSER_ORIGINS</c></cell><cell>Extra web origins that may use the pairing code, separated by commas</cell></row>
+        <row><cell><c>TEREDITOR_BROWSER_ORIGINS</c></cell><cell>Extra web origins that may use the pairing code, separated by commas, such as <c>https://editor.example.com</c></cell></row>
+        <row><cell><c>TEREDITOR_BROWSER_ROOT</c></cell><cell>A folder with a built browser client that the host serves as a web page</cell></row>
       </table>
       <fact>Pairing codes are printed only when the host listens on this computer only.</fact>
       <fact>For Tailscale pairing, listen on the host's Tailscale address or on <c>0.0.0.0</c>, and turn on the plugin from a connected client.</fact>
     </topic>
   </topic>
   <topic id="remote-desktop">
-    <say>A desktop app can work on another computer.</say>
-    <fact>Use <see ref="remote-tailscale-desktop">Tailscale pairing</see>, or start the app with the host's address and token in two variables.</fact>
-    <fact>Project paths then name folders on the host, whatever system you connect from.</fact>
+    <say>A desktop app works on another computer over Tailscale pairing, or with <c>TEREDITOR_REMOTE</c> and <c>TEREDITOR_TOKEN</c> set.</say>
+    <fact>See <see ref="remote-tailscale-desktop">Tailscale pairing</see>. The two variables are set when you start the app.</fact>
+    <fact>Project paths then name folders on the host, and the menu item that shows a file in your file manager is hidden.</fact>
     <code lang="shellscript" label="macOS">
       TEREDITOR_REMOTE=http://192.168.1.20:54123 TEREDITOR_TOKEN=your-token /Applications/tereditor.app/Contents/MacOS/tereditor
     </code>
@@ -272,43 +253,39 @@
     <fact>Without Tailscale this connection is not encrypted.</fact>
   </topic>
   <topic id="remote-security">
-    <say>Anyone who connects can run commands on the host.</say>
-    <fact>A client gets your files, settings, plugins and terminals.</fact>
+    <say>Anyone who connects to your host can read your files and run commands on it.</say>
+    <fact>A client also gets your settings and plugins.</fact>
     <fact>Other devices get in only if you start listening or turn on Tailscale pairing, and they need a secret.</fact>
     <fact>Tereditor does not encrypt the connection itself.</fact>
     <topic id="remote-security-encryption">
-      <say>Tailscale encrypts the connection. A plain address does not.</say>
-      <fact>A direct connection is plain HTTP, so others on the network can read the token and your code.</fact>
-      <fact>Over Tailscale, the tailnet encrypts everything.</fact>
-      <fact>Never open the port to the internet.</fact>
+      <say>Tailscale encrypts the connection, but a plain address is HTTP: others on the network can read the token and your code.</say>
+                  <fact>Never open the port to the internet.</fact>
       <fact>The Android app keeps the session token unencrypted in its private storage, and leaves it out of backups.</fact>
     </topic>
     <topic id="remote-security-who">
-      <say>Each way in has its own key.</say>
+      <say>Token clients share one session token. Each Tailscale device and each local browser gets a key of its own.</say>
       <table>
         <row><cell>Way in</cell><cell>Key</cell><cell>Valid</cell></row>
         <row><cell>QR code or typed</cell><cell>Session token, shared by all who have it</cell><cell>Until you change it or quit</cell></row>
         <row><cell>Tailscale</cell><cell>A secret for each approved device, tied to that device</cell><cell>Until you revoke it</cell></row>
         <row><cell>Browser on the host computer</cell><cell>A key from your approval or a pairing code</cell><cell>1 hour idle, 12 hours at most</cell></row>
       </table>
-      <fact>A browser gets this key only from the published page or a page on your own computer.</fact>
+      <fact>A browser gets its key only from the published page or a page on your own computer.</fact>
+      <fact>A Tailscale secret works only from its device, over Tailscale: not from another device, the local network or <c>tailscale serve</c>.</fact>
     </topic>
     <topic id="remote-security-revoke">
-      <say>Revoke a device, or change the token.</say>
-      <fact>For Tailscale, press Revoke access (the cross) next to the device in Settings › Tailscale.</fact>
-      <fact>For a browser, press Revoke access in Settings › Host.</fact>
-      <fact>For token clients, stop listening, type a new token and start again.</fact>
+      <say>Remove a device in Settings › Tailscale, a browser in Settings › Host, or type a new session token.</say>
+      <fact>In Settings › Tailscale, press the cross, Revoke access, next to the device.</fact>
+            <fact>For token clients, stop listening, type a new token and start again.</fact>
       <fact>Stop listening disconnects remote clients. Your terminals and agents keep running.</fact>
       <fact>Stop listening alone does not remove access. The token stays until you quit, and an approved Tailscale device can open a listener again. Revoke it, or turn off the plugin.</fact>
       <fact>A client connected over Tailscale cannot turn off the Tailscale plugin, so it cannot cut its own connection.</fact>
     </topic>
   </topic>
   <topic id="remote-trouble">
-    <say>If it does not connect, the message on screen tells you where to look.</say>
-    <fact>Check that the host app is running, that both devices are on the same network or tailnet, and that the token is current.</fact>
-    <fact>Then find your message below.</fact>
-    <topic id="remote-trouble-address">
-      <say>Messages when you connect with an address.</say>
+    <say>If nothing connects, check that the host app runs, both devices share a network or tailnet and the token is current.</say>
+            <topic id="remote-trouble-address">
+      <say>With an address, no answer means a wrong address, a host on <c>127.0.0.1</c> or a firewall. A rejected token is an old one.</say>
       <table>
         <row><cell>Message</cell><cell>What to do</cell></row>
         <row><cell>No host answered at …</cell><cell>Check the address and port. On the host, check that it listens on a network address, not <c>127.0.0.1</c>. Check your firewall.</cell></row>
@@ -320,7 +297,7 @@
       </table>
     </topic>
     <topic id="remote-trouble-tailscale">
-      <say>Messages when you pair over Tailscale.</say>
+      <say>Over Tailscale, the host must be signed in, with the plugin on, on the same tailnet, and approve within two minutes.</say>
       <table>
         <row><cell>Message</cell><cell>What to do</cell></row>
         <row><cell>Pairing unavailable: …</cell><cell>Shown on the host. Install Tailscale there and sign in. The page checks again by itself.</cell></row>
@@ -334,7 +311,7 @@
       <fact>If a phone says your tailnet administrator must approve it, approve it in your Tailscale admin console.</fact>
     </topic>
     <topic id="remote-trouble-browser">
-      <say>Messages in the browser and from the start script.</say>
+      <say>In a browser, expired access means connect again, and a refused pairing code means press Enter in the host's terminal.</say>
       <table>
         <row><cell>Message</cell><cell>What to do</cell></row>
         <row><cell>The pairing code was wrong, already used or expired.</cell><cell>Press Enter in the host's terminal and use the new code.</cell></row>
