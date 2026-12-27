@@ -17,7 +17,10 @@ public sealed partial class EditorFrame
     private string? semanticText;
     private SemanticToken[] lastSemanticTokens = [];
 
-    /// <summary>Replaces syntax colors with semantic roles when available, rejecting results after edits or disposal.</summary>
+    /// <summary>
+    /// Replaces syntax colors with semantic roles when available, rejecting results after edits or disposal. Only the reported spans change,
+    /// so a sparse answer from a server never erases the syntax colors.
+    /// </summary>
     public async Task ApplySemanticTokensAsync(string text, IReadOnlyList<SemanticToken> tokens)
     {
         if (semanticStyles is not null && semanticText == text && tokens.SequenceEqual(lastSemanticTokens)) return;

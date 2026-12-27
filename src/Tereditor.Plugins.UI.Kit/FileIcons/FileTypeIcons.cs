@@ -2,6 +2,10 @@ using Avalonia.Media;
 
 namespace Tereditor.Plugins.UI.Kit;
 
+/// <summary>
+/// File and folder icons by name. Every client embeds them, so a remote workspace asks its host for none. The artwork and the table come from
+/// <c>scripts/generate-file-icons.cs</c>; a name without a full-color original falls back to the tinted icon.
+/// </summary>
 internal static class FileTypeIcons
 {
     private static readonly Dictionary<string, byte[]?> Assets = [];

@@ -150,7 +150,8 @@ public static partial class MarkdownDiff
         return ranges;
     }
 
-    // Treat each pipe table as one alignment unit. Its structural syntax never receives diff tags.
+    // Treat each pipe table as one alignment unit. Its structural syntax never receives diff tags: with HTML around it the parser reads an
+    // added table as a paragraph.
     private static Unit[] Units(string source, CancellationToken cancellationToken)
     {
         var lines = Lines(source);
@@ -235,6 +236,7 @@ public static partial class MarkdownDiff
                 cancellationToken.ThrowIfCancellationRequested();
                 if (deleted[index].Cells.Length == inserted[index].Cells.Length)
                     output.AppendLine(MergeRow(deleted[index], inserted[index], cancellationToken));
+                // Cells that do not pair up keep both rows, so no removed text is lost.
                 else
                 {
                     output.AppendLine(MarkRow(deleted[index], "del"));

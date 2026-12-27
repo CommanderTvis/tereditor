@@ -192,9 +192,10 @@
     <Setter Property="Background" Value="{x:Static kit:Ui.Sidebar}" />
     <Setter Property="BorderBrush" Value="{x:Static kit:Ui.ControlDisabledBorder}" />
   </Style>
-  <!-- Quiet scrollbars (see SPEC.md): a 6px transparent track whose thumb is invisible at rest, the border colour
+  <!-- Quiet scrollbars: a 6px transparent track whose thumb is invisible at rest, the border colour
        while its scroll viewer carries intent (hover, focus, recent scrolling) and muted under the pointer or a drag.
-       QuietScroll supplies the intent class and the edge curtains; the resting thumb and inset are theme resources. -->
+       QuietScroll supplies the intent class and the edge curtains; the resting thumb and inset are theme resources.
+       Each selector reaches only the bars of its own template, so hovering an outer viewer never reveals a nested one's. -->
   <Styles.Resources>
     <ControlTheme x:Key="QuietScrollPageButton" TargetType="RepeatButton">
       <Setter Property="Focusable" Value="False" />

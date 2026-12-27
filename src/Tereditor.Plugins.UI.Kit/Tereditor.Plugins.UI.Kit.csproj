@@ -1,4 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Plugins compile against this kit, so it references no Tereditor.Host project, not Tereditor.UI and no plugin API assembly: a parameter or
+       a callback stands in for them. The Avalonia name generator is off because its members would join the public API listing. -->
   <PropertyGroup><AllowUnsafeBlocks>true</AllowUnsafeBlocks><AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault><AvaloniaNameGeneratorIsEnabled>false</AvaloniaNameGeneratorIsEnabled></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Tereditor.Scintilla/Tereditor.Scintilla.csproj" />

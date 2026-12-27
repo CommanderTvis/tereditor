@@ -7,7 +7,8 @@ namespace Tereditor.Plugins.UI.Kit.Visualization;
 /// <summary>
 /// Merman's native C ABI 3 (include/merman.h of the SDK): one exported function hands out a table of function pointers.
 /// An engine runs one operation at a time and answers "busy" otherwise, so concurrent renders each take an idle engine
-/// from a pool. Every record carries its own size, and every result is freed through the table.
+/// from a pool. Every record carries its own size, and every result is freed through the table. The kit only binds the library by name: the
+/// app's project puts it beside the program.
 /// </summary>
 internal static unsafe class MermanNative
 {

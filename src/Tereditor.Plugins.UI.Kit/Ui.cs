@@ -26,8 +26,9 @@ public static partial class Ui
     public static readonly FontFamily CodeFont = new("avares://Tereditor.Plugins.UI.Kit/Assets/Fonts#JetBrains Mono");
     private static readonly Dictionary<string, IBrush> Icons = [];
 
-    /// <summary>The applied manifest. Consumers that paint outside these brushes rebuild on <see cref="ThemeChanged"/>. The kit has no
-    /// default: the app applies one before anything reads it.</summary>
+    /// <summary>The applied manifest. Consumers that paint outside these brushes rebuild on <see cref="ThemeChanged"/>: subscribe on attach and
+    /// unsubscribe on detach, because the event is static and keeps its subscribers alive. Outside brand marks no color is written as a
+    /// literal: it would stop following themes, and nothing reports that. The kit has no default: the app applies one before anything reads it.</summary>
     public static ThemeManifest Theme { get; private set; } = null!;
 
     /// <summary>Raised after every brush of a new theme has been written, so no consumer observes half a palette.</summary>
@@ -60,13 +61,13 @@ public static partial class Ui
 
     /// <summary>
     /// The brand colours of a mark drawn in several, in the order the mark's `currentColor` paths appear: Pi's salmon top bar, yellow foot and blue stem,
-    /// measured from the logo on pi.dev (no light-theme variants: the reference has none). Documented in `pi-color.svg` and the Pi spec.
+    /// measured from the logo on pi.dev (no light-theme variants: the reference has none). Documented in `pi-color.svg`.
     /// </summary>
     public static Color[]? AgentPalette(string agent) => agent == "pi" ? [Color.FromRgb(0xE3, 0x95, 0x86), Color.FromRgb(0xE9, 0xC0, 0x69), Color.FromRgb(0x61, 0x98, 0xBB)] : null;
 
     /// <summary>
     /// The whole colored SVG of a mark whose colors are no flat fill, drawn in place of the plain mark: omp's mark in its pink, violet and cyan gradient,
-    /// from the oh-my-pi repository, one for every theme. Documented in `omp-color.svg` and the omp spec.
+    /// from the oh-my-pi repository, one for every theme. Documented in `omp-color.svg`.
     /// </summary>
     public static string? AgentDrawing(string agent) => agent == "omp"
         ? """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f84fcc"/><stop offset=".5" stop-color="#9362f4"/><stop offset="1" stop-color="#00dbe4"/></linearGradient></defs><path fill="url(#g)" d="M10 14h44v9H43v33h-9V23h-9v22h-9V23H10z"/></svg>"""
@@ -405,7 +406,8 @@ public static partial class Ui
         return item;
     }
 
-    /// <summary>One option of a segmented toggle: shared hover feedback and an accent outline when selected.</summary>
+    /// <summary>One option of a segmented toggle: shared hover feedback and an accent outline when selected. Use it instead of plain toggle
+    /// buttons, which a second click leaves with nothing selected.</summary>
     public static ToggleButton Segment(string name, string label)
     {
         var button = new SegmentToggle

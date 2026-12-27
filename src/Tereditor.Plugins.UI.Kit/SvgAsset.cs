@@ -11,7 +11,8 @@ namespace Tereditor.Plugins.UI.Kit;
 /// <summary>
 /// Draws SVG bytes, such as a plugin's <c>asset:</c> icon, at a square size while attached. An unreadable document
 /// draws nothing. A glyph drawn in <c>currentColor</c> takes the given brush's colour and follows theme changes, the way
-/// a monochrome icon follows its text colour.
+/// a monochrome icon follows its text colour. Mounted icons with the same bytes and tint share one parsed document, released with the last of
+/// them, so scrolling a tree does not parse again and nothing offscreen stays cached.
 /// </summary>
 public sealed partial class SvgAsset : Image
 {
@@ -42,6 +43,7 @@ public sealed partial class SvgAsset : Image
         internal int Users { get; set; }
     }
 
+    // Compiled plugins bind to this constructor: an optional parameter alone would break them.
     public SvgAsset(byte[] svg, double size) : this(svg, size, null) { }
 
     public SvgAsset(byte[] svg, double size = 16, IBrush? color = null)

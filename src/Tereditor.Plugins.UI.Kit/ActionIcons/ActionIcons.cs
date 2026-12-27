@@ -3,7 +3,10 @@ using Avalonia.Media;
 
 namespace Tereditor.Plugins.UI.Kit;
 
-/// <summary>What a menu action means. A semantic has exactly one icon (<see cref="ActionIcons"/>); see ActionIcons/SPEC.md.</summary>
+/// <summary>
+/// What a menu action means. A meaning has exactly one icon (<see cref="ActionIcons"/>) and no two meanings share one, so neighboring rows
+/// such as the two Copy path items never look the same. A mark that says who acts (an agent, a plugin) is no meaning and stays out.
+/// </summary>
 public enum ActionIcon
 {
     Delete, NewFile, NewFolder, CopyPath, Add, Close, OpenFolder, Home, Branch, Check, Continue, Resume, EnterPath, Clone, CopyAbsolutePath, Settings, Pin, Unpin, OpenWorktree

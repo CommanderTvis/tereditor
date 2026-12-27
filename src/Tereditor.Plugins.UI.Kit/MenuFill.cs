@@ -23,7 +23,7 @@ public static class MenuFill
     /// <summary>
     /// Holds <paramref name="menu"/> closed when it is asked to open, runs <paramref name="gather"/> on the thread pool,
     /// applies its result (or <paramref name="failed"/>) on the UI thread and then opens the menu once on the control
-    /// holding it (<paramref name="owner"/> until another takes it). A newer open request, a cancelled
+    /// holding it (<paramref name="owner"/> until another takes it). A newer open request keeps the read that runs. A canceled
     /// <paramref name="lifetime"/> or a holder that left the visual tree drops the result; a menu with no items stays
     /// closed. A context request goes through this on its own; code that opens the menu itself calls
     /// <see cref="Open"/>, because <see cref="ContextMenu.Open(Control?)"/>

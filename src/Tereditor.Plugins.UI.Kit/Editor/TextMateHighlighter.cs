@@ -84,6 +84,7 @@ internal sealed class TextMateHighlighter
         if (extension == ".slnx") return "text.xml";
         if (name.Equals("Dockerfile", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Dockerfile.", StringComparison.OrdinalIgnoreCase)) return "source.dockerfile";
         if (name is "Makefile" or "GNUmakefile") return "source.makefile";
+        // By language, not GetScopeByExtension: that returns the first grammar of a package, so C++ would read as C and TSX as TypeScript.
         var language = Catalog.Value.Bundled.GetLanguageByExtension(extension);
         return (language is null ? null : Catalog.Value.Bundled.GetScopeByLanguageId(language.Id)) ?? SyntaxDetection.ByName(path);
     }
@@ -174,6 +175,7 @@ internal sealed class TextMateHighlighter
             if (budget is { } limit && rows is null && clock.Elapsed > limit && TokenizedLines > 0) { Complete = false; break; }
             var (line, ending) = lines[index];
             var row = rows is not null && index < rows.Count ? rows[index] : new SyntaxLine(0, false, true);
+            // The text between two hunks is unknown, so colors right after a boundary can be approximate.
             if (row.Reset) { oldState = null; newState = null; }
             var prefix = Math.Min(row.PrefixLength, line.Length);
             var source = line[prefix..];
@@ -237,6 +239,7 @@ internal sealed class TextMateHighlighter
                 _ when scope.StartsWith("keyword.operator", StringComparison.Ordinal) => "operator",
                 _ when scope.StartsWith("keyword", StringComparison.Ordinal) || scope.StartsWith("storage", StringComparison.Ordinal) => "keyword",
                 _ when scope.StartsWith("entity.name.function", StringComparison.Ordinal) || scope.StartsWith("support.function", StringComparison.Ordinal) => "function",
+                // Before the types: support.type would take support.type.property-name.
                 _ when scope.StartsWith("variable.other.property", StringComparison.Ordinal) || scope.StartsWith("support.type.property-name", StringComparison.Ordinal) => "property",
                 _ when scope.StartsWith("entity.name.type", StringComparison.Ordinal) || scope.StartsWith("support.type", StringComparison.Ordinal) || scope.StartsWith("entity.name.class", StringComparison.Ordinal) => "type",
                 _ when scope.StartsWith("entity.name.tag", StringComparison.Ordinal) => "tag",
@@ -268,6 +271,8 @@ internal sealed class TextMateHighlighter
         return lines;
     }
 
+    // TextMateSharp loses the enclosing repository when a rule has one of its own, which the Swift grammar does: this gives every rule a unique
+    // name in one flat repository.
     private static void FlattenRepositories(Raw grammar)
     {
         var flattened = new Raw();

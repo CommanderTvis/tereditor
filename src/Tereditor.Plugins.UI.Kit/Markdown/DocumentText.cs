@@ -125,6 +125,8 @@ internal sealed class DocumentText : SelectableTextBlock
         inlineSubscriptionsDirty = false;
     }
 
+    // Keeps the shaped text while only the selection changes. A theme with its own selected foreground splits the runs, so it takes the
+    // built-in layout.
     protected override TextLayout CreateTextLayout(string? text)
     {
         if (SelectionForegroundBrush is not null || _textRuns is null) return base.CreateTextLayout(text);
