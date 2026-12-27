@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into the code, `website/docs` or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-27 — Packages run a person's own plugins
+
+Every desktop package carries the plugin runner for its platform with the .NET 11 runtime, so Developer Mode needs nothing installed; the folder is also the plugin SDK, whose path Settings › Plugins shows with a Copy button (an AppImage copies it to `~/.tereditor/plugin-sdk`). macOS: `Contents/Resources/plugin-runner`, signed before the bundle. Windows: `client/plugin-runner`, shared by the standalone host. The headless archives and image stay without it. `check:packaged` builds Hello against the package's SDK and runs it in the shipped host with .NET hidden. Checked in the cloud on Linux x64 only; macOS, Windows and ARM64 wait for CI's packaged checks. The documentation texts follow.
+
 ## 2026-12-27 — Shuffled check runs no longer hang
 
 With `--order-seed`, host cases ran after the headless setup and waited under Avalonia's synchronization context, so the weekly flaky run hung. A gate case now runs under the context of the place it is written, and the gate restores context, directory and environment after each case. The `results` case covers it. Also fixed: three cases that left static state behind, a wrapped-links check that did not wait for the grid resize, and a product race that could drop the added PATH folders. Checked in the cloud: seeds 1, 2 and 3 over all cases, in twelfths of the gate. Not checked: whole thirds in one process, as the workflow runs them, and the workflow itself.
