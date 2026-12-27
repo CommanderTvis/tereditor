@@ -38,7 +38,7 @@ internal sealed record AirVersion(int Major, int Minor, int Patch)
 /// <summary>
 /// The adapter around the user's <c>central</c> binary, ported from the fork's <c>jbcentral</c> module: bounded
 /// output, per-call timeouts, the version gate and the status-row parse. Its output is untrusted data: only the
-/// version, the sign-in and proxy verdicts and sanitized access-source names ever leave this class.
+/// version, the sign-in and proxy verdicts, the credits, the signed-in identity and sanitized access-source names ever leave this class.
 /// It never passes <c>--accept-tos</c>, and <see cref="InstallCommand"/> is only shown, never run: both are the user's decisions.
 /// </summary>
 internal sealed partial class AirCentralCli(AirEnvironment environment)
