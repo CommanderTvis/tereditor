@@ -10,7 +10,7 @@ namespace Tereditor.Plugins.Discord.Host;
 /// <param name="Details">The line above the project; absent when there is no file name to show.</param>
 internal sealed record DiscordActivity(string? Details, string State, long StartedAt);
 
-/// <summary>Discord's local IPC protocol: a handshake, then length-prefixed JSON frames over a Unix socket.</summary>
+/// <summary>Discord's local IPC protocol: a handshake, then length-prefixed JSON frames over a Unix socket. Discord on Windows listens on a named pipe, which this client does not open.</summary>
 internal sealed class DiscordIpc : IDisposable
 {
     private const int OpHandshake = 0, OpFrame = 1, OpClose = 2, OpPing = 3, OpPong = 4;
@@ -30,6 +30,7 @@ internal sealed class DiscordIpc : IDisposable
 
     // Discord's socket lives under the per-user temp directory, which the host process may not have in its
     // environment (an app launched outside a login shell), so the OS is asked as well before falling back to /tmp.
+    // TEREDITOR_DISCORD_IPC_DIR replaces the whole search, so checks never reach the developer's real Discord.
     private static IEnumerable<string> CandidateDirectories()
     {
         if (Environment.GetEnvironmentVariable("TEREDITOR_DISCORD_IPC_DIR") is { Length: > 0 } overridden) return [overridden];
@@ -217,6 +218,7 @@ internal sealed class DiscordIpc : IDisposable
         JsonObject? shown = null;
         if (activity is not null)
         {
+            // No "assets": its image keys must be uploaded to the Discord application beforehand.
             shown = new JsonObject { ["type"] = 0 };
             // A withheld file name publishes no line at all, rather than a false one.
             if (activity.Details is not null) shown["details"] = activity.Details;

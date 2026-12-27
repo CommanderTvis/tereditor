@@ -14,6 +14,7 @@ public enum DiscordConnectionState { Unconfigured, Unavailable, Connecting, Conn
 /// <summary>What is on the user's profile right now, exactly as Discord received it.</summary>
 public sealed record DiscordPublished(string State, string? Details = null);
 
+// Optional members of the wire records need defaults: PluginJson omits nulls, and deserialization is strict.
 /// <param name="Detail">Why nothing is published, in the words the settings section shows.</param>
 public sealed record DiscordStatus(DiscordConnectionState State, DiscordPublished? Published = null, string? Detail = null);
 
@@ -21,6 +22,7 @@ public sealed record DiscordPresenceParams(DiscordPresence? Presence = null);
 
 public sealed record DiscordStatusParams;
 
+// There is no enabled setting: contract intake refuses one, and the plugin's own switch is what closes the socket.
 public sealed record DiscordSettings
 {
     public string ApplicationId { get; set; } = DiscordValues.ThinkRailApplicationId;
@@ -61,6 +63,7 @@ public static class DiscordPlugin
         // Talks to the Discord app through a local socket of the host's operating system, which a browser tab does not have.
         UnavailableOn = [HostKind.PureWeb],
         Description = "Shows what you're working on as Discord Rich Presence.",
+        // Off until the user turns it on: it shows their work to everyone who can see their Discord profile.
         EnabledByDefault = false,
         Headless = HeadlessSupport.No,
         Assets = "assets",

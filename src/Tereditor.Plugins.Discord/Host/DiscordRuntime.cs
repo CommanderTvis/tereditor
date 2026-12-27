@@ -2,10 +2,11 @@ namespace Tereditor.Plugins.Discord.Host;
 
 /// <summary>
 /// Owns one Discord IPC connection for an activation's lifetime: connecting on demand, a retry floor after a
-/// failure, the elapsed-time anchor per project, and announcing every status change.
+/// failure, the elapsed-time anchor per project, and announcing every status change. Method calls arrive on any thread.
 /// </summary>
 internal sealed class DiscordRuntime(Func<DiscordSettings> settings, Action<DiscordStatus> announce)
 {
+    // No background reconnect loop: publishing or reading the status retries, at most once per floor after a failure.
     private const long RetryFloorMilliseconds = 5_000;
     private readonly Lock gate = new();
     private DiscordIpc? ipc;
@@ -86,6 +87,7 @@ internal sealed class DiscordRuntime(Func<DiscordSettings> settings, Action<Disc
             });
             lock (gate)
             {
+                // A handshake that completes after a disable or a disconnect is discarded.
                 if (stopped || generation != connectionGeneration) client.Close();
                 else { ipc = client; failure = null; acknowledged = null; }
             }
