@@ -55,7 +55,12 @@ public sealed partial class LanguageService
     internal async Task PurgeServerDownloadsAsync(string serverId)
     {
         foreach (var key in entries.Keys.Where(key => key[(key.IndexOf('\0') + 1)..] == serverId).ToArray())
-            if (entries.TryRemove(key, out var entry)) await StopAsync(entry, "its plugin was turned off");
+            if (entries.TryRemove(key, out var entry))
+            {
+                try { await PreserveDraftsAsync(key, entry, lifetime.Token); }
+                catch (OperationCanceledException) { }
+                finally { await StopAsync(entry, "its plugin was turned off"); }
+            }
         await Task.Run(() => servers.RemoveServerDownloads(serverId));
     }
 }

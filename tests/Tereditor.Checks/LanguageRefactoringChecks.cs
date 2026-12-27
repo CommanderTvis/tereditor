@@ -184,6 +184,28 @@ internal static class LanguageRefactoringChecks
         Require(plain["applied"]!.GetValue<bool>() && plain["detail"]!.ToString().Contains("No running language server declared", StringComparison.Ordinal) && File.Exists(Path.Combine(bare.Workspace, "plain2.ts")), "Move without the capability: " + plain.ToJsonString());
     }
 
+    /// <summary>A session its provider holds sends nothing to its server; a server whose downloads are purged keeps the unsaved text it had.</summary>
+    private static async Task Held(Rig rig)
+    {
+        rig.Write("held.ts", "h"); rig.Write("imports.ts", "from held.ts");
+        await rig.List("code.ts");
+        var session = (Tereditor.Plugins.Api.Host.ILanguageServerSession)rig.State.Languages.Running(rig.Workspace).Single().Session;
+        session.SetUnavailable("held by the check");
+        var raw = await rig.Call("lsp_navigate", new { operation = "request", method = "workspace/symbol", server = "typescript", query = "target" });
+        Require(raw["state"]!.ToString() == "actionRequired" && raw["detail"]!.ToString() == "held by the check", "A raw request reached a held server: " + raw.ToJsonString());
+        var move = await rig.Call("lsp_rename", new { operation = "preview", path = "held.ts", newPath = "moved-held.ts" });
+        Require(move["changes"]!.AsArray().Count == 1 && move["detail"]!.ToString().Contains("held by the check", StringComparison.Ordinal), "A move asked a held server: " + move.ToJsonString());
+        session.SetUnavailable(null);
+
+        rig.Write("code.ts", "😀 broken");
+        await rig.State.Languages.ExecuteAsync(new(rig.Workspace, "code.ts", "inspect", Text: "😀 broken", DocumentId: "editor-3", Version: 1, Dirty: true));
+        await rig.State.Languages.PurgeServerDownloadsAsync("typescript");
+        var listed = await rig.List("code.ts");
+        var dirty = await rig.Call("lsp_code_actions", new { operation = "apply", id = Rig.Id(listed, "Fix broken") });
+        Require(dirty["state"]!.ToString() == "conflict" && rig.Read("code.ts") == "😀 broken", "A purged server forgot the unsaved text it had: " + dirty.ToJsonString());
+        await rig.State.Languages.ExecuteAsync(new(rig.Workspace, "code.ts", "close", DocumentId: "editor-3"));
+    }
+
     private static async Task Reports(string root)
     {
         await using var report = new Rig(root, bare: false, mode: "report");
@@ -276,6 +298,8 @@ internal static class LanguageRefactoringChecks
         rig.Write("code.ts", "😀 broken fileops");
         rig.Write("old.ts", "old");
         rig.Write("gone.ts", "gone");
+        const UnixFileMode script = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead;
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(Path.Combine(rig.Workspace, "old.ts"), script);
         listed = await rig.List("code.ts");
         var operations = await rig.Call("lsp_code_actions", new { operation = "apply", id = Rig.Id(listed, "File operations") });
         Require(operations["applied"]!.GetValue<bool>() && rig.Read("created.ts") == "hello" && rig.Read("renamed.ts") == "old" && !File.Exists(Path.Combine(rig.Workspace, "old.ts")) && !File.Exists(Path.Combine(rig.Workspace, "gone.ts")),
@@ -286,12 +310,18 @@ internal static class LanguageRefactoringChecks
         // Rename: preview writes nothing and lists both files; apply writes them. A bad name is refused before the server is asked.
         rig.Write("code.ts", "😀 broken");
         rig.Write("other.ts", "broken");
+        if (!OperatingSystem.IsWindows())
+        {
+            Require(File.GetUnixFileMode(Path.Combine(rig.Workspace, "renamed.ts")) == script, "A file an edit renamed lost its mode.");
+            File.SetUnixFileMode(Path.Combine(rig.Workspace, "other.ts"), script);
+        }
         var renamePreview = await rig.Call("lsp_rename", new { path = "code.ts", line = 0, column = 4, newName = "fixed" });
         Require(renamePreview["state"]!.ToString() == "ready" && !renamePreview["applied"]!.GetValue<bool>() && renamePreview["totals"]!["files"]!.GetValue<int>() == 2
             && renamePreview["detail"]!.ToString().Contains("Rename broken to fixed", StringComparison.Ordinal), "Rename preview: " + renamePreview.ToJsonString());
         Require(rig.Read("code.ts") == "😀 broken" && rig.Read("other.ts") == "broken", "Rename preview wrote files.");
         var renamed = await rig.Call("lsp_rename", new { operation = "apply", path = "code.ts", line = 0, column = 4, newName = "fixed" });
         Require(renamed["applied"]!.GetValue<bool>() && rig.Read("code.ts") == "😀 fixed" && rig.Read("other.ts") == "fixed", "Rename apply: " + renamed.ToJsonString());
+        if (!OperatingSystem.IsWindows()) Require(File.GetUnixFileMode(Path.Combine(rig.Workspace, "other.ts")) == script, "An edited script lost its executable bit.");
         var badName = await rig.Call("lsp_rename", new { path = "code.ts", line = 0, column = 4, newName = "two words\n" });
         Require(badName["state"]!.ToString() == "notApplicable", "A bad name was sent: " + badName.ToJsonString());
 
@@ -326,6 +356,7 @@ internal static class LanguageRefactoringChecks
         catch (ArgumentException) { }
         await Queries(rig, bare);
         await Moves(rig, bare);
+        await Held(rig);
         await Reports(root);
         Console.WriteLine("PASS agent refactoring: list, preview, apply with delta, resolve and command edits, stale, outside root, dirty buffer, file operations, rename, format, BOM and CRLF, missing capability; capabilities, raw requests and refusals, call hierarchy, diagnostic globs, severity and methods, file and directory moves with rollback");
     }
