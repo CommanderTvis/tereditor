@@ -23,6 +23,10 @@ internal sealed class PlannedFile(string rel, string full, byte[]? original, boo
     internal int Edits { get; set; }
     internal string? RenamedFrom { get; set; }
     internal string? RenamedTo { get; set; }
+    /// <summary>The file's Unix mode before the commit; null on Windows and for a file that did not exist.</summary>
+    internal UnixFileMode? Mode { get; set; }
+    /// <summary>The file on disk whose content a rename brought here, so whose mode it keeps; null for its own.</summary>
+    internal PlannedFile? ContentOf { get; set; }
     internal List<LanguageItem> Preview { get; } = [];
 
     internal byte[] Bytes() => Text is null ? [] : [.. Bom ? Encoding.UTF8.GetPreamble() : [], .. Encoding.UTF8.GetBytes(Text)];
@@ -121,6 +125,7 @@ internal static class WorkspaceEdits
                                     throw new EditRefused("failed", $"The edit renames {from.Rel} onto {to.Rel}, which exists.");
                                 }
                                 to.Text = from.Text; to.RenamedFrom = from.Rel; from.Text = null; from.RenamedTo = to.Rel;
+                                to.ContentOf = from.ContentOf ?? from; from.ContentOf = null;
                                 break;
                             }
                         case "delete":
@@ -227,22 +232,20 @@ internal static class WorkspaceEdits
             if (!(current is null && file.Original is null || current is not null && file.Original is not null && current.AsSpan().SequenceEqual(file.Original)))
                 throw new EditRefused("stale", $"{file.Rel} changed on disk after the edit was prepared.");
         }
+        if (!OperatingSystem.IsWindows())
+            foreach (var file in plan.Files.Where(file => file.Original is not null && System.IO.File.Exists(file.Full))) file.Mode = System.IO.File.GetUnixFileMode(file.Full);
         var undo = new List<Action>();
         try
         {
             foreach (var file in changed.Where(file => file.Text is not null))
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(file.Full)!);
-                var temporary = file.Full + ".tereditor-edit";
-                System.IO.File.WriteAllBytes(temporary, file.Bytes());
-                var original = file.Original; var full = file.Full;
-                undo.Add(() => { if (original is null) System.IO.File.Delete(full); else System.IO.File.WriteAllBytes(full, original); });
-                System.IO.File.Move(temporary, file.Full, true);
+                undo.Add(() => { if (file.Original is null) System.IO.File.Delete(file.Full); else Replace(file.Full, file.Original, file.Mode); });
+                Replace(file.Full, file.Bytes(), (file.ContentOf ?? file).Mode);
             }
             foreach (var file in changed.Where(file => file.Text is null))
             {
-                var original = file.Original!; var full = file.Full;
-                undo.Add(() => System.IO.File.WriteAllBytes(full, original));
+                undo.Add(() => Replace(file.Full, file.Original!, file.Mode));
                 System.IO.File.Delete(file.Full);
             }
         }
@@ -257,6 +260,15 @@ internal static class WorkspaceEdits
         }
     }
 
+    // The new file takes the old one's place, so it needs the old one's mode (an executable script stays executable).
+    private static void Replace(string full, byte[] bytes, UnixFileMode? mode)
+    {
+        var temporary = full + ".tereditor-edit";
+        System.IO.File.WriteAllBytes(temporary, bytes);
+        if (mode is { } known && !OperatingSystem.IsWindows()) System.IO.File.SetUnixFileMode(temporary, known);
+        System.IO.File.Move(temporary, full, true);
+    }
+
     /// <summary>Puts every file the plan changed back to the bytes it was built from; returns the problems met doing so.</summary>
     internal static string[] Revert(EditPlan plan)
     {
@@ -266,7 +278,7 @@ internal static class WorkspaceEdits
             try
             {
                 if (file.Original is null) { if (System.IO.File.Exists(file.Full)) System.IO.File.Delete(file.Full); }
-                else { Directory.CreateDirectory(Path.GetDirectoryName(file.Full)!); System.IO.File.WriteAllBytes(file.Full, file.Original); }
+                else { Directory.CreateDirectory(Path.GetDirectoryName(file.Full)!); Replace(file.Full, file.Original, file.Mode); }
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { failed.Add(error.Message); }
         }
