@@ -559,6 +559,7 @@ internal static partial class ClaudeChatChecks
         var chat = Guid.NewGuid().ToString();
         var other = Guid.NewGuid().ToString();
         var gone = Guid.NewGuid().ToString();
+        var last = Guid.NewGuid().ToString();
         long consumed;
         await using (var fixture = await Start(directory, new StateHolder()))
         {
@@ -611,6 +612,8 @@ internal static partial class ClaudeChatChecks
             await fixture.Call(ChatContract.Close, new ChatKey(project, chat));
             // The save is debounced: it happens shortly after the last change.
             await Task.Delay(Tereditor.Plugins.ClaudeCode.Host.Chat.ChatDrafts.SaveDelay + TimeSpan.FromMilliseconds(700));
+            // The plugin stops right after this one, before its delay is over.
+            await fixture.Call(ChatContract.SetDraft, new ChatSetDraftParams(project, last, 0, "typed last", "desk"));
         }
 
         // A host restart: a new state store over the same directory still has the drafts, the revisions and the consumed marker.
@@ -620,6 +623,7 @@ internal static partial class ClaudeChatChecks
             var restored = await DraftOf(fixture, chat);
             Require(restored.Text == "keep this" && restored.Revision > consumed, "A draft survives a host restart with its revision.");
             Require((await DraftOf(fixture, other)).Text == "unsent", "Every stored draft survives a host restart.");
+            Require((await DraftOf(fixture, last)).Text == "typed last", "A draft changed just before the plugin stopped survives a host restart.");
             var next = await fixture.Call(ChatContract.SetDraft, new ChatSetDraftParams(project, chat, restored.Revision, "after restart", "desk"));
             Require(next.Revision == restored.Revision + 1, "Revisions go on from the stored one after a restart.");
             await fixture.Call(ChatContract.Open, new ChatOpenParams(project, chat));

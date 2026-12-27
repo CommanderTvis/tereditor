@@ -645,6 +645,8 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
 
     public async ValueTask DisposeAsync()
     {
+        // Before anything that waits: quitting starts this but does not wait for it.
+        chat?.SaveDrafts();
         if (mcp is not null) await mcp.DisposeAsync();
         if (chat is not null) await chat.DisposeAsync();
         watch?.Stop();

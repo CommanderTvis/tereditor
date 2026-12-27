@@ -195,7 +195,7 @@ internal sealed partial class PluginHostContext(PluginRuntime runtime, PluginEnt
 
     public void WriteState<T>(string name, T value)
     {
-        if (!Live) return;
+        if (!Live && !tables.Stopping) return;
         var path = StatePath(name) ?? throw new InvalidOperationException("This host keeps no state directory.");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";

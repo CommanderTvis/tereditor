@@ -14,9 +14,8 @@ internal sealed record StoredDraft(string Text, long Revision, long Consumed, lo
 
 /// <summary>
 /// The shared composer drafts of every chat: last-writer-wins on the whole text at a monotonic revision, a claim that lets one send per
-/// draft revision through, and persistence through the plugin's state (bounded, written after a short debounce). A plugin that is
-/// being stopped can no longer write its state, so a change younger than <see cref="SaveDelay"/> is lost then; the clients still
-/// hold their text.
+/// draft revision through, and persistence through the plugin's state (bounded, written after a short debounce). A plugin that
+/// is being stopped saves first of all: its host starts the disposer but may not wait for it.
 /// </summary>
 internal sealed class ChatDrafts : IDisposable
 {

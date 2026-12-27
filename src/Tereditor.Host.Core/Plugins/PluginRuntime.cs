@@ -618,6 +618,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
         {
             var tables = entry.Activation;
             entry.Activation = null;
+            if (tables is not null) tables.Stopping = true;
             if (entry.State == PluginStatus.Active) (entry.State, entry.Reason) = (PluginStatus.Disabled, null);
             return tables;
         }
@@ -657,6 +658,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
             await runner.DisposeAsync();
         }
         if (dispose && tables.Disposer is { } disposer) await RunDisposerAsync(id, disposer);
+        tables.Stopping = false;
         if (!dispose || !userDisabled) return;
         foreach (var handler in tables.UserDisabled)
         {

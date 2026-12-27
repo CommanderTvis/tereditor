@@ -20,6 +20,9 @@ internal sealed class ActivationTables(long id)
 
     public long Id { get; } = id;
     public PluginDisposer? Disposer { get; set; }
+    private volatile bool stopping;
+    /// <summary>From the moment the activation loses its place until its disposer ended: it may still save its state, nothing else.</summary>
+    public bool Stopping { get => stopping; set => stopping = value; }
     public ImmutableDictionary<string, MethodHandler> Methods { get; set; } = ImmutableDictionary<string, MethodHandler>.Empty;
     public Func<PluginHttpRequest, CancellationToken, ValueTask<PluginHttpResponse>>? Route { get; set; }
     public ImmutableList<PluginToolDefinition> Tools { get; set; } = [];

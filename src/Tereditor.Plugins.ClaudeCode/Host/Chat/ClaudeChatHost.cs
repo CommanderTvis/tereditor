@@ -206,6 +206,9 @@ internal sealed class ClaudeChatHost
         _ = disposed.ContinueWith(_ => retiring.TryRemove(session, out var _), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 
+    /// <summary>Writes a draft change that still waits for its delay.</summary>
+    public void SaveDrafts() => drafts.Save();
+
     public async Task DisposeAsync()
     {
         var all = sessions.Values.ToArray();
