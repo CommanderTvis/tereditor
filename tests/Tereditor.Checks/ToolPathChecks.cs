@@ -231,6 +231,9 @@ internal static class ToolPathChecks
         await store.ChangeAsync([HostStateChange.Setting("extra-path", " /opt/one \n\n/opt/two\n/opt/one")]);
         Require(store.Current.Settings.ExtraPath == "/opt/one\n/opt/two", $"Added folders are stored one per line, trimmed and distinct: {store.Current.Settings.ExtraPath}.");
         Require(await Eventually(() => store.Current.ToolPath?.Path.Contains(":/opt/one:/opt/two", StringComparison.Ordinal) == true), $"Added folders reach the PATH and host state: {store.Current.ToolPath}.");
+        // Attaching queues the same work with the folders of that moment (none); running after the change it once dropped them.
+        store.ApplyToolFolders();
+        Require(resolver.Status.Path.Contains(":/opt/one:/opt/two", StringComparison.Ordinal), $"A late run of queued work keeps the added folders: {resolver.Status}.");
         foreach (var refused in new[] { "relative/bin", "/ok\nbin", "/with\0nul" })
         {
             var threw = false;

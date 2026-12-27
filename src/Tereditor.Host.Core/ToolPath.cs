@@ -131,11 +131,17 @@ internal sealed class ToolPath
     }
 
     /// <summary>Sets the folders the user added (host state), merges again and applies the result.</summary>
-    internal void SetExtra(IEnumerable<string> folders)
+    internal void SetExtra(IEnumerable<string> folders) => SetExtra(() => folders);
+
+    /// <summary>
+    /// The same for callers that run in the background: <paramref name="latest"/> is read under the lock, so of two calls in flight
+    /// the one that ends last cannot put older folders back.
+    /// </summary>
+    internal void SetExtra(Func<IEnumerable<string>> latest)
     {
-        var next = NormalizeExtra(folders) ?? [];
         lock (gate)
         {
+            var next = NormalizeExtra(latest()) ?? [];
             if (next.SequenceEqual(extra)) return;
             extra = next;
         }

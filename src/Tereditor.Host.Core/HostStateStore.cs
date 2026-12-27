@@ -128,10 +128,12 @@ public sealed partial class HostStateStore : IHostStateService
         toolPath = resolver;
         // Publications run outside the resolver's lock, so each reads the latest status rather than trusting its own argument.
         resolver.Changed += _ => Mutate(current => current.ToolPath == resolver.Status ? current : current with { ToolPath = resolver.Status }, persist: false);
-        var extra = ToolPath.SplitExtra(Snapshot.Settings.ExtraPath);
-        _ = Task.Run(() => resolver.SetExtra(extra), CancellationToken.None);
+        _ = Task.Run(ApplyToolFolders, CancellationToken.None);
         Mutate(current => current.ToolPath == resolver.Status ? current : current with { ToolPath = resolver.Status }, persist: false);
     }
+
+    /// <summary>Hands the resolver the added folders as they are now, not as they were when this was queued: queued runs finish in any order.</summary>
+    internal void ApplyToolFolders() => toolPath?.SetExtra(() => ToolPath.SplitExtra(Snapshot.Settings.ExtraPath));
 
     private void PublishOwnedProcesses()
     {
@@ -393,7 +395,7 @@ public sealed partial class HostStateStore : IHostStateService
                 if (emigrationAnswers.TryRemove(answer.Key ?? "", out var waiting)) waiting.TrySetResult(answer.Value == "approve");
             if (toolPath is { } tools)
             {
-                if (previous.Settings.ExtraPath != next.Settings.ExtraPath) _ = Task.Run(() => tools.SetExtra(ToolPath.SplitExtra(next.Settings.ExtraPath)), CancellationToken.None);
+                if (previous.Settings.ExtraPath != next.Settings.ExtraPath) _ = Task.Run(ApplyToolFolders, CancellationToken.None);
                 if (changes.Any(change => change.Kind == "tool-path-refresh")) _ = Task.Run(() => tools.ResolveAsync(CancellationToken.None), CancellationToken.None);
             }
             if (previous.Settings.LspEnabled && !next.Settings.LspEnabled && languages is { } languageService)
