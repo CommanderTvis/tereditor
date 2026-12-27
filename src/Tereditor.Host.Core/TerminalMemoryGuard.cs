@@ -64,6 +64,7 @@ internal readonly record struct GuardUsage(long Bytes, long Limit, GuardState St
 /// It runs in the host, not in the Processes plugin whose settings it follows, because no plugin entry offers the process table, signals
 /// and sessions it needs. It samples, so an allocation between two ticks can overshoot, and a process that left the shell's parent links,
 /// session and terminal is not seen. A hard limit would need a Windows job or a delegated cgroup v2; macOS has neither.
+/// What it did is never written into the terminal's output, where it would land inside the running program's screen.
 /// </summary>
 internal sealed class TerminalMemoryGuard(IGuardSampler sampler, IGuardKiller killer, Func<TerminalMemoryLimits> limits, Action<GuardEvent> report)
 {
