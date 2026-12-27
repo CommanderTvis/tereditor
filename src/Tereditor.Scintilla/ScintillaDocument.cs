@@ -95,6 +95,9 @@ internal sealed class ScintillaDocument : IDisposable
     /// <summary>Whether the editor wraps only because a line is very long.</summary>
     internal bool WrapForced => Editor.WrapForced;
 
+    /// <inheritdoc cref="Editor.WrapColumn"/>
+    internal float WrapColumn { get => Editor.WrapColumn; set => Editor.WrapColumn = value; }
+
     internal long ShapedBytes => Editor.ShapedBytes;
 
     internal nint Revision => (nint)Editor.Revision;

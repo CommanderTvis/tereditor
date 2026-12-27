@@ -117,8 +117,14 @@ public sealed partial class ScintillaEditor
         return Math.Max(0, Bounds.Width - margins);
     }
 
-    private double HorizontalMaximum() => (double.IsFinite(wrapWidth) || WrapAlways || wrapToPane || document.WrapForced) ? 0
-        : Math.Max(0, Math.Floor(document.Send(ScintillaMessage.GetScrollWidth) - TextViewport()));
+    private double HorizontalMaximum()
+    {
+        if (WrapAlways || wrapToPane || document.WrapForced) return 0;
+        // The tracked width is that of the unwrapped lines; a row is never wider than the wrap column.
+        double widest = document.Send(ScintillaMessage.GetScrollWidth);
+        if (double.IsFinite(wrapWidth)) widest = Math.Min(widest, document.WrapColumn);
+        return Math.Max(0, Math.Floor(widest - TextViewport()));
+    }
 
     private void UpdateScroll()
     {
@@ -126,7 +132,6 @@ public sealed partial class ScintillaEditor
         var lines = document.Send(ScintillaMessage.LinesOnScreen);
         var vertical = new EditorScroll(MaxFirstLine(), lines, FirstVisibleLine);
         var text = TextViewport();
-        // Scintilla's tracked scroll width keeps pre-wrap line widths; wrapped text never scrolls horizontally.
         var maximum = HorizontalMaximum();
         var x = Math.Clamp((double)document.Send(ScintillaMessage.GetXOffset), 0, maximum);
         if (x != document.Send(ScintillaMessage.GetXOffset))

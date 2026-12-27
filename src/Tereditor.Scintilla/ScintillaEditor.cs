@@ -222,7 +222,7 @@ public sealed partial class ScintillaEditor : Control, IDisposable
         set { wrapWidth = value; ApplyWrap(Bounds.Width); InvalidateVisual(); }
     }
 
-    /// <summary>Wraps this editor's lines at its pane edge when <see cref="WrapWidth"/> sets no column, so nothing scrolls sideways.</summary>
+    /// <summary>Wraps this editor's lines at its pane edge when it is narrower than the column <see cref="WrapWidth"/> sets, or none is set, so nothing scrolls sideways.</summary>
     public bool WrapToPane
     {
         get => wrapToPane;
@@ -332,18 +332,20 @@ public sealed partial class ScintillaEditor : Control, IDisposable
     }
 
     // Scintilla wraps at its text area, so a right margin narrows that area to the wrap width
-    // while the editor still fills its pane.
+    // while the editor still fills its pane. A pane narrower than the column scrolls sideways unless it wraps at its own edge.
     private void ApplyWrap(double width)
     {
         if (disposed) return;
         var bounded = double.IsFinite(wrapWidth);
         var wrap = bounded || WrapAlways || wrapToPane;
         document.Send(ScintillaMessage.SetWrapMode, wrap ? 1 : 0);
-        if (wrap) document.Send(ScintillaMessage.SetXOffset, 0);
         double gutter = document.Send(ScintillaMessage.GetMarginLeft);
         for (var margin = 0; margin < document.Send(ScintillaMessage.GetMargins); margin++)
             gutter += document.Send(ScintillaMessage.GetMarginWidthN, margin);
-        document.Send(ScintillaMessage.SetMarginRight, 0, bounded ? (nint)Math.Max(defaultRightMargin, width - gutter - wrapWidth * Size / DefaultTextSize) : defaultRightMargin);
+        var column = bounded ? wrapWidth * Size / DefaultTextSize : 0;
+        document.Send(ScintillaMessage.SetMarginRight, 0, bounded ? (nint)Math.Max(defaultRightMargin, width - gutter - column) : defaultRightMargin);
+        document.WrapColumn = WrapAlways || wrapToPane ? 0 : (float)column;
+        if (wrap && document.WrapColumn == 0) document.Send(ScintillaMessage.SetXOffset, 0);
     }
 
     public override void Render(DrawingContext context)

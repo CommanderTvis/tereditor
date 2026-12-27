@@ -91,7 +91,22 @@ internal sealed class Editor : IDocumentWatcher, IDisposable
 
     private SKRect TextRect => new(client.Left + vs.FixedColumnWidth, client.Top, client.Right - vs.RightMarginWidth, client.Bottom);
 
-    private float WrapWidth => Wrapping ? Math.Max(1, TextRect.Width) : float.PositiveInfinity;
+    /// <summary>The narrowest width lines wrap at, in pixels: a pane narrower than it scrolls sideways instead. Zero wraps at the pane.</summary>
+    internal float WrapColumn
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            if (Wrapping) NeedWrapping();
+        }
+    }
+
+    private float WrapWidth => Wrapping ? Math.Max(Math.Max(1, TextRect.Width), WrapColumn) : float.PositiveInfinity;
+
+    /// <summary>Whether rows can be wider than the pane.</summary>
+    private bool ScrollsSideways => !Wrapping || WrapColumn > TextRect.Width;
 
     private int LinesOnScreen => vs.LineHeight > 0 ? Math.Max(1, (int)(client.Height / vs.LineHeight)) : 1;
 
@@ -367,7 +382,7 @@ internal sealed class Editor : IDocumentWatcher, IDisposable
                 return LinesOnScreen;
             case ScintillaMessage.LineScroll:
                 ScrollTo(topLine + (int)l);
-                if (!Wrapping && w != 0) SetXOffset(xOffset + w * vs.SpaceWidth);
+                if (ScrollsSideways && w != 0) SetXOffset(xOffset + w * vs.SpaceWidth);
                 break;
             case ScintillaMessage.SetXOffset:
                 SetXOffset(w);
@@ -956,7 +971,7 @@ internal sealed class Editor : IDocumentWatcher, IDisposable
         var text = TextRect;
         var lines = lastPointer.Y < text.Top ? -1 : lastPointer.Y >= text.Bottom ? 1 : 0;
         if (lines != 0) ScrollTo(topLine + lines);
-        if (!Wrapping)
+        if (ScrollsSideways)
         {
             if (lastPointer.X < text.Left) SetXOffset(xOffset - vs.SpaceWidth * 4);
             else if (lastPointer.X >= text.Right) SetXOffset(xOffset + vs.SpaceWidth * 4);
@@ -1007,7 +1022,7 @@ internal sealed class Editor : IDocumentWatcher, IDisposable
         if (displayLine < topLine) ScrollTo(displayLine);
         else if (displayLine >= topLine + LinesOnScreen) ScrollTo(displayLine - LinesOnScreen + 1);
 
-        if (Wrapping)
+        if (!ScrollsSideways)
         {
             SetXOffset(0);
             return;

@@ -338,7 +338,7 @@ internal sealed partial class DiffView : Grid, IDisposable
         {
             if (softWrap == value) return;
             softWrap = value;
-            foreach (var frame in frames) frame.Editor.WrapToPane = value;
+            foreach (var frame in frames) frame.Editor.WrapToPane = value || double.IsFinite(frame.Editor.WrapWidth);
         }
     }
 
@@ -554,7 +554,7 @@ internal sealed partial class DiffView : Grid, IDisposable
             {
                 if (cancellation.IsCancellationRequested || disposed) return;
                 Console.Error.WriteLine(error);
-                result = Placeholder("RenderedDiffError", "Rendered diff failed — use the Source view.", Ui.Danger);
+                result = Placeholder("RenderedDiffError", "The rendered diff failed. Use the Source view.", Ui.Danger);
             }
             if (cancellation.IsCancellationRequested || disposed) { (result as IDisposable)?.Dispose(); return; }
             if (ReferenceEquals(merge, cancellation)) { merge = null; cancellation.Dispose(); }
@@ -837,7 +837,8 @@ internal sealed partial class DiffView : Grid, IDisposable
             SelectionChanged?.Invoke(value.Original ? OriginalPath : syntaxPath, value.Selection);
         };
         editor.WrapWidth = embedded ? double.PositiveInfinity : wrapWidth;
-        editor.WrapToPane = softWrap;
+        // The two sides scroll together, so a line width is a maximum here: a side narrower than it wraps at its edge.
+        editor.WrapToPane = softWrap || double.IsFinite(editor.WrapWidth);
         editor.ZoomsItself = false;
         editor.OwnTextSize = textSize;
         editor.LineStyles = LineStyles();

@@ -217,8 +217,21 @@ internal static class EditorTextChecks
         Require(editor.WrapCount(0) > 1, "A long bidirectional line must wrap.");
         Press(window, Key.End); window.KeyTextInput("!"); Pump();
         Require(editor.Text.EndsWith("!", StringComparison.Ordinal), "Typing at the end of a wrapped bidirectional line failed.");
+        // Without soft wrap a narrow pane does not wrap below the line width: it scrolls sideways, as far as the column.
+        editor.WrapWidth = 1200;
+        editor.Text = string.Join(' ', Enumerable.Repeat("lorem", 400));
+        Pump(); Pump();
+        var rows = editor.WrapCount(0);
+        var maximum = editor.HorizontalScroll.Maximum;
+        Require(rows > 1 && maximum > 0 && maximum < 1200, $"A pane narrower than the line width must wrap at the column and scroll to it ({rows} rows, {maximum}).");
+        Press(window, Key.End); Pump(); Pump();
+        Require(editor.HorizontalScroll.Value > 0, "The caret at the column's end must come into view.");
+        editor.WrapToPane = true;
+        Pump(); Pump();
+        Require(editor.WrapCount(0) > rows && editor.HorizontalScroll is { Maximum: 0, Value: 0 }, $"Soft wrap must wrap at the pane ({editor.WrapCount(0)} rows).");
+        editor.WrapToPane = false;
         editor.WrapWidth = double.PositiveInfinity;
-        Console.WriteLine("PASS Scintilla wraps and edits bidirectional lines");
+        Console.WriteLine("PASS Scintilla wraps and edits bidirectional lines, and a line width wraps at its column in a narrow pane");
     }
 
     private static void LineStyles(Window window, ScintillaEditor editor)
