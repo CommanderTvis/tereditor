@@ -75,6 +75,7 @@ internal static class BranchGraphChecks
                 Require(await projects.GetCommitAsync(old, timeout.Token) is { Sha: var older } && older == old && await projects.GetCommitAsync("deadbeef", timeout.Token) is null,
                     "Old history is independently readable and missing commits are absent.");
             }
+            var leak = Path.Combine(repo, "patch-leak");
             foreach (var plugins in new IPluginService[] { new LocalPluginAdapter(runtime), remote })
             {
                 async Task<T> Call<T>(string method, object parameters) => PluginJson.Convert<T>(await plugins.CallAsync(new(BranchGraphPlugin.Id, method, parameters, "graph-checks"), timeout.Token));
@@ -85,20 +86,22 @@ internal static class BranchGraphChecks
                 Require(second.Commits.Count > 0 && !second.Commits.Any(commit => first.Commits.Any(before => before.Sha == commit.Sha)), "The next page starts after the first.");
                 var expected = GraphBuild.ParseLog(Git(repo, GraphBuild.LogArgs(0).ToArray()));
                 Require(JsonSerializer.Serialize(first.Commits, PluginJson.Options) == JsonSerializer.Serialize(expected.Commits, PluginJson.Options), "The plugin page matches Git's history over each adapter.");
-                var patch = await Call<GitPatch>("patch", new GitPatchParams(repo, "HEAD"));
-                Require(patch.Patch.StartsWith("From " + sha, StringComparison.Ordinal), "The fork patch method accepts Git revision expressions and returns format-patch.");
+                var patch = await Call<GitPatch>("patch", new GitPatchParams(repo, sha));
+                Require(patch.Patch.StartsWith("From " + sha, StringComparison.Ordinal), "The patch method returns format-patch of the commit.");
                 Require((await Call<GitGraphChecks>("checks", new GitGraphChecksParams(repo, [sha]))).Commits.Count == 0, "A repository without a repo host answers no checks, not an error.");
                 foreach (var (method, parameters, reason) in new (string, object, string)[]
                 {
                     ("graph", new GitGraphParams("unknown"), "Unknown project"),
-                    ("patch", new GitPatchParams(repo, "deadbeef"), "Could not generate patch")
+                    ("patch", new GitPatchParams(repo, "deadbeef"), "Could not generate patch"),
+                    ("patch", new GitPatchParams(repo, "--output-directory=" + leak), "Not a commit name.")
                 })
                 {
                     try { await Call<object>(method, parameters); throw new InvalidOperationException("An invalid graph call was accepted."); }
-                    catch (PluginCallException error) { Require(error.Message.Contains(reason, StringComparison.Ordinal), "The graph failure retains its reason."); }
+                    catch (PluginCallException error) { Require(error.Message.Contains(reason, StringComparison.Ordinal), "The graph failure retains its reason: " + error.Message); }
                 }
+                Require(!Directory.Exists(leak), "A commit name must never reach Git as an option.");
             }
-            Console.WriteLine("PASS branch graph local/remote host: bounded pages, refs, worktrees, Git revision patch and failures");
+            Console.WriteLine("PASS branch graph local/remote host: bounded pages, refs, worktrees, commit patch and failures");
         }
         finally { await server.StopAsync(); }
     }

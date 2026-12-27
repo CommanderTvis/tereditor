@@ -28,6 +28,7 @@ public sealed class BranchGraphHost : PluginHostModule
         context.Method(BranchGraphContract.Patch, async (parameters, _, cancellationToken) =>
         {
             var project = Project(parameters.ProjectId);
+            if (!GraphBuild.IsObjectName(parameters.Sha)) throw new InvalidOperationException("Not a commit name.");
             var patch = await context.GitAsync(project.Path, ["format-patch", "-1", "-m", parameters.Sha, "--stdout"], cancellationToken: cancellationToken);
             if (patch.Failure is not null || !patch.Ok) throw new InvalidOperationException("Could not generate patch: " + (patch.Err.Length > 0 ? patch.Err : "git failed"));
             return new GitPatch(patch.Out);
