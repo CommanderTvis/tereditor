@@ -64,7 +64,8 @@ internal sealed partial class LanguageSession
         "textDocument/prepareRename", "textDocument/linkedEditingRange", "textDocument/moniker"
     ];
 
-    // What a raw request refuses by name, and the tool that does it with a preview and the write approval.
+    // What a raw request refuses by name, and the tool that does it with a preview and the write approval. A raw request runs under the read-only
+    // tool, so letting one of these through would bypass that approval.
     private static readonly (string Match, string Why)[] RawRefusals =
     [
         ("workspace/executeCommand", "runs a server command that can change files. Code actions run their commands only inside lsp_code_actions operation=apply."),

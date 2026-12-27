@@ -12,7 +12,8 @@ internal sealed partial class LanguageSession
 
     private ConcurrentQueue<JsonNode>? commandEdits;
 
-    // Edits a server sends with workspace/applyEdit while its command runs belong to the action being applied.
+    // Edits a server sends with workspace/applyEdit while its command runs belong to the action being applied. At any other time nobody chose
+    // the edit, so it is refused.
     private JsonNode? CaptureEdit(JsonNode? parameters)
     {
         if (commandEdits is not { } queue || parameters?["edit"] is not { } edit) return null;

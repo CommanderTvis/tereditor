@@ -126,6 +126,10 @@ public sealed partial class ProjectServices
                 : state.Languages.ExecuteAsync(request, cancellationToken);
 }
 
+/// <summary>
+/// The read-only <c>lsp_*</c> tools, plus the writing ones of <see cref="LanguageRefactoringTools"/>. A new ability becomes an operation or parameter of
+/// an existing tool: Codex approvals and the headless tool switches name each tool, and would not cover a new one.
+/// </summary>
 public static class LanguageMcpTools
 {
     /// <summary>The deadline of every language tool call; settable for checks.</summary>

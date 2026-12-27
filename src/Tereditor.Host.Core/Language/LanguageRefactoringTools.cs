@@ -6,7 +6,11 @@ using Tereditor.Host.Abstractions;
 
 namespace Tereditor.Host.Core.Language;
 
-/// <summary>The MCP tools that change code through a language server: code actions, rename and format. See Refactoring.SPEC.md.</summary>
+/// <summary>
+/// The MCP tools that change code through a language server: code actions, rename and format. The edits always come from a server; a missing
+/// capability is reported, never emulated with a text replace. Writing is an <c>operation</c> value, not a flag, so a project's
+/// <c>.tereditor/mcp.toml</c> can allow only the operations that read. There is no undo tool: Git is the undo.
+/// </summary>
 internal static class LanguageRefactoringTools
 {
     private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
