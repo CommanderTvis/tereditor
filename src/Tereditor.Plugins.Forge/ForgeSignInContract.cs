@@ -7,6 +7,7 @@ namespace Tereditor.Plugins.Forge;
 
 // Signing in to a forge: the accounts a forge's command-line tool holds, the one sign-in flow and signing out. The tool owns the logins and the
 // tokens; a token crosses once, from the form to the host, and nothing here ever carries one back.
+// No sign-in text tells the user to run a command: a tool's line that does is replaced, never passed on.
 
 public sealed record ForgeLoginsQuery;
 

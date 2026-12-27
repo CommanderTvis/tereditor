@@ -7,6 +7,7 @@ namespace Tereditor.Plugins.Forge;
 
 // The provider-neutral contract of the Forge pane. A forge plugin declares the methods of ForgeMethods in its own
 // plugin contract and answers them in its host half; the shared screens of Tereditor.Plugins.Forge.UI call them. Nothing here names a forge.
+// Content from a forge travels as Markdown or plain text: no field carries HTML or a control.
 
 /// <summary>The settings every forge plugin keeps: how often an open tab refreshes, and whether answers are saved locally.</summary>
 public sealed record ForgeSettings
@@ -45,7 +46,8 @@ public sealed record ForgeRemote(string Name, string Repo, string WebHost)
     public string Id => RepoHostRemoteId.Format(Submodule, Name);
 }
 
-/// <summary>The remotes this forge serves, in git's order: the project's own first, then those of its checked-out submodules.</summary>
+/// <summary>The remotes this forge serves, in git's order: the project's own first, then those of its checked-out submodules.
+/// An empty list means none is this forge's, so a host half that cannot know (an unreadable login list) throws a plain reason instead.</summary>
 public sealed record ForgeRemotes(IReadOnlyList<ForgeRemote> Remotes);
 
 /// <summary>The forge may serve other remotes than it last said: its sign-ins changed.</summary>
@@ -69,7 +71,6 @@ public sealed record ForgeLabel(string Name, string Color)
     public string Description { get; init; } = "";
 }
 
-/// <summary>One row of an issue or change request list. State is open, closed or merged; Checks is passing, failing, pending or none.</summary>
 /// <summary>A person with the address of their avatar image (http or https; may be empty).</summary>
 public sealed record ForgePerson(string Login, string AvatarUrl)
 {
@@ -77,6 +78,7 @@ public sealed record ForgePerson(string Login, string AvatarUrl)
     public string Name { get; init; } = "";
 }
 
+/// <summary>One row of an issue or change request list. State is open, closed or merged; Checks is passing, failing, pending or none.</summary>
 public sealed record ForgeItem(int Number, string Title, string State, bool Draft, string Author, IReadOnlyList<ForgeLabel> Labels, int Comments,
     string CreatedAt, string UpdatedAt, string? ClosedAt, string Url, string Checks, string Review)
 {
@@ -376,7 +378,9 @@ public static class ForgeQuery
     public const string Closed = "is:closed";
 }
 
-/// <summary>The methods a forge plugin answers for the shared screens. Each forge declares them in its own contract; the names are fixed.</summary>
+/// <summary>The methods a forge plugin answers for the shared screens. Each forge declares them in its own contract; the names are fixed.
+/// A host half turns each request's workspace and Remote into a folder with <c>RepoHostFolderAsync</c> and runs its tool only in the folder and
+/// with the remote name it returns, so a document id can never name another folder.</summary>
 public static class ForgeMethods
 {
     /// <summary>The issue list kind.</summary>
