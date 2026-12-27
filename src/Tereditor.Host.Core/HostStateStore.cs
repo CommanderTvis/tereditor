@@ -481,7 +481,7 @@ public sealed partial class HostStateStore : IHostStateService
         return taken;
     }
 
-    /// <summary>Records the terminal whose <c>workspace_create</c> made a workspace, so only it may emigrate there.</summary>
+    /// <summary>Records the terminal whose <c>workspace_create</c> made a workspace, so only it may emigrate there or delete it.</summary>
     public void RecordWorkspaceCreator(string workspace, TerminalRef creator) => Mutate(current =>
         current with { WorkspaceCreators = [.. current.WorkspaceCreators.Where(entry => entry.Workspace != workspace), new(workspace, creator)] });
 

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 
 using Tereditor.Host.Abstractions;
 using Tereditor.Host.Core.Language;
+using Tereditor.Plugins.Api;
 
 namespace Tereditor.Host.Core;
 
@@ -201,7 +202,7 @@ public sealed partial class ProjectServices
         catch (IOException error) { failure = error.Message; }
         // Checked after the fetch whatever its outcome, so a concurrent prefetch that landed the ref wins.
         if (await GitRepository.TryRunAsync(project, cancellationToken, "rev-parse", "--verify", "--quiet", "--end-of-options", tracking) is null)
-            throw new IOException(failure ?? $"Could not fetch {reference}: {remote} does not map it into refs/remotes — check remote.{remote}.fetch");
+            throw new IOException(failure ?? $"Could not fetch {reference}: {remote} does not map it into refs/remotes. Check remote.{remote}.fetch");
         if (failure is not null) Console.Error.WriteLine(failure);
         return tracking;
     }
@@ -268,9 +269,10 @@ public sealed partial class ProjectServices
 
     /// <summary>
     /// Removes a workspace for an agent working in <paramref name="calling"/>: a managed workspace of the same project
-    /// that is not the caller's own, and only when Git removes it without force. The branch stays.
+    /// that <paramref name="creator"/> made with <c>workspace_create</c> and does not run in, and only when Git removes it without
+    /// force. The branch stays.
     /// </summary>
-    public async Task<string> DeleteWorkspaceAsync(string calling, string path, CancellationToken cancellationToken = default)
+    public async Task<string> DeleteWorkspaceAsync(string calling, string path, TerminalRef? creator, CancellationToken cancellationToken = default)
     {
         calling = Path.TrimEndingDirectorySeparator(Path.GetFullPath(calling));
         path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
@@ -279,6 +281,9 @@ public sealed partial class ProjectServices
         if (workspace.ProjectRoot != (known.FirstOrDefault(candidate => candidate.Path == calling)?.ProjectRoot ?? calling))
             throw new ArgumentException("That workspace belongs to another project.");
         if (path == calling) throw new InvalidOperationException("This terminal runs in that workspace; it can only be deleted from another one.");
+        // By tab alone: a tab that emigrated keeps its key in its new workspace, and so its right to clean up.
+        if (creator is null || registry.WorkspaceCreator(path)?.TabKey != creator.TabKey)
+            throw new InvalidOperationException("This terminal did not create that workspace. Ask the user to delete it in Projects.");
         await RemoveWorkspaceAsync(workspace.Id, false, cancellationToken);
         return $"Workspace deleted: {path}. Branch {workspace.Branch} kept.";
     }

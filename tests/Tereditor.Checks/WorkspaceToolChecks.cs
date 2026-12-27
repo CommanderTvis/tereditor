@@ -232,13 +232,19 @@ internal static class WorkspaceToolChecks
             });
         Require((await Request("tools/list"))["result"]!["tools"]!.AsArray().Any(tool => tool!["name"]!.GetValue<string>() == "set_title"),
             "Terminal titling must be available without enabled plugins.");
-        await Deleting(root, client, async (workspace, arguments) =>
+        await Deleting(root, client, async (workspace, tab, arguments) =>
         {
-            url = endpoint + "/mcp/" + pty.Token(new TerminalRef(workspace, "claude"));
+            url = endpoint + "/mcp/" + pty.Token(new TerminalRef(workspace, tab));
             var reply = (await Request("tools/call", new { name = "workspace_delete", arguments }))["result"]!;
             return (reply["content"]![0]!["text"]!.GetValue<string>(), reply["isError"]?.GetValue<bool>() == true);
         }, async (workspace, description) =>
         {
+            if (workspace is null)
+            {
+                var manual = await dialog.ListBranchesAsync(false);
+                await dialog.ApplyGitActionAsync(new("create-worktree", manual.SuggestedPath, manual.SuggestedBranch, "main"));
+                return manual.SuggestedPath;
+            }
             url = endpoint + "/mcp/" + pty.Token(new TerminalRef(workspace, "claude"));
             var reply = await Request("tools/call", new { name = "workspace_create", arguments = new { description } });
             return JsonNode.Parse(reply["result"]!["content"]![0]!["text"]!.GetValue<string>())!["path"]!.GetValue<string>();
@@ -250,38 +256,41 @@ internal static class WorkspaceToolChecks
         Console.WriteLine($"PASS workspace MCP tool ({(remote ? "remote" : "local")}): validation, managed paths, base, descriptions, linked terminals, terminal titles, deletion and authentication");
     }
 
-    private static async Task Deleting(string root, IHostStateService client, Func<string, object, Task<(string Text, bool Error)>> delete,
-        Func<string, string, Task<string>> create)
+    private static async Task Deleting(string root, IHostStateService client, Func<string, string, object, Task<(string Text, bool Error)>> delete,
+        Func<string?, string, Task<string>> create)
     {
         var finished = await create(root, "Finished task");
         var dirty = await create(root, "Unfinished task");
         var branch = (await GitRepository.RunAsync(finished, default, "branch", "--show-current")).Trim();
         File.WriteAllText(Path.Combine(dirty, "unsaved.txt"), "work in progress\n");
         async Task<bool> Listed(string path) => (await client.GetStateAsync()).WorkspacesOf(root).Any(workspace => workspace.Path == path);
-        foreach (var (caller, arguments, why) in new (string, object, string)[]
+        var manual = await create(null, "");
+        foreach (var (caller, tab, arguments, why) in new (string, string, object, string)[]
         {
-            (root, new { }, "a missing path"),
-            (root, new { path = finished, force = true }, "an unknown argument"),
-            (root, new { path = Path.Combine(root, "not-a-workspace") }, "a path that is no workspace"),
-            (root, new { path = root }, "the Default workspace"),
-            (finished, new { path = finished }, "the calling terminal's own workspace"),
-            (root, new { path = dirty }, "a checkout with uncommitted work")
+            (root, "claude", new { }, "a missing path"),
+            (root, "claude", new { path = finished, force = true }, "an unknown argument"),
+            (root, "claude", new { path = Path.Combine(root, "not-a-workspace") }, "a path that is no workspace"),
+            (root, "claude", new { path = root }, "the Default workspace"),
+            (finished, "claude", new { path = finished }, "the calling terminal's own workspace"),
+            (root, "claude", new { path = dirty }, "a checkout with uncommitted work"),
+            (root, "other", new { path = finished }, "a workspace another terminal created"),
+            (root, "claude", new { path = manual }, "a workspace the user created")
         })
         {
-            var refused = await delete(caller, arguments);
-            Require(refused.Error && Directory.Exists(finished) && Directory.Exists(dirty) && await Listed(finished) && await Listed(dirty),
+            var refused = await delete(caller, tab, arguments);
+            Require(refused.Error && Directory.Exists(finished) && Directory.Exists(dirty) && Directory.Exists(manual) && await Listed(finished) && await Listed(dirty),
                 $"Deleting must refuse {why} and change nothing: {refused.Text}");
         }
         Require(File.Exists(Path.Combine(dirty, "unsaved.txt")), "A refused deletion must leave uncommitted work in place.");
-        var deleted = await delete(dirty, new { path = finished });
+        var deleted = await delete(dirty, "claude", new { path = finished });
         Require(!deleted.Error && deleted.Text.Contains(finished, StringComparison.Ordinal) && deleted.Text.Contains(branch, StringComparison.Ordinal),
-            "Another workspace's terminal must delete a clean workspace and be told what was kept: " + deleted.Text);
+            "The creating tab, moved to another workspace, must delete a clean workspace and be told what was kept: " + deleted.Text);
         // The record is gone when the call returns: no filesystem watcher or later refresh is involved.
         Require(!Directory.Exists(finished) && !await Listed(finished) && await Listed(dirty), "The checkout and its record must be gone as soon as the tool answers.");
         Require((await GitRepository.ListWorktreesAsync(root, default)).All(tree => tree.Path != finished)
             && (await GitRepository.RunAsync(root, default, "branch", "--list", branch)).Contains(branch, StringComparison.Ordinal),
             "Git must no longer list the worktree, and its branch must be kept.");
-        Require((await delete(root, new { path = finished })).Error, "Deleting a workspace twice must be a tool error.");
+        Require((await delete(root, "claude", new { path = finished })).Error, "Deleting a workspace twice must be a tool error.");
     }
 
     private static async Task Titling(string root, string stateDirectory, HostStateStore state, IHostStateService client, IHostStateService second,
@@ -329,7 +338,7 @@ internal static class WorkspaceToolChecks
         Git(app.Root, "add", ".");
         Git(app.Root, "commit", "-m", "Initial");
         Until(() => app.Window.WorkspaceMounted);
-        var created = Task.Run(async () => await new WorkspaceMcpTools(app.State!).Create(app.Root).Call(
+        var created = Task.Run(async () => await new WorkspaceMcpTools(app.State!).Create(app.Root, new TerminalRef(app.Root, "creator")).Call(
             new JsonObject { ["description"] = "Investigate terminal marks" }, default));
         Until(() => created.IsCompleted);
         Require(!created.GetAwaiter().GetResult().Error, "The workspace tool must create the UI fixture.");
@@ -361,7 +370,7 @@ internal static class WorkspaceToolChecks
         Until(() => unopenedTitle.IsCompleted);
         Require(!unopenedTitle.GetAwaiter().GetResult().Error, "An unopened workspace terminal must accept an agent title.");
         Until(() => app.Window.GetLogicalDescendants().OfType<Button>().Any(button => (string?)Avalonia.Automation.AutomationProperties.GetName(button) == "Review unopened workspace"));
-        var deleted = Task.Run(async () => await new WorkspaceMcpTools(app.State!).Delete(app.Root).Call(new JsonObject { ["path"] = createdPath }, default));
+        var deleted = Task.Run(async () => await new WorkspaceMcpTools(app.State!).Delete(app.Root, new TerminalRef(app.Root, "creator")).Call(new JsonObject { ["path"] = createdPath }, default));
         Until(() => deleted.IsCompleted);
         Require(!deleted.GetAwaiter().GetResult().Error, "The deletion tool must remove the UI fixture: " + deleted.GetAwaiter().GetResult().Text);
         Until(() => !app.Window.GetLogicalDescendants().OfType<TextBlock>().Any(label => label.Name == "WorkspaceName" && label.Text == "Investigate terminal marks"));

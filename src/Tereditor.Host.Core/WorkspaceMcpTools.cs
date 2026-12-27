@@ -74,6 +74,8 @@ public sealed class WorkspaceMcpTools(HostStateStore state)
                 CodeIntelligenceLog.Error("host.workspace-create-result", error, ("outcome", "failed"), ("stage", stages.Stage), ("durationMs", clock.ElapsedMilliseconds));
                 throw;
             }
+            // Before the label, whose failure tells the caller to delete the workspace: only its creator may.
+            if (terminal is not null) state.RecordWorkspaceCreator(path, terminal);
             // The worktree exists now; the label and the language servers wait on their own short bounds, never on the deadline above.
             using (WorkspaceCreateStages.Step("label"))
             {
@@ -85,7 +87,6 @@ public sealed class WorkspaceMcpTools(HostStateStore state)
                     throw new TimeoutException($"The workspace was created at {path} but its label could not be saved in 15 s. Delete it with workspace_delete and try again.");
                 }
             }
-            if (terminal is not null) state.RecordWorkspaceCreator(path, terminal);
             // An agent builds right away, so it gets the workspace with its submodules in place, or is told which are not.
             using (WorkspaceCreateStages.Step("submodules")) await SubmoduleCheckouts.WhenDoneAsync(path, SubmoduleWait, token);
             IReadOnlyList<(string Server, string State, string Detail)> started = [];
@@ -164,9 +165,9 @@ public sealed class WorkspaceMcpTools(HostStateStore state)
                 : ("The user named this terminal's tab; it keeps that name.", false);
         });
 
-    public McpServer.McpTool Delete(string workspace) => new(
+    public McpServer.McpTool Delete(string workspace, TerminalRef? terminal = null) => new(
         "workspace_delete", "Delete a workspace",
-        "Remove a workspace of this terminal's project from tereditor and from disk, keeping its branch. Use it for a workspace you created once its work is preserved. Refuses a checkout with uncommitted changes, the workspace this terminal runs in, the Default workspace and a worktree tereditor did not create.",
+        "Remove a workspace of this terminal's project from tereditor and from disk, keeping its branch. Use it for a workspace you created once its work is preserved. Refuses a workspace this terminal did not create with workspace_create, a checkout with uncommitted changes, the workspace this terminal runs in and the Default workspace.",
         JsonNode.Parse("""
             {"type":"object","properties":{
               "path":{"type":"string","minLength":1,"description":"The workspace's path, as workspace_create returned it."}
@@ -178,7 +179,7 @@ public sealed class WorkspaceMcpTools(HostStateStore state)
                 throw new ArgumentException("Only path is accepted.");
             var path = Text(arguments, "path");
             if (string.IsNullOrWhiteSpace(path) || path.Contains('\0')) throw new ArgumentException("Pass the path of the workspace to delete.");
-            return (await new ProjectServices(workspace, state).DeleteWorkspaceAsync(workspace, path, token), false);
+            return (await new ProjectServices(workspace, state).DeleteWorkspaceAsync(workspace, path, terminal, token), false);
         });
 
     /// <summary>The agents whose plugins resume a session in a revived tab, so an emigrated tab continues its conversation.</summary>

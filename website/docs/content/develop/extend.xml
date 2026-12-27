@@ -22,7 +22,7 @@
   <topic id="develop-extend-mcp" name="Tools for agents">
     <say>Agents get tools to manage workspaces and processes and to query language servers.</say>
     <fact><c>workspace_create</c> makes a workspace and does not move the agent terminal. <c>set_title</c> titles the tab and names an unnamed generated workspace and branch.</fact>
-    <fact><c>workspace_delete</c> refuses a dirty or locked checkout and never removes Default or another workspace.</fact>
+    <fact><c>workspace_delete</c> refuses a dirty or locked checkout, Default and every workspace this terminal did not create.</fact>
     <fact><c>owned_process_report</c> and <c>owned_process_release</c> register and withdraw long-running processes, stopped when the terminal closes or the app quits.</fact>
     <fact><c>processes_status</c> shows memory guard limits, terminal memory and recent events. Check it after exit 143 or 137. The guard polls every few seconds, warns at 80% of the limit and acts on system pressure only when the system is nearly out of memory.</fact>
     <fact><c>lsp_status</c> shows the language servers, starts them and lists their declared capabilities.</fact>
