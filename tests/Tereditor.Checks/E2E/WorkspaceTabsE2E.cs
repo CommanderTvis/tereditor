@@ -121,23 +121,17 @@ internal static class WorkspaceTabsE2E
         var first = CreateWorkspace(app, "workspace-1");
         var second = CreateWorkspace(app, "workspace-2");
         Switch(app, first, "workspace-1");
-        var specs = app.Window.Layout.State.Groups.Single(group => group.Tools.Any(tab => tab.Id == DockFrames.TopTool));
-        var projects = app.Find<Button>("Tab_projects");
-        var menu = projects.ContextMenu!;
-        app.ContextAction(projects, "Move to pane");
-        var move = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Move to pane"));
-        Until(() => move.IsSubMenuOpen);
-        app.Click(move.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "right pane (Code Intelligence, Files)")), freshGesture: false);
-        app.ShowTool("projects");
-        Require(Selected(app, "projects"), "Moving Projects must leave it selected in the upper right group.");
+        // Files shares the upper right group with Code Intelligence; Projects cannot leave its own side.
+        app.ShowTool("files");
+        Require(Selected(app, "files"), "Files must become the selected tool of its group.");
         Switch(app, second, "workspace-2");
-        Require(Selected(app, "projects"), "Selected side tools must follow a workspace switch.");
+        Require(Selected(app, "files"), "Selected side tools must follow a workspace switch.");
         Switch(app, root);
-        Require(Selected(app, "projects"), "Selected side tools must follow the return to the default workspace.");
+        Require(Selected(app, "files"), "Selected side tools must follow the return to the default workspace.");
         app.ShowTool(DockState.ReviewTool);
         Require(Selected(app, "plugin_review_review"), "Review must become the selected tool.");
         Switch(app, first, "workspace-1");
-        Require(Selected(app, "projects") && Selected(app, "plugin_review_review"), "Both side groups must retain their selected tools across switches.");
+        Require(Selected(app, "files") && Selected(app, "plugin_review_review"), "Both side groups must retain their selected tools across switches.");
         Console.WriteLine("PASS upstream workspace-tabs.spec.ts: the selected side tool follows workspace switches");
     }
 

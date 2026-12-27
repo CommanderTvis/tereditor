@@ -109,7 +109,6 @@ Composer chips flow beside the "+" and wrap under it (`--chat-composer-narrow`).
 
 Claude Code, Codex, Pi, omp and ACP (with child plugins) read the tool list through one host call, `AgentToolsContract.Tools`, served by `AgentToolsReader` (Agent.Host); the shared `TereditorToolsView` loads it when the tab is shown and drops stale workspace answers. Agents that are Off or Unavailable list nothing. Wire versions: Claude 6, Codex 7, Pi 5, omp 5. `--agent-consistency` covers the view and both panes. Not verified: the `agent-teams` gate case fails here because the container's `claude` CLI has no TmuxBackend module (environment, not this change); macOS, Android and Browser builds.
 
-
 ## 2026-12-12 — Find in AI chat, tools popup, path-control checks
 
 Mod+F finds across every agent chat, from the data rather than the rows on screen (`--chat-find`, gated). The tereditor-tools row is now a count button with a popup. Checks broken by the path control read its full text now. Not verified: macOS rendering of the popup and find bar; Android and Browser builds; the full suite on the combined tip (CI is the first run).

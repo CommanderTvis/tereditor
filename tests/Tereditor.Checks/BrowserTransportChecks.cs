@@ -73,8 +73,9 @@ internal static class BrowserTransportChecks
                 Require(await deadline.MoveNextAsync(), "A browser deadline subscription must start.");
                 try
                 {
-                    await deadline.MoveNextAsync();
-                    throw new InvalidOperationException("A browser RPC ignored its deadline.");
+                    // An update of the state may still arrive; only the deadline ends the stream.
+                    while (await deadline.MoveNextAsync()) { }
+                    throw new InvalidOperationException("A browser RPC ended without its deadline.");
                 }
                 catch (RpcException error) when (error.StatusCode == StatusCode.DeadlineExceeded) { }
             }

@@ -1368,6 +1368,8 @@ internal static class ClaudeCodeChecks
         Require(ReferenceEquals(dangerous.Foreground, Tereditor.Plugins.UI.Kit.Ui.Danger), "Bypass permissions is marked dangerous in Settings.");
         permission.SelectedItem = dangerous;
         E2eWorkspace.Until(() => app.State!.Current.PluginSettings["claude-code"].TryGetProperty("permissionMode", out var value) && value.GetString() == "bypassPermissions");
+        // The host saves first; the note follows once its broadcast reaches the window.
+        E2eWorkspace.Until(() => app.Workbench.State.Current.Revision == app.State!.Current.Revision);
         Require(ReferenceEquals(window.GetLogicalDescendants().OfType<TextBlock>().Single(control => control.Name == "ClaudePermissionModeNote").Foreground, Tereditor.Plugins.UI.Kit.Ui.Danger),
             "Settings warns while the default skips permission checks.");
         Require(app.Workbench.PluginLoader!.Registry.LauncherList.Single(item => item.Id == "claude").TerminalCommand(new()).Contains("--permission-mode bypassPermissions", StringComparison.Ordinal),
