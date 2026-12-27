@@ -5,6 +5,7 @@ namespace Tereditor.Plugins.Runtimes.Host;
 /// <summary>
 /// Asks the user once per runtime before a plugin's request downloads it. Requests that arrive while the question is open share it. A No is kept until
 /// tereditor restarts or the user presses Download now, so a runtime is never asked about twice in a session. Nothing is stored on disk.
+/// A prompt dismissed without an answer leaves the request waiting until an answer, the request's cancellation or the plugin stopping.
 /// </summary>
 internal sealed class RuntimeConsentBroker(Action<RuntimeConsents> publish)
 {

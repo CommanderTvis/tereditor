@@ -25,6 +25,7 @@ internal sealed class RuntimeConsentPrompts(IPluginUIContext context) : IDisposa
                 new("Not now", () => AnswerAsync(ask, false))], "Download " + ask.Name + "?"));
     }
 
+    // No download size: the pins hold none.
     internal static string Message(RuntimeAsk ask) =>
         $"A plugin needs {ask.Name} {ask.Version} to run. It is not on this computer. tereditor can download it now. Nothing is downloaded until you say yes.";
 
