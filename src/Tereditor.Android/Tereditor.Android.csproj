@@ -11,7 +11,12 @@
     <AssemblyName>Tereditor.UI</AssemblyName>
     <RootNamespace>Tereditor.UI</RootNamespace>
     <ApplicationId>dev.thinkrail.tereditor</ApplicationId>
-    <ApplicationVersion>1</ApplicationVersion>
+    <!--
+      versionCode. The nightly sets TEREDITOR_ANDROID_VERSION_CODE, so each published build is higher than the last; other builds get 1.
+      Not ApplicationVersion: an environment variable of that name reaches every referenced project too.
+    -->
+    <ApplicationVersion>$(TEREDITOR_ANDROID_VERSION_CODE)</ApplicationVersion>
+    <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
     <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
     <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>

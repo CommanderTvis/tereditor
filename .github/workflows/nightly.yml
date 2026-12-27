@@ -128,10 +128,18 @@ jobs:
           key: nuget-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/packages.lock.json', 'Directory.Packages.props') }}
       # The build uses the repo's pinned JDK and Android SDK (`scripts/tool jdk`, `scripts/tool android-sdk`), which installs
       # its pinned packages; the image's JAVA_HOME and ANDROID_HOME would override them.
+      # The APK's versionCode: minutes since the Unix epoch, taken when this job runs. F-Droid clients offer an update only when
+      # it goes up. Android's limit is 2100000000.
+      - id: version
+        run: |
+          code=$(($(date -u +%s) / 60))
+          [[ "$code" =~ ^[1-9][0-9]{0,9}$ ]] && [ "$code" -le 2100000000 ] || { echo "::error::bad versionCode '$code'"; exit 1; }
+          echo "code=$code" >> "$GITHUB_OUTPUT"
       - run: sh scripts/mise x -- dotnet run --file scripts/ci-run.cs -- "Package Android" sh scripts/mise run package:android
         env:
           JAVA_HOME: ""
           ANDROID_HOME: ""
+          TEREDITOR_ANDROID_VERSION_CODE: ${{ steps.version.outputs.code }}
       # One key for every night, so a newer package installs over an older one. The build signs with the debug key; apksigner replaces that signature.
       - env:
           SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
@@ -144,6 +152,13 @@ jobs:
           "$apksigner" verify --print-certs artifacts/android/tereditor.apk | tee "$RUNNER_TEMP/certs.txt"
           expected=$(openssl x509 -in signing/android-cert.pem -noout -fingerprint -sha256 | cut -d= -f2 | tr -d : | tr A-F a-f)
           grep -qi "certificate SHA-256 digest: $expected" "$RUNNER_TEMP/certs.txt" || { echo "::error::APK is not signed with signing/android-cert.pem"; exit 1; }
+      # A build that lost the variable would carry 1 again, and no installed app would update to it.
+      - env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          badging=$("$(sh scripts/tool android-sdk)/build-tools/37.0.0/aapt2" dump badging artifacts/android/tereditor.apk)
+          grep '^package:' <<< "$badging"
+          grep -q "^package: name='dev.thinkrail.tereditor' versionCode='$VERSION_CODE' " <<< "$badging" || { echo "::error::APK does not have versionCode $VERSION_CODE"; exit 1; }
       - run: mv artifacts/android/tereditor.apk "artifacts/android/${{ steps.stamp.outputs.name }}.apk"
       - uses: actions/upload-artifact@v7
         with:
