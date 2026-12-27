@@ -150,7 +150,7 @@ public sealed partial class ConnectWindow : Window
         if (attempt is not null) return;
         var endpoint = new HostEndpoint(address.Text?.Trim() ?? "", approvedToken ?? token.Text?.Trim() ?? "", approvedToken is not null);
         error.IsVisible = false;
-        if (endpoint.Uri is not { } uri) { Fail("Enter the host's address, like localhost:54124."); return; }
+        if (endpoint.Uri is not { } uri) { Fail("Enter the host's address, like localhost:54123."); return; }
         var requestApproval = endpoint.Token.Length == 0 && localPage && HostEndpoint.IsLocal(uri);
         if (endpoint.Token.Length == 0 && !requestApproval) { Fail("Enter the host's session token."); return; }
         var current = attempt = new CancellationTokenSource(requestApproval ? TimeSpan.FromSeconds(125) : Timeout);

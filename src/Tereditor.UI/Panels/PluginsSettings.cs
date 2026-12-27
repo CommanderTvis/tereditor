@@ -252,7 +252,7 @@ public sealed class PluginsSettings : StackPanel
         panel.Children.Add(new TextBlock { Text = "Plugin folders", Classes = { "settings-label" } });
         panel.Children.Add(new TextBlock
         {
-            Text = "Each folder holds plugins, one per subfolder with a tereditor-plugin.json, or is one plugin itself. Rescan picks up changes.",
+            Text = "Each folder holds plugins, one per subfolder with a tereditor-plugin.json, or is one plugin itself. Reload picks up changes.",
             Classes = { "settings-description" },
             TextWrapping = TextWrapping.Wrap
         });
