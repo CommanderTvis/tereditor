@@ -510,13 +510,16 @@ internal static class DrawerChecks
         _ = window.OpenDocumentAsync("notes.txt", keep: true);
         Pump(() => layout.Tabs(group).Any(tab => tab.Kind != "terminal"), "The document did not open.");
         var notes = layout.Tabs(group).First(tab => tab.Kind != "terminal").Id;
-        layout.NewTerminal(group);
-        var second = layout.Selected(group)!.Id;
-        Pump(() => terminals.Views.Count == 2 && terminals.Views[1].Text.Length > 0, "The second terminal did not start.");
-        Require(layout.GroupTabs(group, notes, first, "horizontal") && layout.GroupTabs(group, second, notes, "horizontal") &&
-            layout.PaneFor(group, first) is { TabIds.Count: 3 }, "The three tabs must make one group.");
+        // Another client opens it and the others join it, so it is never selected: a selected terminal starts before the group is made.
+        const string second = "terminal:second";
+        var reserved = Task.Run(async () => await window.Workbench.TerminalTabs.ReserveAsync(directory, new(second, "Terminal 2"), default));
+        Pump(() => reserved.IsCompleted && layout.Tabs(group).Any(tab => tab.Id == second), "The other client's terminal did not arrive.");
+        Require(layout.GroupTabs(group, notes, second, "horizontal") && layout.GroupTabs(group, first, second, "horizontal") &&
+            layout.ReorderPaneMember(group, second, 1) && layout.ReorderPaneMember(group, second, 1) && layout.ReorderPaneMember(group, notes, 1) &&
+            layout.PaneFor(group, first) is { } made && made.TabIds.SequenceEqual([first, notes, second]), "The three tabs must make one group.");
         layout.Select(group, first);
-        Pump(() => surface.PhonePanes.ContainsKey(group) && surface.PhonePanes[group].Shown == first, "A phone must show the group as one member under chips.");
+        Pump(() => surface.PhonePanes.TryGetValue(group, out var phone) && phone.Shown == first &&
+            phone.GetLogicalDescendants().OfType<Border>().Count(host => host.Name == "PaneMemberHost") == 1, "A phone must show the group as one member under chips.");
         var pane = surface.PhonePanes[group];
         var weights = layout.PaneFor(group, first)!.Weights.ToArray();
         Button[] Chips() => [.. pane.GetLogicalDescendants().OfType<Button>().Where(chip => chip.Name == "PaneChip")];
@@ -528,7 +531,7 @@ internal static class DrawerChecks
         Require(Chips().Length == 3 && Chips().Select(chip => chip.Tag).SequenceEqual([first, notes, second]) && Hosts().Length == 1 &&
             Chips().Single(chip => chip.Classes.Contains("selected")).Tag as string == first && Terminal(first) is not null,
             "A group of three must show one member and three chips, the shown one lit.");
-        Require(Terminal(second) is null, "A member the phone does not show must stay out of the tree.");
+        Require(terminals.Views.Count == 1, "A member that was never shown must not start its terminal.");
         var firstView = Terminal(first)!;
         // A member's terminal progress runs along its chip, shown or not, coloured by its state.
         var progressing = Tereditor.UI.Terminal.TerminalLaunch.SessionFor(window.WorkspaceRoot, second);
