@@ -14,14 +14,15 @@ public interface ITerminalRpcInterceptor
 
 public sealed class LocalTerminalAdapter(ITerminalService host) : ITerminalService
 {
-    public ValueTask<string> SaveClipboardImageAsync(string sessionId, ReadOnlyMemory<byte> png, CancellationToken cancellationToken = default) => host.SaveClipboardImageAsync(sessionId, png, cancellationToken);
-    public ValueTask<ITerminalSession> AttachAsync(TerminalAttachRequest request, CancellationToken cancellationToken = default) => host.AttachAsync(request, cancellationToken);
-    public ValueTask<bool> IsBusyAsync(string sessionId, CancellationToken cancellationToken = default) => host.IsBusyAsync(sessionId, cancellationToken);
+    public ValueTask<string> SaveClipboardImageAsync(string sessionId, ReadOnlyMemory<byte> png, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.SaveClipboardImageAsync(sessionId, png, cancellationToken));
+    public ValueTask<ITerminalSession> AttachAsync(TerminalAttachRequest request, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.AttachAsync(request, cancellationToken));
+    public ValueTask<bool> IsBusyAsync(string sessionId, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.IsBusyAsync(sessionId, cancellationToken));
+    // Reads memory only.
     public ValueTask<TerminalShellStatus?> ShellStatusAsync(string sessionId, CancellationToken cancellationToken = default) => host.ShellStatusAsync(sessionId, cancellationToken);
-    public ValueTask<bool> IsPasswordInputAsync(string sessionId, CancellationToken cancellationToken = default) => host.IsPasswordInputAsync(sessionId, cancellationToken);
+    public ValueTask<bool> IsPasswordInputAsync(string sessionId, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.IsPasswordInputAsync(sessionId, cancellationToken));
     public ValueTask<IReadOnlyList<TerminalFileLink>> FindFileLinksAsync(string sessionId, string text, CancellationToken cancellationToken = default)
-        => host.FindFileLinksAsync(sessionId, text, cancellationToken);
-    public ValueTask CloseAsync(string sessionId, CancellationToken cancellationToken = default) => host.CloseAsync(sessionId, cancellationToken);
+        => OffDispatcher.Run(() => host.FindFileLinksAsync(sessionId, text, cancellationToken));
+    public ValueTask CloseAsync(string sessionId, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.CloseAsync(sessionId, cancellationToken));
 }
 
 // Terminal sessions on a WebSocket RPC host. A session survives a lost connection: it reconnects and resumes from the

@@ -5,9 +5,9 @@ namespace Tereditor.Host.Client;
 
 public sealed partial class LocalProjectAdapter
 {
-    public ValueTask<ProjectPathKind> InspectProjectPathAsync(string path, CancellationToken cancellationToken = default) => host.InspectProjectPathAsync(path, cancellationToken);
-    public ValueTask PrewarmWorkspaceAsync(string path, CancellationToken cancellationToken = default) => host.PrewarmWorkspaceAsync(path, cancellationToken);
-    public ValueTask<HostDirectoryListing> ListHostDirectoryAsync(string path, CancellationToken cancellationToken = default) => host.ListHostDirectoryAsync(path, cancellationToken);
+    public ValueTask<ProjectPathKind> InspectProjectPathAsync(string path, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.InspectProjectPathAsync(path, cancellationToken));
+    public ValueTask PrewarmWorkspaceAsync(string path, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.PrewarmWorkspaceAsync(path, cancellationToken));
+    public ValueTask<HostDirectoryListing> ListHostDirectoryAsync(string path, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.ListHostDirectoryAsync(path, cancellationToken));
 }
 
 public sealed partial class RemoteProjectAdapter

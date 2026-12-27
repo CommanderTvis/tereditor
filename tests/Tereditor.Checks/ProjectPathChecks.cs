@@ -20,8 +20,47 @@ internal static class ProjectPathChecks
         if (!condition) throw new InvalidOperationException(message);
     }
 
+    /// <summary>Records the calls that reach the host on the thread that made them.</summary>
+    public class CallerThread : System.Reflection.DispatchProxy
+    {
+        internal readonly List<string> Direct = [];
+
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args)
+        {
+            if (!Thread.CurrentThread.IsThreadPoolThread) lock (Direct) Direct.Add(method!.Name);
+            return method!.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null;
+        }
+    }
+
+    /// <summary>The embedded host runs in the window's process, so a local adapter that calls it directly runs disk, Git and process work on the UI thread.</summary>
+    private static void LocalAdaptersHop()
+    {
+        static string[] Direct<T>(Func<T, T> adapter) where T : class
+        {
+            var host = System.Reflection.DispatchProxy.Create<T, CallerThread>();
+            var local = adapter(host);
+            // A thread of its own stands in for the UI thread: the pool is where the work belongs.
+            var caller = new Thread(() =>
+            {
+                foreach (var method in typeof(T).GetMethods().Where(method => method.ReturnType == typeof(ValueTask) || method.ReturnType.IsGenericType && method.ReturnType.GetGenericTypeDefinition() == typeof(ValueTask<>)))
+                    try { method.Invoke(local, [.. method.GetParameters().Select(parameter => parameter.ParameterType.IsValueType ? Activator.CreateInstance(parameter.ParameterType) : null)]); }
+                    catch (System.Reflection.TargetInvocationException) { }
+            });
+            caller.Start();
+            caller.Join();
+            var calls = ((CallerThread)(object)host).Direct;
+            lock (calls) return [.. calls];
+        }
+        // The shell status and the workspace's identity are read from memory.
+        var direct = new[] { Direct<IProjectServices>(host => new LocalProjectAdapter(host)), Direct<ITerminalService>(host => new LocalTerminalAdapter(host)),
+            Direct<ITerminalCatalogService>(host => new LocalTerminalCatalogAdapter(host)), Direct<IWorkspaceHost>(host => new LocalHostAdapter(host)) }
+            .SelectMany(names => names).Except([nameof(ITerminalService.ShellStatusAsync), nameof(IWorkspaceHost.GetWorkspaceAsync)]).ToArray();
+        Require(direct.Length == 0, "Local adapters call the host on the caller's thread: " + string.Join(", ", direct));
+    }
+
     internal static async Task Run(string root)
     {
+        LocalAdaptersHop();
         var home = Path.Combine(root, "path-home");
         Require(ProjectPaths.Resolve("~", home) == home && ProjectPaths.Resolve("~/a/../b", home) == Path.Combine(home, "b") &&
             ProjectPaths.Resolve(Path.Combine(root, "x", "..", "y"), home) == Path.Combine(root, "y"), "Project paths resolve ~ against the host home and normalize.");

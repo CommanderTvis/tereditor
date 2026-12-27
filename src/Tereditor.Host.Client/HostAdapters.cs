@@ -9,7 +9,7 @@ public sealed class LocalHostAdapter(IWorkspaceHost host) : IWorkspaceHost
         => host.GetWorkspaceAsync(cancellationToken);
 
     public ValueTask<IReadOnlyList<FileEntry>> ListRootFilesAsync(CancellationToken cancellationToken = default)
-        => host.ListRootFilesAsync(cancellationToken);
+        => OffDispatcher.Run(() => host.ListRootFilesAsync(cancellationToken));
 }
 
 public sealed class RemoteHostAdapter : IWorkspaceHost, IDisposable
