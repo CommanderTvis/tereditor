@@ -266,6 +266,7 @@ internal sealed partial class PdfPreview : UserControl, IResourceBody, IDisposab
             try
             {
                 var previous = shown[index].Image.Source as Bitmap;
+                // 96 DPI whatever the display's density: the pixel size already carries it, and saying it twice crops the page.
                 shown[index].Image.Source = new Bitmap(PixelFormat.Bgra8888, AlphaFormat.Premul, handle.AddrOfPinnedObject(),
                     new PixelSize(raster.Width, raster.Height), new Vector(96, 96), raster.Stride);
                 previous?.Dispose();

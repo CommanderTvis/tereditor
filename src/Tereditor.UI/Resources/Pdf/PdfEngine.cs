@@ -16,6 +16,7 @@ internal sealed class PdfException(string message) : Exception(message);
 /// <summary>
 /// PDFium through its C API. The library is not thread-safe, so every call runs under one lock, off the UI thread;
 /// a document is opened from its bytes for each read and closed again, so nothing native outlives the call.
+/// macOS PDFKit was rejected: its native view cannot run in the headless checks and leaves Linux without a viewer.
 /// </summary>
 internal static unsafe partial class PdfEngine
 {
@@ -42,6 +43,8 @@ internal static unsafe partial class PdfEngine
                     var boxes = new List<Rect>();
                     for (var character = 0; character < count; character++)
                     {
+                        // Text and boxes grow together, one box per UTF-16 unit: a character left out of one must be left out of
+                        // the other, or every later selection shifts. PDFium reports a surrogate pair as two characters.
                         var unicode = FPDFText_GetUnicode(textPage, character);
                         Rune rune;
                         var consumed = 1;
@@ -55,6 +58,7 @@ internal static unsafe partial class PdfEngine
                         var box = default(Rect);
                         if (FPDFText_GetCharBox(textPage, character, out var left, out var right, out var bottom, out var top) != 0)
                         {
+                            // PDFium maps the box, so the page's crop and rotation apply to it as they do to the raster.
                             var sizeX = (int)Math.Ceiling(width * 100);
                             var sizeY = (int)Math.Ceiling(height * 100);
                             FPDF_PageToDevice(page, 0, 0, sizeX, sizeY, 0, left, bottom, out var x1, out var y1);
