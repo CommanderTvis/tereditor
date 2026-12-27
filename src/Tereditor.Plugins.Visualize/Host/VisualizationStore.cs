@@ -135,6 +135,7 @@ internal sealed class VisualizationStore(TimeSpan? verdictTimeout = null)
         var pending = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (gate) pendingVerdicts[key] = pending;
         try { return await pending.Task.WaitAsync(verdictTimeout, cancellationToken); }
+        // Nobody watching is no failure: the drawing stands.
         catch (TimeoutException) { return null; }
         finally { lock (gate) if (pendingVerdicts.TryGetValue(key, out var current) && current == pending) pendingVerdicts.Remove(key); }
     }

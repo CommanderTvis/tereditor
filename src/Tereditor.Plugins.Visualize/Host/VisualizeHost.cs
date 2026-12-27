@@ -90,7 +90,8 @@ public sealed class VisualizeHost : PluginHostModule
             call.Terminal is { } terminal
                 ? await Store.RunTool(terminal, arguments, cancellationToken)
                 : new PluginToolResult("visualize is only available from a terminal.") { IsError = true }));
-        // Bound to the calling terminal like visualize, so no argument can name another terminal's view.
+        // Bound to the calling terminal like visualize, so no argument can name another terminal's view. Reading and clearing are tools of
+        // their own, not actions of visualize, because its schema requires a type.
         context.Tool(new PluginTool<VisualizeReadParams>("visualize_read", "Read Visualization", VisualizationStore.ReadDescription, (_, call, _) =>
             ValueTask.FromResult(call.Terminal is { } terminal
                 ? new PluginToolResult(Store.Read(terminal.WorkspaceId, terminal.TabKey).ToJsonString())

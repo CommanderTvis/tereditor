@@ -29,7 +29,8 @@ internal sealed class A2uiStore
 
     /// <summary>
     /// What a Text shows beyond plain words, our extensions included. The system prompt (<see cref="VisualizeHost.Guidance"/>)
-    /// and the tool description both carry this one text, so every agent hears the same thing.
+    /// and the tool description both carry this one text, so every agent hears the same thing: Pi, omp and some ACP agents get no
+    /// instructions from us and see only the tool descriptions.
     /// </summary>
     internal const string TextFeatures =
         "A Text takes simple Markdown (# headings, - and 1. lists, **bold**, *italic*, `code`, [label](https://…) links) and our " +
@@ -246,7 +247,9 @@ internal sealed class A2uiStore
         return new A2uiSendResult(delivered) { Prompt = text };
     }
 
-    /// <summary>One line, so typing it into a terminal never presses Enter.</summary>
+    /// <summary>
+    /// One line, so typing it into a terminal never presses Enter. It starts with <c>[</c>, so no agent takes it for a slash or shell command.
+    /// </summary>
     internal static string PromptText(JsonObject action)
     {
         var name = action["name"]?.GetValue<string>() ?? "";
