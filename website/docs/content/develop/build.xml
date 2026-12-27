@@ -23,12 +23,10 @@
   </topic>
   <topic id="develop-build-run" name="Run from source">
     <say><c>scripts/mise run dev</c> starts a Release build of the app from source.</say>
-    <fact>Set <c>TEREDITOR_CONFIGURATION=Debug</c> to debug. <c>TEREDITOR_PROFILE</c> and <c>TEREDITOR_ROOT</c> choose the profile and the folder.</fact>
-    <fact><c>scripts/mise x -- dotnet run --project src/Tereditor.UI -c Release</c> does the same by hand.</fact>
-    <fact>On macOS, <c>scripts/mise run package:macos</c> then <c>open artifacts/tereditor.app</c> builds and opens the app bundle.</fact>
-    <fact><c>scripts/mise run host</c> runs only the remote host and prints its connection QR code (<c>TEREDITOR_CONNECT_HOST</c>).</fact>
+    <fact>Set <c>TEREDITOR_CONFIGURATION=Debug</c> to debug. <c>TEREDITOR_PROFILE</c> and <c>TEREDITOR_ROOT</c> choose the profile and the folder. <c>scripts/mise x -- dotnet run --project src/Tereditor.UI -c Release</c> does the same by hand.</fact>
+    <fact>On macOS, <c>scripts/mise run package:macos</c> then <c>open artifacts/tereditor.app</c> builds and opens the app bundle. <c>scripts/mise run host</c> runs only the remote host and prints its connection QR code (<c>TEREDITOR_CONNECT_HOST</c>).</fact>
     <fact><c>scripts/mise run plugins:demo</c> opens the app on a throwaway profile with the sample plugins.</fact>
-    <topic id="develop-build-native" name="Native build">
+    <topic id="develop-build-native">
       <say><c>scripts/mise run native</c> builds and runs a NativeAOT app tuned to your CPU, which may not start elsewhere.</say>
       <fact><c>scripts/mise run native</c> publishes NativeAOT (<c>IlcInstructionSet=native</c>, <c>OptimizationPreference=Speed</c>) into <c>artifacts/native</c> and runs it, on macOS as <c>artifacts/native/tereditor.app</c>. <c>--no-run</c> only publishes, <c>--print</c> shows the commands.</fact>
       <fact>The publish is slow, uses several GB of memory and does not go through the compile queue. Agents never run it.</fact>
@@ -46,14 +44,12 @@
       <row><cell><c>site:build</c></cell><cell><c>artifacts/site</c>: the public website without the browser client</cell></row>
       <row><cell><c>check:packaged</c></cell><cell>Runs the check gate from a published package.</cell></row>
     </table>
-    <fact><c>artifacts/ui</c>, <c>artifacts/host</c> and <c>artifacts/checks</c> hold the published executables. Keep one latest app package. <c>bin</c> and <c>obj</c> are local build output.</fact>
-    <fact><c>licenses/</c> and <c>THIRD-PARTY-NOTICES.md</c> document what is redistributed.</fact>
+    <fact><c>artifacts/ui</c>, <c>artifacts/host</c> and <c>artifacts/checks</c> hold the published executables. Keep one latest app package. <c>bin</c> and <c>obj</c> are local build output. <c>licenses/</c> and <c>THIRD-PARTY-NOTICES.md</c> document what is redistributed.</fact>
     <fact>Prerequisites and environment variables of the scripts are in <a href="https://github.com/CommanderTvis/tereditor/blob/main/scripts/README.md">scripts/README.md</a>.</fact>
   </topic>
   <topic id="develop-build-memory" name="Memory">
     <say>A build target must run a script with <c>dotnet run --file</c>, or <c>dotnet</c> processes pile up until memory is gone.</say>
-    <fact>Without <c>--file</c>, <c>dotnet run</c> in a folder with a <c>.csproj</c> runs the project itself, and its build runs the same target again.</fact>
-    <fact>A Browser build stays near 2 GB for the compile and the non-AOT bundle. The Release AOT link is the only step above 6 GB.</fact>
+    <fact>Without <c>--file</c>, <c>dotnet run</c> in a folder with a <c>.csproj</c> runs the project itself, and its build runs the same target again. A Browser build stays near 2 GB for the compile and the non-AOT bundle. The Release AOT link is the only step above 6 GB.</fact>
     <fact>Run heavy commands through <c>queue-heavy</c>. If one is killed at its limit, look for a recursive process chain before you raise the limit.</fact>
     <fact>A build or tool that dies with exit 143 got SIGTERM. The terminal memory guard is one possible sender: check the <c>processes_status</c> tool and <c>~/.tereditor/logs/memory-guard.log</c> before you retry.</fact>
   </topic>

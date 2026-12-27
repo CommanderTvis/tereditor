@@ -2,7 +2,8 @@
 export type Inline =
   | string
   | { code: string }
-  | { key: string }
+  /** A key or shortcut. `mac` is the one on macOS where it differs from `key`, the one on Windows and Linux. */
+  | { key: string; mac?: string }
   | { strong: Inline[] }
   | { see: string; text: Inline[] }
   /** A word of terms.xml, by its name there. */
@@ -23,9 +24,9 @@ export interface Arrow { from: string; to: string; label?: string }
 
 export interface Topic {
   id: string;
-  /** A headline of a few words above the sentence. */
+  /** A headline of a few words above the sentence, for a list that readers skim. */
   name?: string;
-  /** One short sentence. It stays where it is. */
+  /** One short sentence, or a paragraph when nothing is under it. It stays where it is. */
   say: Inline[];
   /** What the reader finds under the sentence after zooming in. */
   body: Block[];
@@ -34,7 +35,7 @@ export interface Topic {
 export const plain = (inline: Inline[]): string =>
   inline.map(part => typeof part === "string" ? part
     : "code" in part ? part.code
-    : "key" in part ? part.key
+    : "key" in part ? part.mac ? `${part.mac} / ${part.key}` : part.key
     : "strong" in part ? plain(part.strong)
     : plain(part.text)).join("");
 

@@ -8,7 +8,7 @@ import { diagram } from "./diagram.ts";
 import { type Arrow, type Block, type Inline, plain, type Topic } from "./model.ts";
 import { code, type Language, languageOf, languages } from "./highlight.ts";
 
-const limits = { first: 150, fact: 340, parts: 14, row: 4, arrow: 28, meaning: 200, name: 26 };
+const limits = { first: 150, fact: 560, parts: 14, row: 4, arrow: 28, meaning: 200, name: 26 };
 
 interface Node { name: string; attributes: Record<string, string>; children: (Node | string)[]; file: string; line: number }
 
@@ -24,6 +24,8 @@ export function read(entry: string, base: string, repository: string, lenient = 
   const references: [string, Node][] = [];
   const terms = new Map<string, { meaning: string; node: Node; used: boolean }>();
   const forms = new Map<string, string>();
+  /** The topic of the file that a <topic src> takes. */
+  const opened = new Map<Node, Node>();
   let anyTerm: RegExp | undefined;
   const fail = (node: Pick<Node, "file" | "line">, text: string) => { problems.push(`${relative(base, node.file)}:${node.line}: ${text}`); };
 
@@ -104,7 +106,7 @@ export function read(entry: string, base: string, repository: string, lenient = 
       }
       switch (child.name) {
         case "c": allow(child); result.push({ code: plain(inline(child)) }); break;
-        case "key": allow(child); result.push({ key: plain(inline(child)) }); break;
+        case "key": allow(child, "mac"); result.push({ key: plain(inline(child)), ...(child.attributes.mac ? { mac: child.attributes.mac } : {}) }); break;
         case "b": allow(child); result.push({ strong: inline(child, seen) }); break;
         case "see": allow(child, "ref"); references.push([need(child, "ref"), child]); result.push({ see: child.attributes.ref ?? "", text: inline(child) }); break;
         case "a": allow(child, "href"); result.push({ href: need(child, "href"), text: inline(child) }); break;
@@ -131,11 +133,13 @@ export function read(entry: string, base: string, repository: string, lenient = 
       if (node.children.length > 0) fail(node, "A topic from another file has no content of its own.");
       const other = parse(resolve(dirname(node.file), node.attributes.src), node);
       if (other && other.name !== "topic" && other.name !== "fact") fail(other, "A file holds one <topic>.");
+      if (other) opened.set(node, other);
       return other ? topic(other, step) : { id: "", say: ["?"], body: [] };
     }
     if (node.name === "fact") {
       allow(node, "id", "name");
       const name = node.attributes.name;
+      if (name && name.length > limits.name) fail(node, `A name has at most ${limits.name} characters.`);
       const id = node.attributes.id ?? `${relative(base, node.file).replace(/^content\/|\.xml$/g, "")}:${node.line}`;
       claim(id, node);
       const say = inline(node);
@@ -145,7 +149,7 @@ export function read(entry: string, base: string, repository: string, lenient = 
     allow(node, "id", "name");
     const id = need(node, "id"), name = node.attributes.name;
     if (step && name) fail(node, "A step has its number and needs no name.");
-    if (!step && need(node, "name").length > limits.name) fail(node, `A name has at most ${limits.name} characters.`);
+    if (name && name.length > limits.name) fail(node, `A name has at most ${limits.name} characters.`);
     if (id && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) fail(node, `The id "${id}" may hold lowercase letters, digits and hyphens.`);
     claim(id, node);
     let say: Inline[] | undefined;
@@ -161,8 +165,24 @@ export function read(entry: string, base: string, repository: string, lenient = 
     if (!say) { fail(node, `<topic id="${id}"> needs a <say>.`); say = ["?"]; }
     if (body.length === 0) fail(node, "There is nothing to zoom into: make it a <fact>, or add what belongs under it.");
     const count = body.reduce((sum, item) => sum + (item.kind === "topic" ? 1 : 0), 0);
+    headlines(node);
     if (count > limits.parts) fail(node, `"${id}" has ${count} parts. Group them: a reader sees at most ${limits.parts} at once.`);
     return { id, ...(name ? { name } : {}), say, body };
+  }
+
+  const spoken = (node: Node): string => node.children.map(child => typeof child === "string" ? child : spoken(child)).join("");
+  const stems = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}.]+/u).filter(Boolean).map(word => word.replace(/s$/, ""));
+
+  /**
+   * Headlines belong to a list, not to a topic: a reader skims either the headlines or the sentences. "macOS" above "On a Mac, …"
+   * and "Linux" above "On Linux, …" tell nobody anything, so a list where most sentences start with their subject has none.
+   */
+  function headlines(node: Node) {
+    const list = elements(node).filter(child => child.name === "topic").map(child => opened.get(child) ?? child);
+    const named = list.filter(child => child.attributes.name), without = list.find(child => !child.attributes.name);
+    if (without && named.length > 0) fail(without, "Some topics of this list have a headline and this one has none: give one to all or to none.");
+    const repeated = named.filter(child => { const start = stems(elements(child).filter(part => part.name === "say").map(spoken).join("")).slice(0, 4); return stems(child.attributes.name!).every(word => start.includes(word)); });
+    if (repeated.length > 0 && repeated.length * 2 >= named.length) fail(repeated[0]!, `Most sentences of this list already start with their headline, such as "${repeated[0]!.attributes.name}": leave the headlines out.`);
   }
 
   function claim(id: string, node: Node) {
@@ -198,7 +218,7 @@ export function read(entry: string, base: string, repository: string, lenient = 
         allow(node);
         const rows: Topic[][] = [], arrows: Arrow[] = [];
         for (const child of elements(node)) {
-          if (child.name === "row") { allow(child); rows.push(elements(child).map(box => topic(box))); }
+          if (child.name === "row") { allow(child); rows.push(elements(child).map(box => { if (!box.attributes.src) need(box, "name"); return topic(box); })); }
           else if (child.name === "arrow") {
             allow(child, "from", "to");
             const label = child.children.length > 0 ? plain(inline(child)) : "";

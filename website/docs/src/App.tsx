@@ -94,8 +94,10 @@ export function App({ root, terms, agents }: { root: Topic; terms: Record<string
         <p className="subtitle">Zoom in or click on anything to learn more.</p>
         <p className="subtitle ask">Any question, or want to search? Ask your agent and give it this URL: <a href={agents}>{agents}</a></p>
       </header>
-      <div className="tools">{deep > 0 && <Slider names={names(topics, opened, recent, deep)} at={held ?? deep} hold={setHeld}
-        release={level => { setHeld(undefined); setOpened(now => upTo(now, topics, level)); }} />}</div>
+      <div className="tools">{deep > 0 && <>
+        <Slider names={names(topics, opened, recent, deep)} at={held ?? deep} hold={setHeld} release={level => { setHeld(undefined); setOpened(now => upTo(now, topics, level)); }} />
+        {held === undefined && <Place page={page} topics={topics} open={open} />}
+      </>}</div>
       <main ref={page} id="main-content" tabIndex={-1}><TopicView topic={root} root /></main>
       <Meaning page={page} terms={terms} />
     </Zoom.Provider>
@@ -162,7 +164,8 @@ function Body({ blocks }: { blocks: Block[] }) {
       case "topic": return <TopicView key={block.topic.id} topic={block.topic} />;
       case "steps": return <ol key={at}>{block.topics.map(topic => <li key={topic.id}><TopicView topic={topic} /></li>)}</ol>;
       case "code": return <Code key={at} text={block.text} label={block.label} html={block.html} />;
-      case "image": return <Figure key={at} alt={block.alt}><img src={block.src} alt={block.alt} width={block.width} height={block.height} loading="lazy" /></Figure>;
+      case "image": return <Figure key={at} alt={block.alt}><img src={block.src} alt={block.alt} width={block.width} height={block.height} loading="lazy"
+        style={{ "--shown": `${Math.round(Math.min(block.width, 400, 240 * block.width / block.height))}px` } as React.CSSProperties} /></Figure>;
       case "map": return <Boxes key={at} rows={block.rows} arrows={block.arrows} />;
       case "diagram": return <Figure key={at} alt={block.alt}><Drawing svg={block.svg} alt={block.alt} /></Figure>;
       case "table": return <div key={at} className="table"><table>
@@ -210,12 +213,41 @@ function Code({ text, label, html }: { text: string; label?: string | undefined;
 function Words({ inline }: { inline: Inline[] }): ReactNode {
   const { actions } = useZoom();
   return inline.map((part, at) => typeof part === "string" ? part
-    : "code" in part ? <code key={at}>{part.code}</code>
-    : "key" in part ? <kbd key={at}>{part.key}</kbd>
+    : "code" in part ? <code key={at} className={part.code.length < 20 ? "short" : undefined}>{part.code}</code>
+    : "key" in part ? <Key key={at} shortcut={part} />
     : "strong" in part ? <strong key={at}><Words inline={part.strong} /></strong>
     : "term" in part ? <span key={at} className="term" data-term={part.term} tabIndex={0}>{part.text[0]}</span>
     : "see" in part ? <a key={at} href={"#" + part.see} onClick={event => { event.preventDefault(); actions.reveal(part.see); }}><Words inline={part.text} /></a>
     : <a key={at} href={part.href}><Words inline={part.text} /></a>);
+}
+
+/** A shortcut on the reader's own system, or both forms on a phone, which says nothing about the reader's computer. The page's head says which that is before anything is drawn, so nothing changes later. */
+function Key({ shortcut: { key, mac } }: { shortcut: { key: string; mac?: string } }) {
+  return mac ? <kbd title={`macOS: ${mac}. Windows and Linux: ${key}`}><span className="mac">{mac}</span><span className="other">{key}</span></kbd> : <kbd>{key}</kbd>;
+}
+
+/** The open topics with a headline that the top of the window is in, each a way back to its sentence. */
+function Place({ page, topics, open }: { page: React.RefObject<HTMLElement | null>; topics: Topics; open: Open }) {
+  const [way, setWay] = useState<Topic[]>([]);
+  useEffect(() => {
+    let frame = 0;
+    const look = () => {
+      frame = 0;
+      const area = page.current!.getBoundingClientRect(), line = 112;
+      const id = area.top < 52 ? document.elementFromPoint(area.left + Math.min(area.width / 3, 200), line)?.closest<HTMLElement>("[data-topic]")?.dataset.topic : undefined;
+      const found = id ? topics.get(id) : undefined;
+      const now = found ? [...found.path, found.topic].filter(topic => topic.name && open.has(topic.id)) : [];
+      setWay(last => last.length === now.length && last.every((topic, at) => topic === now[at]) ? last : now);
+    };
+    const later = () => { frame ||= requestAnimationFrame(look); };
+    later();
+    addEventListener("scroll", later, { passive: true });
+    addEventListener("resize", later);
+    return () => { cancelAnimationFrame(frame); removeEventListener("scroll", later); removeEventListener("resize", later); };
+  }, [page, topics, open]);
+  return way.length > 0 ? <nav className="place" aria-label="Where you are">{way.map(topic => <button key={topic.id} type="button" onClick={() =>
+    // At once: pictures that load on the way would move the end of a smooth scroll.
+    document.getElementById(topic.id)?.scrollIntoView({ block: "start" })}>{topic.name}</button>)}</nav> : null;
 }
 
 /** What each level shows last: the sentence on the way to the topic zoomed most recently, or another one that is open there. */
@@ -325,8 +357,8 @@ function useGestures(page: React.RefObject<HTMLElement | null>, topics: Map<stri
 /** Every sentence at its most detailed, for readers without JavaScript and for search engines. */
 export function Everything({ topic }: { topic: Topic }) {
   const words = (inline: Inline[]): ReactNode => inline.map((part, at) => typeof part === "string" ? part
-    : "code" in part ? <code key={at}>{part.code}</code>
-    : "key" in part ? <kbd key={at}>{part.key}</kbd>
+    : "code" in part ? <code key={at} className={part.code.length < 20 ? "short" : undefined}>{part.code}</code>
+    : "key" in part ? <kbd key={at}>{part.mac ? `${part.mac} / ${part.key}` : part.key}</kbd>
     : "strong" in part ? <strong key={at}>{words(part.strong)}</strong>
     : "term" in part ? part.text[0]
     : <a key={at} href={"see" in part ? "#all-" + part.see : part.href}>{words(part.text)}</a>);

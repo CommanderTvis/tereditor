@@ -8,6 +8,7 @@ button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:focus-visible, .slider input:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 
+.tools:empty { border-color: transparent; }
 .tools { position: sticky; top: 0; z-index: 2; box-sizing: border-box; display: flex; align-items: center; height: 52px; margin: 0 0 24px; background: var(--bg); border-bottom: 1px solid var(--rule); }
 /* One mark for each level. The distance between marks stays the same, so nothing moves when the slider is let go. */
 .slider { --thumb: 18px; --notch: min(40px, (100% - var(--thumb)) / var(--deep)); position: relative; flex: none; width: calc(var(--thumb) + var(--deep) * 40px); max-width: 100%; height: 36px; animation: arrive .25s ease-out; }
@@ -17,6 +18,12 @@ button:focus-visible, .slider input:focus-visible { outline: 3px solid currentCo
 .slider i { position: absolute; z-index: 1; left: calc(var(--thumb) / 2 + var(--level) * var(--notch) - 4px); top: calc(50% - 4px); box-sizing: border-box; width: 8px; height: 8px; border: 2px solid var(--rule); border-radius: 50%; background: var(--bg); }
 .slider i[data-passed] { border-color: var(--button); }
 .slider input { z-index: 2; }
+/* Where the reader is: the headlines above the top of the window. */
+.place { display: flex; min-width: 0; margin-left: 20px; overflow: hidden; font-size: .875rem; white-space: nowrap; }
+.place button { flex: 0 1 auto; min-width: 0; padding: 6px 0; overflow: hidden; border: 0; background: none; color: var(--muted); text-overflow: ellipsis; }
+.place button:last-child { flex-shrink: 0; max-width: 100%; color: var(--fg); }
+.place button:hover { text-decoration: underline; }
+.place button + button::before { content: "›"; padding: 0 8px; color: var(--muted); }
 @keyframes arrive { from { opacity: 0; } }
 .slider input::-webkit-slider-runnable-track { height: var(--thumb); background: none; }
 .slider input::-moz-range-track { height: var(--thumb); background: none; }
@@ -26,7 +33,9 @@ button:focus-visible, .slider input:focus-visible { outline: 3px solid currentCo
 
 main { min-height: 70vh; padding-bottom: 40vh; touch-action: pan-y; outline: none; }
 /* One size at every level: the tree lines show what belongs to what. */
-.topic > p { margin: 0; padding: 5px 0; max-width: 75ch; font-size: 1.0625rem; line-height: 26px; }
+.topic > p { margin: 0; padding: 7px 0; max-width: 75ch; font-size: 1.0625rem; line-height: 26px; text-wrap: pretty; scroll-margin-top: 60px; }
+/* The first sentence stands alone at the start and stays the title of everything under it. */
+main > .topic > p { font-size: 1.375rem; line-height: 32px; }
 .name { display: block; font-size: .875rem; font-weight: 600; line-height: 20px; }
 .zooms { cursor: zoom-in; }
 .zooms:has(button[aria-label^="Less"]) { cursor: zoom-out; }
@@ -37,14 +46,14 @@ main { min-height: 70vh; padding-bottom: 40vh; touch-action: pan-y; outline: non
 .topic > p:hover button { color: var(--button-fg); background: var(--button); border-color: var(--button); }
 
 .inside { position: relative; overflow: clip; overflow-clip-margin: 4px; transform-origin: 0 0; }
-.inside { --elbow: 18px; --line: var(--rule); padding-left: 8px; margin-bottom: 4px; }
+.inside { --elbow: 20px; --line: var(--rule); padding-left: 8px; margin-bottom: 4px; }
 .part { display: flow-root; position: relative; padding-left: 26px; }
 .part::before, .part::after { content: ""; position: absolute; left: 0; border: 0 solid var(--line); }
 .part::before { top: 0; bottom: 0; border-left-width: 1px; }
 .part:last-child::before { bottom: auto; height: var(--elbow); }
 .part::after { top: var(--elbow); width: 17px; border-top-width: 1px; }
 /* The branch points at the headline where there is one. */
-.part:has(> .topic > p > .name) { --elbow: 15px; }
+.part:has(> .topic > p > .name) { --elbow: 17px; }
 .topic > p:has(> .name) { padding-bottom: 9px; }
 /* The branch of a map ends at its first box, wherever that stands. */
 .part[data-kind="map"] { --before: 26px; padding-left: var(--before); }
@@ -64,6 +73,11 @@ ol > li { margin: 0; }
 .meaning { box-sizing: border-box; position: fixed; inset: auto; width: max-content; max-width: min(340px, 100vw - 16px); margin: 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg); color: var(--fg); font-size: .9375rem; line-height: 1.45; box-shadow: 0 4px 16px rgb(0 0 0 / .18); pointer-events: none; }
 
 kbd { padding: 1px 5px; border: 1px solid var(--rule); border-radius: 4px; font-family: inherit; font-size: .875em; white-space: nowrap; }
+/* A line never breaks inside an option such as --greedy. */
+code.short { white-space: nowrap; }
+/* A shortcut that differs shows only the one of the reader's system, and both without JavaScript. */
+[data-keys="mac"] .other, [data-keys="other"] .mac { display: none; }
+:root:not([data-keys]) .other::before { content: " / "; }
 :not(pre) > code { padding: 1px 4px; background: var(--code); }
 :root { --keyword: #a0208c; --string: #0b6e4f; --constant: #0550ae; --function: #6b4a00; --comment: #666; }
 @media (prefers-color-scheme: dark) { :root { --keyword: #e394dc; --string: #8fd3a8; --constant: #8ab4f8; --function: #e5c07b; --comment: #999; } }
@@ -79,6 +93,8 @@ kbd { padding: 1px 5px; border: 1px solid var(--rule); border-radius: 4px; font-
 .figure { display: block; width: fit-content; max-width: min(100%, 402px); margin: 10px 0 16px; padding: 0; border: 1px solid var(--rule); background: var(--bg); cursor: zoom-in; }
 .figure:hover { border-color: var(--fg); }
 .figure img, .figure .drawing svg { display: block; width: auto; height: auto; max-width: 100%; max-height: 240px; }
+/* The size is known before the picture is there, so nothing moves when it arrives. */
+.figure img { width: var(--shown); }
 .figure .drawing { display: block; padding: 10px; }
 .large { box-sizing: border-box; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 24px; border: 0; background: var(--bg); color: var(--fg); cursor: zoom-out; animation: arrive .15s ease-out; }
 .large[open] { display: grid; place-items: center; }
@@ -106,11 +122,18 @@ kbd { padding: 1px 5px; border: 1px solid var(--rule); border-radius: 4px; font-
 .map marker path { fill: var(--muted); }
 .map > svg text { fill: var(--muted); font-size: .8125rem; stroke: var(--bg); stroke-width: 6px; paint-order: stroke; }
 .arrows { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-.table { overflow-x: auto; }
+/* A table wider than the page scrolls, and a shadow at its edge says that there is more. */
+.table { overflow-x: auto; background:
+  linear-gradient(to right, var(--bg) 40%, transparent) left / 48px 100% no-repeat local, linear-gradient(to left, var(--bg) 40%, transparent) right / 48px 100% no-repeat local,
+  linear-gradient(to right, var(--rule), transparent) left / 14px 100% no-repeat scroll, linear-gradient(to left, var(--rule), transparent) right / 14px 100% no-repeat scroll; }
 td, th { padding-right: 20px; vertical-align: top; overflow-wrap: normal; }
 
 @media (max-width: 700px) {
-  .slider { --thumb: 26px; height: 44px; }
+  .slider { --thumb: 26px; --notch: min(28px, (100% - var(--thumb)) / var(--deep)); width: calc(var(--thumb) + var(--deep) * 28px); height: 44px; }
+  .place { margin-left: 14px; }
+  td, th { padding-right: 14px; font-size: .9375rem; line-height: 22px; }
+  .place button:not(:last-child) { display: none; }
+  .place button + button::before { content: none; }
   .topic > p { padding-block: 8px; }
   .topic > p button { width: 26px; height: 26px; }
   .inside { --elbow: 21px; padding-left: 4px; }

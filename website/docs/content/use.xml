@@ -1,6 +1,5 @@
 <topic id="use" name="Use it">
   <say>You open a project, give an agent a task, watch it work and review what it changed.</say>
-  <topic src="use/install.xml" />
   <topic src="use/first.xml" />
   <topic src="use/task.xml" />
   <topic src="use/parallel.xml" />

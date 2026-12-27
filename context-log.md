@@ -18,6 +18,10 @@ width scrolls sideways; diffs still wrap at the pane. Open: ignored browser inpu
 interface zoom 1.4, both, and after a resize). Checked in the cloud: build, format, docs, the full suite. Not seen on a real device:
 pasting an image into Ghostty on macOS, Ctrl+Shift chords on Windows, SIGTERM to the packaged app.
 
+## 2026-12-27 — Documentation redesign
+
+`website/docs` was reworked for readers: headlines only on chapters, long chapters' sections and map boxes (the build refuses mixed or repeating lists), one-line facts merged into short paragraphs, Install on the first level, shortcuts shown for the reader's system, the bar names the chapter. Checked: `bun run check`, site build, headless Chrome at 1200 and 390 px. Not checked: Safari, Firefox, a real phone, zoom flicker. Most statements were carried over without a new check against the code.
+
 ## 2026-12-27 — Review, forge and CI view defects
 
 Review: Keep and Revert sit in a lane beside the code, cards leave out the patch's header lines, and Viewed ends when a file's content changes (`ReviewViewed.cs`). The outline and the Changes list no longer cut counts, a long branch name no longer pushes Publish out of the top bar, and the conflict dialog fits its buttons. CI: a search goes on past pages without a match, a workflow chosen by name works on later pages, narrow run rows put branch and time under the title, Gitea's unknown results and missing times say so, and a rerun gets its own log. The default branch offers no Open PR. A forge on plain http still gets no Open in browser: that is a deliberate rule with its own checks. Checked in the cloud: build, format, focused modes, full suite. Not seen in the running app.

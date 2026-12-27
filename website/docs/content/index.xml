@@ -1,25 +1,25 @@
-<topic id="tereditor" name="What it is">
+<topic id="tereditor">
   <say>Tereditor is a workbench where you and your coding agents work on the same code.</say>
-  <fact>Agents work in terminals and chats. Around them you see their files, changes, plans, tools and everything they know.</fact>
-  <image src="../images/desktop-workbench.png" alt="The tereditor workbench: projects and agent worktrees on the left, a Claude Code terminal and its task board in the center, the file tree and the Claude Code context pane on the right" />
+  <fact>Agents such as Claude Code and Codex work in terminals and chats. Around them you see your files, the changes the agents made, the programs they started, and the instructions and tools they were given. You review the result and push it from the same window.</fact>
+  <image src="../images/home-workbench.png" alt="The tereditor workbench: a project and its workspaces on the left, a Claude Code chat that adds due dates in the middle, and the changed files on the right" />
   <topic id="why" name="Why not a terminal">
     <say>Your agent can show you forms, diagrams and its whole context, which a plain terminal cannot.</say>
-    <topic id="know-your-harness" name="Your agent's context">
+    <topic id="know-your-harness">
       <say>You see everything your agent has loaded, and how many tokens each item costs you.</say>
-      <fact>That is its instructions, memory, tools and skills. You can turn most of them off or change them.</fact>
+      <fact>That is its instructions, memory, tools and skills. You can turn most of them off or change them, and <see ref="context">you review each change</see> to your Claude Code settings before it is written.</fact>
     </topic>
-    <topic id="many-agents" name="Many agents at once">
+    <topic id="many-agents">
       <say>Several agents can work at once, because each gets its own copy of the project.</say>
-      <fact>The copy is a Git worktree with its own branch, so nobody overwrites anybody.</fact>
+      <fact>The copy is a Git worktree with its own branch, so nobody overwrites anybody. You can also start all of them in <see ref="parallel">one window</see> and see which one waits for you.</fact>
     </topic>
-    <topic id="no-lock-in" name="No lock-in">
+    <topic id="no-lock-in">
       <say>You can use Claude Code, Codex, Pi, omp, Google Antigravity or any agent that speaks ACP.</say>
-      <fact>Each runs with its own account or with your own API key, so you choose the model too.</fact>
+      <fact>Each runs with its own account. Most can also run with your own API key, so <see ref="agents-models">you choose the model</see> too.</fact>
     </topic>
-    <fact>It is a native app, not a web page in a window. It does not use Electron.</fact>
-    <fact>It is an alpha version, free, and its source is public. macOS comes first. Windows, Linux, Android and the browser work too.</fact>
+    <fact>It is a native app, not a web page in a window, and it does not use Electron. It is free, its source is public, and it is still an alpha version. macOS comes first. Windows, Linux, Android and the browser work too.</fact>
     <fact>The name joins TERminal and EDITOR.</fact>
   </topic>
+  <topic src="use/install.xml" />
   <topic src="use.xml" />
   <topic src="architecture.xml" />
   <topic src="plugins.xml" />

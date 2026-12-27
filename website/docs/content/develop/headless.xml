@@ -3,8 +3,7 @@
   <fact>What users can do with it is in <see ref="headless">Headless</see>.</fact>
   <topic id="develop-headless-design" name="Design">
     <say>It is built on the host core alone, with no web server, UI or terminals, and its stdout carries only protocol frames.</say>
-    <fact>The binary is <c>tereditor-headless</c>. It references no Kestrel and no Avalonia.</fact>
-    <fact><c>Console.Out</c> goes to stderr, so a library print cannot corrupt the stream. No wrapper script sits around the binary.</fact>
+    <fact>The binary is <c>tereditor-headless</c>. It references no Kestrel and no Avalonia. <c>Console.Out</c> goes to stderr, so a library print cannot corrupt the stream. No wrapper script sits around the binary.</fact>
     <fact>It runs only builtins whose manifest says <c>Headless = HeadlessSupport.Yes</c>. A builtin must state it, and a check fails for one that does not. External plugins without it count as no.</fact>
     <fact>Its plugins are Blueprint (off unless the group is enabled) and the language servers with pinned runtimes. The IntelliJ server exists only when <c>TEREDITOR_PREFETCH</c> or <c>TEREDITOR_ACCEPT_TERMS</c> names it.</fact>
     <fact>The tools are <c>lsp_navigate</c>, <c>lsp_diagnostics</c>, <c>lsp_status</c>, <c>lsp_code_actions</c>, <c>lsp_rename</c>, <c>lsp_format</c> and <c>blueprint_check</c>, plus <c>accept_terms</c> when some server has terms. A tool's <c>workspace</c> argument is dropped.</fact>
@@ -21,8 +20,7 @@
     tereditor-headless warm [server ...] [--workspace &lt;dir&gt;]
     tereditor-headless languages
     </code>
-    <fact><c>warm</c> installs pinned runtimes and servers, <c>csharp</c> by default, and needs network. Its ids are those that <c>languages</c> prints. <c>check-config</c> prints JSON.</fact>
-    <fact>A configuration error exits 2 before any frame.</fact>
+    <fact><c>warm</c> installs pinned runtimes and servers, <c>csharp</c> by default, and needs network. Its ids are those that <c>languages</c> prints. <c>check-config</c> prints JSON. A configuration error exits 2 before any frame.</fact>
     <code lang="shellscript" label="Run from a checkout">
     scripts/mise x -- dotnet run --project src/Tereditor.Host.Headless -c Release -- mcp --workspace /path/to/project
     </code>
@@ -36,8 +34,7 @@
   </topic>
   <topic id="develop-headless-protocol" name="Protocol">
     <say>It speaks one JSON-RPC message per line on stdin and stdout, and <c>tools/list</c> answers at once and never changes.</say>
-    <fact>Because the list never changes, also on a cold start, <c>tools.listChanged</c> is false.</fact>
-    <fact>The protocol version is the client's when it is <c>2024-11-05</c>, <c>2025-03-26</c> or <c>2025-06-18</c>, else <c>2025-06-18</c>.</fact>
+    <fact>Because the list never changes, also on a cold start, <c>tools.listChanged</c> is false. The protocol version is the client's when it is <c>2024-11-05</c>, <c>2025-03-26</c> or <c>2025-06-18</c>, else <c>2025-06-18</c>.</fact>
     <fact>Claude Code starts stdio servers 3 at a time, marks one failed after <c>MCP_TIMEOUT</c> and never retries. <c>alwaysLoad</c> waits for the server up to <c>MCP_CONNECT_TIMEOUT_MS</c> (5 s). It defers schemas behind <c>ToolSearch</c>.</fact>
     <fact>A bundled plugin server is <c>mcp__plugin_&lt;plugin&gt;_&lt;server&gt;__&lt;tool&gt;</c>. In <c>.mcp.json</c> and user entries the highest scope wins as a whole entry (local, project, user).</fact>
     <fact><c>scripts/headless-cloud-setup.sh</c> adds the entry with <c>claude mcp add-json --scope user</c>, else merges <c>~/.claude.json</c> with <c>jq</c>, with <c>TEREDITOR_TOOLCHAINS=managed</c> and <c>alwaysLoad</c>.</fact>

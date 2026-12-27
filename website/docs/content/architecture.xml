@@ -15,15 +15,15 @@
       <topic id="architecture-host" name="Host">
         <say>The host runs your terminals, Git, language servers and plugins.</say>
         <fact>It owns your projects, workspaces, settings and running programs, and tells every client what changed.</fact>
-        <topic id="architecture-terminals" name="Terminals">
+        <topic id="architecture-terminals">
           <say>Terminals belong to the host, so they keep running when a client disconnects.</say>
           <fact>Several devices can watch the same terminal.</fact>
         </topic>
-        <topic id="architecture-git" name="Files and Git">
+        <topic id="architecture-git">
           <say>The host watches your files and runs your own <c>git</c>.</say>
           <fact>It also creates the worktrees.</fact>
         </topic>
-        <topic id="architecture-language" name="Language servers">
+        <topic id="architecture-language">
           <say>Language servers understand the code, for the editor and for your agents.</say>
           <fact>The host starts one when a file of its language needs it.</fact>
         </topic>
@@ -40,8 +40,7 @@
     <row>
       <topic id="architecture-agents" name="Agents">
         <say>Coding agents are ordinary programs that the host starts in a workspace.</say>
-        <fact>Claude Code, Codex, Pi and others run this way.</fact>
-        <fact>They sign in with your own account or your own API key. Tereditor has no account and no server of its own.</fact>
+        <fact>Claude Code, Codex, Pi and others run this way. They sign in with your own account or your own API key. Tereditor has no account and no server of its own.</fact>
       </topic>
       <fact id="architecture-project" name="Project">Your project is a folder, with a worktree for each task.</fact>
     </row>

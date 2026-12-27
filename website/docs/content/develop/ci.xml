@@ -17,8 +17,7 @@
     <say><c>nightly.yml</c> publishes the downloads at 03:00 UTC or by hand, and runs the slow cases.</say>
     <fact>It builds the macOS DMG, Android APK, Linux x64 and ARM64 AppImages, Windows x64 and ARM64 ZIPs and headless archives.</fact>
     <fact>Each package job needs its packaged NativeAOT gate. The <c>release</c> job publishes into the moving <c>nightly</c> prerelease. Only the DMG, APK and x64 AppImage gate it. Other files attach when they exist, and the notes list the missing ones.</fact>
-    <fact>The release is updated in place: files replaced, stale ones removed, tag moved. It is never deleted first. Each night also gets a dated <c>nightly-YYYY-MM-DD</c> prerelease that stays.</fact>
-    <fact>Check the real run and release files before you say a nightly is deployed.</fact>
+    <fact>The release is updated in place: files replaced, stale ones removed, tag moved. It is never deleted first. Each night also gets a dated <c>nightly-YYYY-MM-DD</c> prerelease that stays. Check the real run and release files before you say a nightly is deployed.</fact>
   </topic>
   <topic id="develop-ci-slow" name="Slow checks">
     <say><c>slow.yml</c> runs the browser, real-window macOS and slow checks only when you dispatch it.</say>
@@ -29,8 +28,7 @@
   </topic>
   <topic id="develop-ci-flaky" name="Flaky checks">
     <say><c>flaky.yml</c> reruns the gate in shuffled order every week and names cases whose outcome changes.</say>
-    <fact>By hand: <c>gh workflow run flaky.yml -f runs=3</c>.</fact>
-    <fact>Run n uses order seed n. Each run is limited to 100 minutes and none starts that cannot end inside 270. The <c>compare</c> job (<c>scripts/flaky-compare.cs</c>) reads every TRX and fails on a changed outcome or a missing run.</fact>
+    <fact>By hand: <c>gh workflow run flaky.yml -f runs=3</c>. Run n uses order seed n. Each run is limited to 100 minutes and none starts that cannot end inside 270. The <c>compare</c> job (<c>scripts/flaky-compare.cs</c>) reads every TRX and fails on a changed outcome or a missing run.</fact>
   </topic>
   <topic id="develop-ci-other" name="Image and website">
     <say><c>container.yml</c> publishes the headless image daily, and <c>pages.yml</c> deploys the website by hand.</say>
@@ -38,8 +36,7 @@
   </topic>
   <topic id="develop-ci-watch" name="Watch a run">
     <say>Poll CI with <c>gh run view</c>, at least 60 seconds apart, and read only the failed log lines.</say>
-    <fact>Use <c>gh run list</c> and <c>gh run view --json</c>. Read a failure with <c>gh run view --job &lt;id&gt; --log-failed</c>, filtered. Do not print whole logs.</fact>
-    <fact>If it stays red, report what failed and why: infrastructure or a regression. Report the run URLs and job results.</fact>
+    <fact>Use <c>gh run list</c> and <c>gh run view --json</c>. Read a failure with <c>gh run view --job &lt;id&gt; --log-failed</c>, filtered. Do not print whole logs. If it stays red, report what failed and why: infrastructure or a regression. Report the run URLs and job results.</fact>
     <fact>Dependabot runs are excluded unless your push changed dependency locks.</fact>
   </topic>
   <topic id="develop-ci-run" name="Logs">

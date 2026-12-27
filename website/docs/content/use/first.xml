@@ -2,55 +2,41 @@
   <say>Open a project folder, make a workspace, and start an agent with its button next to the tabs.</say>
   <steps>
     <topic id="first-open">
-      <say>Press <key>⌘O</key> (<key>Ctrl+O</key> on Windows and Linux) to open a folder as a project, and its Project Home appears.</say>
-      <fact>The <b>+</b> button named Add project opens a folder too.</fact>
+      <say>Press <key mac="⌘O">Ctrl+O</key> to open a folder as a project. Its Project Home appears.</say>
       <image src="../../images/first-welcome.png" alt="The welcome screen with the Open project card" />
-      <topic id="first-open-ways" name="New or cloned project">
-        <say>The Add project menu can also create a new project or clone a repository.</say>
-        <fact>The menu has Create project…, Open project…, Enter path…, Clone repository… and your recent projects.</fact>
-        <fact>A project does not have to use Git. Without Git there are no worktrees and no changes to review.</fact>
+      <topic id="first-open-ways">
+        <say>The Add project button, a <b>+</b>, can also create a new project or clone a repository.</say>
+        <fact>Its menu has Create project…, Open project…, Enter path…, Clone repository… and your recent projects.</fact>
         <image src="../../images/first-add-project.png" alt="The Add project menu" />
       </topic>
+      <fact>A project does not have to use Git. Without Git there are no worktrees and no changes to review.</fact>
     </topic>
     <topic id="first-workspace">
-      <say>Create workspace on Project Home makes a separate copy on a new branch, and Work in project folder uses your folder.</say>
+      <say>On Project Home, choose Create workspace for a separate copy on a new branch, or Work in project folder for your own folder.</say>
       <image src="../../images/first-project-home.png" alt="Project Home with its two cards" />
-      <fact>For a new workspace press <key>⌘⌥N</key> (<key>Ctrl+Alt+N</key> on Windows and Linux).</fact>
-      <fact>The Create workspace card appears only for a Git project. It opens <see ref="task">Start work</see>.</fact>
+      <fact>A workspace of its own lets an agent work while your folder stays as it is. The Create workspace card, or <key mac="⌘⌥N">Ctrl+Alt+N</key>, opens <see ref="task">Start work</see>. It appears only for a Git project.</fact>
     </topic>
     <topic id="first-agent">
       <say>Turn on your agent in Settings › Plugins, such as Claude Code or Codex, and its button appears next to the tabs.</say>
-      <fact>The agent's own program must be on your computer.</fact>
       <image src="../../images/first-agent-button.png" alt="The buttons that start an agent" />
-      <topic id="first-setup" name="First start">
+      <topic id="first-setup">
         <say>The first start on a desktop asks chat or terminal, your agent, plugins and notifications.</say>
-        <fact>Choose Set up later to skip it.</fact>
+        <fact>If you did this, your agent is already on. Choose Set up later to skip it.</fact>
         <image src="../../images/first-onboarding.png" alt="The first step of the setup guide" />
       </topic>
-      <topic id="first-tools" name="If an agent is missing">
+      <topic id="first-tools">
         <say>If tereditor does not find an agent, add its folder under Settings › Host › Tool PATH, in Extra folders.</say>
-        <fact>Tool PATH shows where tereditor looks for programs.</fact>
-        <fact>You can also fix your shell start-up files and choose Read again.</fact>
+        <fact>The agent's own program must be on your computer. Tool PATH shows where tereditor looks for programs. You can also fix your shell start-up files and choose Read again.</fact>
         <image src="../../images/first-tool-path.png" alt="The Tool PATH settings" />
       </topic>
     </topic>
-    <fact>Watch its work in Changes, and open any file from Files.</fact>
+    <fact>Watch its work in Files › Changed, and open any file from Files.</fact>
   </steps>
-  <topic id="workspaces" name="Workbench">
+  <topic id="workspaces">
     <say>Projects and workspaces are on the left, tabs in the middle, and panes on the sides.</say>
     <image src="../../images/first-layout.png" alt="The parts of the window" />
-    <topic id="first-projects" name="Projects">
-      <say>Projects lists each project folder with its workspaces, and a click switches to a workspace.</say>
-      <fact>A workspace is one place to work in a project.</fact>
-      <fact>The Default workspace is the project folder itself. The others are Git worktrees.</fact>
-      <fact>Right-click a workspace to copy its path, open it in an editor, rename it or remove it.</fact>
-    </topic>
-    <topic id="first-tabs" name="Tabs">
-      <say>Each workspace you choose has its own tabs for files, terminals and agents.</say>
-      <fact>Drag a tab to move it or to split the view.</fact>
-      <fact>A closed tab comes back with <key>⌘⇧T</key> (<key>Ctrl+Shift+T</key> on Windows and Linux), if you act soon.</fact>
-    </topic>
-    <fact id="first-panes">The Files side pane lists the folder, and the Changes pane shows what differs.</fact>
-    <fact>Press <key>⌘⇧N</key> (<key>Ctrl+Shift+N</key>) for another window. Each window has its own layout. Projects and settings are shared.</fact>
+    <fact id="first-projects">A workspace is one place to work in a project. The Default workspace is the project folder itself, and the others are Git worktrees. A click in Projects switches to one. A right click copies its path, opens it in an editor, renames it or removes it.</fact>
+    <fact id="first-tabs">Each workspace has its own tabs for files, terminals and agents. Drag a tab to move it or to split the view. Soon after you close a tab, <key mac="⌘⇧T">Ctrl+Shift+T</key> brings it back.</fact>
+    <fact id="first-panes">The Files pane lists the folder, and its Changed view shows what differs. You can <see ref="fit-layout">arrange all of this</see> as you like.</fact>
   </topic>
 </topic>

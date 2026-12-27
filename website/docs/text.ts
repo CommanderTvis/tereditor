@@ -3,7 +3,7 @@ import { type Block, type Inline, type Topic } from "./model.ts";
 
 const words = (inline: Inline[]): string => inline.map(part => typeof part === "string" ? part
   : "code" in part ? "`" + part.code + "`"
-  : "key" in part ? part.key
+  : "key" in part ? part.mac ? `${part.mac} (${part.key} on Windows and Linux)` : part.key
   : "strong" in part ? words(part.strong)
   : "href" in part ? `[${words(part.text)}](${part.href})`
   : words(part.text)).join("");
@@ -32,7 +32,8 @@ const inside = (topic: Topic): string => [line(topic), ...topic.body.map(item =>
 
 export function topicText(topic: Topic, level = 1): string {
   if (topic.body.length === 0) return "- " + words(topic.say);
-  if (level > 5) return "- " + indent(inside(topic), "  ").trimStart();
+  // A sentence is no heading: without a headline a topic is an item of the list it stands in.
+  if (level > 5 || (!topic.name && level > 1)) return "- " + indent(inside(topic), "  ").trimStart();
   return ["#".repeat(level) + " " + (topic.name ?? words(topic.say)), topic.name ? words(topic.say) : "", ...topic.body.map(item => block(item, level + 1))].filter(Boolean).join("\n\n");
 }
 

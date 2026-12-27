@@ -10,19 +10,16 @@
   </topic>
   <topic id="develop-extend-keymap" name="Keymap actions">
     <say>A plugin can add keymap actions, which you bind in Settings › Keymap like any other.</say>
-    <fact>An action has an id within the plugin, a title, a group, optional default shortcuts for macOS and other platforms, and a command.</fact>
-    <fact>Bindings live in the keymap preset. A custom preset that never mentions an action uses the plugin default.</fact>
+    <fact>An action has an id within the plugin, a title, a group, optional default shortcuts for macOS and other platforms, and a command. Bindings live in the keymap preset. A custom preset that never mentions an action uses the plugin default.</fact>
     <fact>They appear under Plugins there. Your shortcuts stay while the plugin is off and work again when it is on.</fact>
   </topic>
   <topic id="develop-extend-plugins" name="External plugins">
     <say>External plugins run only with Developer Mode on, from folders you add or <c>&lt;stateDir&gt;/plugins/</c>.</say>
-    <fact>A plugin under <c>&lt;stateDir&gt;/plugins</c> is in a subfolder named by its id.</fact>
-    <fact>Removing a plugin folder unloads its plugins. Turning Developer Mode off stops them all.</fact>
+    <fact>A plugin under <c>&lt;stateDir&gt;/plugins</c> is in a subfolder named by its id. Removing a plugin folder unloads its plugins. Turning Developer Mode off stops them all.</fact>
   </topic>
   <topic id="develop-extend-mcp" name="Tools for agents">
     <say>Agents get tools to manage workspaces and processes and to query language servers.</say>
-    <fact><c>workspace_create</c> makes a workspace and does not move the agent terminal. <c>set_title</c> titles the tab and names an unnamed generated workspace and branch.</fact>
-    <fact><c>workspace_delete</c> refuses a dirty or locked checkout, Default and every workspace this terminal did not create.</fact>
+    <fact><c>workspace_create</c> makes a workspace and does not move the agent terminal. <c>set_title</c> titles the tab and names an unnamed generated workspace and branch. <c>workspace_delete</c> refuses a dirty or locked checkout, Default and every workspace this terminal did not create.</fact>
     <fact><c>owned_process_report</c> and <c>owned_process_release</c> register and withdraw long-running processes, stopped when the terminal closes or the app quits.</fact>
     <fact><c>processes_status</c> shows memory guard limits, terminal memory and recent events. Check it after exit 143 or 137. The guard polls every few seconds, warns at 80% of the limit and acts on system pressure only when the system is nearly out of memory.</fact>
     <fact><c>lsp_status</c> shows the language servers, starts them and lists their declared capabilities.</fact>
@@ -36,8 +33,7 @@
   </topic>
   <topic id="develop-extend-platform" name="Platform details">
     <say>AppImages are signed, new worktrees use reflinks where possible, and remote connections are not encrypted.</say>
-    <fact>The signature is GPG. Reflinks need a file system such as btrfs or XFS.</fact>
-    <fact>Android uses the wide layout from 600 × 480 dp, or 600 × 360 dp on a tablet or external monitor.</fact>
+    <fact>The signature is GPG. Reflinks need a file system such as btrfs or XFS. Android uses the wide layout from 600 × 480 dp, or 600 × 360 dp on a tablet or external monitor.</fact>
     <fact>The Tailscale policy must allow bootstrap and the host's WebSocket RPC listener. Paired browser grants and pairing codes live only in host memory.</fact>
   </topic>
 </topic>

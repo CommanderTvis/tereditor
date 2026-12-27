@@ -46,10 +46,11 @@ export async function build(extra = "", lenient = false): Promise<Library> {
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preload" href="fonts/ibm-plex-sans/IBMPlexSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="docs.css">
+<script>/Android|iPhone|iPad|iPod/.test(navigator.userAgent)||(document.documentElement.dataset.keys=/Mac/.test(navigator.platform)?"mac":"other")</script>
 </head>
 <body>
 <div id="page">${renderToString(createElement(App, { root: library.root, terms: library.terms, agents }))}</div>
-<noscript><ul>${renderToStaticMarkup(createElement(Everything, { topic: library.root }))}</ul></noscript>
+<noscript><style>main{display:none}</style><ul>${renderToStaticMarkup(createElement(Everything, { topic: library.root }))}</ul></noscript>
 <script type="application/json" id="docs" data-agents="${agents}">${data}</script>
 <script type="module" src="${name}"></script>${extra}
 </body>

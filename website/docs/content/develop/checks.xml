@@ -373,19 +373,19 @@
   <topic id="develop-checks-coverage" name="CI coverage">
     <say><c>ci-coverage</c> fails unless every mode is a gate case, a workflow step or an exemption with a reason.</say>
     <fact>The <c>ci-coverage</c> case (also in <c>--conformance</c>) compares the mode names with the table in <c>CiCoverageChecks.cs</c>. A mode with no entry, a stale entry, a case nothing registers or a job that does not mention its mode fails the gate. So does a workflow that loses its <c>--lane</c>.</fact>
-    <topic id="develop-coverage-mode" name="New mode">
+    <topic id="develop-coverage-mode">
       <say>Add the mode in <c>Program.cs</c> and record its CI answer in <c>CiCoverageChecks.cs</c>.</say>
       <fact>A focused mode with no case is never run.</fact>
     </topic>
-    <topic id="develop-coverage-case" name="Gate case">
+    <topic id="develop-coverage-case">
       <say>Make a mode a gate case if its checks are cheap.</say>
       <fact><c>ci.yml</c> runs gate cases in the merge lane. Cases marked <c>slow: true</c> run nightly and in <c>slow.yml</c>.</fact>
     </topic>
-    <topic id="develop-coverage-job" name="Workflow step">
+    <topic id="develop-coverage-job">
       <say>Give a platform-specific or slow mode its own workflow step.</say>
       <fact>The workflow file must contain that step.</fact>
     </topic>
-    <topic id="develop-coverage-exempt" name="Exemption">
+    <topic id="develop-coverage-exempt">
       <say>A mode that fits neither needs an exemption with its reason.</say>
       <fact>Exempt modes include real windows (<c>--native-*</c>), benchmarks and measurements, wall-clock budgets (<c>--switch-latency</c>, <c>--workspace-create-stall</c>), missing tools or artifacts (<c>--lsp-real</c>, <c>--lsp-real-csharp</c>, <c>--native-fsevents</c>, <c>--android-package</c>, <c>--headscale</c>, <c>--omp-real</c>), and fixture children.</fact>
     </topic>
