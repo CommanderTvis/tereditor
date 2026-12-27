@@ -7,7 +7,9 @@ namespace Tereditor.UI;
 /// <summary>
 /// An app started outside a bundle (<c>run dev</c>) has no bundle icon, so macOS shows a generic one in the Dock; this gives
 /// it the app icon at runtime. A bundled app (the package, <c>run native</c> on macOS) keeps the icon its bundle names, the
-/// compiled asset catalog that macOS draws in the user's icon style, which a picture set here would replace.
+/// compiled asset catalog that macOS draws in the user's icon style, which a picture set here would replace. After <c>tereditor.icon</c>
+/// changes, regenerate the picture by hand: <c>iconutil -c iconset</c> on <c>AppIcon/compiled/tereditor.icns</c>, then copy its
+/// <c>icon_512x512@2x.png</c> over <c>Assets/AppIcon/macos.png</c>.
 /// </summary>
 public static class MacDockIcon
 {

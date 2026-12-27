@@ -6,6 +6,11 @@ using Avalonia.Threading;
 
 namespace Tereditor.UI;
 
+/// <summary>
+/// Startup marks for the performance toolkit, on only with <c>TEREDITOR_PERFORMANCE=1</c>. A mark is only timestamped; printing it
+/// would add to the startup being measured, so the first workspace marker flushes them. Moving a mark changes what the toolkit
+/// compares: give its measurement contract (<c>Data.Contract</c> in performance) a new version then.
+/// </summary>
 internal static class StartupPhases
 {
     internal static readonly bool Enabled = Environment.GetEnvironmentVariable("TEREDITOR_PERFORMANCE") == "1";

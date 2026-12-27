@@ -78,6 +78,8 @@ static class Tasks
             if (name == "plugin-runner") continue;
             if (name is "terminfo" or "plugins")
             {
+                // Signing must not take the .claude-plugin folders in here for nested code, so plugins are resources. The link keeps the
+                // host's lookup beside its executable working.
                 Copy(item, Path.Combine(resources, name));
                 if (name == "plugins") File.CreateSymbolicLink(Path.Combine(macOS, "plugins"), "../Resources/plugins");
             }

@@ -16,7 +16,8 @@ namespace Tereditor.Host.Core;
 /// </summary>
 /// <remarks>
 /// <c>.tereditor</c> holds only configuration worth sharing with a team, never state: panes, caches, logs, host paths, consent and
-/// tokens belong to the client profile or the host state. A malformed file is reported and never blocks startup.
+/// tokens belong to the client profile or the host state. The one exception is headless
+/// tereditor's call log in <c>.tereditor/runs</c>, which a run turns on itself. The app reports a malformed file and starts anyway.
 /// Formats grow only by optional keys. An incompatible change needs a new file with a version suffix (<c>language_v2.toml</c>), written
 /// only on an explicit save, never by opening a project, and the old file stays untouched for teammates on an older tereditor.
 /// </remarks>

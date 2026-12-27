@@ -205,7 +205,7 @@ irm https://raw.githubusercontent.com/CommanderTvis/tereditor/main/scripts/host.
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/CommanderTvis/tereditor/main/scripts/host.ps1))) uninstall
 ```
 
-`--host-launch` checks both files. The contract is in `src/Tereditor.Browser/SPEC.md`.
+`--host-launch` checks both files.
 
 ## Toolchain: mise
 
@@ -325,7 +325,7 @@ the SDK packages it needs into it on first use. It writes the pinned license has
 first, so sdkmanager never asks. A set `ANDROID_HOME` names another SDK, used as it is. The JDK is provisioned like the .NET SDK: mise installs the pinned Temurin 21
 from `mise.toml` on first use and `scripts/tool jdk` prints it (on macOS, at the bundle's `Contents/Home`; Windows has no pin, see `mise.toml`); Merman's per-ABI `libTereditorMermaid.so` is built from source by `scripts/build-merman.cs` with the pinned NDK and
 Rust (Merman 0.11's Android archive has no C ABI library). The APK's `versionCode` is 1; set
-`TEREDITOR_ANDROID_VERSION_CODE` for another one, as the nightly does ([SPEC.md](SPEC.md)). A
+`TEREDITOR_ANDROID_VERSION_CODE` for another one, as the nightly does (below). A
 `JAVA_HOME` in the environment, when set, names another JDK 17 or 21 instead. The task installs the .NET
 Android workload when missing and the pinned NDK.
 
@@ -340,6 +340,12 @@ Set `TEREDITOR_ANDROID_KEYSTORE`, `TEREDITOR_ANDROID_KEY_ALIAS` and
 `TEREDITOR_ANDROID_KEY_PASSWORD` to sign with your own keystore. The password is
 used for both the store and key. Without these settings, the package uses the
 machine's debug key.
+
+The nightly signs with one key (the `ANDROID_SIGNING_KEY` secret, certificate `signing/android-cert.pem`), so each night's
+package installs over the last. Replacing that key breaks updating from every earlier package. Its `versionCode` is the
+minutes since the Unix epoch when the `apk` job runs, because F-Droid clients offer an update only when the code goes up.
+"Re-run failed jobs" that skips `apk` publishes that run's earlier APK, whose code is lower than one published since. Use
+"Re-run all jobs" instead.
 
 ## Packaging and checks
 
@@ -423,8 +429,11 @@ For repeatable macOS startup and physical-footprint measurements, use the [.NET 
 reconnects and real Git-host teardown (including metadata/refs watchers) under a test-only FSEventStream interposer. `--no-build` reuses built checks.
 It proves interception first and fails if stream allocations grow or do not return to baseline.
 Generated native code and fixtures are scoped to the subprocess scratch tree and cleaned on exit;
-no injection is applied to a user app. See Host Core's `Files.SPEC.md` for registry/EventPipe diagnostics
-and the distinction between logical leases, managed watcher instances and native stream counts.
+no injection is applied to a user app.
+
+To watch a running host, use `dotnet-counters monitor --process-id <pid> --counters tereditor-WorkspaceWatchers`, or
+`dotnet-trace collect --process-id <pid> --providers tereditor-WorkspaceWatchers`. The counters show managed watchers of
+one process, not native streams. A pre-warmed workspace has watchers and no subscription; that is no leak.
 
 ### Headless language MCP and real-project validation
 
@@ -440,8 +449,8 @@ The explicit headless MCP host also exposes the tools of the enabled plugins for
 including Air Context's context_search, context_status and context_index. Enablement and vendor terms must first be
 handled by the actual user in the Air Context pane; agent tools cannot enable or
 accept them. --context and --context-ui run synthetic provisioning/runtime/transport/
-UI fixtures without a JetBrains account or cloud indexing. They include Node-based
-command/MCP fixtures on macOS/Linux; no expensive real-provider corpus joins the gate.
+UI fixtures without a JetBrains account or cloud indexing. The checks program itself plays the fake
+command and MCP server; no expensive real-provider corpus joins the gate.
 A real authenticated Context smoke test remains a separate, user-authorized action.
 
 ### Android embedded Tailscale

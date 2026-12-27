@@ -43,6 +43,8 @@ internal static class Data
             sample.ObservedMilestones?.Any(mark => (mark.MilestoneName == from || mark.MilestoneName == to) && mark.Status is "error" or "failed" or "unavailable") != true)
         .Select(sample => sample.MilestonesMs[to] - sample.MilestonesMs[from]).Where(value => double.IsFinite(value) && value >= 0).ToArray();
 
+    // Runs of different contracts are never compared, so a change to what a mark, readiness or the memory sample means needs a new version.
+    // An extra diagnostic mark that no chart boundary uses does not.
     public const string Contract = "macos-startup-v2:buffered-startup-phases:window-onscreen-300x200:workspace-ready-files-git:phys-footprint-ready-plus-delay:fresh-profile:warm-filesystem";
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     public static void Save<T>(string path, T value) => File.WriteAllText(path, JsonSerializer.Serialize(value, Json) + "\n");
