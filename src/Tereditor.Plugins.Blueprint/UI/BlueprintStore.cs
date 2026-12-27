@@ -11,6 +11,8 @@ internal sealed class BlueprintStore(IPluginUIContext context) : IDisposable
     public event Action<string>? Changed;
     public bool Loaded(string workspace) => states.ContainsKey(workspace);
     public BlueprintState? Get(string workspace) => states.GetValueOrDefault(workspace);
+
+    // A terminal can belong to a directory that is no workspace, such as the home directory; that one must get no subscription or file watch.
     private bool Known(string workspace) => context.Host().Workspaces.Values.Any(workspaces => workspaces.Any(known => known.Id == workspace));
 
     public void Follow(string workspace)

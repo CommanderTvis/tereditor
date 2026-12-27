@@ -77,7 +77,8 @@ internal sealed class BlueprintSessions(
     /// <summary>
     /// Changes the file as it stands on disk now, so nothing another writer saved is lost: the change is applied to the bytes just read
     /// and written only while the file still holds them, otherwise it is applied again to the newer text. The file is written in place,
-    /// so its mode and a link to it stay.
+    /// so its mode and a link to it stay. Where the system does not enforce file sharing, a save between the comparison and the write can
+    /// still be lost.
     /// </summary>
     private BlueprintFile Save(Session session, Func<BlueprintFile, BlueprintFile> change)
     {

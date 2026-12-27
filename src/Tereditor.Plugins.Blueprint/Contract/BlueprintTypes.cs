@@ -16,6 +16,8 @@ public sealed record BlueprintBlockLines(int StartLine, int EndLine);
 /// <param name="Surface">The A2UI session snapshot (one surface) as JSON; null when the file has no readable tree.</param>
 /// <param name="Problem">Why the tree cannot be read.</param>
 public sealed record BlueprintDoc(IReadOnlyList<BlueprintBlock> Blocks, string? Surface = null, string? Problem = null);
+
+/// <summary>The agent that writes the file. New blueprints take Claude or Codex only; Pi stays so that records older versions stored still read.</summary>
 public enum BlueprintAgentId { Pi, Claude, Codex }
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
@@ -51,9 +53,13 @@ public sealed record BlueprintProseChanged(int Count) : BlueprintChange;
 [JsonDerivedType(typeof(BlueprintChatAuthor), "chat")]
 [JsonDerivedType(typeof(BlueprintTerminalAuthor), "terminal")]
 public abstract record BlueprintAuthor;
+
+/// <summary>Never set any more: an author is a visible terminal. It stays so that records older versions stored still read.</summary>
 public sealed record BlueprintChatAuthor(string SessionId) : BlueprintAuthor;
 public sealed record BlueprintTerminalAuthor(string TabKey, string? AgentSessionId = null) : BlueprintAuthor;
 public enum BlueprintPhase { Awaiting, Ready }
+
+// A null Author or State is written out: the plugin serializer refuses a record whose constructor parameter is missing.
 public sealed record BlueprintState(string WorkspaceId, BlueprintSource Source, string Brief, BlueprintAgentId AgentId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] BlueprintAuthor? Author, BlueprintPhase Phase, BlueprintDoc Doc, IReadOnlyList<BlueprintChange> Changes,
     IReadOnlyList<BlueprintEdit> PendingEdits, IReadOnlyDictionary<string, BlueprintBlockLines> Lines);

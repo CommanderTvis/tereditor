@@ -82,6 +82,7 @@ public sealed class BlueprintHost : PluginHostModule
                 lock (gate)
                 {
                     existing = File.Exists(Path.Combine(workspace.Path, BlueprintContract.File));
+                    // An existing blueprint opens even when the document it was made from has moved or gone.
                     source = existing ? parameters.Source : ResolveSource(workspace.Path, parameters.Source);
                     // The long text goes to disk before the session opens; the agent reads the file, so it never rides a command line.
                     if (!existing && BlueprintPrompts.IdeaInFile(source) && parameters.Source is BlueprintIdea typed) ideaFile = WriteIdea(workspace.Path, typed.Brief);

@@ -184,7 +184,10 @@ internal static class BlueprintPrompts
     /// <summary>The longest part of a message to the agent; the rest is in the file.</summary>
     private const int MaxTold = 4_000;
 
-    /// <summary>Text a terminal can take: without half characters and control characters other than tabs and line breaks.</summary>
+    /// <summary>
+    /// Text a terminal can take: without half characters and control characters other than tabs and line breaks, so text from the file
+    /// cannot drive the terminal it is typed into.
+    /// </summary>
     public static string Plain(string text)
     {
         var clean = new StringBuilder(text.Length);

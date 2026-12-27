@@ -44,7 +44,8 @@ internal sealed record YamlProblem(int Line, string Message);
 
 /// <summary>
 /// Reads the YAML of a blueprint. The text is untrusted: it is read as parser events, never as the library's object tree, tags, anchors
-/// and aliases are refused, and depth and size are bounded, so no text can build a type, loop or exhaust the stack or the memory.
+/// and aliases are refused, and depth and size are bounded, so no text can build a type, refer to itself (GHSA-r5w3-c3gf-w53h), loop or
+/// exhaust the stack or the memory.
 /// </summary>
 internal static partial class BlueprintYaml
 {

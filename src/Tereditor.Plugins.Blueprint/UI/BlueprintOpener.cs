@@ -23,6 +23,8 @@ internal sealed class BlueprintOpener(IPluginUIContext context, BlueprintStore s
         finally { opening.Remove(workspace); }
     }
 
+    // Resumes only the session the record names, with the agent that started it: a guessed "continue the last session", or another agent's
+    // session, would hand the file to a conversation that knows nothing of it. Without a recorded session a fresh author starts.
     private async Task OpenOnce(string workspace)
     {
         var state = store.Get(workspace);
