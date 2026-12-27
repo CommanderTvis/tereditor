@@ -14,7 +14,8 @@ internal enum McpRefusal { None, Renewed, Needed }
 /// <summary>
 /// The sign-ins of the MCP servers tereditor hands to agents, by address. Nothing here runs by itself: a sign-in starts on the user's click,
 /// a refresh when a chat starts, a probe when a chat failed. It opens no browser: <see cref="StartAsync"/> answers the address and the client that
-/// asked opens it. Tokens are in the store and in the answers of <see cref="TokenAsync"/> only.
+/// asked opens it. Tokens are in the store and in the answers of <see cref="TokenAsync"/> only. Only for agents that take their servers from
+/// tereditor (ACP): Claude Code and Codex sign in to theirs themselves.
 /// </summary>
 /// <param name="store">Where the tokens are.</param>
 /// <param name="changed">Told that <see cref="Status"/> of some server changed.</param>
@@ -163,7 +164,10 @@ internal sealed class McpSignIns(McpTokenStore store, Action changed, Action<str
         Note(key, store.Has(key) ? null : new(McpSignInStatus.Needed));
     }
 
-    /// <summary>Deletes the tokens of these addresses: a sign-out, or servers that were removed or got another address.</summary>
+    /// <summary>
+    /// Deletes the tokens of these addresses: a sign-out, or servers that were removed or got another address. Only on this
+    /// computer: the service is not told.
+    /// </summary>
     public async Task ForgetAsync(IEnumerable<string> urls)
     {
         foreach (var key in urls.Select(McpTokenStore.Normalize).Distinct())

@@ -5,7 +5,10 @@ namespace Tereditor.Plugins.Agent.Host;
 
 internal sealed record ProcessRow(int Pid, int ParentPid, string Name);
 
-/// <summary>One reading of the process table, for the Codex and omp plugins. The Claude Code plugin has its own.</summary>
+/// <summary>
+/// One reading of the process table, for every agent plugin but Claude Code: that one keeps its own reader and watch, which
+/// also cover Windows and report changed workspaces.
+/// </summary>
 internal sealed partial class ProcessSnapshot
 {
     public const int MaxDescendantDepth = 4;
