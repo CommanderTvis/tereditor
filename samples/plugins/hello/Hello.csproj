@@ -1,15 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     The sample external plugin (website/docs/content/plugins.xml): one assembly with a host half and a UI half. Its build output is a plugin
-    folder Developer Mode loads: the manifest, this assembly and its assets. Outside this repository, set TereditorRoot to
-    your tereditor checkout instead of the relative import's default.
+    folder Developer Mode loads: the manifest, this assembly and its assets. In a copy outside this repository, set
+    TereditorPluginProps to the path of Tereditor.Plugin.props that tereditor shows in Settings, Plugins.
   -->
-  <Import Project="../../../sdk/plugins/Tereditor.Plugin.props" />
+  <PropertyGroup>
+    <TereditorPluginProps Condition="'$(TereditorPluginProps)' == ''">../../../sdk/plugins/Tereditor.Plugin.props</TereditorPluginProps>
+  </PropertyGroup>
+  <Import Project="$(TereditorPluginProps)" />
   <PropertyGroup>
     <AssemblyName>Tereditor.Samples.Hello</AssemblyName>
     <RootNamespace>Tereditor.Samples.Hello</RootNamespace>
   </PropertyGroup>
-  <ItemGroup>
+  <ItemGroup Condition="Exists('../../../src/Tereditor.Plugins.Runner/Tereditor.Plugins.Runner.csproj')">
     <!-- Only in this repository: builds the runner, whose output the SDK references, before this project. -->
     <ProjectReference Include="../../../src/Tereditor.Plugins.Runner/Tereditor.Plugins.Runner.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>

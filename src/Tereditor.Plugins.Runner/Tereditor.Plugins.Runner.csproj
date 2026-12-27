@@ -25,4 +25,8 @@
     <PackageReference Include="Avalonia.HarfBuzz" />
     <PackageReference Include="Avalonia.Skia" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Every copy of the runner, built or packaged, is also what a plugin is built against: the props reference the assemblies beside them. -->
+    <None Include="../../sdk/plugins/Tereditor.Plugin.props" Link="Tereditor.Plugin.props" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

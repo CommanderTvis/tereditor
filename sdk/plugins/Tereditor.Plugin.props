@@ -1,14 +1,18 @@
 <Project>
   <!--
-    The tereditor plugin SDK. Import it in a plugin's project, after setting TereditorRoot to a tereditor checkout you built
-    (scripts/mise run build): website/docs/content/plugins/reference.xml.
+    The tereditor plugin SDK. Import it in a plugin's project: website/docs/content/plugins/reference.xml. The tereditor app
+    carries this file in its plugin runner's folder and shows the path in Settings, Plugins; building a plugin with it needs
+    the .NET SDK and no tereditor source. In a tereditor checkout, import sdk/plugins/Tereditor.Plugin.props after you built
+    tereditor (scripts/mise run build).
 
     It references the assemblies the plugin runner shares with every plugin (the plugin API, the UI kit, Avalonia, SkiaSharp)
-    from the runner's build output, without copying them, so your build output holds only your own assemblies, your
+    from the runner's folder, without copying them, so your build output holds only your own assemblies, your
     tereditor-plugin.json and your assets: the folder Developer Mode loads. The runner speaks the plugin protocol for you;
     a plugin is an ordinary PluginHostModule and PluginUIModule.
   -->
   <PropertyGroup>
+    <!-- Beside the runner's assemblies, as the app carries it, this file uses those. A TereditorRoot you set names a checkout instead. -->
+    <TereditorRunnerDirectory Condition="'$(TereditorRunnerDirectory)' == '' and '$(TereditorRoot)' == '' and Exists('$(MSBuildThisFileDirectory)Tereditor.Plugins.Api.dll')">$(MSBuildThisFileDirectory)</TereditorRunnerDirectory>
     <TereditorRoot Condition="'$(TereditorRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../..'))</TereditorRoot>
     <!-- The configuration tereditor was built in: this build's own, so a Debug or Release build of the repository finds its runner. -->
     <TereditorConfiguration Condition="'$(TereditorConfiguration)' == '' and '$(Configuration)' != ''">$(Configuration)</TereditorConfiguration>
@@ -28,7 +32,7 @@
   <!-- Resolved when the build runs rather than when it is read, so a runner built in the same build is found. -->
   <Target Name="TereditorPluginReferences" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="!Exists('$(TereditorRunnerDirectory)Tereditor.Plugins.Api.dll')"
-           Text="The tereditor plugin runner is not built at $(TereditorRunnerDirectory). Build tereditor first (scripts/mise run build), or set TereditorRoot to your tereditor checkout." />
+           Text="There is no tereditor plugin runner at $(TereditorRunnerDirectory). Import the Tereditor.Plugin.props that tereditor shows in Settings, Plugins. In a tereditor checkout, build tereditor first (scripts/mise run build)." />
     <ItemGroup>
       <Reference Include="$(TereditorRunnerDirectory)Tereditor.Plugins.Api.dll;$(TereditorRunnerDirectory)Tereditor.Plugins.Api.Host.dll;$(TereditorRunnerDirectory)Tereditor.Plugins.Api.UI.dll;$(TereditorRunnerDirectory)Tereditor.Plugins.UI.Kit.dll;$(TereditorRunnerDirectory)Tereditor.Plugins.Chat.dll;$(TereditorRunnerDirectory)Tereditor.Plugins.Chat.UI.dll;$(TereditorRunnerDirectory)Avalonia*.dll;$(TereditorRunnerDirectory)SkiaSharp.dll">
         <Private>false</Private>
