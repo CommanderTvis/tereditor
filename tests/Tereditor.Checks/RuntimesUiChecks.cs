@@ -46,6 +46,7 @@ internal static class RuntimesUiChecks
         Require(Fake.Sections == 0, "a plugin that is off registers no section");
         new RuntimesUI().Activate(fake);
         Require(Fake.Sections == 1, "the plugin registers its page");
+        var interval = RuntimesSettingsView.PollInterval;
         RuntimesSettingsView.PollInterval = TimeSpan.FromMilliseconds(20);
         var view = Fake.View!;
         var window = new Window { Width = 700, Height = 900, Content = new ScrollViewer { Content = view } };
@@ -138,7 +139,7 @@ internal static class RuntimesUiChecks
             Until(() => Named<TextBlock>("RuntimesDownloadProblem") is not null, "damaged: the row shows the error");
             Require(Named<TextBlock>("RuntimesDownloadProblem")!.Foreground == Kit.Ui.Danger && Find("RuntimesRemove")!.IsVisible && Find("RuntimesRemove")!.IsEnabled && !Find("RuntimesDownload")!.IsVisible && Named<TextBlock>("RuntimesAlsoDownloaded") is null && Texts().Contains("In use: the one found on your computer", StringComparison.Ordinal), "damaged: danger color, Remove download on, the computer's copy in use");
         }
-        finally { window.Close(); }
+        finally { RuntimesSettingsView.PollInterval = interval; window.Close(); }
         Prompts();
         Console.WriteLine("PASS runtimes-ui: rows, not installed, start, midway (size unknown and known), canceled, failed, done, steady row height, the download in use beside a computer install, a path of the user's, a failed check");
     }

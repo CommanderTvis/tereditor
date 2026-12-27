@@ -578,6 +578,13 @@ internal static class MenuLayoutChecks
     // The last row sits as far from the menu's bottom edge as the first row does from the top edge, whatever the rows hold above it.
     private static void BottomPadding()
     {
+        var read = Tereditor.UI.Plugins.PluginIcons.ReadAsset;
+        try { BottomPaddingRows(); }
+        finally { Tereditor.UI.Plugins.PluginIcons.ReadAsset = read; }
+    }
+
+    private static void BottomPaddingRows()
+    {
         var entry = new Tereditor.Plugins.Api.PluginRosterEntry("claude-code", "Claude Code", "puzzle", "1", 1, default, default) { Assets = "assets" };
         var gate = new TaskCompletionSource<byte[]?>();
         Tereditor.UI.Plugins.PluginIcons.ReadAsset = (_, _, _) => gate.Task;
