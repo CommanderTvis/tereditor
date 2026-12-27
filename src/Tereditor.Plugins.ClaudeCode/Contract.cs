@@ -417,6 +417,7 @@ public sealed record ClaudeCodeStatusPush(string WorkspaceId, string TabKey, Age
 public sealed record ClaudeCodeSettings
 {
     public string Command { get; set; } = "claude";
+    // An unset launch default is an empty string, not null: settings updates are merged, and only a value can clear an earlier one.
     public string Model { get; set; } = "";
     public string Effort { get; set; } = "";
     public bool DisableAgentView { get; set; } = true;

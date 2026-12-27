@@ -6,6 +6,11 @@ namespace Tereditor.Plugins.ClaudeCode;
 /// Claude settings: it sets the variable for the process it starts, and for a chat child also in the <c>env</c> block of a
 /// <c>--settings</c> argument, because a headless run reads the variable only from there.
 /// </summary>
+/// <remarks>
+/// Read from the 2.1.335 bundle and headless runs, not from a live code mode session. Resuming an ordinary session with the mode
+/// on is no error: it goes on with the ordinary tools. So does a session where Claude Code refuses the mode (an API key helper,
+/// a gateway, some policies).
+/// </remarks>
 public static class CodeModeEnvironment
 {
     public const string Variable = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE";

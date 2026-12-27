@@ -80,7 +80,6 @@ internal sealed class ClaudeTerminalAccessory : StackPanel
     private static readonly System.Text.RegularExpressions.Regex PickerRow = new(@"^\s*❯\s*\d+\.\s+", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     private static readonly System.Text.RegularExpressions.Regex Placeholder = new(@"^Message @.+(?:…|\.\.\.)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    /// <summary>What Claude Code's prompt box shows on these screen rows; its own empty-prompt placeholder is <c>Message @agent…</c>.</summary>
     /// <summary>
     /// What Claude Code's hooks say about its prompt: Blocked is a permission request or another notification waiting for
     /// the user; Done and Failed end a turn at the prompt; no report yet (a trust prompt comes before any hook) is unknown.
@@ -93,6 +92,10 @@ internal sealed class ClaudeTerminalAccessory : StackPanel
         _ => AgentInputStatus.Unknown
     };
 
+    /// <summary>
+    /// What Claude Code's prompt box shows on these screen rows; its own empty-prompt placeholder is <c>Message @agent…</c>. The
+    /// theme picker of a first run (<c>❯ ✔ Auto (match terminal)</c>, 2.1.339) reads as a draft, so text goes in there unsent.
+    /// </summary>
     internal static PromptState Prompt(IReadOnlyList<string> lines) => PromptGuard.Classify(lines, "❯", PickerRow, text => Placeholder.IsMatch(text));
 
     /// <summary>Types a command only into an empty prompt, once: not over a draft, not on an unknown screen, never over a running turn.</summary>

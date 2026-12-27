@@ -28,7 +28,7 @@ internal static partial class AgentResume
     /// <summary>
     /// The same invocation starting a new conversation under a known id: a session tereditor started with
     /// <c>--session-id</c> that never saved a transcript cannot be resumed, so its revival starts it afresh under the id
-    /// the tab already records.
+    /// the tab already records. Claude Code refuses <c>--session-id</c> for an id whose transcript exists, so never use this for one.
     /// </summary>
     public static string? StartCommand(string command, string sessionId, string? model = null, string? effort = null, string? pluginDirectory = null) =>
         IsSessionId(sessionId) && Invocation(command, model, effort, pluginDirectory) is { } kept ? $"{kept} {SessionIdFlag} {sessionId}" : null;
@@ -127,6 +127,7 @@ internal static partial class AgentResume
     /// Where Claude keeps the conversation a session started in <paramref name="cwd"/> writes, whether or not it exists
     /// yet: <c>~/.claude/projects/&lt;cwd with every character but a letter or digit as -&gt;/&lt;session&gt;.jsonl</c>.
     /// A tab's agent record names the session; with the tab's directory this is where its live usage is read.
+    /// Claude resolves the directory's symbolic links first (2.1.308); this does not, so pass a resolved one.
     /// </summary>
     public static string? ExpectedTranscriptPath(string cwd, string sessionId) =>
         IsSessionId(sessionId) && cwd.Length > 0 ? Path.Combine(ClaudeEnvironment.ClaudeHome(), "projects", ProjectSlug(cwd), sessionId + ".jsonl") : null;

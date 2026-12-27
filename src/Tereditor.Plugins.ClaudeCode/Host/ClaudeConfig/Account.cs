@@ -88,6 +88,7 @@ internal static class ClaudeAccountReader
     /// <summary>
     /// <c>/usage</c> in print mode, the official way to read the limits: it costs no tokens and starts no model turn. Its
     /// stream-json form carries the report with full timestamps; the plain text has no year. A failure keeps the earlier numbers.
+    /// Without a terminal as stdin the CLI needs no <c>-p</c> for it.
     /// </summary>
     private static async Task<UsagePoll> FetchUsageAsync(string binary, IReadOnlyDictionary<string, string> environment)
     {

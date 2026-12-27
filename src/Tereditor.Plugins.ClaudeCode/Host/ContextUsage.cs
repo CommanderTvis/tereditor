@@ -110,6 +110,7 @@ internal sealed record ContextRunSpec(string WorkspaceId, string Binary, string 
     /// <summary>The cache key: a directory and the launch flags that shape what a session there starts with.</summary>
     public string Key => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Binary + "\0" + Cwd + "\0" + string.Join('\0', Flags))))[..16];
 
+    // Plain /context: in print mode "/context all" gives the same report (2.1.323), it only unfolds what the TUI collapses.
     public IReadOnlyList<string> Argv => [Binary, "/context", "--output-format", "json", "--no-session-persistence", .. Flags];
 
     private const string AppendFlag = "--append-system-prompt-file";

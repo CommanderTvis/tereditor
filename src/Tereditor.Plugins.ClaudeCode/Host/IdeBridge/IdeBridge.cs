@@ -22,6 +22,11 @@ internal sealed record IdeBridgeDeps(Action<IdeActionRequest> Dispatch, Func<IRe
 /// socket hears about a workspace, and acts in it, only once its agent says which process it is, so a CLI tereditor
 /// did not start learns nothing.
 /// </summary>
+/// <remarks>
+/// The protocol is the CLI's own, so it cannot move to the host's RPC. It serves terminals only. Probed on 2.1.310: a headless
+/// child ignores the port and the lock file, even with <c>--ide</c>; an <c>--mcp-config</c> entry of type <c>ws-ide</c> is
+/// skipped, and <c>mcp_set_servers</c> refuses IDE transports.
+/// </remarks>
 internal sealed class IdeBridge(IdeBridgeDeps deps)
 {
     public const string IdeName = "tereditor";

@@ -13,6 +13,14 @@ namespace Tereditor.Plugins.ClaudeCode.Host.ClaudeConfig;
 /// session's own, with links followed. The rules of folders below the session's are a separate search of the project
 /// (<see cref="Below"/>), since it costs more. The walks and each read are bounded.
 /// </summary>
+/// <remarks>
+/// Only the code of 2.1.332 says these, so check them again with a newer CLI: a trailing <c>/**</c> is dropped, invalid YAML is
+/// parsed again with values quoted, a comma in braces does not split a list item either, and in a folder below the session's a
+/// rule without <c>paths</c> loads when Claude reaches a file there, one with <c>paths</c> never matches outside that folder, and
+/// links out of the session's folder are never followed.
+/// Not read here: managed rules, <c>--add-dir</c> folders, <c>claudeMdExcludes</c>, <c>--setting-sources</c>, the parent folders
+/// Claude Code skips for a nested worktree, and whether external imports were already allowed.
+/// </remarks>
 internal static partial class ClaudeRules
 {
     private const int MaxFiles = 500;

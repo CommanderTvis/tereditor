@@ -81,6 +81,10 @@ internal sealed record ClaudeMcpDeps(Func<IReadOnlyList<ClaudeChatSession>> Chat
 /// of it: it names the page, listens on this computer for the browser and connects the server. tereditor only hands the page to the client that
 /// clicked and asks until the server is connected. It uses the chat that asked, else a chat of the project, else a Claude Code started for the click.
 /// </summary>
+/// <remarks>
+/// The requests are those of 2.1.356. The public Agent SDK types <c>mcp_status</c>, <c>mcp_reconnect</c> and <c>mcp_toggle</c>, but not
+/// <c>mcp_authenticate</c>, so a CLI may refuse that one (<see cref="ClaudeMcpRow.Explain"/>).
+/// </remarks>
 internal sealed class ClaudeMcpControl(ClaudeMcpDeps deps) : IAsyncDisposable
 {
     internal static TimeSpan SignInLimit { get; set; } = TimeSpan.FromMinutes(10);
@@ -237,7 +241,8 @@ internal sealed class ClaudeMcpControl(ClaudeMcpDeps deps) : IAsyncDisposable
     }
 
     // Asks until the server is connected. Claude Code sees the browser come back for a server of the user's own; a connector is signed in on
-    // claude.ai, which tells Claude Code nothing, so it is asked to dial again.
+    // claude.ai, which tells Claude Code nothing, so it is asked to dial again. A sign-in the user denied is not reported either: only a
+    // cancel or the limit ends that wait.
     private async Task WaitAsync((string Workspace, string Server) key, Flow flow, IClaudeMcpChannel channel, bool connector)
     {
         var (status, message) = (ClaudeMcpStatus.NeedsAuth, (string?)"The sign-in was not finished. Try again.");

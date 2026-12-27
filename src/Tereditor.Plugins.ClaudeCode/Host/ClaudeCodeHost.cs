@@ -105,7 +105,11 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
         return ProcessTree.Capture() is { } snapshot && ProcessTree.RunsInsideAgent(snapshot, pid, "claude", record.Kind);
     }
 
-    /// <summary><c>claude auth login</c> for the launch command: a Claude subscription, or with <c>Kind</c> "console" an Anthropic Console account.</summary>
+    /// <summary>
+    /// <c>claude auth login</c> for the launch command: a Claude subscription, or with <c>Kind</c> "console" an Anthropic Console account.
+    /// Seen with 2.1.358, without a real account: it needs no terminal, opens the browser itself and reads the code from stdin.
+    /// <c>BROWSER=true</c> keeps it from opening one on this computer for a user on another; the page it prints shows a code to paste.
+    /// </summary>
     internal static AgentSignInCommand SignInCommand(string command, AgentSignInParams request)
     {
         var environment = new Dictionary<string, string>(ClaudeCommands.ClaudeEnvironment(command), StringComparer.Ordinal);

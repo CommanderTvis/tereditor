@@ -9,6 +9,10 @@ namespace Tereditor.Plugins.ClaudeCode.UI;
 /// any of these with <c>*</c> wildcards, bare <c>Skill</c>, and <c>Skill(name)</c>, <c>Skill(plugin:name)</c>,
 /// <c>Skill(name *)</c> or <c>Skill(pattern*)</c>.
 /// </summary>
+/// <remarks>
+/// Checked against claude 2.1.332: bare <c>Skill</c>, <c>Skill(*)</c> and an override of <c>off</c> or <c>user-invocable-only</c> drop
+/// a skill from <c>/context</c>; <c>name-only</c>, <c>Skill(name)</c> and other skill patterns leave it listed. A newer CLI may drop those too.
+/// </remarks>
 internal sealed class ClaudeDenials(IReadOnlyList<ClaudeDenial> denials, IReadOnlyList<ClaudeSkillFile> skillFiles)
 {
     public static readonly ClaudeDenials None = new([], []);
