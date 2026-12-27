@@ -48,6 +48,7 @@ public sealed class FreehandHost : PluginHostModule
         // tereditor rewrites its instruction file, so it opens for reading only.
         context.ReadOnlyExternalFiles(_ => [home.Instructions]);
         var prepare = new SemaphoreSlim(1, 1);
+        // Ends with the plugin: ACP still takes calls from a stopped plugin, so a write left running would bring back an agent the user removed.
         var stop = new CancellationTokenSource();
 
         // The real program in use (not tereditor's script), or null with the reason.
@@ -74,8 +75,10 @@ public sealed class FreehandHost : PluginHostModule
         }
 
         // Writes the folder and the ACP agent from the settings and the Model source as they are now. Runs off every UI thread; one at a time.
-        async Task<FreehandStatus> PrepareAsync(CancellationToken token)
+        async Task<FreehandStatus> PrepareAsync(CancellationToken caller)
         {
+            using var either = CancellationTokenSource.CreateLinkedTokenSource(caller, stop.Token);
+            var token = either.Token;
             await prepare.WaitAsync(token);
             try
             {
@@ -120,8 +123,7 @@ public sealed class FreehandHost : PluginHostModule
             managed.Remove();
             return ValueTask.CompletedTask;
         });
-        // Turning the plugin off is a settings change too, so this can start while the plugin stops: it ends with the plugin.
-        context.OnSettings<FreehandSettings>(changed => _ = Task.Run(() => PrepareAsync(stop.Token)));
+        context.OnSettings<FreehandSettings>(changed => _ = Task.Run(() => PrepareAsync(CancellationToken.None)));
 
         // ACP publishes on its own thread: hop off it before reading any file or running Freehand.
         acp.Subscribe(AcpContract.ChildAsk, ask =>
@@ -171,10 +173,10 @@ public sealed class FreehandHost : PluginHostModule
         return async () =>
         {
             await stop.CancelAsync();
-            managed.Cancel();
-            // A write that has begun ends before the plugin counts as off. Later it would bring back an agent the user removes now.
+            // The write that was running lets go once it ended.
             await prepare.WaitAsync();
             prepare.Release();
+            managed.Cancel();
             try { await acp.RequestAsync(AcpContract.ChildWithdraw, new AcpChildWithdraw(FreehandManifest.Id)); }
             catch (PluginCallException) { }
         };
@@ -207,7 +209,9 @@ public sealed class FreehandHost : PluginHostModule
         { Command = program, CommandOverride = "", Origin = "custom" };
         entry.Args = args;
         entry.Env = env;
-        await acp.RequestAsync(AcpContract.AddAgent, entry, token);
+        // Not canceled halfway: the caller's stop waits for it, and then nothing is written any more.
+        token.ThrowIfCancellationRequested();
+        await acp.RequestAsync(AcpContract.AddAgent, entry, CancellationToken.None);
     }
 
     /// <summary>
