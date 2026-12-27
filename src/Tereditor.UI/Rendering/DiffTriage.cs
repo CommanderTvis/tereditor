@@ -10,6 +10,11 @@ internal sealed record DiffTriage(Func<string, bool> IsKept, Action<string, bool
 
 internal sealed partial class DiffView
 {
+    /// <summary>
+    /// The key a Keep decision is stored under for each change block: a hash of its removed and added text, so the decision survives
+    /// line shifts and ends when the content changes. Blocks with equal content also carry their count and position, so keeping one
+    /// never keeps another.
+    /// </summary>
     internal static IReadOnlyDictionary<RevertTarget, string> ContentKeys(string diff)
     {
         var (_, hunks) = Parse(diff);

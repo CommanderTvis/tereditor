@@ -6,7 +6,8 @@ using Tereditor.UI.State;
 
 namespace Tereditor.UI.Rendering;
 
-/// <summary>Draws a <see cref="ToastQueue"/> as stacked <see cref="ToastCard"/>s, newest last, and ends each toast when its lifetime runs out.</summary>
+/// <summary>Draws a <see cref="ToastQueue"/> as stacked <see cref="ToastCard"/>s, newest last, and ends each toast when its lifetime runs out.
+/// Avalonia's <c>WindowNotificationManager</c> is not used: it keeps a queue of its own and takes the cards out of the window's logical tree.</summary>
 public sealed class ToastStack : StackPanel
 {
     private readonly Dictionary<long, (ToastCard Card, DispatcherTimer? Timer)> cards = [];

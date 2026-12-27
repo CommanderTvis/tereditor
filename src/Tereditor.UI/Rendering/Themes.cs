@@ -14,10 +14,17 @@ namespace Tereditor.UI.Rendering;
 /// <summary>The theme a preference resolves to; <paramref name="Fallback"/> marks an unavailable or wrong-appearance request.</summary>
 public sealed record ThemeResolution(string RequestedId, ThemeManifest Theme, bool Fallback, string? SystemAppearance);
 
-/// <summary>The fixed catalogue of bundled manifests. Adding a theme means adding one Assets/Themes file.</summary>
+/// <summary>
+/// The fixed catalogue of bundled manifests. Adding a theme means adding one Assets/Themes file. A manifest is whole: it inherits
+/// from no other theme and holds colors only, no spacing, fonts or motion.
+/// </summary>
 public static class Themes
 {
     public const string DefaultId = "dark";
+    /// <summary>
+    /// One key per role that themes may vary on its own, even where every bundled theme gives two keys the same color
+    /// (<c>header</c> and <c>content</c>). Controls never name these keys: <c>Ui</c>'s brushes say what each is for.
+    /// </summary>
     public static IReadOnlyList<string> ColorKeys { get; } =
     [
         "accent", "accentHover", "accentSolid", "onAccent", "bubbleAccent", "background", "header", "content", "sidebar",
@@ -85,6 +92,7 @@ public static class Themes
         return pair;
     }
 
+    /// <summary>The theme to show for the preferences. A fallback is reported, never written back, so the user's choice returns when its theme does.</summary>
     public static ThemeResolution Resolve(Preferences preferences, string systemAppearance)
     {
         if (preferences.ThemeMode != "system" || preferences.SystemThemePair is not { } pair)

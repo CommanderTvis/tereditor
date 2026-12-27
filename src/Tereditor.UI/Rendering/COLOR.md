@@ -4,7 +4,7 @@ Color arrives in two layers, and a control may only ever name the second one.
 
 ```
 Assets/Themes/*.theme.json          the PALETTE: one file per theme, the only place a theme's hex lives
-Rendering/Themes.cs                 loads and validates the palette (see Themes.SPEC.md)
+Rendering/Themes.cs                 loads and validates the palette, strict and all-or-nothing
 Rendering/Design/colors.json        the SEMANTIC layer, authored: each role's palette key and alpha step
 Rendering/Generated/Ui.Colors.g.cs  generated from it: one static brush per role and the code that writes them
 Rendering/Ui.cs                     Ui.Apply, the alpha and compositing helpers, the gradient fades
@@ -44,7 +44,7 @@ without rebuilding the tree.
 | Disabled | `ControlDisabledFill` · `ControlDisabledText` · `ControlDisabledBorder` · `PrimaryDisabledFill` · `PrimaryDisabledText` | the enabled color at the 60% step: a disabled control keeps its semantic color, dimmed at the role, never a separate palette value and never `Opacity` |
 | Border | `BorderBrush` · `ControlBorder` · `ControlBorderActive` | `BorderBrush` is the structural border (`borderStrong`); `ControlBorder` is an input's quiet resting border (`border`); `ControlBorderActive` is the neutral strengthening for focused, pressed and open controls, never the accent |
 | Primary | `Accent` · `PrimarySubtle` · `PrimarySoft` · `PrimaryMuted` | accent @ 10%, 20% and 40%: the selected Settings choice's fill and border; dock drop hints rest at subtle fill with a soft border and activate to a soft fill with an accent border |
-| Chat prompt | `PromptFill` · `PromptBorder` | the human prompt bubble: `bubbleAccent` @ 12% composited over `elevated` (opaque, so a clipped prompt's fade can end in it) inside `bubbleAccent` @ 40%. `bubbleAccent` follows the chosen accent where the manifest ties it to `accent` (see Themes.SPEC.md), so the bubble wears the accent; Minimal's neutral bubble stays neutral |
+| Chat prompt | `PromptFill` · `PromptBorder` | the human prompt bubble: `bubbleAccent` @ 12% composited over `elevated` (opaque, so a clipped prompt's fade can end in it) inside `bubbleAccent` @ 40%. `bubbleAccent` follows the chosen accent where the manifest ties it to `accent` (`Accents.cs`), so the bubble wears the accent; Minimal's neutral bubble stays neutral |
 | Feedback | `Info` · `Success` · `Warning` · `Danger` + `*Wash` | a wash is the solid color @ 12%, the feedback-surface fill |
 | Selection | `TextSelection` | Inputs and the Markdown preview share `selection`. Upstream mixes the preview at 40% because browsers wash whole line boxes; Avalonia highlights only glyph runs, and the mix left dark selections nearly invisible. The nullable selected-text foreground is the `ThemeSelectionForeground` dynamic resource |
 | Selection colors | `SelectionText` · `EditorSelection` · `EditorSelectionText` | color roles for the baking consumers below; the two foregrounds are null when the theme keeps the native one |

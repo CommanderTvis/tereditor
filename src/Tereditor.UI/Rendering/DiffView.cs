@@ -49,6 +49,7 @@ internal sealed partial class DiffView : Grid, IDisposable
     private readonly List<EditorFrame> frames = [];
     private bool disposed;
     private bool layoutPinned;
+    // An added or deleted file: drawn inline unless the reader chose otherwise, since one half would be empty.
     private bool singleSided;
     private string text;
     private readonly DiffTriage? triage;
@@ -788,7 +789,7 @@ internal sealed partial class DiffView : Grid, IDisposable
         var oldFrame = Code("DiffOldText", oldSide, oldSide.Labels(true, false),
             [.. oldSide.Styles.Select((kind, row) => kind == (int)LineKind.Context ? newSide.Numbers[row].New : null)]);
         var newFrame = Code("DiffNewText", newSide, newSide.Labels(false, true), [.. newSide.Numbers.Select(pair => pair.New)]);
-        // Both sides hold the same number of document lines.
+        // Both sides hold the same number of document lines: fillers pad uneven runs, and following by line depends on it.
         Follow(oldFrame.Editor, newFrame.Editor); Follow(newFrame.Editor, oldFrame.Editor);
         var columns = new Grid { ColumnDefinitions = new ColumnDefinitions("*,1,*") };
         Ui.Place(columns, oldFrame);
@@ -846,6 +847,10 @@ internal sealed partial class DiffView : Grid, IDisposable
         return frame;
     }
 
+    /// <summary>
+    /// Maps selected rows to the file they show: lines of the modified side, or of the original (and its path, for a renamed file) when
+    /// only deleted rows are selected. Columns leave out the unified diff's prefix; header and gap rows belong to no file.
+    /// </summary>
     internal static (bool Original, EditorSelection? Selection) SourceSelection(IReadOnlyList<(int? Old, int? New)> numbers,
         IReadOnlyList<int> prefixes, int startLine, int startColumn, int endLine, int endColumn, string text)
     {

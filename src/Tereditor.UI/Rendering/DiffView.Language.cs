@@ -10,7 +10,8 @@ namespace Tereditor.UI.Rendering;
 /// <summary>
 /// What a source diff needs to answer language questions about its file. <paramref name="ModifiedText"/> reads the
 /// whole modified side off the UI thread; <paramref name="ModifiedIsWorkingFile"/> says that side is the file on disk.
-/// <paramref name="Editor"/> finds an open editor of the file, whose buffer the language server reads instead of the disk.
+/// <paramref name="Editor"/> finds an open editor of the file, whose buffer the language server reads instead of the disk. It looks
+/// only in the diff's own window: with an unsaved buffer in another window the host answers from that buffer while the diff maps against the disk.
 /// </summary>
 internal sealed record DiffLanguage(IProjectServices Host, string Workspace, string Path, bool ModifiedIsWorkingFile,
     Func<CancellationToken, Task<string>> ModifiedText, Func<CodeDocumentView?> Editor, Func<LanguageItem, Task> Navigate);
