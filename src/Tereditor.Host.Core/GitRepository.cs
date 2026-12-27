@@ -6,8 +6,8 @@ using Tereditor.Plugins.Api.Host;
 namespace Tereditor.Host.Core;
 
 /// <summary>
-/// Runs Git and reads a repository through it. A failed read is an error here, never "no changes". A revision goes after
-/// <c>--end-of-options</c> and before a trailing <c>--</c>, so neither an option-shaped ref nor one that is also a path is misread.
+/// Runs Git and reads a repository through it. A ref from a client goes after <c>--end-of-options</c> and before a trailing
+/// <c>--</c>, so neither an option-shaped one nor one that is also a path is misread.
 /// </summary>
 internal static class GitRepository
 {
@@ -327,6 +327,7 @@ internal static class GitRepository
         return probe.ExitCode switch { 0 => (probe.Output.Trim(), sha), 1 => (null, sha), _ => throw Failure(probe) };
     }
 
+    /// <summary>The changes of one scope. A failed read is an error, never "no changes"; only a folder without a working tree of Git answers as no repository.</summary>
     internal static async Task<GitSnapshot> SnapshotAsync(string root, string comparison, CancellationToken ct, string scope = "all")
     {
         if (scope is not ("all" or "uncommitted" or "staged" or "commit" or "pinned")) throw new ArgumentException("Unknown change scope.");
