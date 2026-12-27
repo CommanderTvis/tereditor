@@ -161,7 +161,7 @@ public sealed partial class LanguageService
         var start = $"lsp_status {{\"operation\":\"retry\",\"server\":\"{server}\",\"workspace\":\"{request.Workspace}\"}}";
         if (result.State == "error" && server.Length > 0 && result.Detail.Contains("The language server exited", StringComparison.Ordinal)) return $"{server} is not running; restart it with {start}.";
         if (result.State == "stopped" && server.Length > 0) return $"{server} is stopped; start it with {start}.";
-        if (result.State == "disabled") return server.Length > 0 ? $"{server} is disabled in Settings > LSP; ask the user to enable it, then call {start}." : "Language services are disabled in Settings > LSP; ask the user to enable them.";
+        if (result.State == "disabled") return server.Length > 0 ? $"{server} is disabled in Settings > Code Intelligence; ask the user to enable it, then call {start}." : "Language services are disabled in Settings > Code Intelligence; ask the user to enable them.";
         if (result.State == "unsupported" && result.Detail.StartsWith("No language server", StringComparison.Ordinal)) return "No language server handles this file type; use text search for it.";
         var skipped = result.Files.FirstOrDefault(file => file.State == "skipped" && (file.Detail.Contains("stopped on request", StringComparison.Ordinal) || file.Detail.Contains("Disabled", StringComparison.Ordinal)));
         return skipped is null ? "" : $"{skipped.Path} was skipped: {skipped.Detail}";

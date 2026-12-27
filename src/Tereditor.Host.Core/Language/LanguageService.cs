@@ -175,7 +175,7 @@ public sealed partial class LanguageService : IAsyncDisposable
             if (request.Operation == "close")
                 foreach (var draftKey in drafts.Keys.Where(key => key.StartsWith(Path.TrimEndingDirectorySeparator(request.Workspace) + "\0", StringComparison.Ordinal)))
                     drafts.AddOrUpdate(draftKey, [], (_, saved) => saved.Where(item => item.DocumentId != request.DocumentId || item.Path != request.Path).ToArray());
-            return new("disabled", "Language services are disabled in Settings > LSP or by this host's configuration.", Version: request.Version) { Freshness = "unavailable" };
+            return new("disabled", "Language services are disabled in Settings > Code Intelligence or by this host's configuration.", Version: request.Version) { Freshness = "unavailable" };
         }
         if (request.Text is { Length: > 1_048_576 }) return new("unavailable", "Language analysis is limited to 1 Mi characters per document.", Version: request.Version);
         if (!Path.IsPathFullyQualified(request.Workspace) || !Directory.Exists(request.Workspace))

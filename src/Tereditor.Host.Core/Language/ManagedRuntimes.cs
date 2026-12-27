@@ -222,7 +222,7 @@ internal static class ManagedRuntimes
     /// </summary>
     internal static string Verify(string root, ManagedRuntimePin pin, string program, string name)
     {
-        const string Damaged = " Remove the download in Settings > Runtimes and download it again.";
+        const string Damaged = " Remove the download in Settings > Runtimes for tooling and download it again.";
         var record = Path.Combine(root, VerifiedFile);
         try
         {

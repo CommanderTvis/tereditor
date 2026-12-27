@@ -51,7 +51,7 @@ internal sealed partial class ConsentWindow : Window
     {
         if (busy || lifetime.IsCancellationRequested) return;
         busy = true; UpdateActions();
-        Find<TextBlock>("ConsentStatus").Text = operation == "review" ? "Reading public agreements; no CLI download." : "Checking consent and downloading the verified CLI…";
+        Find<TextBlock>("ConsentStatus").Text = operation == "review" ? "Reading the agreements. Nothing else is downloaded yet." : "Checking consent and downloading the verified CLI…";
         try
         {
             var request = new ContextConsentRequest(operation, result?.ArtifactId ?? "", result?.TermsSha256 ?? "");

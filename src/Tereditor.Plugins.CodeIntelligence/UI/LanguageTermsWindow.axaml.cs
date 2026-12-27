@@ -103,8 +103,8 @@ internal sealed partial class LanguageTermsWindow : Window
             Find<TextBlock>("TermsIdentity").Text = result.Version.Length == 0 ? result.Detail :
                 $"{result.Detail}\nBuild {result.Version}\nArtifact: {result.ArtifactId}\nTerms SHA-256: {result.EulaSha256}";
             ToolTip.SetTip(Find<TextBlock>("TermsIdentity"), result.Detail);
-            Find<TextBlock>("TermsStatus").Text = result.Accepted ? "Accepted " + result.AcceptedAtUtc + $". Already accepted — choose Start {name} to continue." :
-                result.State == "changed" ? result.Detail : result.State == "requiresAcceptance" ? "No acceptance is recorded for this artifact and agreement." : result.Detail;
+            Find<TextBlock>("TermsStatus").Text = result.Accepted ? "You accepted this agreement on " + result.AcceptedAtUtc + (startAfterAcceptance ? $". Choose Start {name} to continue." : ".") :
+                result.State == "changed" ? result.Detail : result.State == "requiresAcceptance" ? "You have not accepted this agreement yet." : result.Detail;
             if (result.State == "changed") Result = result with { State = "requiresAcceptance" };
             if (accept && result.Accepted && startAfterAcceptance) { StartRequested = true; Close(); }
         }

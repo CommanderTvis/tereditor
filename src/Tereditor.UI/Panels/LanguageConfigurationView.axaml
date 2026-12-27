@@ -101,7 +101,7 @@
               <TextBlock Text="{Binding Label}" TextWrapping="Wrap" ToolTip.Tip="{Binding Help}" />
               <TextBlock IsVisible="{Binding Multiline}" Text="One item per line. Clear the input for an empty list. Use the button below for server defaults." FontSize="11" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Muted}" />
               <TextBlock IsVisible="{Binding HasPath}" Text="Path on the workspace host" FontSize="11" Foreground="{x:Static kit:Ui.Muted}" />
-              <TextBlock IsVisible="{Binding CustomJson}" Text="Custom JSON value — edit in Arguments and JSON, or reset to use this control." TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Muted}" />
+              <TextBlock IsVisible="{Binding CustomJson}" Text="This is a custom JSON value. Edit it in Arguments and JSON, or reset it to use this control." TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Muted}" />
               <TextBox IsVisible="{Binding IsText}" Text="{Binding Value, Mode=TwoWay}" AcceptsReturn="{Binding Multiline}" TextWrapping="Wrap" PlaceholderText="Server default" />
               <NumericUpDown IsVisible="{Binding IsNumber}" Value="{Binding Number, Mode=TwoWay}" Minimum="{Binding Minimum}" Maximum="2147483647" Increment="1" FormatString="0" PlaceholderText="Server default" HorizontalAlignment="Stretch" />
               <ComboBox IsVisible="{Binding IsChoice}" ItemsSource="{Binding Choices}" SelectedItem="{Binding Value, Mode=TwoWay}" HorizontalAlignment="Stretch" />

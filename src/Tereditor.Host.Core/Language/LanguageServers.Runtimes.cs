@@ -88,7 +88,7 @@ internal sealed partial class LanguageServers
         $"{kind.Name} is not downloaded because Runtimes for tooling is not running and cannot ask you first. Check it in Settings > Plugins, or install {kind.Name} yourself.";
 
     internal static string DeclinedProblem(ManagedRuntimeKind kind) =>
-        $"{kind.Name} is not downloaded because you chose Not now. Use Download now in Settings > Runtimes, or install {kind.Name} yourself.";
+        $"{kind.Name} is not downloaded because you chose Not now. Use Download now in Settings > Runtimes for tooling, or install {kind.Name} yourself.";
 
     private bool Usable(ManagedRuntimeKind kind) => !kind.Provisioned || RuntimesEnabled();
 
