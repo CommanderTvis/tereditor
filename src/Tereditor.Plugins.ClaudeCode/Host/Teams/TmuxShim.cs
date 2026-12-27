@@ -15,7 +15,7 @@ public static class TmuxShim
     public const string Script = """
         #!/bin/sh
         # tereditor's tmux for Claude Code agent teams. Calls for Claude Code's teammate server go to the tereditor host,
-        # which opens each teammate as a terminal; every other call runs your own tmux. See the Claude Code plugin's SPEC.md.
+        # which opens each teammate as a terminal; every other call runs your own tmux.
         shim_dir=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd)
         real_tmux() {
         	old_ifs=$IFS

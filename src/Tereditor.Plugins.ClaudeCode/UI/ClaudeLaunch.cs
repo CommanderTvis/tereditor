@@ -169,7 +169,9 @@ internal static partial class ClaudeLaunch
     /// The teammate mode a launch with agent teams passes, unless the arguments name one: in the lead's terminal (in-process),
     /// or as terminals (<c>tmux</c>, answered by tereditor's shim). A Windows host, or one whose shim cannot run, keeps teammates
     /// in the lead. <c>tmux</c> rather than <c>auto</c>: auto picks tmux only when <c>TMUX</c> is set, and a set <c>TMUX</c>
-    /// changes how Claude Code draws (256 colors, wrapped escape sequences), so tereditor leaves it unset.
+    /// changes how Claude Code draws (256 colors, wrapped escape sequences, no kitty keyboard protocol or synchronized output),
+    /// so tereditor leaves it unset. Without <c>TMUX</c> the CLI runs a server of its own, <c>tmux -L claude-swarm-&lt;pid&gt;</c>,
+    /// the only one the shim answers.
     /// </summary>
     public static string TeammateModeFlag(ClaudeAgentTeams agentTeams, string args, HostPlatform? platform, bool teammateTerminals) =>
         agentTeams == ClaudeAgentTeams.Off || HasOption(args, "--teammate-mode") ? ""
@@ -177,7 +179,8 @@ internal static partial class ClaudeLaunch
 
     /// <summary>
     /// The variables a launch with agent teams sets in front of the command: the feature switch, kept when the user's own
-    /// environment already sets it, and for teammates as terminals the shim directory first on PATH, for this command only.
+    /// environment already sets it, and for teammates as terminals the shim directory first on PATH, for this command only:
+    /// shell startup files that reorder PATH cannot hide it, and a <c>claude</c> typed by hand keeps the user's own tmux.
     /// </summary>
     public static string WithAgentTeams(string line, ClaudeAgentTeams agentTeams, string args, HostPlatform? platform, string? windowsShell, bool teammateTerminals)
     {

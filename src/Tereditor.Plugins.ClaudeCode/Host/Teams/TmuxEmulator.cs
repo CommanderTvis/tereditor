@@ -74,11 +74,20 @@ public sealed class TmuxTeam(TerminalRef lead, string server)
 }
 
 /// <summary>
-/// Answers the tmux commands Claude Code's agent teams run (traced from the 2.1.335 CLI, see the plugin's SPEC.md, "Agent
-/// teams") the way tmux 3.4 answers them, byte for byte where Claude Code reads the reply. A pane is a tereditor terminal
-/// that starts when Claude Code respawns its <c>cat</c> placeholder with the teammate's command. Commands this emulator does
-/// not know fail as tmux fails them ("unknown command: X", exit 1), so a CLI that starts sending a new one shows up at once.
+/// Answers the tmux commands Claude Code's agent teams run the way tmux 3.4 answers them, byte for byte where Claude Code
+/// reads the reply. A pane is a tereditor terminal that starts when Claude Code respawns its <c>cat</c> placeholder with the
+/// teammate's command. Commands this emulator does not know fail as tmux fails them ("unknown command: X", exit 1), so a CLI
+/// that starts sending a new one shows up at once. Teams live in memory: a host restart loses them.
 /// </summary>
+/// <remarks>
+/// Traced from 2.1.335 with a logging tmux in front of tmux 3.4, and unchanged in 2.1.353 and 2.1.355 (Linux). Per server:
+/// <c>-V</c>, <c>has-session</c> (exit 1), <c>new-session -d -P -F #{pane_id} -- cat</c>. Per teammate: <c>list-panes</c>,
+/// <c>set-option</c> and <c>select-pane -T</c> for its looks, <c>set-option remain-on-exit failed</c>,
+/// <c>respawn-pane -k -t %0 -- "cd … &amp;&amp; env … claude --agent-id …"</c>, and <c>kill-pane</c> when it is done. A second one
+/// first sends <c>list-windows</c>, <c>split-window</c> and <c>select-layout tiled</c>. Only read in the CLI's code, never
+/// traced: <c>show-options -Av default-shell</c>, <c>new-window</c>, <c>resize-pane</c>.
+/// Replies are those for a UTF-8 client; for another one tmux turns a tab or a non-ASCII letter into <c>_</c>.
+/// </remarks>
 public sealed partial class TmuxEmulator(ITeammateTerminals terminals, Action<string>? log = null)
 {
     public const string Version = "tmux 3.4";
