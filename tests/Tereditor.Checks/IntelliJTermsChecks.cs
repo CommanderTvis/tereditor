@@ -10,6 +10,7 @@ using Tereditor.Plugins.Lsp.IntelliJ;
 
 namespace Tereditor.Checks;
 
+/// <summary>The IntelliJ terms flow with synthetic agreements only: no check may accept real JetBrains terms or start its server.</summary>
 internal static class IntelliJTermsChecks
 {
     internal static readonly Dictionary<string, string> Answers = new() { ["region"] = "europe", ["dataSharing"] = "none" };

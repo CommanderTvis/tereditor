@@ -15,6 +15,10 @@ using Tereditor.Plugins.Blueprint;
 
 namespace Tereditor.Checks;
 
+/// <summary>
+/// Counts native FSEvents streams through an interposer that <c>scripts/mise run check:fsevents</c> injects into this process only. The
+/// product never loads it.
+/// </summary>
 internal static class NativeFSEventsChecks
 {
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]

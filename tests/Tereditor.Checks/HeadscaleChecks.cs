@@ -24,7 +24,9 @@ namespace Tereditor.Checks;
 
 /// <summary>
 /// The opt-in `--headscale` mode: a real tereditor host and a real client on two distinct tailnet nodes of a
-/// throwaway Headscale control server. Provisioned by `scripts/build-headscale-test.cs`; see tests/Tereditor.Checks/SPEC.md.
+/// throwaway Headscale control server. Provisioned by `scripts/build-headscale-test.cs`. Nodes on one machine connect directly, so it
+/// needs no relay and no external network. The Tailscale plugin's own pairing listener needs a kernel tailnet interface and the
+/// Tailscale CLI, so a fixture endpoint answers the pairing calls and the plugin's listener is not covered here.
 /// </summary>
 internal static class HeadscaleChecks
 {

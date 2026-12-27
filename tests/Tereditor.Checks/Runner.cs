@@ -60,6 +60,7 @@ internal static class Runner
 {
     /// <summary>Set on a lane to the pid of the runner that owns its signals and the idle-sleep assertion.</summary>
     internal const string OwnerVariable = "TEREDITOR_CHECKS_OWNER";
+    /// <summary>The slice <c>k/N</c> of the gate a CI machine owns; its lanes split that slice, so all machines together run each case once.</summary>
     internal const string JobShardVariable = "TEREDITOR_CHECKS_JOB_SHARD";
     internal const string ResultVariable = "TEREDITOR_CHECKS_RESULT";
 

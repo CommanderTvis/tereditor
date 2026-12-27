@@ -38,10 +38,10 @@ Every project targets .NET 11 (SDK 11.0.100, runtime 11.0.0). It is a standard-t
   ([dotnet/runtime#138018](https://github.com/dotnet/runtime/issues/138018)). They do not fail the build.
 - Android runs on CoreCLR. ReadyToRun needs a trimmed app, so the APK is compiled by the JIT on the device.
 - A watched folder that is deleted or moved raises an error and stops its `FileSystemWatcher`. Host watchers
-  start again when the folder returns ([Files spec](../../src/Tereditor.Host.Core/Files.SPEC.md)).
+  start again when the folder returns (`WorkspaceWatches` in `src/Tereditor.Host.Core`).
 - The browser client publishes with `Microsoft.NET.Sdk.WebAssembly` and runs on one thread: the threaded runtime
-  corrupts its heap ([dotnet/runtime#137903](https://github.com/dotnet/runtime/issues/137903),
-  [spec](../../src/Tereditor.Browser/SPEC.md#build-and-startup-on-net-11)).
+  corrupts its heap ([dotnet/runtime#137903](https://github.com/dotnet/runtime/issues/137903)).
+  `Tereditor.Browser.csproj` says what turning threads back on needs.
 
 ## Runtime async
 
@@ -83,7 +83,8 @@ file-based scripts and Android, Debug and Release.
 
 ## NativeAOT
 
-The desktop app, the remote host and headless tereditor are NativeAOT binaries; the checks and the plugin runner stay JIT. Packaging and its gate are in the [scripts spec](../../scripts/SPEC.md#nativeaot-packages).
+The desktop app, the remote host and headless tereditor are NativeAOT binaries; the checks and the plugin runner stay JIT. `NativeAot.props` holds the publish settings, [scripts/README.md](../../scripts/README.md#packaging-and-checks)
+describes packaging, and `PackagedBinaries` in the checks says what the packaged gate requires.
 
 An analyzer build and NativeAOT publishes of the remote host and of the desktop app (full trimming) are the
 authority. After the analyzer build was clean, the remote host publish reported one site (the IDE bridge's tool
@@ -94,14 +95,13 @@ second publish. The first publish of headless tereditor (osx-arm64) reported not
 1. The WebSocket RPC payload codec was protobuf-net, which builds serializers at run time. Host, remote host and
    clients all used it. A codec generated at build time replaced it and keeps the wire bytes, since a remote host
    and the app ship independently.
-2. `PluginJson.Options` resolves only from the generated contexts plugins declare (the Plugin API's
-   [JSON metadata](../../src/Tereditor.Plugins.Api/SPEC.md#json-metadata)); its runtime-typed sites (`GetType()`, `Deserialize(type, …)`,
+2. `PluginJson.Options` resolves only from the generated contexts plugins declare (`src/Tereditor.Plugins.Api/PluginJson.cs`); its runtime-typed sites (`GetType()`, `Deserialize(type, …)`,
    `GetTypeInfo`, the tool schema) resolve through them, and the wire writes declared types. No
    `System.Text.Json` reflection is left: the host, the app and every builtin plugin serialize from
    source-generated metadata or JSON nodes.
 3. The desktop app embeds the host and ASP.NET Core, so it inherits the first two. The host's endpoints are plain
    request delegates that read their route values themselves, since minimal-API delegate binding is
-   reflection-based (see the [remote host](../../src/Tereditor.Host.Remote/SPEC.md)).
+   reflection-based.
 4. Avalonia bindings are all compiled. The kit observes properties directly instead of binding by string path,
    its control styles are a compiled XAML class instead of a style include by URI, and every data template names
    its `x:DataType`. The `AVLN3001` note on the kit's front matter editor stays: it only says the file cannot be
@@ -135,6 +135,21 @@ The analyzers read C# only. Two kinds of code reach the AOT compiler without the
 
 The browser build's hybrid AOT is no evidence either way: it silences trim warnings and keeps the interpreter as a
 fallback. A `pureWeb` host has no external plugins anyway.
+
+## iOS (not built)
+
+There is no iOS build. These decisions hold for one:
+
+- Extensions stay open: an extension may be a C# assembly nobody knew when the app was published. A fixed catalog of
+  extensions compiled into the app does not meet that, and must not replace it quietly.
+- Bundled code runs precompiled. Extension code runs in an interpreter, since iOS allows no JIT. It may be slow.
+- Extensions reach only the platform-neutral C# host contract, never iOS APIs. That limits the API. It is no sandbox.
+- Avalonia stays the UI, and CoreCLR is the preferred runtime. Mono AOT with its interpreter is the fallback.
+- Before choosing the runtime, run a Release build on a real iPhone with JIT unavailable. It must load an assembly that is
+  not in the app, resolve its dependencies, and call it through the host contract with reflection, generics and async.
+  A simulator run or MAUI support proves nothing here.
+- The App Store is a goal, not a promise. Check the way extensions are distributed against Apple's review guidelines
+  (2.5.2 and 4.7) separately.
 
 ## Instrumented local build
 

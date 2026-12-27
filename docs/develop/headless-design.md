@@ -1,12 +1,11 @@
 # Headless tereditor for AI research: design
 
-Status: design record. The headless module has landed (see its SPEC); sections below that describe unbuilt parts remain proposals. Written 2026-11-06.
+Status: design record. The headless module has landed (`src/Tereditor.Host.Headless`); sections below that describe unbuilt parts remain proposals. Written 2026-11-06.
 
-Reading guide. Facts are marked where it matters. "Verified" means I read the code or spec named. "Assumed" means a
+Reading guide. Facts are marked where it matters. "Verified" means I read the code, or the module spec of that time (since removed). "Assumed" means a
 reasonable expectation that a slice must prove before it relies on it. Every assumption is also listed in section G.
 
-The user-facing summary is [docs/headless.md](../headless.md). The module contract is
-[src/Tereditor.Host.Headless/SPEC.md](../../src/Tereditor.Host.Headless/SPEC.md).
+The user-facing summary is [docs/headless.md](../headless.md).
 
 ## A. Goals, non-goals and the experiment workflow
 
@@ -109,7 +108,7 @@ Confounders the workflow must control, and the doc tells researchers:
 
 ### What the app is made of
 
-All claims verified from `src/*/*.csproj` and the module specs.
+All claims verified from `src/*/*.csproj` and the code.
 
 | Group | Projects | Depends on UI? |
 | --- | --- | --- |
@@ -131,7 +130,7 @@ What is missing is a small executable that composes Core without Kestrel.
 
 - Embedded in the desktop app: `App.cs` builds the services and `PluginHostSeams` in process.
 - Standalone: `Tereditor.Host.Remote/Program.cs` reads `TEREDITOR_ROOT`, `TEREDITOR_BIND`, `TEREDITOR_PORT`,
-  `TEREDITOR_TOKEN` (required), `TEREDITOR_STATE_DIR`, `TEREDITOR_BROWSER_ROOT`, `TEREDITOR_HEADLESS_MCP=1`.
+  `TEREDITOR_TOKEN` (optional: without it only paired browsers can connect), `TEREDITOR_STATE_DIR`, `TEREDITOR_BROWSER_ROOT`, `TEREDITOR_HEADLESS_MCP=1`.
   `RemoteServer.Create` composes `HostStateStore`, `PtyTerminalService`, `PluginRuntime`, `LoopbackServer` and the RPC.
 - Terminal MCP (verified in `McpRoute.cs`, `PtyTerminalService.cs`): `LoopbackServer` listens on `127.0.0.1:<random>`.
   Each terminal gets a random token and the env var `THINKRAIL_MCP_URL=http://127.0.0.1:<port>/mcp/<token>`.
@@ -162,7 +161,7 @@ What is missing is a small executable that composes Core without Kestrel.
 Plugin tools are registered with `context.Tool(PluginTool<TParams>(...))`. `PluginRuntime.McpTools` turns them into
 `McpServer.McpTool` and builds the JSON schema from the parameter type. No tool names a UI type.
 
-Air Context stays off in the container by default. Its consent flow is user-only by design (the plugin spec says no agent
+Air Context stays off in the container by default. Its consent flow is user-only by design (`ContextConsent` says no agent
 operation records consent or enables a workspace) and the sign-in opens a terminal. A research run that wants it must
 mount a prepared JetBrains login and accepted state. That is out of scope for the first version and is a decision below.
 
@@ -212,22 +211,22 @@ with `TEREDITOR_TOOLS_ENABLE=blueprint`, which sets it in memory. The roster
 | --- | --- | --- | --- |
 | Appearance: `Theme`, `ThemeMode`, `SystemLight`, `SystemDark`, `FileTypeIcons*`, line widths, `WindowDecorations`, `ActiveKeymap` | `state.json` `HostSettings` | host (shared by clients) | XML comments in `Host.Abstractions/HostState.cs`, Settings UI |
 | Terminal: `TerminalReplayKb`, `TerminalKeepAfterExit`, `TerminalUndoCloseSeconds`, `ShellIntegrationEnabled`, bell, notification flags, `TerminalOptionAsAlt`, `ServeOnStart` | `state.json` | host | same |
-| `LspEnabled` | `state.json` | host | XML comment; `Language/SPEC.md` |
-| `JavaKotlinProvider` | `state.json` | host | `Language/SPEC.md` |
-| `LanguageServers` (per-server launcher: `command`, `arguments`, `allowPath`), JSON string | `state.json` | host | `Language/SPEC.md`, `LanguageServerOptions` comment |
-| `LanguageTools` (go, node, java paths), JSON string | `state.json` | host | `Language/SPEC.md` |
-| `LanguageLimits` (`idleMinutes`, `memoryBudgetMb`, `caps`), JSON string | `state.json` | host | `Language/SPEC.md` "limits" |
-| Memory guard: `memoryGuard`, `perTerminalMb`, `totalMb`, `graceSeconds`, `protect` in the Processes plugin settings (the host setting `TerminalMemory` before protocol 24) | `state.json` (`PluginSettings.processes`) | host | `Terminals.SPEC.md` "Memory guard" |
-| Per-workspace server configuration (init options, settings, autostart) | `state.json` `WorkspaceLanguages`, `ProjectLanguageAutostart` | workspace / project | `Language/SPEC.md`, `Language/CONFIGURATION.md` |
-| Shared server options (`autoStart`, `arguments`, `buildTool`, `compilationDatabasePath`, `compilerFlags`, `includePaths`, `initializationOptions`, `settings`) | `<project>/.tereditor/language.toml`, `version = 1`, `[servers.<id>]` | project | `Language/SPEC.md` "Project language file" |
+| `LspEnabled` | `state.json` | host | XML comment |
+| `JavaKotlinProvider` | `state.json` | host | `HostState.cs` comment |
+| `LanguageServers` (per-server launcher: `command`, `arguments`, `allowPath`), JSON string | `state.json` | host | `LanguageServerOptions` comment |
+| `LanguageTools` (go, node, java paths), JSON string | `state.json` | host | `HostState.cs` comment |
+| `LanguageLimits` (`idleMinutes`, `memoryBudgetMb`, `caps`), JSON string | `state.json` | host | `Language/LanguageMemory.cs` |
+| Memory guard: `memoryGuard`, `perTerminalMb`, `totalMb`, `graceSeconds`, `protect` in the Processes plugin settings (the host setting `TerminalMemory` before protocol 24) | `state.json` (`PluginSettings.processes`) | host | `TerminalMemoryGuard.cs` |
+| Per-workspace server configuration (init options, settings, autostart) | `state.json` `WorkspaceLanguages`, `ProjectLanguageAutostart` | workspace / project | `Language/CONFIGURATION.md` |
+| Shared server options (`autoStart`, `arguments`, `buildTool`, `compilationDatabasePath`, `compilerFlags`, `includePaths`, `initializationOptions`, `settings`) | `<project>/.tereditor/language.toml`, `version = 1`, `[servers.<id>]` | project | `Language/ProjectLanguageFile.cs` |
 | Hidden servers per project | `state.json` `ProjectLanguageHidden` | user, per project | `HostState.cs` comment |
-| Instruction sections off | `<project>/.tereditor/instructions.toml`, `version = 1`, `disabled = [...]` | project | `Plugins.SPEC.md` |
-| Cloned ignored paths | `<project>/.tereditor/workspace.toml`, `[clone] include` | project | `Workspaces.SPEC.md` |
+| Instruction sections off | `<project>/.tereditor/instructions.toml`, `version = 1`, `disabled = [...]` | project | `ProjectInstructions.cs` |
+| Cloned ignored paths | `<project>/.tereditor/workspace.toml`, `[clone] include` | project | `WorkspaceClone.Rules` in `WorkspaceClone.cs` |
 | Plugin enabled and settings | `state.json` `PluginSettings[<id>]` (JSON object, `enabled` plus the plugin's own record) | host | contract XML comments only |
-| Plugin records: `CodexSettings`, `ClaudeCodeSettings`, `OmpSettings`, `PiSettings`, `AcpSettings`, `DiscordSettings`, `ProcessesSettings` (the other 12 settings records are empty) | `state.json` | host | XML comments, plugin `SPEC.md` |
-| Projects, recents, labels, workspaces, presets, keymaps | `state.json` | host | `HostState.SPEC.md` |
-| Managed server pins (version, URL, SHA-256 per platform) | code: each `Lsp.*` plugin's spec, `ManagedArtifacts` | build | plugin `SPEC.md`, `Language/SPEC.md` |
-| Env vars: `TEREDITOR_ROOT`, `_BIND`, `_PORT`, `_TOKEN`, `_STATE_DIR`, `_BROWSER_ROOT`, `_HEADLESS_MCP`, `_LSP_DISABLE`, `_GH_OFFLINE`, `_OMP_HOME`, `_DISCORD_IPC_DIR`, `_WINDOW_DECORATIONS`, `_PERFORMANCE`, `_PROFILE`, `_REMOTE` | process env | process | `Host.Remote/SPEC.md` (first seven), `docs/linux.md`; rest code only |
+| Plugin records: `CodexSettings`, `ClaudeCodeSettings`, `OmpSettings`, `PiSettings`, `AcpSettings`, `DiscordSettings`, `ProcessesSettings` (the other 12 settings records are empty) | `state.json` | host | XML comments |
+| Projects, recents, labels, workspaces, presets, keymaps | `state.json` | host | XML comments in `Host.Abstractions/HostState.cs` |
+| Managed server pins (version, URL, SHA-256 per platform) | code: each `Lsp.*` plugin's server definition, `ManagedArtifacts` | build | those types' comments |
+| Env vars: `TEREDITOR_ROOT`, `_BIND`, `_PORT`, `_TOKEN`, `_STATE_DIR`, `_BROWSER_ROOT`, `_HEADLESS_MCP`, `_LSP_DISABLE`, `_GH_OFFLINE`, `_OMP_HOME`, `_DISCORD_IPC_DIR`, `_WINDOW_DECORATIONS`, `_PERFORMANCE`, `_PROFILE`, `_REMOTE` | process env | process | `scripts/README.md`, `docs/headless.md`, `docs/linux.md`; rest code only |
 | Command-line flags | `tests/Tereditor.Checks` modes only. The host and app take no flags | none | `docs/develop/agent-reference.md` |
 
 State is JSON via source-generated `HostJson`, persisted atomically. A memory-only store (no directory) turns language
@@ -351,8 +350,8 @@ Choices and why:
   `/workspace/.tereditor/runs/`) and `/cache` (named volume).
 - `/cache` holds `language/` (managed server installs, shared caches such as gopls). The state directory (`state.json`,
   per-run) stays out of the shared volume on tmpfs, because two containers on one `state.json` are last-writer-wins
-  (verified, `Host.Remote/SPEC.md` "Decisions"). Installs are safe to share: they are serialized by a filesystem lease
-  across host processes (verified, `Language/SPEC.md` "Provisioning").
+  (verified, `HostStateStore`). Installs are safe to share: they are serialized by a filesystem lease
+  across host processes (verified).
   Today the language directory is `<stateDir>/language`. Slice 1 adds `TEREDITOR_CACHE_DIR` as an additive override.
   Fallback with zero code: symlink `/tmp/tereditor-state/language` to `/cache/language` in an init step. Assumed workable.
 - Env vars are the container-level layer of config precedence (section E): `TEREDITOR_ARM`, `TEREDITOR_OFFLINE`,
@@ -491,7 +490,7 @@ The image stays small because nothing heavy ships in it. The cache volume reache
 - Managed servers are pinned. Archive servers have an exact version and a SHA-256 per platform artifact, verified before
   extraction (verified, `ManagedArtifacts.cs` `Pinning.Archive`). npm servers use an embedded lockfile with integrity
   hashes (`Pinning.Lockfile`), NuGet servers SHA-512 per package, Go servers `go.sum`. `Pinning.Partial` and `None`
-  exist for some servers (Swift and Dart follow the SDK). The doc lists which servers are fully pinned, from the plugins' specs.
+  exist for some servers (Swift and Dart follow the SDK). The doc lists which servers are fully pinned, from the plugins' `Pinning`.
 - Managed runtimes (new, section above) are pinned the same way. With `source = "managed"` the whole chain from the image
   digest to the language server and its runtime is pinned. `tereditor-headless manifest` prints every server and runtime
   version with its SHA-256, and the run log's `start` event records it.
@@ -508,7 +507,7 @@ The image stays small because nothing heavy ships in it. The cache volume reache
   with an error naming the missing artifact and the `warm` command. Needed for offline: the cache volume warmed by the same
   image version, and the project's own dependencies (NuGet cache, `node_modules`, Gradle cache) present in `/workspace`
   or `/cache`. Servers that resolve project dependencies on start (Roslyn, JDT, Metals) do not work offline without
-  them. Assumed, since the specs say they need the real prerequisites.
+  them. Assumed, since they need the real prerequisites.
 - Mutable per-workspace server state lives under `workspaces/<root-hash>` in the cache. For clean runs the arm scripts
   start from a fresh copy of the cache, or run `docker volume` snapshots. The doc says this. Indexes (gopls, clangd) can
   make a second run faster than the first, which is itself a confound the log header records (`cache_warm = true`).
@@ -550,7 +549,7 @@ part of this design.
 - Parse and type errors name the file, key path and line: `host.toml:7: language.idle_minutes must be an integer from 0 to 1440, got "ten"`.
 - Unknown keys: an error in `check-config` and a warning on stderr plus a log header entry in `mcp`, never a startup failure.
   This matches the existing tolerance: today unknown keys in `workspace.toml` and `instructions.toml` are kept and
-  unknown servers in `language.toml` are ignored with a diagnostic (verified in the specs). One new rule: with
+  unknown servers in `language.toml` are ignored with a diagnostic (verified). One new rule: with
   `[strict] = true` in `host.toml`, unknown keys fail the start. Research runs should set it.
 - Invalid value in a file leaves that file's contribution out and says so, never half-applies it. The same as `language.toml` today.
 - Size limit 64 KiB per file (`ProjectToml.MaximumBytes`, verified), applied to all files.
@@ -628,8 +627,7 @@ An unknown tool name in `disable` is a warning, not an error, because plugins ca
 
 ### Schema: `plugins/<id>.toml`
 
-Every plugin accepts `enabled = true|false` (the `explicit PluginSettings[id].enabled` flag the reconciler reads, verified in
-`Plugins.SPEC.md`). Other keys are the fields of the plugin's settings record, snake_case. Proposed key names from the
+Every plugin accepts `enabled = true|false` (the `explicit PluginSettings[id].enabled` flag the reconciler reads, verified). Other keys are the fields of the plugin's settings record, snake_case. Proposed key names from the
 records I read:
 
 | Plugin id | Keys |
@@ -709,9 +707,8 @@ call, and as `server` events.
 - Never logged at any level: environment variables, tokens, anything under `/cache`.
 - The log lives in the project at `.tereditor/runs/` (decided). It is the one documented exception to the rule that tereditor
   writes nothing but shareable configuration into `.tereditor/`, and it applies only when `[log] enabled = true`. The
-  rule text in `Language/SPEC.md` and `Workspaces.SPEC.md` is updated in the same commit as this design. The host still never
-  creates a `.gitignore`. The docs tell researchers to add `.tereditor/runs/` to `.git/info/exclude`, the same advice
-  `Workspaces.SPEC.md` gives for the directory.
+  rule is stated at `ProjectToml`. The host still never creates a `.gitignore`. The docs tell researchers to add
+  `.tereditor/runs/` to `.git/info/exclude`, which tereditor offers for the whole directory.
 
 ### How switches work
 
@@ -746,7 +743,7 @@ optional. It does not compute significance.
 
 ### Verified versus assumed
 
-Verified by reading code or specs:
+Verified by reading:
 
 - Core and plugin Host projects have no Avalonia reference (direct references).
 - A headless MCP table already exists (`HeadlessLanguageMcp`) and is checked by `LanguageChecks.cs` and `AirContextChecks.cs`.
@@ -755,7 +752,7 @@ Verified by reading code or specs:
 - Server pinning kinds, the install lease, `AllowPath` default false, TOML helper and 64 KiB limit, `version = 1` convention.
 - A memory-only state store turns language services off.
 - No runtime (.NET, Node, JDK, Python) is downloaded today: servers find them through the tool override, home variable and hardened PATH. `ArtifactInstaller` already verifies, unpacks `gz`, `tar.gz` and `zip`, and installs atomically.
-- `Language/SPEC.md` says the app does not install global SDKs. Managed runtimes live in the private cache and are not global, so this stays true, and the spec gets one sentence when slice 2 lands.
+- The app does not install global SDKs. Managed runtimes live in the private cache and are not global, so this stays true.
 
 Assumed, each proven by a named slice:
 
@@ -800,7 +797,7 @@ Sizes are rough focused engineer-days. The NativeAOT work is out of scope by the
 | --- | --- | --- | --- | --- | --- |
 | 1 | Headless stdio MCP | New `Tereditor.Host.Headless` project, `mcp` and `check-config` stubs, composition as in C, stdout discipline, `instructions` override, `TEREDITOR_CACHE_DIR`, hard `allow_path=false` default, roster limited to LSP + Blueprint, Air Context off | new project, `McpServer.HandleAsync` (additive parameter), `LanguageServers.Resolution.cs` (global switch), language dir override | `--headless`: spawn the built exe, send `initialize`, `tools/list` and `lsp_status` over pipes against a fixture workspace; EOF exits 0; a plugin writing to stdout does not break frames | 3 to 4 |
 | 2 | Runtime provisioner, .NET SDK first | `ManagedRuntimes` with the pinned .NET SDK for linux x64 and arm64, `[toolchains] source`, `ProbeTool` order, clean per-run PATH and cache env, `FindDotnet` returns the managed SDK, `warm` for C#, `NUGET_PACKAGES` under the cache, offline flag | `Host.Core/Language` (new file, `LanguageServers.Dependencies.cs`), `Plugins.Api.Host` (small, `PublicAPI.Unshipped.txt`), pin script | `--runtimes` with a local fake HTTP server serving a tiny fake archive: hash match installs, mismatch installs nothing, redirect to an unlisted host is refused, offline refuses, PATH does not leak (a fake `dotnet` on PATH is ignored). Real download only in the container smoke job | 4 to 5 |
-| 3 | Tool switches and run log | `mcp.toml` (`[tools]`, `[arms]`, `[log]`), decorator, JSONL events and detail levels, env and flag layer for `arm`, `log`, the documented `.tereditor/runs/` exception in the two specs | Headless project, a small TOML reader reusing `ProjectToml`, `Language/SPEC.md`, `Workspaces.SPEC.md` | `--headless-switches`: disabled tool absent from `tools/list` and the call is unknown; narrowed `operations`; log off writes no file; `meta` never leaks args | 3 |
+| 3 | Tool switches and run log | `mcp.toml` (`[tools]`, `[arms]`, `[log]`), decorator, JSONL events and detail levels, env and flag layer for `arm`, `log`, the documented `.tereditor/runs/` exception | Headless project, a small TOML reader reusing `ProjectToml` | `--headless-switches`: disabled tool absent from `tools/list` and the call is unknown; narrowed `operations`; log off writes no file; `meta` never leaks args | 3 |
 | 4 | Slim image, local | Dockerfile, `.dockerignore`, `manifest`, example `.mcp.json`, first `docs/headless.md`, a `container:build` task | new files, `scripts/` | Build locally, `docker run -i` with piped JSON, assert tools list and clean stop on EOF and SIGTERM, then `warm` and an `lsp_navigate` on a tiny C# fixture | 3 |
 | 5 | CI publish to ghcr.io | `container.yml`, multi-arch manifest, tags, labels, smoke on amd64 (blocking) and arm64 (non-blocking at first), size measurement | `.github/workflows/container.yml` | the workflow's own smoke job | 2 |
 | 6 | First C# experiment (user) | The user runs the worked example from section A on this repo or a small C# repo, arms LSP on and off, jq comparison. Fixes what hurts | `docs/headless.md`, optional `report` | Manual: Claude Code against the container. Validates the `${PWD}` and flag assumptions | 1 plus iteration |
