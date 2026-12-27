@@ -174,6 +174,27 @@ internal static class WorkspaceToolChecks
         var explicitPath = JsonNode.Parse(explicitHead["result"]!["content"]![0]!["text"]!.GetValue<string>())!["path"]!.GetValue<string>();
         Require((await GitRepository.RunAsync(explicitPath, default, "rev-parse", "HEAD")).Trim() == workspaceHead,
             "An explicit HEAD must also resolve in the calling workspace.");
+        // The base is the branch the caller stands on, from the tool and from the dialog's action alike, so Changes shows what the workspace commits.
+        var dialog = new ProjectServices(path, state);
+        var dialogCatalog = await dialog.ListBranchesAsync(false);
+        await dialog.ApplyGitActionAsync(new("create-worktree", dialogCatalog.SuggestedPath, dialogCatalog.SuggestedBranch, "HEAD"));
+        snapshot = await client.GetStateAsync();
+        foreach (var cut in new[] { secondPath, explicitPath, dialogCatalog.SuggestedPath })
+            Require(snapshot.Workspaces.Single(workspace => workspace.Path == cut).BaseBranch == "fix-live-diffs" && snapshot.DiffBase(cut) == "fix-live-diffs" &&
+                (await GitRepository.RunAsync(cut, default, "rev-parse", "HEAD")).Trim() == workspaceHead,
+                $"A workspace cut from HEAD must have the caller's branch as its base and review target: {snapshot.Workspaces.Single(workspace => workspace.Path == cut).BaseBranch} / {snapshot.DiffBase(cut)}");
+        await dialog.ApplyGitActionAsync(new("force-remove-worktree", dialogCatalog.SuggestedPath));
+        // A detached checkout has no branch: nothing is pinned.
+        await GitRepository.RunAsync(explicitPath, default, "checkout", "--detach");
+        var callerUrl = url;
+        url = endpoint + "/mcp/" + pty.Token(new TerminalRef(explicitPath, "claude"));
+        var loose = await Request("tools/call", new { name = "workspace_create", arguments = new { description = "From a detached checkout" } });
+        url = callerUrl;
+        var loosePath = JsonNode.Parse(loose["result"]!["content"]![0]!["text"]!.GetValue<string>())!["path"]!.GetValue<string>();
+        Require((await client.GetStateAsync()).DiffBase(loosePath) == "" && (await GitRepository.RunAsync(loosePath, default, "rev-parse", "HEAD")).Trim() == workspaceHead,
+            "A workspace cut from a detached HEAD starts at its commit and pins no review target.");
+        await dialog.ApplyGitActionAsync(new("force-remove-worktree", loosePath));
+        await GitRepository.RunAsync(explicitPath, default, "checkout", "-");
         Require((await GitRepository.ListWorktreesAsync(root, default)).Count == 4, "Both terminal owners must create workspaces in the same project.");
         var parallel = await Task.WhenAll(Enumerable.Range(0, 2).Select(index => Request("tools/call",
             new { name = "workspace_create", arguments = new { description = "Parallel task " + index } })));

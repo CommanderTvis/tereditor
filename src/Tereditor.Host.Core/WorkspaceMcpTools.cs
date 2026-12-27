@@ -54,12 +54,7 @@ public sealed class WorkspaceMcpTools(HostStateStore state)
                 try
                 {
                     var project = new ProjectServices(workspace, state);
-                    WorkspaceInfo calling;
-                    using (WorkspaceCreateStages.Step("open-project")) calling = await project.OpenProjectAsync(workspace, deadline.Token);
-                    // HEAD means the calling checkout's; creation goes through the main worktree, whose HEAD may be another commit.
-                    if (string.IsNullOrWhiteSpace(baseBranch) || baseBranch.Trim() == "HEAD")
-                        using (WorkspaceCreateStages.Step("resolve-head"))
-                            baseBranch = (await GitRepository.RunAsync(calling.RootPath, deadline.Token, "rev-parse", "--verify", "HEAD^{commit}")).Trim();
+                    using (WorkspaceCreateStages.Step("open-project")) await project.OpenProjectAsync(workspace, deadline.Token);
                     BranchCatalog catalog;
                     using (WorkspaceCreateStages.Step("list-branches")) catalog = await project.ListBranchesAsync(false, deadline.Token);
                     branch ??= catalog.SuggestedBranch;

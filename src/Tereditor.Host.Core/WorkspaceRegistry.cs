@@ -105,13 +105,21 @@ public sealed partial class ProjectServices
         if (await GitRepository.TryRunAsync(project, cancellationToken, "rev-parse", "--verify", "--quiet", "HEAD") is null)
             throw new InvalidOperationException("This repository has no commits yet, so there is nothing to branch a workspace from. Make the first commit, then try again.");
         var chosen = string.IsNullOrWhiteSpace(baseBranch) ? "HEAD" : baseBranch.Trim();
-        // The record names where the branch came from, so an unpicked base is the project's current branch.
-        if (chosen == "HEAD" && await CheckoutBranchAsync(project, cancellationToken) is { } head && head != Detached) chosen = head;
+        // HEAD is that of the checkout the user or agent stands in, which can be another commit than the main worktree's. It is
+        // cut from the commit but recorded as the branch, so Changes shows all work since then and follows the branch.
+        string? head = null;
+        if (chosen == "HEAD")
+            using (WorkspaceCreateStages.Step("resolve-head"))
+            {
+                var standing = from ?? project;
+                head = (await GitRepository.RunAsync(standing, cancellationToken, "rev-parse", "--verify", "HEAD^{commit}")).Trim();
+                if (await CheckoutBranchAsync(standing, cancellationToken) is { } current && current != Detached && GitRefs.IsSafe(current)) chosen = current;
+            }
         GitRefs.Require(chosen);
         if (branch is not null) GitRefs.Require(branch);
         // The remote-tracking ref is named in full: the shorthand could also resolve a local branch called origin/main.
         string start;
-        using (WorkspaceCreateStages.Step("fetch-base")) start = await FetchBaseAsync(project, chosen, cancellationToken) ?? chosen;
+        using (WorkspaceCreateStages.Step("fetch-base")) start = head ?? await FetchBaseAsync(project, chosen, cancellationToken) ?? chosen;
         using var gate = await WaitForGateAsync(cancellationToken);
         if (branch is null)
         {
@@ -135,8 +143,8 @@ public sealed partial class ProjectServices
             using (WorkspaceCreateStages.Step("registry-write"))
             {
                 if (label is not null) await registry.ChangeAsync([HostStateChange.Label(path, label)], cancellationToken);
-                // HEAD is wherever the project stood, not a target a later reader could resolve to the same commit.
-                if (!string.IsNullOrWhiteSpace(baseBranch) && baseBranch.Trim() != "HEAD") registry.RecordWorkspaceBase(path, chosen);
+                // A detached HEAD has no branch to compare with: a later reader would resolve it to the workspace's own HEAD.
+                if (chosen != "HEAD") registry.RecordWorkspaceBase(path, chosen);
                 registry.ChangeWorkspaces(current => current.Where(known => known.Path != path).Append(workspace));
             }
         }
