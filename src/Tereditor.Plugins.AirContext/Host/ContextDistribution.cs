@@ -4,6 +4,10 @@ namespace Tereditor.Plugins.AirContext.Host;
 
 internal sealed record ContextBundle(string Version, string Platform, Uri Url, string Sha256);
 
+/// <summary>
+/// The pinned CLI build. <c>jetbrains-context/release/version.txt</c> on download.jetbrains.com names the newest stable version, and each build
+/// folder holds <c>SHA256SUMS</c>; change the version and every digest together. No Windows build is pinned.
+/// </summary>
 internal static class ContextDistribution
 {
     internal const string Version = "0.9.22.1774";

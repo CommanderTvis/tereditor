@@ -9,6 +9,11 @@ using Tereditor.Plugins.AirContext;
 
 namespace Tereditor.Plugins.AirContext.Host;
 
+/// <summary>
+/// The user's consent to the CLI: a receipt for one artifact and the exact terms the review showed. A new pinned build or any change in the
+/// terms needs a new review. Only the review window's button records consent or downloads; no agent operation does either. Changed or
+/// unreadable terms, a missing receipt and a damaged executable all stop the CLI.
+/// </summary>
 internal sealed class ContextConsent(string storage, HttpClient http, ContextBundle bundle)
 {
     private readonly SemaphoreSlim verificationGate = new(1);
@@ -116,6 +121,7 @@ internal sealed class ContextConsent(string storage, HttpClient http, ContextBun
         return null;
     }
 
+    // For display only: the digest is remembered by size and time. AuthorizeExecutionAsync never uses this.
     private async Task<string?> VerifiedInstallationAsync(CancellationToken token)
     {
         var path = ContextDistribution.Installation(storage, bundle);
@@ -144,6 +150,7 @@ internal sealed class ContextConsent(string storage, HttpClient http, ContextBun
             bundle.Version, Identity(bundle), Installation: installation ?? "");
     }
 
+    /// <summary>Checks the current terms and the whole executable's digest. Runs before every start of the CLI, never from a cache.</summary>
     internal async Task AuthorizeExecutionAsync(CancellationToken token)
     {
         await RequireAsync(token);
@@ -165,7 +172,7 @@ internal sealed class ContextDownloadRequiredException() : InvalidOperationExcep
 
 /// <summary>
 /// Source-generated JSON metadata, with the serializer's default options, for the consent receipt and the artifact
-/// identity it names; the identity hashes these bytes, so they must not change.
+/// identity it names; the identity hashes these bytes, so they must not change, or every consent already recorded is lost.
 /// </summary>
 [JsonSerializable(typeof(ContextBundle))]
 [JsonSerializable(typeof(ContextConsent.Receipt))]

@@ -91,8 +91,9 @@ public sealed class AirContextHost : PluginHostModule
 
         internal void Register()
         {
-            // Consent is per project. Records from when it was per workspace seed the set and are promoted to their
-            // project as soon as the host resolves them, here in the background or at the next lookup.
+            // Consent is per project: its worktrees share the repository, the remote and the vendor's index (the CLI resolves a linked
+            // worktree by its remote, seen with 0.9.16.1161). Records from when it was per workspace seed the set and are promoted to
+            // their project as soon as the host resolves them, here in the background or at the next lookup.
             var stored = context.ReadState<ContextProjects?>(AirContextContract.ProjectsState, null);
             enabled = [.. (stored?.Projects ?? context.ReadState(AirContextContract.WorkspacesState, new ContextWorkspaces([])).Paths).Where(ValidPath)];
             if (stored is null && enabled.Count > 0) Save();

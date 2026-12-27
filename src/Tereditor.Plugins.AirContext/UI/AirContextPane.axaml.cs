@@ -12,7 +12,7 @@ namespace Tereditor.Plugins.AirContext.UI;
 /// <summary>
 /// Air Context's two sections of the Code Intelligence pages. The account section (Settings) holds what is global to
 /// the JetBrains login: terms and download, sign-in and sign-out. The workspace section (the language servers pane)
-/// holds what belongs to one workspace: enablement, indexing and logs.
+/// holds what belongs to one workspace: enablement and the indexing state. The CLI has no way to ask which account is signed in, so none is named.
 /// </summary>
 internal sealed partial class AirContextPane : UserControl
 {

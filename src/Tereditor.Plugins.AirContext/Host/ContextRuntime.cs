@@ -11,8 +11,8 @@ internal static partial class ContextOutput
     private static partial Regex Secrets();
     [GeneratedRegex(@"(https?://[^\s?]+)\?[^\s]+")]
     private static partial Regex UrlQueries();
-    // The CLI has no documented message for a missing or expired sign-in, so this matches the phrases seen in its own log and in the
-    // spec: "need to log in", and the 401 retry lines ("Token is expired", "HTTPStatusException$Unauthorized", "did not produce a client").
+    // The CLI has no documented message or exit code for a missing or expired sign-in, so this matches the phrases seen in its own log
+    // (0.9.23.1883): "need to log in", and the 401 retry lines ("Token is expired", "HTTPStatusException$Unauthorized", "did not produce a client").
     // "could not be authenticat" (a prefix, so a cut-off copy still matches), "no session would issue" and "jbcontext log(in)" are the
     // workspace answer: "The selected workspace could not be authenticated: no session would issue a token ... Run `jbcontext login`".
     [GeneratedRegex(@"(?i)need to log in|not (?:authenticated|logged in|signed in)|could not be authenticat|no session would issue|jbcontext (?:log ?in|login)|authentication (?:required|failed)|(?:sign|log) ?in (?:again|required)|please (?:sign|log) ?in|(?:token|session|credentials?|login|sign-?in)\s+(?:is |has |have |was )?(?:expired|invalid|revoked)|expired (?:token|session|login)|\bunauthori[sz]ed\b|auth(?:entication)? refresh did not produce|\b401\b[^\n]{0,80}(?:token|expired|auth)|(?:token|expired|auth)[^\n]{0,80}\b401\b")]
@@ -35,10 +35,24 @@ internal static partial class ContextOutput
     internal static string Sanitize(string text) => UrlQueries().Replace(Secrets().Replace(text, "$1[redacted]"), "$1?[redacted]");
 }
 
+/// <summary>
+/// Runs the user's JetBrains Context CLI for one workspace. It uses the user's own JetBrains account and index cache: a private
+/// <c>-Duser.home</c> did not isolate the CLI's configuration, so no launch pretends to. tereditor never changes <c>HOME</c> or
+/// <c>CODEX_HOME</c> and never runs <c>setup-agent</c>, <c>refresh-agents</c>, <c>remove-agent</c> or <c>upgrade</c>.
+/// </summary>
+/// <remarks>
+/// <c>index</c> also registers the workspace on the CLI's watch list and starts its detached watch daemon, which outlives the job. Search sees
+/// uncommitted changes through that daemon, so <c>JBCONTEXT_DISABLE_LOCAL_OVERLAY</c> is left alone. These facts and those at
+/// <see cref="AutoUpdateVariable"/> come from reading the pinned 0.9.22.1774 macOS ARM64 binary, not from running it.
+/// </remarks>
 internal sealed class ContextRuntime(string executable, string workspace, Action<string> log, Func<CancellationToken, Task> authorize,
     Action<IDictionary<string, string?>>? hostEnvironment = null) : IContextRuntime
 {
-    /// <summary>The CLI's switch for its background self-update, set to <c>false</c> unless the host environment already has it.</summary>
+    /// <summary>
+    /// The CLI's switch for its background self-update, set to <c>false</c> unless the host environment already has it, so the build that runs
+    /// stays the one whose digest was checked. It outranks the CLI's own <c>updates.auto-update</c> setting, which is on by default. It does not
+    /// cover the watch daemon: that hands over to the build <c>~/.jbcontext/bin/active-version.txt</c> names, which tereditor never checked.
+    /// </summary>
     internal const string AutoUpdateVariable = "JBCONTEXT_AUTO_UPDATE";
 
     private ContextMcpConnection? mcp;
@@ -122,6 +136,7 @@ internal sealed class ContextRuntime(string executable, string workspace, Action
         await RunAsync(["logout"], TimeSpan.FromMinutes(1), token);
     }
 
+    // A successful exit does not prove that every module is covered; the CLI's own status and search output say what is available.
     public async Task IndexAsync(CancellationToken token)
     {
         await authorize(token);
