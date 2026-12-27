@@ -63,7 +63,7 @@ internal static class ClangdIndexPrimer
         }
     }
 
-    /// <summary>The shard file name clangd uses for a source path: its file name, then the hex of its path's XXH3 digest, little-endian.</summary>
+    /// <summary>The shard file name clangd uses for a source path: its file name, then the hex of its path's XXH3 digest, little-endian. The name and shard format are those of clangd 23.1.</summary>
     internal static string ShardName(string path) =>
         Path.GetFileName(path) + "." + Convert.ToHexString(BitConverter.GetBytes(XxHash3.HashToUInt64(Encoding.UTF8.GetBytes(path))).AsSpan()) + ".idx";
 

@@ -13,6 +13,8 @@ public sealed class CssPlugin() : LanguageServerPlugin(Id)
     public static readonly PluginManifest Manifest = new(Id, "CSS (VS Code)", "asset:Icon.svg", "0.1.0", PluginApi.Generation, 1)
     {
         Category = PluginCategories.Css,
+        // No UnavailableOn: a pure web host (the Playground) runs this server too, as a Web Worker with its own bundled
+        // vscode-css-languageservice (Tereditor.Browser), not this package.
         Description = "Provides the CSS (VS Code) language server to code intelligence.",
         EnabledByDefault = true,
         Headless = HeadlessSupport.Yes,

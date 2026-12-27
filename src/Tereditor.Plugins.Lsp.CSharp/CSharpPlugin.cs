@@ -56,6 +56,7 @@ public sealed class CSharpPlugin() : LanguageServerPlugin(Id)
         {
             // Roslyn ships with server GC, which sizes heaps per core; workstation GC with conserve-memory cut one Tereditor.slnx server from
             // ~830 to ~515 MiB physical footprint without changing answers. A value the user exported is kept.
+            // DOTNET_GCHeapHardLimit is not set: a hard limit turns a large solution into out-of-memory failures.
             launch.Environment.TryAdd("DOTNET_gcServer", "0");
             launch.Environment.TryAdd("DOTNET_GCConserveMemory", "7");
             if (installation.ManagedEnvironment is { } managed)
