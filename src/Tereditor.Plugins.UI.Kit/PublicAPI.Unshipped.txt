@@ -260,6 +260,7 @@ static Tereditor.Plugins.UI.Kit.Ui.Chip(Avalonia.Controls.Control! child, Avalon
 static Tereditor.Plugins.UI.Kit.Ui.FontSize.get -> double
 static Tereditor.Plugins.UI.Kit.Ui.FontSize.set -> void
 static Tereditor.Plugins.UI.Kit.Ui.Frame(Avalonia.Controls.Control! child, Avalonia.Media.IBrush? background = null) -> Avalonia.Controls.Border!
+static Tereditor.Plugins.UI.Kit.Ui.RoundedFrame(Avalonia.Controls.Control! child, double radius = 6) -> Avalonia.Controls.Border!
 static Tereditor.Plugins.UI.Kit.Ui.Icon(string! name, Avalonia.Media.IBrush? color = null, double size = 16) -> Avalonia.Controls.Control!
 static Tereditor.Plugins.UI.Kit.Ui.IconButton(string! icon, string! tooltip, System.Action! action) -> Avalonia.Controls.Button!
 static Tereditor.Plugins.UI.Kit.Ui.Menu(string! label, System.Action! action, bool enabled = true) -> Avalonia.Controls.MenuItem!

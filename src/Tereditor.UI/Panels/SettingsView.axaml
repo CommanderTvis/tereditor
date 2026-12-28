@@ -518,9 +518,11 @@
       <Setter Property="HorizontalAlignment" Value="Stretch" />
     </Style>
   </UserControl.Styles>
-  <!-- Clipping to the frame's inner rounded edge keeps the navigation pane's fill from painting over the bottom-left corner's border. -->
+  <!-- The inner border clips to the frame's inner rounded edge (half a border inside its radius), which keeps the navigation
+       pane's fill from painting over the bottom-left corner's border. Ui.RoundedFrame is the same shape in code. -->
   <Border x:Name="SettingsFrame" Background="{x:Static rendering:Ui.Elevated}"
-          BorderBrush="{x:Static rendering:Ui.BorderBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+          BorderBrush="{x:Static rendering:Ui.BorderBrush}" BorderThickness="1" CornerRadius="8">
+    <Border x:Name="SettingsFrameClip" CornerRadius="7.5" ClipToBounds="True">
     <Grid RowDefinitions="42.5,*">
       <Border BorderBrush="{x:Static rendering:Ui.BorderBrush}" BorderThickness="0,0,0,1">
         <Grid ColumnDefinitions="Auto,*,Auto" Margin="16,0,12,0">
@@ -567,5 +569,6 @@
         <Path Data="M 15,6 L 6,15 M 15,10 L 10,15" Stroke="{x:Static rendering:Ui.Muted}" StrokeThickness="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,2,2" />
       </Border>
     </Grid>
+    </Border>
   </Border>
 </UserControl>

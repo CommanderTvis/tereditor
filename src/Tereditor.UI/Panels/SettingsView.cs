@@ -98,7 +98,11 @@ public sealed partial class SettingsView : UserControl
 #endif
         var frame = this.FindControl<Border>("SettingsFrame")!;
         // On Android Settings is a page over the whole screen, not a card.
-        if (OperatingSystem.IsAndroid()) { frame.CornerRadius = default; frame.BorderThickness = default; }
+        if (OperatingSystem.IsAndroid())
+        {
+            frame.CornerRadius = default; frame.BorderThickness = default;
+            this.FindControl<Border>("SettingsFrameClip")!.CornerRadius = default;
+        }
         WireResize(window.Workbench.Compact || OperatingSystem.IsAndroid());
         KeyDown += (_, e) => { if (e.Key == Key.Escape || AppCommands.IsClose(e)) { Close(); e.Handled = true; } };
         ShowSection(section);

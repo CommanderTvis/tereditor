@@ -160,7 +160,7 @@ internal sealed class ForgeViewTab : Border
             var frame = new StackPanel { Name = "ForgeRows" };
             foreach (var row in view.Rows) frame.Children.Add(Row(row));
             if (view.Rows.Count == 0) frame.Children.Add(new Border { Padding = new Thickness(24), Child = Ui.Text("No results matched your search.") });
-            root.Children.Add(new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = frame });
+            root.Children.Add(Ui.RoundedFrame(frame));
         }
         var remaining = ForgePending.Remaining(pendingCards, view.Cards);
         pendingCards.Clear(); pendingCards.AddRange(remaining);

@@ -128,6 +128,7 @@ internal static class ForgeChecks
     internal static void Run(string root)
     {
         SharedPartsNameNoForge();
+        RoundedFrameKeepsItsBorder();
         // Off the UI thread: no dispatcher is pumped while this waits.
         Task.Run(GitHubRemotes).GetAwaiter().GetResult();
         var context = DispatchProxy.Create<IPluginUIContext, ForgeFakeContext>();
@@ -139,6 +140,52 @@ internal static class ForgeChecks
         Pane(context, fake);
         Renders(context, fake);
         Console.WriteLine("PASS Forge: a second forge shows its issues, merge requests and pipelines in the shared screens in its own words, by its capabilities and link rules, and the pane offers its remotes");
+    }
+
+    /// <summary>
+    /// <see cref="Ui.RoundedFrame"/> under content that fills it to the edges, as a list's header and a hovered last row do: rendered
+    /// eight times enlarged, every border pixel of an empty frame is still a border pixel, and the fill reaches the inner curve.
+    /// </summary>
+    private static void RoundedFrameKeepsItsBorder()
+    {
+        const int Zoom = 8, Size = 40, Margin = 4;
+        static (byte R, byte G, byte B)[,] Pixels(Control content, string name)
+        {
+            var frame = Ui.RoundedFrame(content);
+            frame.BorderBrush = Brushes.Red; frame.Width = frame.Height = Size;
+            var zoomed = new LayoutTransformControl { LayoutTransform = new ScaleTransform(Zoom, Zoom), Child = new Border { Padding = new Thickness(Margin), Child = frame } };
+            var window = Show(zoomed, (Size + 2 * Margin) * Zoom, (Size + 2 * Margin) * Zoom);
+            window.Background = Brushes.Blue; Frame(window);
+            using var captured = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("The rounded frame rendered nothing");
+            var path = CheckRoot.Artifact("rounded-frame", name + ".png");
+            captured.Save(path, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            Console.WriteLine("RENDER " + path);
+            using var stream = File.OpenRead(path);
+            using var bitmap = SkiaSharp.SKBitmap.Decode(stream);
+            var pixels = new (byte, byte, byte)[bitmap.Width, bitmap.Height];
+            for (var x = 0; x < bitmap.Width; x++)
+                for (var y = 0; y < bitmap.Height; y++) { var color = bitmap.GetPixel(x, y); pixels[x, y] = (color.Red, color.Green, color.Blue); }
+            window.Close();
+            return pixels;
+        }
+        var empty = Pixels(new Border(), "empty");
+        var fill = new Grid { RowDefinitions = new("*,*"), Children = { new Border { Background = Brushes.Lime }, new Border { Background = Brushes.White, [Grid.RowProperty] = 1 } } };
+        var filled = Pixels(fill, "filled");
+        var border = 0;
+        for (var x = 0; x < empty.GetLength(0); x++)
+            for (var y = 0; y < empty.GetLength(1); y++)
+                if (empty[x, y] is (255, 0, 0))
+                {
+                    border++;
+                    // Two antialiased edges meeting take a little of the fill (an eighth at most here); paint over the border takes all of it.
+                    Require(filled[x, y] is { Item1: >= 192, Item2: <= 63, Item3: <= 63 }, $"The frame's content painted over its border at {x},{y}: {filled[x, y]}");
+                }
+        Require(border > 4 * (Size - 12) * Zoom * Zoom, "The frame draws its border: " + border);
+        // On each corner's diagonal, one enlarged pixel or two inside the inner curve (radius 5.5 around a point 6.5 from the corner).
+        var near = (int)((Margin + 6.5 - 5.5 * Math.Sqrt(0.5)) * Zoom) + 2;
+        var far = (Size + 2 * Margin) * Zoom - 1 - near;
+        foreach (var (x, y, color) in new[] { (near, near, ((byte)0, (byte)255, (byte)0)), (far, near, ((byte)0, (byte)255, (byte)0)), (near, far, ((byte)255, (byte)255, (byte)255)), (far, far, ((byte)255, (byte)255, (byte)255)) })
+            Require(filled[x, y] == color, $"The frame's content reaches the inner corner at {x},{y}: {filled[x, y]}");
     }
 
     /// <summary>The shared projects name no forge, and the fixture forge reaches only public projects.</summary>

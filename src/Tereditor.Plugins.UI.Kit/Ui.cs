@@ -376,6 +376,19 @@ public static partial class Ui
         BorderThickness = new Thickness(0, 0, 1, 1)
     };
 
+    /// <summary>
+    /// A bordered box with rounded corners whose content may fill it to the edges (a header fill, a row's hover): use it instead of one
+    /// Border with ClipToBounds, which clips at the outer edge and so lets a square fill paint over the border's curve.
+    /// </summary>
+    public static Border RoundedFrame(Control child, double radius = 6) => new()
+    {
+        BorderBrush = BorderBrush,
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(radius),
+        // Avalonia strokes the border along its middle at the given radius, so the inner edge's radius is half a border smaller.
+        Child = new Border { CornerRadius = new CornerRadius(radius - 0.5), ClipToBounds = true, Child = child }
+    };
+
     public static void Place(Grid grid, Control child, int row = 0, int column = 0)
     {
         Grid.SetRow(child, row); Grid.SetColumn(child, column); grid.Children.Add(child);

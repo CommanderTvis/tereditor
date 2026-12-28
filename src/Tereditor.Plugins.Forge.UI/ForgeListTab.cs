@@ -284,7 +284,7 @@ internal sealed class ForgeListTab : Border
         frame.Children.Add(new Border { Background = Ui.Elevated, Child = head, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1) });
         if (list.Items.Count == 0) frame.Children.Add(new Border { Padding = new Thickness(24), Child = Ui.Text("No results matched your search.") });
         foreach (var item in list.Items) frame.Children.Add(Row(item));
-        root.Children.Add(new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = frame });
+        root.Children.Add(Ui.RoundedFrame(frame));
         if (list.HasMore)
         {
             var more = Ui.Button("Show more", () => { limit += 25; revision = null; Refresh(); });
@@ -598,7 +598,7 @@ internal sealed class ForgeListTab : Border
         var frame = new StackPanel();
         frame.Children.Add(new Border { Background = Ui.Elevated, Child = header, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1) });
         if (content.Children.Count > 0) frame.Children.Add(content);
-        return new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = frame };
+        return Ui.RoundedFrame(frame);
     }
 
     internal static Control Body(string text, ForgeLinker? linker = null) => ForgeMarkdown.Render(text, linker);

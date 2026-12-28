@@ -96,6 +96,7 @@ internal static partial class GitHubBrowserChecks
             var tab = new ForgeListTab(null!, GitHubUI.Site, "w", kind);
             tab.RenderList(new(false, "r", "o/r", [Item(1, "open", false), Item(2, "open", true), Item(3, "closed", false), Item(4, "merged", false)], 2, 2, true) { RepoLabels = [new("bug", "d73a4a")] });
             Require(Named(tab, "ForgeRows") is Panel { Children.Count: 5 }, "The " + kind + " list builds a row per item");
+            Require(Named(tab, "ForgeRows")!.Parent is Border { ClipToBounds: true, CornerRadius.TopLeft: 5.5 }, "The " + kind + " list's rows are clipped to the frame's inner corners");
         }
 
         string[] eventKinds = ["comment", "review", "commit", "commit-ref", "demilestoned", "connected", "disconnected", "duplicate", "locked", "unlocked", "pinned", "unpinned", "transferred", "labeled", "unlabeled", "closed", "reopened", "merged", "assigned", "unassigned", "renamed", "milestoned", "referenced", "review-requested", "ready", "draft", "force-pushed", "branch-deleted", "SomethingNew"];

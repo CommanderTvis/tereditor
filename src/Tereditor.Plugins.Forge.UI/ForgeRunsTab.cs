@@ -122,7 +122,8 @@ internal sealed class ForgeRunsTab : Border
         var listArea = new Grid { Children = { scroll, new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { centre, fix } } } };
         var table = new Grid { RowDefinitions = new("Auto,*") };
         table.Children.Add(headBorder); Grid.SetRow(listArea, 1); table.Children.Add(listArea);
-        var frame = new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), ClipToBounds = true, Margin = new Thickness(24, 0, 24, 16), Child = table };
+        var frame = Ui.RoundedFrame(table);
+        frame.Margin = new Thickness(24, 0, 24, 16);
 
         var main = new Grid { RowDefinitions = new("Auto,*"), Name = "ForgeRunsMain" };
         main.Children.Add(header); Grid.SetRow(frame, 1); main.Children.Add(frame);
