@@ -25,7 +25,7 @@ internal sealed partial class AcpChatHost
     {
         var terminals = TerminalMap(list);
         var served = list.Agents.Concat(terminals.Values.Where(entry => entry.Origin == "terminal"))
-            .Select(agent => (agent.Id, Child: Children.Of(agent.Id, agent.AgentName))).Where(pair => pair.Child is not null).ToArray();
+            .Select(agent => (agent.Id, Child: Children.Of(agent))).Where(pair => pair.Child is not null).ToArray();
         return list with
         {
             Children = served.ToDictionary(pair => pair.Id, pair => pair.Child!.Label),
@@ -37,7 +37,7 @@ internal sealed partial class AcpChatHost
     /// <summary>What the pane shows for each child's terminals, by agent record kind: the first enabled agent the child serves, else the child's own entry.</summary>
     private Dictionary<string, AcpAgentEntry> TerminalMap(AcpAgentList list) =>
         Children.All.Where(profile => profile.Terminal is not null).ToDictionary(profile => profile.Terminal!.Kind, profile =>
-            list.Agents.FirstOrDefault(agent => agent.Enabled && Children.Of(agent.Id, agent.AgentName)?.PluginId == profile.PluginId) ?? AcpChildren.TerminalEntry(profile)!);
+            list.Agents.FirstOrDefault(agent => agent.Enabled && Children.Of(agent)?.PluginId == profile.PluginId) ?? AcpChildren.TerminalEntry(profile)!);
 
     /// <summary>The configured agent with this id, or the entry of a child's terminal sessions; null when there is neither.</summary>
     private AcpAgentEntry? PaneEntry(string agentId) =>
@@ -51,10 +51,9 @@ internal sealed partial class AcpChatHost
     internal async Task<AcpChildInfo> ChildInfoAsync(string workspaceId, string agentId, CancellationToken cancellationToken)
     {
         var entry = PaneEntry(agentId);
-        if (entry is null || Children.Of(entry.Id, entry.AgentName) is not { } child) return new("", null);
+        if (entry is null || Children.Of(entry) is not { } child) return new("", null);
         var info = await AskChildAsync(entry, child, workspaceId, null, cancellationToken);
-        var unavailable = UsageProgram(entry, child);
-        return info with { CanCheckUsage = child.UsageArgs.Count > 0 && unavailable is null, UsageUnavailable = unavailable ?? "", Usage = usages.GetValueOrDefault(entry.Id) };
+        return info with { CanCheckUsage = child.UsageArgs.Count > 0, Usage = usages.GetValueOrDefault(entry.Id) };
     }
 
     private async Task<AcpChildInfo> AskChildAsync(AcpAgentEntry entry, AcpChildProfile child, string workspaceId, AcpChildUsageOutput? usage, CancellationToken cancellationToken)
@@ -122,7 +121,7 @@ internal sealed partial class AcpChatHost
 
     /// <summary>The child serving an agent now, by its id or by the name it gave at its last start; null when none is on.</summary>
     internal AcpChildProfile? ChildOf(string agentId) =>
-        Children.Of(agentId, ListAgents().Agents.FirstOrDefault(agent => agent.Id == agentId)?.AgentName);
+        ListAgents().Agents.FirstOrDefault(agent => agent.Id == agentId) is { } entry ? Children.Of(entry) : Children.Of(agentId, null);
 
     /// <summary>The plan the agent named, while a child that reads it is on.</summary>
     private string PlanOf(AcpAgentEntry entry) => ChildOf(entry.Id) is { PlanPath.Length: > 0 } ? plans.GetValueOrDefault(entry.Id, "") : "";

@@ -34,15 +34,28 @@ internal sealed class AcpChildren
             profile.AgentIds.Contains(agentId, StringComparer.Ordinal) || TerminalEntry(profile)?.Id == agentId ||
             agentName is { Length: > 0 } && profile.AgentNames.Contains(agentName, StringComparer.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// The child serving a configured agent. One that has not named itself yet (a custom or wrapped entry before its first chat) also counts when
+    /// its command line names the child's agent: <c>bunx antigravity-acp</c>, <c>.../antigravity-acp.sh</c>.
+    /// </summary>
+    public AcpChildProfile? Of(AcpAgentEntry entry) => Of(entry.Id, entry.AgentName) ?? (entry.AgentName is { Length: > 0 } ? null
+        : profiles.Values.OrderBy(profile => profile.PluginId, StringComparer.Ordinal).FirstOrDefault(profile =>
+            entry.Args.Prepend(entry.Command).Any(word => profile.AgentIds.Any(id => Names(word, id)))));
+
+    private static bool Names(string word, string id)
+    {
+        var name = word[(word.LastIndexOfAny(['/', '\\']) + 1)..];
+        return name.Equals(id, StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith(id, StringComparison.OrdinalIgnoreCase) && name[id.Length] is '@' or '.';
+    }
+
     /// <summary>The pane's entry for the child's terminal sessions when no agent of it is set up; null for a child without a terminal program.</summary>
     public static AcpAgentEntry? TerminalEntry(AcpChildProfile profile) => profile.Terminal is not { } terminal ? null
         : new(terminal.Kind + "-terminal", profile.Label, terminal.Command)
         {
             Origin = "terminal",
             Version = terminal.Version,
-            TereditorSupport = terminal.TereditorSupport,
-            // The argument Check usage looks for: the program is the one that takes the usage arguments.
-            Args = profile.UsageFirstArg.Length > 0 ? [profile.UsageFirstArg] : []
+            TereditorSupport = terminal.TereditorSupport
         };
 
     /// <summary>The name the agent gave in <c>agentInfo.name</c> (not the title), or null.</summary>

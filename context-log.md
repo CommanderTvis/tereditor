@@ -9,6 +9,13 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into the code, `website/docs` or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-28 — Antigravity usage in every mode
+
+Check usage asks the ACP entry's program when it serves ACP as `acp`, else the terminal's program, `agy` or `antigravity` (PATH, `~/.local/bin`,
+Homebrew, `/usr/local/bin`), and names the one that answered. Tab-separated output reads like the JSON. The sign-in buttons wrap. ACP wire 10.
+Checked on Linux with fake programs: build, format, `--acp`, `--antigravity`, the full suite. Not checked: a real `agy` 1.6.4, macOS, Windows
+(its installer's folder is not searched).
+
 ## 2026-12-27 — Noticed defects in terminals, agents and settings
 
 Thirty-three of 35 reported defects are fixed. Agent variables and prompt files are named `TEREDITOR_MCP_URL` and `tereditor-prompt-*.md`.
@@ -121,7 +128,3 @@ Composer chips flow beside the "+" and wrap under it (`--chat-composer-narrow`).
 ## 2026-12-12 — Every agent lists the full tereditor tools
 
 Claude Code, Codex, Pi, omp and ACP (with child plugins) read the tool list through one host call, `AgentToolsContract.Tools`, served by `AgentToolsReader` (Agent.Host); the shared `TereditorToolsView` loads it when the tab is shown and drops stale workspace answers. Agents that are Off or Unavailable list nothing. Wire versions: Claude 6, Codex 7, Pi 5, omp 5. `--agent-consistency` covers the view and both panes. Not verified: the `agent-teams` gate case fails here because the container's `claude` CLI has no TmuxBackend module (environment, not this change); macOS, Android and Browser builds.
-
-## 2026-12-12 — Find in AI chat, tools popup, path-control checks
-
-Mod+F finds across every agent chat, from the data rather than the rows on screen (`--chat-find`, gated). The tereditor-tools row is now a count button with a popup. Checks broken by the path control read its full text now. Not verified: macOS rendering of the popup and find bar; Android and Browser builds; the full suite on the combined tip (CI is the first run).

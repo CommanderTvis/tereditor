@@ -71,7 +71,7 @@ internal sealed class AcpAccountTab : AcpTab
     // and the Check usage button. Nothing runs until the button is pressed.
     private StackPanel? Usage(AcpChildInfo info)
     {
-        if (!info.CanCheckUsage && info.UsageUnavailable.Length == 0 && info.Usage is null) return null;
+        if (!info.CanCheckUsage && info.Usage is null) return null;
         var section = Agent.UI.Account.Section("Usage");
         section.Name = Prefix + "Usage";
         section.Spacing = 8;
@@ -105,10 +105,9 @@ internal sealed class AcpAccountTab : AcpTab
                 section.Children.Add(text);
             }
             if (usage.Problem.Length > 0) section.Children.Add(Note(usage.Problem, "UsageProblem"));
-            if (usage.Windows.Count > 0 || usage.Text.Length > 0) section.Children.Add(Agent.UI.Account.Reading(info.Label, usage.FetchedAt, Prefix + "UsageRead"));
+            if (usage.Windows.Count > 0 || usage.Text.Length > 0) section.Children.Add(Agent.UI.Account.Reading(usage.Program.Length > 0 ? usage.Program : info.Label, usage.FetchedAt, Prefix + "UsageRead"));
         }
         else if (info.CanCheckUsage) section.Children.Add(Note("Press Check usage to ask " + info.Label + " for its quota. Nothing runs until you press it.", "UsageHint", hint: true));
-        if (info.UsageUnavailable.Length > 0) section.Children.Add(Note(info.UsageUnavailable, "UsageUnavailable", hint: true));
         if (info.CanCheckUsage)
         {
             Button check = null!;

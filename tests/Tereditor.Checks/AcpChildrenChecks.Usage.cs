@@ -1,10 +1,14 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
+using Tereditor.Host.Abstractions;
 using Tereditor.Plugins.Acp;
 using Tereditor.Plugins.Acp.Host;
+using Tereditor.Plugins.Antigravity;
 using Tereditor.Plugins.Antigravity.Host;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
@@ -40,7 +44,11 @@ internal static partial class AcpChildrenChecks
             "Missing and reshaped fields are left out without a failure: " + Rows(reshaped));
         foreach (var other in new[] { """{"command":"usage"}""", """{"command":{"data":[]}}""", """{"command":{"data":{"groups":{}}}}""", "{}", "[1]" })
             Require(AntigravityUsage.Read(new(0, other, "")) is { Windows.Count: 0, Problem.Length: 0 } none && none.Text == other, "JSON with no quota shows as text, never as rows: " + other);
-        Require(AntigravityUsage.Read(new(0, """{"response":"Gemini Models\tWeekly\t90%"}""", "")).Text == "Gemini Models Weekly 90%", "Without groups, the program's own summary shows.");
+        Require(Rows(AntigravityUsage.Read(new(0, """{"response":"Gemini Models\tWeekly\t90%"}""", ""))) == "Gemini Models/Weekly=90% left", "Without groups, the program's own summary is read line by line.");
+        Require(AntigravityUsage.Read(new(0, """{"response":"Ask again later"}""", "")).Text == "Ask again later", "A summary with no quota lines shows as text.");
+        var plain = AntigravityUsage.Read(new(0, "Gemini Models\tWeekly Limit Remaining\t92%\t2026-12-28T12:17:01Z\r\nGemini Models\tFive Hour Limit Remaining\t100%\t\r\nnoise\n", ""));
+        Require(Rows(plain) == "Gemini Models/Weekly=92% left; Gemini Models/Five hours=100% left" && plain.Text.Length == 0
+            && plain.Windows[0].ResetsAt == new DateTimeOffset(2026, 12, 28, 12, 17, 1, TimeSpan.Zero) && plain.Windows[1].ResetsAt is null, "Tab-separated lines read into the same rows: " + Rows(plain));
 
         var signedOut = AntigravityUsage.Read(new(1, "", "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.\n"));
         Require(signedOut is { Windows.Count: 0, Text.Length: 0 } && signedOut.Problem == "Please sign in to view account usage. Launch the CLI without arguments to sign in.",
@@ -54,7 +62,7 @@ internal static partial class AcpChildrenChecks
 
     /// <summary>
     /// ACP and the child in the real runtime over a fake <c>antigravity</c>: reading the tab runs nothing, a press runs <c>usage --json</c> once and
-    /// later reads reuse it, a failure keeps the numbers with the reason, a slow program is stopped, and a program without <c>acp</c> is not run.
+    /// later reads reuse it, a failure keeps the numbers with the reason and a slow program is stopped.
     /// </summary>
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     private static async Task Usage(string directory)
@@ -78,7 +86,7 @@ internal static partial class AcpChildrenChecks
         var key = new AcpChildParams(fixture.Workspace, entry.Id);
 
         var before = await fixture.Call(AcpContract.Child, key);
-        Require(before is { CanCheckUsage: true, Usage: null, UsageUnavailable.Length: 0 } && Runs() == 0, "Reading the tab offers Check usage and runs nothing.");
+        Require(before is { CanCheckUsage: true, Usage: null } && Runs() == 0, "Reading the tab offers Check usage and runs nothing.");
         var checkedOnce = await fixture.Call(AcpContract.ChildUsage, key);
         Require(checkedOnce.Usage is { Windows.Count: 4, Problem.Length: 0 } && checkedOnce.Answer is not null && File.ReadAllText(log).Trim() == "usage --json update=true",
             "A press runs `usage --json` once, with the CLI's self-update off, and answers the quotas with the tab's facts: " + checkedOnce.Usage?.Problem + checkedOnce.Error);
@@ -109,16 +117,97 @@ internal static partial class AcpChildrenChecks
         var both = await Task.WhenAll(fixture.Call(AcpContract.ChildUsage, key), fixture.Call(AcpContract.ChildUsage, key));
         Require(Runs() == runs + 1 && both.All(info => info.Usage is { Windows.Count: 4, Problem.Length: 0 }), $"Two presses at once share one run: {Runs() - runs} runs.");
 
-        // A program that does not serve ACP as `acp` (a wrapper, an older install) is never run with the usage arguments.
-        await fixture.Call(AcpContract.AddAgent, entry with { Args = ["--stdio"] });
-        var wrapper = await fixture.Call(AcpContract.Child, key);
-        Require(wrapper is { CanCheckUsage: false } && wrapper.UsageUnavailable.Contains("/usage", StringComparison.Ordinal)
-            && wrapper.UsageUnavailable.Contains("Settings › ACP", StringComparison.Ordinal), "A program without `acp` offers no Check usage, says how to get it and to type /usage: " + wrapper.UsageUnavailable);
-        var refused = false;
-        try { await fixture.Call(AcpContract.ChildUsage, key); }
-        catch (Exception error) when (error is not OperationCanceledException) { refused = true; }
-        Require(refused && Runs() == runs + 1, "Check usage refuses it and runs nothing.");
         Console.WriteLine("PASS ACP children: Antigravity's Check usage runs `antigravity usage --json` only on a press, once at a time, keeps the last numbers on failure and stops a slow program");
+    }
+
+    /// <summary>A program that prints <paramref name="stdout"/> and adds its name and arguments to <paramref name="log"/>.</summary>
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static string FakeProgram(string file, string log, string stdout, string stderr = "", int exit = 0)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file + ".out", stdout);
+        File.WriteAllText(file + ".err", stderr);
+        File.WriteAllText(file, $"#!/bin/sh\necho \"$0 $* token=$TOKEN\" >> '{log}'\ncat '{file}.out'\ncat '{file}.err' >&2\nexit {exit}\n");
+        File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return file;
+    }
+
+    private const string PlainUsage = "Gemini Models\tWeekly Limit Remaining\t92%\t2026-12-28T12:17:01Z\n";
+
+    /// <summary>
+    /// Which program answers: a wrapper entry is never run with the usage arguments, an installed <c>agy</c> in <c>~/.local/bin</c> or on the PATH
+    /// answers for it, an editor's own launcher is left alone, a wrapped entry counts before its first chat, and terminal sessions need no ACP agent.
+    /// </summary>
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static async Task UsagePrograms(string directory)
+    {
+        var (home, _, folder) = Tree(directory);
+        var log = Path.Combine(directory, "runs.log");
+        string[] Runs() => File.Exists(log) ? File.ReadAllLines(log) : [];
+        var tools = Path.Combine(directory, "path");
+        Directory.CreateDirectory(tools);
+        await using var fixture = await StartAsync(Path.Combine(directory, "runtime"), userHome: home, path: tools);
+        var wrapper = FakeProgram(Path.Combine(directory, "wrapper", "bunx"), log, PlainUsage);
+        var entry = new AcpAgentEntry("my-agy", "My Antigravity", wrapper) { Origin = "custom", Cwd = folder, Args = ["--bun", "@google/antigravity-acp@1.5.2"], Env = new Dictionary<string, string> { ["TOKEN"] = "entry" } };
+        await fixture.Call(AcpContract.AddAgent, entry);
+        var key = new AcpChildParams(fixture.Workspace, entry.Id);
+        Require(await fixture.Call(AcpContract.Child, key) is { Label: AntigravityManifest.Name, CanCheckUsage: true }, "A wrapped entry that never chatted is Antigravity's by its command line, and offers Check usage.");
+
+        var none = await fixture.Call(AcpContract.ChildUsage, key);
+        Require(none.Usage is { Windows.Count: 0 } && none.Usage.Problem.StartsWith("No Antigravity program was found", StringComparison.Ordinal)
+            && none.Usage.Problem.Contains(AntigravityLaunch.InstallUrl, StringComparison.Ordinal) && Runs().Length == 0, "With no program the check says how to install one and never runs the wrapper: " + none.Usage?.Problem);
+
+        // An editor's command opens a window: found by name, but never run.
+        var editor = FakeProgram(Path.Combine(directory, "editor", "resources", "app", "bin", "antigravity"), log, PlainUsage);
+        File.CreateSymbolicLink(Path.Combine(tools, "antigravity"), editor);
+        Require((await fixture.Call(AcpContract.ChildUsage, key)).Usage!.Problem.StartsWith("No Antigravity program was found", StringComparison.Ordinal) && Runs().Length == 0, "An editor's launcher is not the CLI.");
+
+        var installed = FakeProgram(Path.Combine(home, ".local", "bin", "agy"), log, PlainUsage);
+        var found = await fixture.Call(AcpContract.ChildUsage, key);
+        Require(found.Usage is { Windows.Count: 1, Problem.Length: 0, Program: "~/.local/bin/agy" } && Runs().SequenceEqual([installed + " usage --json token="]),
+            "An agy in ~/.local/bin answers, without the entry's variables: " + found.Usage?.Problem + found.Usage?.Program + string.Join('|', Runs()));
+
+        var onPath = FakeProgram(Path.Combine(tools, "agy"), log, PlainUsage);
+        Require((await fixture.Call(AcpContract.ChildUsage, key)).Usage?.Program == onPath && Runs()[^1].StartsWith(onPath + " ", StringComparison.Ordinal), "The PATH comes before the install folders.");
+
+        // The entry's own program is asked first; when it cannot answer, the installed one is, and its reason wins when both fail.
+        var server = FakeProgram(Path.Combine(directory, "server", "antigravity-acp"), log, "", "unknown command usage\n", 2);
+        await fixture.Call(AcpContract.AddAgent, entry with { Command = server, Args = ["acp"] });
+        var before = Runs().Length;
+        var second = await fixture.Call(AcpContract.ChildUsage, key);
+        Require(second.Usage is { Windows.Count: 1, Problem.Length: 0 } && second.Usage.Program == onPath && Runs()[before..] is [var first, var next]
+            && first == server + " usage --json token=entry" && next.StartsWith(onPath + " ", StringComparison.Ordinal), "The entry's program first, then the installed one: " + string.Join('|', Runs()[before..]));
+        FakeProgram(onPath, log, "", "Error: Please sign in.\n", 1);
+        var both = await fixture.Call(AcpContract.ChildUsage, key);
+        Require(both.Usage is { Windows.Count: 1, Problem: "Please sign in." }, "The installed program's reason shows over the last numbers: " + both.Usage?.Problem);
+
+        // Served by its command line, it stays while the plugin is on, as every agent of a child does.
+        var kept = false;
+        try { await fixture.Call(AcpContract.RemoveAgent, new AcpChooseParams("", "", entry.Id)); }
+        catch (PluginCallException) { kept = true; }
+        Require(kept, "A recognized entry is not removed while the plugin is on.");
+
+        await TerminalUsage(Path.Combine(directory, "terminal"), home, log);
+        Console.WriteLine("PASS ACP children: Check usage finds the program by itself for wrapped entries and terminal sessions, and says how to install one");
+    }
+
+    // No ACP agent at all: the terminal's entry asks the program the plugin's settings name.
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static async Task TerminalUsage(string directory, string home, string log)
+    {
+        await using var fixture = await StartAsync(Path.Combine(directory, "runtime"), userHome: home);
+        var configured = FakeProgram(Path.Combine(directory, "own", "agy"), log, "");
+        File.WriteAllText(configured, $"#!/bin/sh\nif [ \"$1\" = --version ]; then echo 1.6.4; exit 0; fi\necho \"$0 $*\" >> '{log}'\nprintf 'Gemini Models\\tWeekly Limit Remaining\\t92%%\\t\\n'\n");
+        await fixture.State.ChangeAsync([HostStateChange.PluginSettings(AntigravityManifest.Id, System.Text.Json.JsonSerializer.Serialize(new { command = configured }))]);
+        await fixture.Runtime.Schedule();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while ((await fixture.Call(AcpContract.Agents, new AcpNoParams())).Terminals.GetValueOrDefault(AntigravityManifest.Id)?.Origin != "terminal")
+        {
+            Require(clock.Elapsed < TimeSpan.FromSeconds(10), "An installed agy gets the terminal entry.");
+            await Task.Delay(20);
+        }
+        var terminal = await fixture.Call(AcpContract.ChildUsage, new AcpChildParams(fixture.Workspace, AntigravityManifest.Id + "-terminal"));
+        Require(terminal.Usage is { Windows.Count: 1, Problem.Length: 0 } && terminal.Usage.Program == configured, "Terminal sessions check usage with the set program: " + terminal.Usage?.Problem);
     }
 
     /// <summary>The Account tab's usage section over a host stub: a hint and the button before a press, the quotas after it, the text fallback and a failed press.</summary>
@@ -128,13 +217,13 @@ internal static partial class AcpChildrenChecks
         AcpChildInfo next = new("Google Antigravity", answer) { CanCheckUsage = true };
         var reading = AntigravityUsage.Read(new(0, UsageJson, "")) with { FetchedAt = DateTimeOffset.Now };
         // A child may also give a percent used, drawn as a bar.
-        reading = reading with { Windows = [.. reading.Windows, new("Bar") { PercentUsed = 75 }] };
+        reading = reading with { Windows = [.. reading.Windows, new("Bar") { PercentUsed = 75 }], Program = "~/.local/bin/agy" };
         Func<object> usage = () => next with { Usage = reading };
         var answers = new Dictionary<string, Func<object>>
         {
             [AcpContract.Child.Name] = () => next,
             [AcpContract.ChildUsage.Name] = () => usage(),
-            [AcpContract.SignIn.Name] = () => new AcpSignInInfo(Agy.Id, [], "", [])
+            [AcpContract.SignIn.Name] = () => new AcpSignInInfo(Agy.Id, [], "", [new("google", "Log in with Google", null) { Authenticate = true }, new("enterprise", "Log in with Gemini Enterprise", null) { Authenticate = true }])
         };
         List<Control> Named(Control root, string name) => [.. root.GetLogicalDescendants().OfType<Control>().Where(control => control.Name == name)];
         void Press(Control root)
@@ -159,7 +248,7 @@ internal static partial class AcpChildrenChecks
             "Each group has one heading with its models.");
         // The sample's reset times are fixed dates, so their words depend on today; the unused group has none.
         Require(Texts(account, "AcpChildUsageReset").Count(text => text.Length > 0) == 2, "Only a quota with a reset time says when it resets.");
-        Require(Texts(account, "AcpChildUsageRead").Single().StartsWith("Google Antigravity read this", StringComparison.Ordinal), "The reading says when it was read.");
+        Require(Texts(account, "AcpChildUsageRead").Single().StartsWith("~/.local/bin/agy read this", StringComparison.Ordinal), "The reading says which program read it, and when.");
         Require(Named(account, "AcpChildUsageCheck").Single().IsEnabled, "The button works again after the answer.");
         lock (requests) Require(requests.Count(name => name == AcpContract.ChildUsage.Name) == 1, "One press, one check.");
 
@@ -174,11 +263,14 @@ internal static partial class AcpChildrenChecks
         Require(Texts(account, "AcpChildUsageProblem").Single().StartsWith("Couldn't check usage", StringComparison.Ordinal) && Texts(account, "AcpChildUsageText").Count == 1
             && Named(account, "AcpChildValue").Count > 0, "A failed press keeps the tab and the last reading, and says why.");
 
-        next = new("Google Antigravity", answer) { UsageUnavailable = "Check usage needs Google Antigravity started with \"acp\". Update or reinstall it in Settings › ACP and keep its default arguments. In a chat, type /usage to see the quota." };
-        var wrapper = Pane(UiContext(requests, answers), Listed(), Agy.Id, AgentPaneTab.Account);
-        window.Content = wrapper;
+        // A narrow side pane: the sign-in buttons wrap instead of running off the right edge.
+        var width = window.Width;
+        window.Width = 260;
         Dispatcher.UIThread.RunJobs();
-        E2E.E2eWorkspace.Until(() => Texts(wrapper, "AcpChildUsageUnavailable").Count == 1);
-        Require(Named(wrapper, "AcpChildUsageCheck").Count == 0, "A program without a usage command shows why and no button.");
+        var buttons = account.GetVisualDescendants().OfType<Button>().Where(button => button.Name?.StartsWith("AcpSignInAuthenticate_", StringComparison.Ordinal) == true).ToList();
+        Require(buttons.Count == 2 && buttons.All(button => button.TranslatePoint(new(button.Bounds.Width, 0), account) is { } right && right.X <= account.Bounds.Width + 0.5)
+            && buttons[0].TranslatePoint(default, account)!.Value.Y < buttons[1].TranslatePoint(default, account)!.Value.Y,
+            "The sign-in buttons stay inside a narrow pane: " + string.Join(", ", buttons.Select(button => button.TranslatePoint(default, account) + " " + button.Bounds.Width)) + " in " + account.Bounds.Width);
+        window.Width = width;
     }
 }

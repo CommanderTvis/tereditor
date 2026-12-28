@@ -367,7 +367,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
             var all = context.ReadState<List<AcpAgentEntry>>(AgentsState, []);
             var removed = all.FirstOrDefault(existing => existing.Id == id);
             // An agent a child plugin serves stays while that plugin is on, whoever asks and however it was set up.
-            if (removed is not null && Children.Of(removed.Id, removed.AgentName) is { } child) throw new InvalidOperationException(AcpEntryText.RemoveRefusal(child.Label));
+            if (removed is not null && Children.Of(removed) is { } child) throw new InvalidOperationException(AcpEntryText.RemoveRefusal(child.Label));
             if (removed is { Origin: "registry" }) DeleteManaged(removed);
             failures.TryRemove(id, out _);
             all.RemoveAll(existing => existing.Id == id);

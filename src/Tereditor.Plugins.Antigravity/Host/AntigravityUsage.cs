@@ -8,7 +8,7 @@ using Tereditor.Plugins.Acp;
 namespace Tereditor.Plugins.Antigravity.Host;
 
 /// <summary>
-/// Reads what <c>antigravity usage --json</c> printed into quota rows: <c>command.data.groups[].buckets[]</c>, each bucket with a <c>window</c>
+/// Reads what <c>agy usage --json</c> printed into quota rows: tab-separated lines (group, quota, percent left, reset time), or <c>command.data.groups[].buckets[]</c>, each bucket with a <c>window</c>
 /// (<c>weekly</c> or <c>5h</c>), a <c>remaining_fraction</c> and, for a group in use, a <c>reset_time</c>. A missing or reshaped field is left
 /// out. Output with no quota in it shows as plain text: its <c>response</c> string, else the whole output. The shape is from Antigravity CLI 1.5.32,
 /// the Go program the registry now ships. It asks Google with its own login, so tereditor sees no token; whether a check counts against a quota is not
@@ -26,6 +26,7 @@ internal static class AntigravityUsage
         if (Parse(stdout) is { } root)
         {
             var windows = Windows(root);
+            if (windows.Count == 0) windows = Rows(Text(root, "response") ?? "");
             if (windows.Count > 0) return new() { Windows = windows };
             return new() { Text = Plain(Text(root, "response") is { Length: > 0 } response ? response : stdout) };
         }
@@ -35,8 +36,34 @@ internal static class AntigravityUsage
             if (said.StartsWith("Error:", StringComparison.OrdinalIgnoreCase)) said = said[6..].Trim();
             return new() { Problem = said.Length > 0 ? said : $"Antigravity printed no usage (exit code {output.ExitCode})." };
         }
-        return new() { Text = Plain(stdout) };
+        return Rows(stdout) is { Count: > 0 } rows ? new() { Windows = rows } : new() { Text = Plain(stdout) };
     }
+
+    // "Gemini Models<tab>Weekly Limit Remaining<tab>92%<tab>2026-12-28T12:17:01Z"; the time is empty for a quota not in use. Other lines are skipped.
+    private static List<AcpChildUsageWindow> Rows(string text)
+    {
+        var rows = new List<AcpChildUsageWindow>();
+        foreach (var line in text.Split('\n'))
+        {
+            var fields = line.Split('\t', StringSplitOptions.TrimEntries);
+            if (fields.Length < 3 || !fields[2].EndsWith('%')
+                || !double.TryParse(fields[2][..^1], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var left)) continue;
+            var name = Plain(fields[1]);
+            var label = name.StartsWith("Weekly", StringComparison.OrdinalIgnoreCase) ? "Weekly"
+                : name.StartsWith("Five Hour", StringComparison.OrdinalIgnoreCase) ? "Five hours"
+                : name.Length > 0 ? name : "Quota";
+            rows.Add(new(label)
+            {
+                Group = Plain(fields[0]),
+                Value = Math.Clamp(left, 0, 100).ToString("0", CultureInfo.InvariantCulture) + "% left",
+                ResetsAt = fields.Length > 3 ? Time(fields[3]) : null
+            });
+        }
+        return rows;
+    }
+
+    private static DateTimeOffset? Time(string? text) =>
+        DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : null;
 
     // The whole output as a JSON object, else the part from its first brace (a line of noise before it); null when neither is one.
     private static JsonObject? Parse(string text)
@@ -77,7 +104,7 @@ internal static class AntigravityUsage
                     Group = name,
                     GroupNote = models,
                     Value = left is { } percent ? percent.ToString("0", CultureInfo.InvariantCulture) + "% left" : "No number given",
-                    ResetsAt = DateTimeOffset.TryParse(Text(bucket, "reset_time"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : null
+                    ResetsAt = Time(Text(bucket, "reset_time"))
                 });
             }
         }

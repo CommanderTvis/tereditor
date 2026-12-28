@@ -107,7 +107,7 @@
       <fact>Right-click the button to continue the last session or pick one that ran in tereditor. The mode can be accept-edits, auto or plan. Tereditor never skips Antigravity's permission questions.</fact>
       <fact>Tereditor does not download <c>agy</c>. You can type its full path in Launch command.</fact>
     </topic>
-    <fact>In a chat, <c>/usage</c> shows your quota. Check usage on the Account tab asks the program for it. Antigravity cannot use your providers from Model providers.</fact>
+    <fact>In a chat, <c>/usage</c> shows your quota. Check usage on the Account tab works in chats and terminals. It asks the ACP server’s program, or an installed <c>agy</c> or <c>antigravity</c>, and names the one that answered. Antigravity cannot use your providers from Model providers.</fact>
   </topic>
   <topic id="agents-freehand">
     <say>Freehand, in early support, runs on macOS and Linux, in a terminal or a chat, and it runs every command without asking.</say>

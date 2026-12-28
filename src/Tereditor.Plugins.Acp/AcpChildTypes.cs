@@ -48,8 +48,18 @@ public sealed record AcpChildProfile(string PluginId, string Label)
     /// program with them only when the user presses Check usage on the Account tab, never in the background, and hands the output to the child.
     /// </summary>
     public IReadOnlyList<string> UsageArgs { get; init; } = [];
-    /// <summary>The first launch argument the agent's program must have for <see cref="UsageArgs"/> to apply (the program that serves ACP as a subcommand); empty for any.</summary>
+    /// <summary>
+    /// The first launch argument the configured agent's program must have to be asked for usage (the program that serves ACP as a subcommand); empty
+    /// for any. Another program (a wrapper, another server) is never run with <see cref="UsageArgs"/>.
+    /// </summary>
     public string UsageFirstArg { get; init; } = "";
+    /// <summary>
+    /// Names of installed programs that take <see cref="UsageArgs"/>, asked after the configured agent's own program: found on the host's PATH, else
+    /// in the usual install folders.
+    /// </summary>
+    public IReadOnlyList<string> UsagePrograms { get; init; } = [];
+    /// <summary>What Check usage says when no program to ask is found: how to install one.</summary>
+    public string UsageMissing { get; init; } = "";
     /// <summary>Variables set for the usage run only (for example one that stops the program updating itself); a value the entry sets wins.</summary>
     public IReadOnlyDictionary<string, string> UsageVariables { get; init; } = new Dictionary<string, string>();
     /// <summary>The agent's own terminal program, while the child runs it in terminal tabs and it is installed; null for a child that serves chats only.</summary>
@@ -116,6 +126,8 @@ public sealed record AcpChildUsage
     public string Text { get; init; } = "";
     public string Problem { get; init; } = "";
     public DateTimeOffset FetchedAt { get; init; }
+    /// <summary>The program that answered, for the pane's note; ACP sets it (a path, with <c>~</c> for the home folder).</summary>
+    public string Program { get; init; } = "";
 }
 
 /// <summary>One file the agent reads as instructions: <see cref="Scope"/> is <c>user</c> or <c>project</c>; <see cref="Note"/> says what the agent does with it, or is empty.</summary>
@@ -174,10 +186,8 @@ public sealed record AcpChildParams(string WorkspaceId, string AgentId);
 /// </summary>
 public sealed record AcpChildInfo(string Label, AcpChildAnswer? Answer, string Error = "")
 {
-    /// <summary>Whether the Account tab offers Check usage: the child names usage arguments and the agent's program takes them.</summary>
+    /// <summary>Whether the Account tab offers Check usage: the child names usage arguments. Which program answers is found on the press.</summary>
     public bool CanCheckUsage { get; init; }
-    /// <summary>Why Check usage is not offered for this agent although its child reads usage, or empty.</summary>
-    public string UsageUnavailable { get; init; } = "";
     /// <summary>The last usage reading of this run of the app, or null before the first press.</summary>
     public AcpChildUsage? Usage { get; init; }
 }

@@ -120,7 +120,7 @@
     </topic>
     <topic id="context-antigravity">
       <say>For Antigravity, you see its files, settings, account and usage, but tereditor changes no setting.</say>
-      <fact>To turn skills, hooks or servers on or off, edit Antigravity's own files. Change settings in its <c>settings.json</c>. Press Check usage on the Account tab to ask Antigravity for your quota. Nothing runs until you press it.</fact>
+      <fact>To turn skills, hooks or servers on or off, edit Antigravity's own files. Change settings in its <c>settings.json</c>. Press Check usage on the Account tab to see your quota. Tereditor finds a program that can tell it, such as <c>agy</c>. Nothing runs until you press it.</fact>
       <fact>The pane needs the ACP plugin and <see ref="agents-antigravity">an installed Antigravity</see>.</fact>
     </topic>
     <topic id="context-acp">

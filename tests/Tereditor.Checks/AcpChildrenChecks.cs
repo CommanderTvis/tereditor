@@ -109,7 +109,7 @@ internal static partial class AcpChildrenChecks
         public async ValueTask DisposeAsync() => await Runtime.DisposeAsync();
     }
 
-    internal static async Task<Fixture> StartAsync(string directory, bool acpOn = true, string? userHome = null)
+    internal static async Task<Fixture> StartAsync(string directory, bool acpOn = true, string? userHome = null, string? path = null)
     {
         Directory.CreateDirectory(directory);
         var workspace = Path.Combine(directory, "work");
@@ -119,7 +119,9 @@ internal static partial class AcpChildrenChecks
         var host = new AcpHost
         {
             DataDirectory = Path.Combine(directory, "data"),
-            EnvironmentVariable = _ => null,
+            EnvironmentVariable = name => name == "PATH" ? path : null,
+            Home = userHome ?? Path.Combine(directory, "home"),
+            SystemPrograms = [],
             Connect = (entry, _) =>
             {
                 var agent = fixture!.Agents[entry.Id]();
@@ -172,6 +174,7 @@ internal static partial class AcpChildrenChecks
         await Warnings(Path.Combine(root, "warnings"));
         UsageParsing();
         if (!OperatingSystem.IsWindows()) await Usage(Path.Combine(root, "usage"));
+        if (!OperatingSystem.IsWindows()) await UsagePrograms(Path.Combine(root, "usage-programs"));
     }
 
     /// <summary>A UI context whose host answers each method from <paramref name="answers"/> by name and records the names asked.</summary>

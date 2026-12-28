@@ -161,7 +161,7 @@ public sealed record AcpBufferReply(string Id, string? Text);
 
 public static class AcpContract
 {
-    public const int WireVersion = 9;
+    public const int WireVersion = 10;
 
     public const string DocumentScheme = "acp-chat";
 
