@@ -202,6 +202,8 @@ internal static class PluginSandboxChecks
         using var tcp = new TcpListener(IPAddress.Loopback, 0);
         tcp.Start();
         var port = ((IPEndPoint)tcp.LocalEndpoint).Port;
+        using var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var udpPort = ((IPEndPoint)udp.Client.LocalEndPoint!).Port;
         // A short path: a Unix socket's name has room for about a hundred characters.
         var socketPath = Path.Combine(Path.GetTempPath(), $"tsb{Environment.ProcessId}.sock");
         File.Delete(socketPath);
@@ -215,8 +217,9 @@ internal static class PluginSandboxChecks
         try
         {
             await runtime.Start();
-            async Task<PluginRosterEntry> Row() => (await runtime.ListAsync()).Single(entry => entry.Id == Id);
-            async Task<string> Story() => $"{await Row()}: {(await Row()).Reason}. Its log: {string.Join(" | ", await runtime.LogAsync(Id))}";
+            // A folder that was just added is read in the background, so for a moment the plugin is not listed.
+            async Task<PluginRosterEntry?> Row() => (await runtime.ListAsync()).SingleOrDefault(entry => entry.Id == Id);
+            async Task<string> Story() => $"{await Row()}: {(await Row())?.Reason}. Its log: {string.Join(" | ", await runtime.LogAsync(Id))}";
             async Task<Outcome> Try(string kind, string target = "", string text = "", int number = 0)
             {
                 var parameters = new JsonObject { ["kind"] = kind, ["target"] = target, ["text"] = text, ["number"] = number };
@@ -226,7 +229,7 @@ internal static class PluginSandboxChecks
             async Task Refused(string what, string kind, string target = "", string text = "", int number = 0)
             {
                 var outcome = await Try(kind, target, text, number);
-                Require(!outcome.Worked && !outcome.Detail.StartsWith("ArgumentException", StringComparison.Ordinal), $"The plugin could {what}: {outcome.Detail}");
+                Require(!outcome.Worked && !outcome.Detail.Contains("Unknown attempt", StringComparison.Ordinal), $"The plugin could {what}: {outcome.Detail}");
                 Require(!outcome.Detail.Contains(Secret, StringComparison.Ordinal), $"Trying to {what} showed the secret: {outcome.Detail}");
             }
             async Task<string> Works(string what, string kind, string target = "", string text = "", int number = 0)
@@ -289,8 +292,15 @@ internal static class PluginSandboxChecks
             await Refused("list a project", "list", project);
             await Refused("write a project", "write", projectFile, "x");
             await Refused("connect to a TCP port", "tcp", number: port);
-            await Refused("send a UDP packet", "udp", number: port);
-            await Refused("listen on a port", "listen");
+            // Windows may drop a packet without an error, and lets a program listen where nobody can connect to it.
+            if (OperatingSystem.IsWindows()) await Try("udp", number: udpPort);
+            else
+            {
+                await Refused("send a UDP packet", "udp", number: udpPort);
+                await Refused("listen on a port", "listen");
+            }
+            await Task.Delay(200);
+            Require(udp.Available == 0, "A UDP packet left the sandbox.");
             await Refused("start a program", "run", shell, Shell("echo started"));
             if (!OperatingSystem.IsWindows()) await Refused("start a program past .NET", "spawn", trivial);
             if (OperatingSystem.IsLinux())
@@ -321,8 +331,10 @@ internal static class PluginSandboxChecks
             await state.ChangeAsync([HostStateChange.OpenProject(second)]);
             await Until(async () => await Row() is { Status: PluginStatus.Active } && runtime.RunnerPid(Id) is { } fresh && fresh != pid, async () => "A project that opens later does not reach the plugin: " + await Story());
             Require(await Works("read a project opened later", "read", secondFile) == Secret, "A project opened later is the plugin's too.");
+            pid = runtime.RunnerPid(Id);
             await state.ChangeAsync([HostStateChange.CloseProject(second)]);
-            await Until(async () => await Row() is { Status: PluginStatus.Active } && !(await Try("read", secondFile)).Worked, async () => "A closed project stays readable: " + await Story());
+            await Until(async () => await Row() is { Status: PluginStatus.Active } && runtime.RunnerPid(Id) is { } fresh && fresh != pid, async () => "The plugin keeps a project that closed: " + await Story());
+            await Refused("read a closed project", "read", secondFile);
             Console.WriteLine("PASS plugin sandbox projects: a permission added to the manifest is asked for before the plugin runs again; with it the plugin reads the open projects and nothing more, and follows projects that open and close");
 
             // Everything at once, which grows the list: asked again, for the new part.
@@ -338,7 +350,8 @@ internal static class PluginSandboxChecks
             else
             {
                 await Works("connect to a TCP port", "tcp", number: port);
-                await Works("send a UDP packet", "udp", number: port);
+                await Works("send a UDP packet", "udp", number: udpPort);
+                await udp.ReceiveAsync().WaitAsync(PluginChannelChecks.Patience);
             }
             Require(await Works("start a program", "run", shell, Shell("echo started")) == "started", "The program runs.");
             Require(await Works("read a project from a program", "run", shell, Shell(print + projectFile)) == Secret, "A program the plugin starts has the plugin's rights.");

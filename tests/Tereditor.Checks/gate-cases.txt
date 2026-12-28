@@ -362,3 +362,4 @@ submodules
 submodules-ui
 agent-sign-in
 agent-skills
+plugin-sandbox

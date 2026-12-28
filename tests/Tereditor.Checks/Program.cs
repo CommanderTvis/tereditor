@@ -2231,7 +2231,6 @@ internal static class Program
         Gate.Case("websocket-flow", () => WebSocketFlowChecks.Run().GetAwaiter().GetResult());
         Gate.Case("rpc-codec", () => RpcCodecChecks.Run(update: false));
         Gate.Case("plugin-channel", () => PluginChannelChecks.Run().GetAwaiter().GetResult());
-        Gate.Case("plugin-sandbox", () => PluginSandboxChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("plugin-crossing", () => PluginCrossingChecks.Run().GetAwaiter().GetResult());
         Gate.Case("persisted-json", () => PersistedJsonChecks.Run(root, update: false).GetAwaiter().GetResult());
         Gate.Case("browser-transport", () => BrowserTransportChecks.Run(root).GetAwaiter().GetResult());
@@ -2512,6 +2511,7 @@ internal static class Program
         Gate.Case("submodules-ui", () => E2E.SubmodulesE2E.Run(root));
         Gate.Case("agent-sign-in", () => { RunPumped(AgentSignInChecks.RunHost); AgentSignInChecks.RunUi(); });
         Gate.Case("agent-skills", () => { RunPumped(() => AgentSkillChecks.RunHost(Path.Combine(root, "agent-skills"))); AgentSkillChecks.RunUi(Path.Combine(root, "agent-skills-ui")); });
+        Gate.Case("plugin-sandbox", () => Task.Run(() => PluginSandboxChecks.Run(root)).GetAwaiter().GetResult());
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

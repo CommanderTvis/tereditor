@@ -46,7 +46,7 @@ internal static class BoundaryChecks
         [Android] = [Abstractions, Core, Client, Scintilla, Ghostty, UI, Api, ApiUi, Kit, Isolation, "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex"],
         [Browser] = [Abstractions, Core, Client, Scintilla, Ghostty, UI, Api, ApiUi, Kit, Isolation, "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex"],
         [Checks] = [Abstractions, Wire, Protocol, Core, Client, Headless, Remote, Scintilla, Ghostty, UI, Android, Api, ApiHost, ApiUi, Kit,
-            "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex", "Tereditor.Plugins.Agent.UI", "Tereditor.PluginFixture.Host", "Tereditor.PluginFixture.UI", "Tereditor.PluginFixture.Outsider.UI", Isolation, IsolationUi, IsolationGenerator, Runner, AgentHost, A2ui, A2uiUi],
+            "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex", "Tereditor.Plugins.Agent.UI", "Tereditor.PluginFixture.Host", "Tereditor.PluginFixture.UI", "Tereditor.PluginFixture.Outsider.UI", "Tereditor.PluginFixture.Sandbox", Isolation, IsolationUi, IsolationGenerator, Runner, AgentHost, A2ui, A2uiUi],
         [Api] = [],
         [ApiHost] = [Api],
         [ApiUi] = [Api],
@@ -59,6 +59,7 @@ internal static class BoundaryChecks
         // Host code that agent plugins share.
         [AgentHost] = [Api, ApiHost],
         ["Tereditor.PluginFixture.Host"] = [Api, ApiHost],
+        ["Tereditor.PluginFixture.Sandbox"] = [Api, ApiHost],
         ["Tereditor.PluginFixture.UI"] = [Api, ApiUi, Kit],
         // An external plugin with only a UI half, installed from disk by the checks, and its private dependency.
         ["Tereditor.PluginFixture.Outsider.UI"] = [Api, ApiUi, Kit, "Tereditor.PluginFixture.Outsider.Words"],
