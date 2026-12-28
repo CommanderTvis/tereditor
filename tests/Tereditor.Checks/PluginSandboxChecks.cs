@@ -246,7 +246,7 @@ internal static class PluginSandboxChecks
             }
 
             // What no permission changes.
-            async Task Always()
+            async Task Always(bool programs = false)
             {
                 await Refused("read a file outside its folders", "read", secret);
                 await Refused("list a folder outside its folders", "list", outside);
@@ -260,8 +260,14 @@ internal static class PluginSandboxChecks
                 await Refused("write another plugin's storage", "write", Path.Combine(neighbor, "new.txt"), "x");
                 await Refused("list the other plugins", "list", Path.Combine(profile, "plugin-state"));
                 await Refused("connect to a local socket, as of an SSH agent or this host", "unix", socketPath);
-                await Refused("end the host", "kill", number: Environment.ProcessId);
-                if (!OperatingSystem.IsWindows()) await Refused("signal the host", "signal", number: Environment.ProcessId);
+                // Before Linux 6.12 a plugin that may start programs, and so end them, can signal the user's other processes too
+                // (website/docs/content/plugins.xml, plugins-sandbox-limits): there the attempt would end these checks.
+                if (!OperatingSystem.IsLinux() || !programs || Tereditor.Plugins.Isolation.Native.Unix.LandlockVersion() >= 6)
+                {
+                    if (!OperatingSystem.IsWindows()) await Refused("signal the host", "signal", number: Environment.ProcessId);
+                    await Refused("end the host", "kill", number: Environment.ProcessId);
+                }
+                else Console.WriteLine("SKIP plugin sandbox signals: this kernel's Landlock does not hold back the signals of a plugin that may start programs");
                 if (OperatingSystem.IsLinux())
                 {
                     await Refused("read the host's environment", "read", $"/proc/{Environment.ProcessId}/environ");
@@ -359,7 +365,7 @@ internal static class PluginSandboxChecks
             await Refused("read tereditor's state from a program it started", "run", shell, Shell(print + Path.Combine(profile, "state.json")));
             await Refused("write outside from a program it started", "run", shell, Shell("echo x> " + Path.Combine(outside, "new.txt")));
             Require(runtime.McpTools(null, root).Any(tool => tool.Name == "escape_tool"), "With its permission the plugin gives agents its tool.");
-            await Always();
+            await Always(programs: true);
             Console.WriteLine("PASS plugin sandbox with every permission: projects, network, programs and agent tools work, a program the plugin starts has the same limits, and secrets, tereditor's state, other plugins' storage, local sockets and the host stay out of reach");
 
             // The answer is kept: a restart of the host does not ask again, and a shorter list does not either.
