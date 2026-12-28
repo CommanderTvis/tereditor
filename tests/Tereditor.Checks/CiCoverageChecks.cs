@@ -128,6 +128,7 @@ internal static partial class CiCoverageChecks
         ["--forge"] = Cases("forge"),
         ["--forge-sign-in"] = Cases("forge-sign-in"),
         ["--agent-sign-in"] = Cases("agent-sign-in"),
+        ["--agent-skills"] = Cases("agent-skills"),
         ["--gitea"] = Cases("gitea"),
         ["--chat-commands"] = Cases("chat-commands"),
         ["--chat-find"] = Cases("chat-find"),

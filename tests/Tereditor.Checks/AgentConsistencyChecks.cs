@@ -230,7 +230,7 @@ internal static class AgentConsistencyChecks
             }
             finally { window.Close(); }
         }
-        // Codex has nothing to add from here, so its title row has no button; the rest is the same.
+        // Codex's title row also has its refresh button.
         var codex = Codex();
         CodexPanel.ShowTab(codex, AgentPaneTab.Capabilities);
         var codexWindow = new Window { Width = 420, Height = 900, Content = codex };
@@ -238,12 +238,12 @@ internal static class AgentConsistencyChecks
         try
         {
             Pump(() => Find<Control>(codex, control => control.Name == "CodexCapabilityRow").Count == 2);
-            LikeClaude("Codex", codex, 420, adds: false);
-            // Codex's refresh button takes the slot the add button has in the other panes' title row.
+            LikeClaude("Codex", codex, 420, adds: true);
+            // The refresh button stands beside the add button, which keeps the corner.
             var refresh = Find<Button>(codex, button => button.Name == "CodexConfigRefresh").Single();
             var title = Find<Border>(codex, border => border.Classes.Contains(AgentCapabilities.HeaderClass)).Single();
             var at = refresh.TranslatePoint(default, title)!.Value;
-            Require(at == new Point(title.Bounds.Width - 32, 4) && refresh.Bounds.Size == new Size(24, 24), $"Codex: refresh sits in the title row's button slot, not at {at} {refresh.Bounds.Size}");
+            Require(at == new Point(title.Bounds.Width - 56, 4) && refresh.Bounds.Size == new Size(24, 24), $"Codex: refresh sits beside the add button, not at {at} {refresh.Bounds.Size}");
         }
         finally { codexWindow.Close(); }
     }

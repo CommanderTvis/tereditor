@@ -930,6 +930,15 @@ internal static class Program
             AgentSignInChecks.RunUi();
             return;
         }
+        if (args.SequenceEqual(["--agent-skills"]))
+        {
+            // Off the UI thread: no dispatcher is pumped while this waits.
+            Task.Run(() => AgentSkillChecks.RunHost(Path.Combine(root, "agent-skills"))).GetAwaiter().GetResult();
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            AgentSkillChecks.RunUi(Path.Combine(root, "agent-skills-ui"));
+            return;
+        }
         if (args.SequenceEqual(["--gitea"]))
         {
             // Off the UI thread: no dispatcher is pumped while this waits.
@@ -2491,6 +2500,7 @@ internal static class Program
         Gate.Case("submodules", () => Task.Run(() => SubmoduleChecks.Run(root)).GetAwaiter().GetResult());
         Gate.Case("submodules-ui", () => E2E.SubmodulesE2E.Run(root));
         Gate.Case("agent-sign-in", () => { RunPumped(AgentSignInChecks.RunHost); AgentSignInChecks.RunUi(); });
+        Gate.Case("agent-skills", () => { RunPumped(() => AgentSkillChecks.RunHost(Path.Combine(root, "agent-skills"))); AgentSkillChecks.RunUi(Path.Combine(root, "agent-skills-ui")); });
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

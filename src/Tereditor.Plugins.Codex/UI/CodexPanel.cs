@@ -300,7 +300,8 @@ public static class CodexPanel
             var title = (Border)AgentCapabilities.Header("Codex", "CodexCapability", AgentSkillDialog.AddItem(() => _ = AddSkillAsync(skills)));
             var slot = new RefreshSlot();
             DockPanel.SetDock(slot, Dock.Right);
-            ((DockPanel)title.Child!).Children.Insert(0, slot);
+            // After the add button, which keeps the corner it has in every other agent's tab.
+            ((DockPanel)title.Child!).Children.Insert(1, slot);
             frame.Children.Add(title);
             frame.Children.Add(context.Host().HostPlatform == HostPlatform.Windows
                 ? new TereditorToolsView(context, () => workspaceId, TereditorToolsState.Unavailable, "tereditor cannot add its server to Codex launches on Windows.", "Codex")

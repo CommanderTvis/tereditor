@@ -206,7 +206,7 @@ internal static class AgentSignInChecks
         ForgeChecks.Frame(window);
     }
 
-    private static void Save(Window window, string name)
+    internal static void Save(Window window, string name, string folder = "agent-sign-in")
     {
         var (application, original) = (Avalonia.Application.Current!, Ui.Theme);
         var variant = application.RequestedThemeVariant;
@@ -219,7 +219,7 @@ internal static class AgentSignInChecks
                 window.Background = Ui.Terminal;
                 ForgeChecks.Frame(window);
                 using var frame = window.CaptureRenderedFrame();
-                var path = CheckRoot.Artifact("agent-sign-in", $"{name}-{theme}.png");
+                var path = CheckRoot.Artifact(folder, $"{name}-{theme}.png");
                 frame?.Save(path, PngBitmapEncoderOptions.Default);
                 Console.WriteLine("RENDER " + path);
             }

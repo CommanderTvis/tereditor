@@ -1058,11 +1058,11 @@ internal static class ClaudeContextChecks
         Console.WriteLine("PASS Claude Code capabilities: an MCP server's row signs in, reconnects and switches it by its state");
     }
 
-    // The five add actions: one named "+" button whose menu lists them, each label ending in an ellipsis because each opens a dialog.
+    // The six add actions: one named "+" button whose menu lists them, each label ending in an ellipsis because each opens a dialog.
     private static void CompactAddActions()
     {
-        string[] kinds = ["mcp", "skill", "hook", "plugin", "marketplace"];
-        string[] labels = ["MCP server…", "Skill…", "Hook…", "Plugin…", "Marketplace…"];
+        string[] kinds = ["mcp", "skill", "addSkill", "hook", "plugin", "marketplace"];
+        string[] labels = ["MCP server…", "Create a skill…", "Add a skill…", "Hook…", "Plugin…", "Marketplace…"];
         foreach (var width in new[] { 260.0, 700 })
         {
             var host = new FakeCapabilityHost();
@@ -1081,10 +1081,10 @@ internal static class ClaudeContextChecks
                 var menu = buttons[0].ContextMenu ?? throw new InvalidOperationException("The add button opens no menu.");
                 var items = menu.Items.OfType<MenuItem>().ToArray();
                 Require(items.Select(item => item.Name).SequenceEqual(kinds.Select(kind => "ClaudeAdd_" + kind)) && items.Select(item => item.Header as string).SequenceEqual(labels),
-                    "The menu lists the five add actions, each ending in an ellipsis. Got: " + string.Join(", ", items.Select(item => item.Header)));
+                    "The menu lists the six add actions, each ending in an ellipsis. Got: " + string.Join(", ", items.Select(item => item.Header)));
                 host.Calls.Clear();
                 foreach (var item in items) item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
-                Require(host.Calls.SequenceEqual(["add mcp", "add skill", "add hook", "add plugin", "marketplace"]), "Each item adds its own kind. Got: " + string.Join(", ", host.Calls));
+                Require(host.Calls.SequenceEqual(["add mcp", "add skill", "add addSkill", "add hook", "add plugin", "marketplace"]), "Each item adds its own kind. Got: " + string.Join(", ", host.Calls));
                 menu.Close();
             }
             finally { window.Close(); }
