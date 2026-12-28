@@ -148,6 +148,8 @@ jobs:
           if-no-files-found: error
       # The plugin channel and runner process (Linux runs it in the checks jobs), from the checks' framework-dependent build.
       - run: ./scripts/mise.cmd x -- dotnet run --file scripts/ci-run.cs -- "Plugin channel Windows" ./scripts/mise.cmd run check -- --plugin-channel
+      # What a plugin's process may do is the system's to enforce, so each system tries it.
+      - run: ./scripts/mise.cmd x -- dotnet run --file scripts/ci-run.cs -- "Plugin sandbox Windows" ./scripts/mise.cmd run check -- --plugin-sandbox
       - if: failure()
         uses: ./.github/actions/diagnostics
         with:
@@ -225,6 +227,7 @@ jobs:
       - env:
           TEREDITOR_CHECKS_KEEP_GOING: "1"
         run: sh scripts/mise x -- dotnet run --file scripts/ci-run.cs -- "Packaged check Linux ARM64" sh scripts/mise run check:packaged -- --linux
+      - run: sh scripts/mise x -- dotnet run --file scripts/ci-run.cs -- "Plugin sandbox Linux ARM64" sh scripts/mise run check -- --plugin-sandbox
       - uses: actions/upload-artifact@v7
         with:
           name: tereditor-linux-arm64
@@ -237,7 +240,7 @@ jobs:
           name: linux-arm64
 
   # The macOS package: the NativeAOT app and host, checked by the packaged gate's --packaged mode, and the plugin
-  # channel checks (--plugin-channel; the sandbox checks join them later) and the application menu's native gear (--mac-app-menu).
+  # channel checks (--plugin-channel, --plugin-sandbox) and the application menu's native gear (--mac-app-menu).
   macos:
     runs-on: macos-15
     timeout-minutes: 60
@@ -267,6 +270,7 @@ jobs:
           TEREDITOR_CHECKS_KEEP_GOING: "1"
         run: sh scripts/mise x -- dotnet run --file scripts/ci-run.cs -- "Packaged check macOS" sh scripts/mise run check:packaged -- --packaged
       - run: sh scripts/mise x -- dotnet run --file scripts/ci-run.cs -- "Plugin channel macOS" sh scripts/mise run check -- --plugin-channel
+      - run: sh scripts/mise x -- dotnet run --file scripts/ci-run.cs -- "Plugin sandbox macOS" sh scripts/mise run check -- --plugin-sandbox
       - run: sh scripts/mise x -- dotnet run --file scripts/ci-run.cs -- "App menu macOS" sh scripts/mise run check -- --mac-app-menu
       - if: failure()
         uses: ./.github/actions/diagnostics
