@@ -139,6 +139,71 @@ internal static unsafe class Unix
         return (fds[0], fds[1]);
     }
 
+    [DllImport(Libc, EntryPoint = "realpath", SetLastError = true)] private static extern nint ResolvePath([MarshalAs(UnmanagedType.LPUTF8Str)] string path, nint buffer);
+    [DllImport(Libc, EntryPoint = "free")] private static extern void Free(nint memory);
+    // Variadic in C. Linux passes these like any other arguments on x64 and arm64; macOS would not, and never calls it.
+    [DllImport(Libc, EntryPoint = "syscall", SetLastError = true)] private static extern nint SystemCall(nint number, nint first, nint second, nint third, nint fourth = 0, nint fifth = 0);
+
+    /// <summary>The path with every link followed, or null when it does not exist or cannot be reached.</summary>
+    internal static string? RealPath(string path)
+    {
+        var found = ResolvePath(path, 0);
+        if (found == 0) return null;
+        try { return Marshal.PtrToStringUTF8(found); }
+        finally { Free(found); }
+    }
+
+    private static readonly bool Arm = RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
+    private static nint SeccompCall => Arm ? 277 : 317;
+
+    /// <summary>The kernel's Landlock version; below 1 when it has none.</summary>
+    internal static int LandlockVersion() => (int)SystemCall(444, 0, 0, 1);
+
+    /// <summary>Whether the kernel takes seccomp filters that answer a call with an error (SECCOMP_GET_ACTION_AVAIL of SECCOMP_RET_ERRNO).</summary>
+    internal static bool HasSeccomp()
+    {
+        var action = 0x00050000u;
+        return SystemCall(SeccompCall, 2, 0, (nint)(&action)) == 0;
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct FilterStep(ushort code, uint value, byte yes, byte no) { internal ushort Code = code; internal byte Yes = yes, No = no; internal uint Value = value; }
+    [StructLayout(LayoutKind.Sequential)] private struct FilterProgram { internal ushort Length; internal FilterStep* Steps; }
+
+    /// <summary>Adds a filter to every thread of this process that refuses to start another process or program. Threads still start.</summary>
+    internal static void DenyPrograms()
+    {
+        const ushort load = 0x20, equal = 0x15, any = 0x45, answer = 0x06;
+        const uint refused = 0x00050000 | 13 /* EACCES */, missing = 0x00050000 | 38 /* ENOSYS */, allowed = 0x7fff0000;
+        var steps = new List<FilterStep>
+        {
+            new(load, 4, 0, 0), // The architecture, which gives the numbers below their meaning.
+            new(equal, Arm ? 0xC00000B7 : 0xC000003E, 1, 0),
+            new(answer, 0x80000000, 0, 0),
+            new(load, 0, 0, 0), // The call's number.
+        };
+        foreach (var number in Arm ? new uint[] { 221, 281 } : [59, 322, 57, 58]) // execve, execveat; fork and vfork on x64
+        {
+            steps.Add(new(equal, number, 0, 1));
+            steps.Add(new(answer, refused, 0, 0));
+        }
+        steps.Add(new(equal, 435, 0, 1)); // clone3 hides its flags from a filter; without it, libraries use clone.
+        steps.Add(new(answer, missing, 0, 0));
+        steps.Add(new(equal, Arm ? 220u : 56, 0, 3)); // clone
+        steps.Add(new(load, 16, 0, 0));
+        steps.Add(new(any, 0x00010000 /* CLONE_THREAD */, 1, 0));
+        steps.Add(new(answer, refused, 0, 0));
+        steps.Add(new(answer, allowed, 0, 0));
+        fixed (FilterStep* first = steps.ToArray())
+        {
+            // prctl(PR_SET_NO_NEW_PRIVS), which a filter needs and the sandbox set already.
+            if (SystemCall(Arm ? 167 : 157, 38, 1, 0) != 0) throw new IOException("The sandbox could not deny starting programs: " + LastError());
+            var program = new FilterProgram { Length = (ushort)steps.Count, Steps = first };
+            // SECCOMP_SET_MODE_FILTER with SECCOMP_FILTER_FLAG_TSYNC: .NET has several threads by now, and all of them get it or none.
+            var result = SystemCall(SeccompCall, 1, 1, (nint)(&program));
+            if (result != 0) throw new IOException("The sandbox could not deny starting programs: " + (result < 0 ? LastError() : "a thread did not take the filter"));
+        }
+    }
+
     internal static string Error(int error) => Marshal.PtrToStringUTF8(StrError(error)) ?? "error " + error;
     internal static string LastError() => Error(Marshal.GetLastPInvokeError());
 }

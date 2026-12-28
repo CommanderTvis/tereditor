@@ -20,6 +20,8 @@ public sealed class ChildProcessStart
     public required string WorkingDirectory { get; init; }
     /// <summary>Receives the child's standard output and error, a line at a time, within <see cref="ChildProcess.LogBytesPerSecond"/>.</summary>
     public Action<string>? Log { get; init; }
+    /// <summary>What confines the process; null for a check's own process, never for one that loads a plugin.</summary>
+    public PluginSandbox? Sandbox { get; init; }
 }
 
 /// <summary>
@@ -32,10 +34,10 @@ public sealed class ChildProcessStart
 /// every other child.
 /// </summary>
 /// <remarks>
-/// No sandbox confines the process yet, so a host starts one only for plugins the user trusts (Developer Mode). For any other
-/// plugin the operating system has to be the boundary, never the language (WebAssembly, an IL check), and a host that cannot
-/// apply its sandbox must refuse the plugin. On Linux that means Landlock and seccomp, not namespaces: Ubuntu 24.04 restricts
-/// unprivileged user namespaces.
+/// The operating system is the boundary, never the language (WebAssembly, an IL check): <see cref="ChildProcessStart.Sandbox"/>
+/// confines the process before its first instruction, and a host that cannot apply it must refuse the plugin. On Unix the process
+/// starts as a small system or tereditor program that confines itself and then becomes the runner, so both have one process id. On
+/// Linux that means Landlock and seccomp, not namespaces: Ubuntu 24.04 restricts unprivileged user namespaces.
 /// </remarks>
 public sealed class ChildProcess : IAsyncDisposable
 {
@@ -93,6 +95,9 @@ public sealed class ChildProcess : IAsyncDisposable
             environment["SystemRoot"] = system;
             environment["TEMP"] = temp;
             environment["USERPROFILE"] = home;
+            // Windows points LOCALAPPDATA, TEMP and TMP at the AppContainer's own folder, and expects the first to be there.
+            environment["LOCALAPPDATA"] = home;
+            environment["SystemDrive"] = Path.GetPathRoot(system)!.TrimEnd('\\');
             environment["PATH"] = Path.Combine(system, "System32");
         }
         else environment["PATH"] = "/usr/bin:/bin";
@@ -272,11 +277,10 @@ public sealed class ChildProcess : IAsyncDisposable
             // Linux: glibc 2.34 closes the rest in the child; before that, every tereditor descriptor is close-on-exec.
             Unix.TryCloseFrom(actions, 4);
             Check(Unix.FileActionsChdir(actions, start.WorkingDirectory));
-            var argv = new string?[start.Arguments.Count + 2];
-            argv[0] = start.Program;
-            for (var index = 0; index < start.Arguments.Count; index++) argv[index + 1] = start.Arguments[index];
+            var (program, arguments) = start.Sandbox is { } sandbox ? sandbox.Command(start) : (start.Program, start.Arguments);
+            string?[] argv = [program, .. arguments, null];
             var envp = start.Environment.Select(pair => pair.Key + "=" + pair.Value).Append(null).ToArray();
-            var result = Unix.Spawn(out var pid, start.Program, actions, attributes, argv, envp);
+            var result = Unix.Spawn(out var pid, program, actions, attributes, argv, envp);
             if (result != 0) throw new Win32Exception(result, $"Could not start the plugin runner: {Unix.Error(result)}.");
             return pid;
         }
@@ -299,8 +303,9 @@ public sealed class ChildProcess : IAsyncDisposable
     {
         SafePipeHandle? server = null;
         SafeFileHandle? client = null, input = null, logRead = null, logWrite = null, process = null, job = null;
-        nint attributes = 0, list = 0, environment = 0;
+        nint attributes = 0, list = 0, environment = 0, policy = 0;
         var attributesReady = false;
+        AppContainer? container = null;
         try
         {
             (server, client) = WindowsPipe.Create();
@@ -313,12 +318,25 @@ public sealed class ChildProcess : IAsyncDisposable
             foreach (var handle in inherited) Check(Native.Windows.SetHandleInformation(handle, Native.Windows.HandleFlagInherit, Native.Windows.HandleFlagInherit));
             list = Marshal.AllocHGlobal(IntPtr.Size * inherited.Length);
             for (var index = 0; index < inherited.Length; index++) Marshal.WriteIntPtr(list, index * IntPtr.Size, inherited[index].DangerousGetHandle());
+            var alone = start.Sandbox is { Programs: false };
+            var count = 1 + (start.Sandbox is null ? 0 : 1) + (alone ? 1 : 0);
             nuint bytes = 0;
-            Native.Windows.InitializeProcThreadAttributeList(0, 1, 0, ref bytes);
+            Native.Windows.InitializeProcThreadAttributeList(0, count, 0, ref bytes);
             attributes = Marshal.AllocHGlobal(checked((nint)bytes));
-            Check(Native.Windows.InitializeProcThreadAttributeList(attributes, 1, 0, ref bytes));
+            Check(Native.Windows.InitializeProcThreadAttributeList(attributes, count, 0, ref bytes));
             attributesReady = true;
             Check(Native.Windows.UpdateProcThreadAttribute(attributes, 0, Native.Windows.HandleListAttribute, list, (nuint)(IntPtr.Size * inherited.Length), 0, 0));
+            if (start.Sandbox is { } sandbox)
+            {
+                container = AppContainer.Open(sandbox);
+                Check(Native.Windows.UpdateProcThreadAttribute(attributes, 0, Native.Windows.SecurityCapabilitiesAttribute, container.Capabilities, (nuint)AppContainer.CapabilitiesSize, 0, 0));
+            }
+            if (alone)
+            {
+                policy = Marshal.AllocHGlobal(sizeof(uint));
+                Marshal.WriteInt32(policy, (int)Native.Windows.ChildProcessRestricted);
+                Check(Native.Windows.UpdateProcThreadAttribute(attributes, 0, Native.Windows.ChildProcessPolicyAttribute, policy, sizeof(uint), 0, 0));
+            }
             var startup = new Native.Windows.StartupInfoEx
             {
                 Startup = new()
@@ -336,15 +354,21 @@ public sealed class ChildProcess : IAsyncDisposable
                 command.Append(' ').Append(Quote(argument));
             environment = Marshal.StringToHGlobalUni(string.Concat(start.Environment.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
                 .Select(pair => pair.Key + "=" + pair.Value + "\0")) + "\0");
-            var created = Native.Windows.CreateProcess(start.Program, command, 0, 0, true, Native.Windows.CreateFlags, environment, start.WorkingDirectory,
+            var created = Native.Windows.CreateProcess(start.Program, command, 0, 0, true,
+                Native.Windows.CreateFlags | (alone ? Native.Windows.DetachedProcess : Native.Windows.CreateNoWindow), environment, start.WorkingDirectory,
                 ref startup, out var info);
             if (!created) throw new Win32Exception(Marshal.GetLastPInvokeError(), "Could not start the plugin runner.");
             process = new SafeFileHandle(info.Process, true);
             using var thread = new SafeFileHandle(info.Thread, true);
             job = Native.Windows.CreateJobObject(0, null);
             Check(!job.IsInvalid);
-            var limits = new Native.Windows.JobLimits { Basic = new() { Flags = Native.Windows.JobKillOnClose } };
+            var limits = new Native.Windows.JobLimits { Basic = new() { Flags = Native.Windows.JobKillOnClose | (alone ? Native.Windows.JobActiveProcess : 0), ActiveProcessLimit = alone ? 1u : 0 } };
             Check(Native.Windows.SetInformationJobObject(job, Native.Windows.JobObjectExtendedLimitInformation, ref limits, (uint)Marshal.SizeOf<Native.Windows.JobLimits>()));
+            if (start.Sandbox is not null)
+            {
+                var restrictions = Native.Windows.EveryUIRestriction;
+                Check(Native.Windows.SetJobUIRestrictions(job, Native.Windows.JobObjectBasicUIRestrictions, ref restrictions, sizeof(uint)));
+            }
             Check(Native.Windows.AssignProcessToJobObject(job, process));
             if (Native.Windows.ResumeThread(thread) == uint.MaxValue) Check(false);
 
@@ -378,6 +402,8 @@ public sealed class ChildProcess : IAsyncDisposable
             if (attributesReady) Native.Windows.DeleteProcThreadAttributeList(attributes);
             if (attributes != 0) Marshal.FreeHGlobal(attributes);
             if (list != 0) Marshal.FreeHGlobal(list);
+            if (policy != 0) Marshal.FreeHGlobal(policy);
+            container?.Dispose();
             if (environment != 0) Marshal.FreeHGlobal(environment);
         }
 

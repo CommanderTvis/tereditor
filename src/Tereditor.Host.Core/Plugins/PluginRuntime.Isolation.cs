@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Tereditor.Host.Abstractions;
 using Tereditor.Host.Core.Plugins.Isolation;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
@@ -18,7 +19,46 @@ public sealed partial class PluginRuntime : IIsolatedUIHost
         if (Seams.Isolation is not { } isolation) return ExternalUnsupported;
         if (!Seams.State.Current.Settings.DeveloperMode) return DeveloperModeOff;
         if (isolation.Refusal(entry.Manifest) is { } refusal) return refusal;
-        return Seams.StateDirectory is null || entry.Directory is null ? "This host keeps no plugin files." : null;
+        if (Seams.StateDirectory is null || entry.Directory is null) return "This host keeps no plugin files.";
+        return Ungranted(entry) is { Count: > 0 } missing ? $"This plugin needs permissions that you have not allowed yet: {string.Join(", ", missing)}." : null;
+    }
+
+    private IReadOnlyList<string> Ungranted(PluginEntry entry) => entry.Origin == PluginOrigin.External
+        ? PluginAccess.Ungranted(entry.Manifest, entry.Directory, Seams.State.Current.PluginGrants.GetValueOrDefault(entry.Id)) : [];
+
+    // The user's answer names the permissions they read. A manifest read again meanwhile may ask for others: those stay to be asked.
+    private PluginGrant? GrantFor(string id, IReadOnlyList<string> agreed)
+    {
+        lock (gate)
+            return registry.Get(id) is { Origin: PluginOrigin.External, Directory: { } directory } entry
+                ? new(directory, [.. PluginPermissions.Normalize(entry.Manifest.Permissions).Where(permission => PluginPermissions.Allows([.. agreed], permission))]) : null;
+    }
+
+    // What an external plugin's process was, or would be, started with. When it changes, the process starts again: a sandbox cannot be
+    // changed from outside.
+    private (IReadOnlyList<string> Granted, IReadOnlyList<string> Projects) Access(PluginEntry entry, HostState state)
+    {
+        var granted = PluginAccess.Granted(entry.Manifest, entry.Directory, state.PluginGrants.GetValueOrDefault(entry.Id));
+        return (granted, PluginPermissions.Allows(granted, PluginPermissions.ProjectsRead) ? PluginAccess.ProjectRoots(state, Seams.StateDirectory!) : []);
+    }
+
+    private static string Key((IReadOnlyList<string> Granted, IReadOnlyList<string> Projects) access) => string.Join('\n', [.. access.Granted, "", .. access.Projects]);
+
+    /// <summary>Whether a running external plugin was started with access it would not get now.</summary>
+    private bool AccessChanged(PluginEntry entry, HostState state)
+    {
+        lock (gate) return entry is { Origin: PluginOrigin.External, State: PluginStatus.Active, Activation.Access: { } started } && started != Key(Access(entry, state));
+    }
+
+    private async Task RestartForAccessAsync()
+    {
+        List<PluginEntry> external;
+        lock (gate) external = [.. registry.All.Where(entry => entry.Origin == PluginOrigin.External)];
+        foreach (var entry in external.Where(entry => AccessChanged(entry, Seams.State.Current)))
+        {
+            Log(entry.Id, "info", "the folders or permissions it has changed; restarting it", null);
+            await DeactivateAsync(entry);
+        }
     }
 
     private async Task ActivateIsolatedAsync(PluginEntry entry)
@@ -31,10 +71,12 @@ public sealed partial class PluginRuntime : IIsolatedUIHost
         var tables = new ActivationTables(registry.NextActivationId());
         if (!Admit(entry, tables)) return;
         var stamp = PluginFiles.Stamp(entry.Directory!);
+        var access = Access(entry, Seams.State.Current);
+        tables.Access = Key(access);
         IsolatedPlugin runner;
         try
         {
-            runner = await IsolatedPlugin.StartAsync(Seams.Isolation!, entry.Manifest, entry.Directory!, Seams.StateDirectory!,
+            runner = await IsolatedPlugin.StartAsync(Seams.Isolation!, entry.Manifest, entry.Directory!, Seams.StateDirectory!, access.Granted, access.Projects,
                 line => Log(entry.Id, "info", line, null), lifetime.Token);
         }
         catch (Exception error)
@@ -115,6 +157,12 @@ public sealed partial class PluginRuntime : IIsolatedUIHost
             foreach (var tool in registered.Tools)
             {
                 var name = tool.Name;
+                // The runner refuses this first, with an error in the plugin's own code; the host does not rely on it.
+                if (!PluginPermissions.Allows(runner.Granted, PluginPermissions.Agents))
+                {
+                    Log(entry.Id, "warn", $"tool {name} was refused: it needs the permission \"{PluginPermissions.Agents}\", which the plugin does not have", null);
+                    continue;
+                }
                 JsonObject schema;
                 try { schema = JsonNode.Parse(tool.Schema) as JsonObject ?? throw new JsonException("not an object"); }
                 catch (JsonException error)

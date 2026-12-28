@@ -156,6 +156,8 @@ internal sealed class HostHalf(IsolationPeer peer, IIsolatedRuntime runtime, Run
 
     public void Tool(PluginToolDefinition definition)
     {
+        if (init.Granted?.Contains(PluginPermissions.Agents) != true)
+            throw new InvalidOperationException($"The tool {definition.Name} needs the permission \"{PluginPermissions.Agents}\". Add it to \"permissions\" in {PluginManifest.FileName}.");
         PluginJson.TypeInfo(definition.ParametersType);
         tools[definition.Name] = definition;
         if (Volatile.Read(ref answered) != 0) peer.OneWay(RunnerPlugin.Register, RunnerPlugin.Encode(new HostRegistrations([], [Describe(definition)])));

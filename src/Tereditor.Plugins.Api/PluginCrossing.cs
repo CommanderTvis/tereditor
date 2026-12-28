@@ -57,8 +57,9 @@ public sealed class PluginAmbientAttribute : Attribute;
 /// instructions.
 /// </summary>
 /// <remarks>
-/// Nothing asks for or checks permissions yet, so external plugins run only as the user's own trusted code (Developer Mode). A
-/// call without its permission must fail with an error that names it, never with an empty result that looks real.
+/// A manifest asks for the few permissions in <see cref="PluginPermissions"/>; <see cref="PluginPermissions.Covering"/> says which of
+/// them covers this name, and the host checks it on each call. A call without its permission fails with an error that names it,
+/// never with an empty result that looks real.
 /// </remarks>
 /// <param name="name">The permission, such as <c>files.read</c> or <c>terminal.input</c>.</param>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Interface | AttributeTargets.Class, Inherited = false)]

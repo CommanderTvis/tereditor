@@ -60,6 +60,9 @@ public sealed class PluginRosterMessage
     [ProtoMember(18)] public string AgentRouting { get; set; } = "";
     // The manifest's ManagedDownload: tereditor can download a pinned copy of the agent's program. A host that predates it sends false.
     [ProtoMember(19)] public bool ManagedDownload { get; set; }
+    // What an external plugin's manifest asks for, and the part the user has not agreed to. A host below protocol 36 sends neither.
+    [ProtoMember(20)] public List<string> Permissions { get; set; } = [];
+    [ProtoMember(21)] public List<string> Ungranted { get; set; } = [];
 }
 
 [ProtoContract]

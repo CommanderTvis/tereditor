@@ -12,6 +12,15 @@
     <NoWarn>$(NoWarn);AVA3001</NoWarn>
     <TereditorIsolation>runner</TereditorIsolation>
   </PropertyGroup>
+  <!-- A Linux runner starts through this helper, which applies the sandbox (native/confine.c). TereditorLinuxCc names another compiler, as for the Codex helper. -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Linux')) or '$(TereditorLinuxRid)' != ''">
+    <PluginConfine>$(MSBuildProjectDirectory)/obj/$(Configuration)/native/$(NETCoreSdkRuntimeIdentifier)/$(RuntimeIdentifier)/tereditor-confine</PluginConfine>
+    <PluginConfineCompiler>cc</PluginConfineCompiler>
+    <!-- A package's helper is built against the glibc that the other native libraries are (scripts/build-ghostty-linux.cs), on any host. -->
+    <PluginConfineCompiler Condition="'$(RuntimeIdentifier)' == 'linux-x64'">$(MiseRun) zig cc -target x86_64-linux-gnu.2.31</PluginConfineCompiler>
+    <PluginConfineCompiler Condition="'$(RuntimeIdentifier)' == 'linux-arm64'">$(MiseRun) zig cc -target aarch64-linux-gnu.2.31</PluginConfineCompiler>
+    <PluginConfineCompiler Condition="'$(TereditorLinuxCc)' != ''">$(TereditorLinuxCc)</PluginConfineCompiler>
+  </PropertyGroup>
   <Import Project="../Tereditor.Plugins.Isolation.Generator/Isolation.Generator.props" />
   <ItemGroup>
     <ProjectReference Include="../Tereditor.Plugins.Isolation/Tereditor.Plugins.Isolation.csproj" />
@@ -29,4 +38,12 @@
     <!-- Every copy of the runner, built or packaged, is also what a plugin is built against: the props reference the assemblies beside them. -->
     <None Include="../../sdk/plugins/Tereditor.Plugin.props" Link="Tereditor.Plugin.props" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup Condition="'$(PluginConfine)' != ''">
+    <None Include="$(PluginConfine)" Link="tereditor-confine" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="BuildPluginConfine" BeforeTargets="AssignTargetPaths" Condition="'$(PluginConfine)' != '' and '$(DesignTimeBuild)' != 'true'"
+          Inputs="$(MSBuildProjectDirectory)/native/confine.c;$(MSBuildProjectFullPath)" Outputs="$(PluginConfine)">
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(PluginConfine)'))" />
+    <Exec Command="$(PluginConfineCompiler) -O2 -Wall -Wextra -Werror &quot;$(MSBuildProjectDirectory)/native/confine.c&quot; -o &quot;$(PluginConfine)&quot;" />
+  </Target>
 </Project>

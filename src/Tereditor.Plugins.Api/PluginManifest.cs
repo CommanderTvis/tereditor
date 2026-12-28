@@ -88,6 +88,12 @@ public sealed record PluginManifest(string Id, string Label, string Icon, string
     public string? Assets { get; init; }
 
     /// <summary>
+    /// What an external plugin needs beyond its own folder and storage, by the names in <see cref="PluginPermissions"/>. The user
+    /// agrees to them when they turn the plugin on. An unknown name refuses the plugin. A builtin plugin ignores this field.
+    /// </summary>
+    public IReadOnlyList<string> Permissions { get; set; } = [];
+
+    /// <summary>
     /// What an agent plugin accepts for its model (API kinds, how each is injected, whether it has its own sign-in).
     /// Absent for a plugin that is not an agent. Readable by any plugin through the roster, whether or not any plugin uses it.
     /// </summary>

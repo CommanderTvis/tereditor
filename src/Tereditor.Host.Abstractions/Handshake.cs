@@ -10,7 +10,10 @@ namespace Tereditor.Host.Abstractions;
 /// </summary>
 public static class HostProtocol
 {
-    public const int Current = 35;
+    public const int Current = 36;
+
+    /// <summary>The <c>plugin-grant</c> change and the roster's permissions: external plugins run in a sandbox, with what the user agreed to. A host below it rejects the change and runs external plugins without a sandbox, so a client says so there.</summary>
+    public const int PluginPermissions = 36;
 
     /// <summary>Submodules: <c>IProjectRpc.ListSubmodulesAsync</c> and <c>ApplySubmoduleActionAsync</c>, their marks in listings, status and diffs, and the check-out in file changes. A host below it shows a submodule as one plain row, so a client offers nothing for it there.</summary>
     public const int Submodules = 35;

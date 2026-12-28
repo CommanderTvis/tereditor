@@ -53,6 +53,11 @@ internal static class PluginMode
         peer.Send(new IsoFrame { Kind = IsoFrameKind.Hello, Payload = IsoProtocol.Encode(new RunnerHello(IsoProtocol.Version, Environment.ProcessId, RunnerPlugin.Mode, RunnerTables.Hash)) });
         if (await Task.WhenAny(init.Task, peer.Completion) != init.Task) return 1;
         var started = await init.Task;
+        // Before any file of the plugin is opened: what the sandbox could not deny while it still had to start this program.
+        if (started.Granted?.Contains(PluginPermissions.Programs) != true) PluginSandbox.DenyPrograms();
+        // Windows named an AppContainer's own folder instead of the ones the host made.
+        if (OperatingSystem.IsWindows() && started.TempDirectory.Length > 0)
+            foreach (var name in new[] { "TEMP", "TMP" }) Environment.SetEnvironmentVariable(name, started.TempDirectory);
         // First in the plugin's log: which .NET it got, the runner's own or an installed one.
         Console.WriteLine($".NET {Environment.Version} from {System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory()}");
         try

@@ -60,6 +60,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
     {
         Seams.State.PluginNamespaceValidator = ValidateNamespace;
         Seams.State.PluginDependents = Cascade;
+        Seams.State.PluginGrantSource = GrantFor;
         Seams.State.LanguageServerSource = LanguageServerSpecs;
         Seams.State.RuntimesEnabled = () => RuntimesAllowed();
         Seams.State.RuntimeConsentRequired = RuntimeConsentRequiredAsync;
@@ -128,6 +129,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
             return registry.All.Select(entry =>
             {
                 var row = entry.Roster();
+                if (row.Permissions.Count > 0) row = row with { Ungranted = Ungranted(entry) };
                 return row is { Status: PluginStatus.Disabled, Reason: null } && settings.TryGetValue(entry.Id, out var space) && PluginSuspension.Mark(space) is { } cause
                     ? row with { Reason = "requires " + (registry.Get(cause)?.Manifest.Label is { Length: > 0 } label ? label : cause) }
                     : row;
@@ -441,6 +443,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
     private async Task ReconcileAsync()
     {
         await FailExitedAsync();
+        await RestartForAccessAsync();
         IReadOnlyList<PluginEntry> order, cycle;
         Dictionary<string, bool> desired = [];
         var settings = Seams.State.Current.PluginSettings;
@@ -803,6 +806,8 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
                     });
                     // Developer Mode decides whether external plugins run at all, so turning it on or off is a pass of its own.
                     if (previous.Settings.DeveloperMode != state.Settings.DeveloperMode) _ = Schedule();
+                    // So is the user's answer to a plugin's permissions, and a change of the projects that a permission covers.
+                    else if (!ReferenceEquals(previous.PluginGrants, state.PluginGrants) || Active().Any(active => AccessChanged(active.Entry, Seams.State.Current))) _ = Schedule();
                     if (PluginHostContext.LanguageSettingsOf(previous.Settings) != PluginHostContext.LanguageSettingsOf(state.Settings)) NotifyLanguage(catalog: false);
                     await WorkspaceEventsAsync(previous, state);
                 }

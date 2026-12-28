@@ -1215,3 +1215,20 @@ static readonly Tereditor.Plugins.Api.AgentSkillsContract.Installed -> Tereditor
 static readonly Tereditor.Plugins.Api.AgentSkillsContract.Plan -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentSkillChoice!, Tereditor.Plugins.Api.AgentSkillPlan!>!
 static readonly Tereditor.Plugins.Api.AgentSkillsContract.Progress -> Tereditor.Plugins.Api.PluginChannel<Tereditor.Plugins.Api.AgentSkillProgress!>!
 static readonly Tereditor.Plugins.Api.AgentSkillsContract.Methods -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.PluginMethodSpec!>!
+Tereditor.Plugins.Api.PluginManifest.Permissions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Plugins.Api.PluginManifest.Permissions.set -> void
+Tereditor.Plugins.Api.PluginPermissions
+Tereditor.Plugins.Api.PluginRosterEntry.Permissions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Plugins.Api.PluginRosterEntry.Permissions.init -> void
+Tereditor.Plugins.Api.PluginRosterEntry.Ungranted.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Plugins.Api.PluginRosterEntry.Ungranted.init -> void
+const Tereditor.Plugins.Api.PluginPermissions.Agents = "agents" -> string!
+const Tereditor.Plugins.Api.PluginPermissions.Network = "network" -> string!
+const Tereditor.Plugins.Api.PluginPermissions.Programs = "programs" -> string!
+const Tereditor.Plugins.Api.PluginPermissions.ProjectsRead = "projects.read" -> string!
+const Tereditor.Plugins.Api.PluginPermissions.ProjectsWrite = "projects.write" -> string!
+static Tereditor.Plugins.Api.PluginPermissions.All.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Tereditor.Plugins.Api.PluginPermissions.Allows(System.Collections.Generic.IReadOnlyCollection<string!>! granted, string! permission) -> bool
+static Tereditor.Plugins.Api.PluginPermissions.Covering(string! member) -> string?
+static Tereditor.Plugins.Api.PluginPermissions.Describe(string! permission) -> string!
+static Tereditor.Plugins.Api.PluginPermissions.Normalize(System.Collections.Generic.IEnumerable<string!>! permissions) -> System.Collections.Generic.IReadOnlyList<string!>!

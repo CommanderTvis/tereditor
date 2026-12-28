@@ -19,10 +19,17 @@ internal static class Windows
     internal const uint DuplicateSameAccess = 2;
     internal const nuint HandleListAttribute = 0x20002;
     internal const uint StartfUseStdHandles = 0x100;
-    // EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED | CREATE_NO_WINDOW
-    internal const uint CreateFlags = 0x00080000 | 0x00000400 | 0x00000004 | 0x08000000;
+    internal const nuint SecurityCapabilitiesAttribute = 0x20009, ChildProcessPolicyAttribute = 0x2000E;
+    internal const uint ChildProcessRestricted = 1;
+    // EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED
+    internal const uint CreateFlags = 0x00080000 | 0x00000400 | 0x00000004;
+    // A console without a window has a process of its own, which a process that may start none cannot have: that one gets no console.
+    internal const uint CreateNoWindow = 0x08000000, DetachedProcess = 0x00000008;
     internal const int JobObjectExtendedLimitInformation = 9;
-    internal const uint JobKillOnClose = 0x2000;
+    internal const uint JobKillOnClose = 0x2000, JobActiveProcess = 0x8;
+    internal const int JobObjectBasicUIRestrictions = 4;
+    // Other processes' windows, the clipboard, system settings, the display, global atoms, desktops and signing out.
+    internal const uint EveryUIRestriction = 0xFF;
     internal const uint Infinite = 0xFFFFFFFF;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -89,8 +96,27 @@ internal static class Windows
     [DllImport("kernel32.dll", SetLastError = true)][return: MarshalAs(UnmanagedType.Bool)] internal static extern bool TerminateProcess(SafeFileHandle process, uint code);
     [DllImport("kernel32.dll", EntryPoint = "CreateJobObjectW", CharSet = CharSet.Unicode, SetLastError = true)] internal static extern SafeFileHandle CreateJobObject(nint security, string? name);
     [DllImport("kernel32.dll", SetLastError = true)][return: MarshalAs(UnmanagedType.Bool)] internal static extern bool SetInformationJobObject(SafeFileHandle job, int kind, ref JobLimits limits, uint size);
+    [DllImport("kernel32.dll", EntryPoint = "SetInformationJobObject", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool SetJobUIRestrictions(SafeFileHandle job, int kind, ref uint restrictions, uint size);
     [DllImport("kernel32.dll", SetLastError = true)][return: MarshalAs(UnmanagedType.Bool)] internal static extern bool AssignProcessToJobObject(SafeFileHandle job, SafeFileHandle process);
     [DllImport("kernel32.dll", SetLastError = true)][return: MarshalAs(UnmanagedType.Bool)] internal static extern bool TerminateJobObject(SafeFileHandle job, uint code);
+    [DllImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint GetFinalPathName(SafeFileHandle file, [Out] char[] path, uint length, uint flags);
+
+    /// <summary>The path with every link and junction followed, or null when it does not exist or cannot be opened.</summary>
+    internal static string? FinalPath(string path)
+    {
+        // FILE_FLAG_BACKUP_SEMANTICS opens folders too; no access is needed to ask for the name.
+        using var file = CreateFile(path, 0, FileShareReadWrite | 4, 0, OpenExisting, 0x02000000, 0);
+        if (file.IsInvalid) return null;
+        var buffer = new char[32768];
+        var length = GetFinalPathName(file, buffer, (uint)buffer.Length, 0);
+        if (length == 0 || length >= buffer.Length) return null;
+        var found = new string(buffer, 0, (int)length);
+        return found.StartsWith(@"\\?\UNC\", StringComparison.Ordinal) ? @"\\" + found[8..] : found.StartsWith(@"\\?\", StringComparison.Ordinal) ? found[4..] : found;
+    }
+
     [DllImport("kernel32.dll")] internal static extern nint GetCurrentProcess();
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

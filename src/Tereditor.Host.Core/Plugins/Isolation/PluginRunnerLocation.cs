@@ -19,16 +19,15 @@ public static class PluginRunnerLocation
     private static string Program => OperatingSystem.IsWindows() ? "Tereditor.PluginRunner.exe" : "Tereditor.PluginRunner";
 
     /// <summary>
-    /// The seam every shipping composition sets: external plugins run when Developer Mode is on, with no sandbox. It looks at the
+    /// The seam every shipping composition sets: external plugins run when Developer Mode is on, each in a sandbox. It looks at the
     /// disk, so it is not for the UI thread.
     /// </summary>
     public static PluginIsolation Seam() => new()
     {
         Runner = Runner(),
-        // A plugin the user trusts finds the tools they installed: the runner keeps the host's PATH, read at each start, so a
-        // runner started after the host resolved the login shell's PATH gets that one.
+        // A plugin that may start programs finds the tools the user installed: its runner gets the host's PATH, read at each start, so
+        // a runner started after the host resolved the login shell's PATH gets that one. Any other plugin gets none.
         RunnerEnvironment = new LiveEnvironment("PATH", LiveEnvironment.InvariantGlobalization),
-        RequireSandbox = false,
         DotnetRoot = FindDotnetRoot,
     };
 

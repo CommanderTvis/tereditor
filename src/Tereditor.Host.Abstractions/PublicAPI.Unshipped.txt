@@ -2395,7 +2395,6 @@ const Tereditor.Host.Abstractions.HostSettings.MinChangesOutlineWidth = 160 -> i
 const Tereditor.Host.Abstractions.HostSettings.MaxChangesOutlineWidth = 1200 -> int
 static Tereditor.Host.Abstractions.HostSettings.ValidChangesOutlineWidth(int value) -> bool
 const Tereditor.Host.Abstractions.HostProtocol.ToolPath = 32 -> int
-const Tereditor.Host.Abstractions.HostProtocol.Current = 35 -> int
 const Tereditor.Host.Abstractions.HostProtocol.ForgeChoices = 34 -> int
 override Tereditor.Host.Abstractions.HostToolPath.Equals(object? obj) -> bool
 override Tereditor.Host.Abstractions.HostToolPath.GetHashCode() -> int
@@ -2594,3 +2593,22 @@ static Tereditor.Host.Abstractions.SubmoduleFailure.operator !=(Tereditor.Host.A
 static Tereditor.Host.Abstractions.SubmoduleFailure.operator ==(Tereditor.Host.Abstractions.SubmoduleFailure? left, Tereditor.Host.Abstractions.SubmoduleFailure? right) -> bool
 static Tereditor.Host.Abstractions.SubmodulePointer.operator !=(Tereditor.Host.Abstractions.SubmodulePointer? left, Tereditor.Host.Abstractions.SubmodulePointer? right) -> bool
 static Tereditor.Host.Abstractions.SubmodulePointer.operator ==(Tereditor.Host.Abstractions.SubmodulePointer? left, Tereditor.Host.Abstractions.SubmodulePointer? right) -> bool
+Tereditor.Host.Abstractions.HostState.PluginGrants.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Tereditor.Host.Abstractions.PluginGrant!>!
+Tereditor.Host.Abstractions.HostState.PluginGrants.init -> void
+Tereditor.Host.Abstractions.PluginGrant
+Tereditor.Host.Abstractions.PluginGrant.<Clone>$() -> Tereditor.Host.Abstractions.PluginGrant!
+Tereditor.Host.Abstractions.PluginGrant.Deconstruct(out string! Folder, out System.Collections.Generic.IReadOnlyList<string!>! Permissions) -> void
+Tereditor.Host.Abstractions.PluginGrant.Equals(Tereditor.Host.Abstractions.PluginGrant? other) -> bool
+Tereditor.Host.Abstractions.PluginGrant.Folder.get -> string!
+Tereditor.Host.Abstractions.PluginGrant.Folder.init -> void
+Tereditor.Host.Abstractions.PluginGrant.Permissions.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Host.Abstractions.PluginGrant.Permissions.init -> void
+Tereditor.Host.Abstractions.PluginGrant.PluginGrant(string! Folder, System.Collections.Generic.IReadOnlyList<string!>! Permissions) -> void
+const Tereditor.Host.Abstractions.HostProtocol.Current = 36 -> int
+const Tereditor.Host.Abstractions.HostProtocol.PluginPermissions = 36 -> int
+override Tereditor.Host.Abstractions.PluginGrant.Equals(object? obj) -> bool
+override Tereditor.Host.Abstractions.PluginGrant.GetHashCode() -> int
+override Tereditor.Host.Abstractions.PluginGrant.ToString() -> string!
+static Tereditor.Host.Abstractions.HostStateChange.GrantPlugin(string! id, System.Collections.Generic.IReadOnlyList<string!>! permissions) -> Tereditor.Host.Abstractions.HostStateChange!
+static Tereditor.Host.Abstractions.PluginGrant.operator !=(Tereditor.Host.Abstractions.PluginGrant? left, Tereditor.Host.Abstractions.PluginGrant? right) -> bool
+static Tereditor.Host.Abstractions.PluginGrant.operator ==(Tereditor.Host.Abstractions.PluginGrant? left, Tereditor.Host.Abstractions.PluginGrant? right) -> bool

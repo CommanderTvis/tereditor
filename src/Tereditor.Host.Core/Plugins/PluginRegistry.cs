@@ -53,6 +53,8 @@ internal sealed class ActivationTables(long id)
     public ImmutableList<IDisposable> Resources { get; set; } = [];
     /// <summary>An external plugin's runner process, which this activation owns from spawn and ends when it ends.</summary>
     public Isolation.IsolatedPlugin? Runner { get; set; }
+    /// <summary>The permissions and folders an external plugin's process was started with, as one text to compare.</summary>
+    public string? Access { get; set; }
     /// <summary>Why the runner exited on its own, once it has; the next pass fails the plugin with it.</summary>
     public string? Exit { get; set; }
     public Dictionary<string, (string Project, IDisposable Lease)> WorkspaceWatches { get; } = new(StringComparer.Ordinal);
@@ -113,7 +115,8 @@ internal sealed class PluginEntry(PluginManifest manifest, PluginOrigin origin)
         Contributes = Manifest.Contributes,
         Channels = Module?.Contract.Channels.ToDictionary(channel => channel.Name, channel => new PluginRosterChannel(channel.Kind, channel.Snapshot, channel.Key.ToArray()))
             ?? new Dictionary<string, PluginRosterChannel>(),
-        Assets = Manifest.Assets
+        Assets = Manifest.Assets,
+        Permissions = Origin == PluginOrigin.External ? PluginPermissions.Normalize(Manifest.Permissions) : []
     };
 }
 

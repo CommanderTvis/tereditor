@@ -75,6 +75,12 @@ public sealed record PluginRosterEntry(string Id, string Label, string Icon, str
 
     /// <summary>The manifest's assets directory, when declared, for either origin.</summary>
     public string? Assets { get; init; }
+
+    /// <summary>What an external plugin's manifest asks for, by the names in <see cref="PluginPermissions"/>.</summary>
+    public IReadOnlyList<string> Permissions { get; init; } = [];
+
+    /// <summary>The <see cref="Permissions"/> the user has not agreed to yet. The plugin does not start until this is empty.</summary>
+    public IReadOnlyList<string> Ungranted { get; init; } = [];
 }
 
 /// <summary>

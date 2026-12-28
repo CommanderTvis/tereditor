@@ -22,6 +22,8 @@ public static class PluginDiscovery
             return (null, $"plugin id \"{manifest.Id}\" does not match its directory \"{directoryName}\"");
         if (manifest.ApiGeneration != PluginApi.Generation)
             return (null, $"plugin {manifest.Id} declares apiGeneration {manifest.ApiGeneration}, host expects {PluginApi.Generation}");
+        if (manifest.Permissions.FirstOrDefault(permission => !PluginPermissions.All.Contains(permission)) is { } unknown)
+            return (null, $"plugin {manifest.Id} asks for the permission \"{unknown}\", which this tereditor does not know. It knows {string.Join(", ", PluginPermissions.All)}");
         return (manifest, null);
     }
 

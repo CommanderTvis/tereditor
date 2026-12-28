@@ -22,12 +22,6 @@ public sealed record PluginIsolation
     /// <summary>Variables added to the runner's environment, which otherwise holds nothing of the host's.</summary>
     public IReadOnlyDictionary<string, string> RunnerEnvironment { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>
-    /// Whether external plugins need the platform sandbox. None is applied yet, so a seam that requires one refuses
-    /// them; the shipping hosts require none, because the user turned Developer Mode on for plugins they trust.
-    /// </summary>
-    public bool RequireSandbox { get; init; } = true;
-
     /// <summary>How long a runner may take to start and load its plugin.</summary>
     public TimeSpan StartTimeout { get; init; } = TimeSpan.FromSeconds(15);
 
@@ -72,7 +66,8 @@ public sealed record PluginIsolation
                 : NoRunner;
         if (NeedsRuntime && Runtime() is null)
             return $"The plugin runner needs the .NET {Environment.Version.Major} runtime, which was not found. Install it, or set DOTNET_ROOT to where it is.";
-        if (RequireSandbox) return "This host cannot sandbox external plugins yet.";
+        // There is no way to run a plugin without a sandbox: a computer that has none runs no external plugin.
+        if (PluginSandbox.Unavailable(Runner) is { } unavailable) return unavailable;
         if (manifest.Host is null && manifest.Ui is null) return "This external plugin has neither a host half nor a UI half to run.";
         return null;
     }
@@ -97,7 +92,23 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
     private int requested;
     private TaskCompletionSource? disposal;
 
-    private IsolatedPlugin(string id, TimeSpan methodTimeout) => (Id, MethodDeadline) = (id, methodTimeout);
+    private IsolatedPlugin(string id, TimeSpan methodTimeout, IReadOnlyList<string> granted, Action<string> log) =>
+        (Id, MethodDeadline, Granted, this.log) = (id, methodTimeout, granted, log);
+
+    /// <summary>What the user allowed the plugin (<see cref="PluginPermissions"/>), as its process was started with.</summary>
+    public IReadOnlyList<string> Granted { get; }
+
+    private readonly Action<string> log;
+    private readonly ConcurrentDictionary<int, bool> refused = new();
+
+    // Every member the plugin's process calls is looked up here, before anything serves it: the process is not to be believed about what
+    // it may do. A member this host does not know, or that external plugins do not have, is refused like one that was not granted.
+    private void Demand(int member)
+    {
+        if (PluginAccess.Refusal(IsolatedUIMembers.Permissions, member, Granted) is not { } refusal) return;
+        if (refused.TryAdd(member, true)) log("The host refused a call. " + refusal.Message);
+        throw refusal;
+    }
 
     private TimeSpan MethodDeadline { get; }
 
@@ -238,11 +249,14 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
         }
     }
 
-    /// <summary>Starts the runner for <paramref name="manifest"/>'s UI half and waits until it has loaded it, or throws with why.</summary>
+    /// <summary>
+    /// Starts the runner for <paramref name="manifest"/> in its sandbox and waits until it has loaded the plugin, or throws with why.
+    /// <paramref name="granted"/> is what the user allowed, and <paramref name="projects"/> the folders a permission for projects covers.
+    /// </summary>
     public static async Task<IsolatedPlugin> StartAsync(PluginIsolation seam, PluginManifest manifest, string directory, string stateDirectory,
-        Action<string> log, CancellationToken cancellationToken)
+        IReadOnlyList<string> granted, IReadOnlyList<string> projects, Action<string> log, CancellationToken cancellationToken)
     {
-        var plugin = new IsolatedPlugin(manifest.Id, seam.MethodTimeout);
+        var plugin = new IsolatedPlugin(manifest.Id, seam.MethodTimeout, granted, log);
         var home = Path.Combine(stateDirectory, "plugin-state", manifest.Id, "files");
         var temp = Path.Combine(stateDirectory, "plugin-state", manifest.Id, "temp");
         if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true);
@@ -251,14 +265,20 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
         var environment = RunnerProcess.RunnerEnvironment(home, temp);
         foreach (var (name, value) in seam.RunnerEnvironment) environment[name] = value;
         if (seam.Runtime() is { } dotnet) environment["DOTNET_ROOT"] = dotnet;
+        var storage = Path.Combine(stateDirectory, "plugin-state", manifest.Id);
+        var sandbox = PluginAccess.Sandbox(seam.Runner!, environment.GetValueOrDefault("DOTNET_ROOT"), environment.GetValueOrDefault("PATH"), directory, stateDirectory, storage, granted, projects, log);
+        // Where the user keeps programs is the business of a plugin that may start them.
+        if (!sandbox.Programs) environment.Remove("PATH");
+        string? unconfined = null;
         var output = log;
         // The .NET runtime writes an unhandled exception to standard error before the process ends: its first line is the crash's reason.
         log = line =>
         {
             if (line.StartsWith("Unhandled exception. ", StringComparison.Ordinal)) Interlocked.CompareExchange(ref plugin.crashed, line["Unhandled exception. ".Length..].Trim(), null);
+            if (PluginSandbox.Failure(line) is { } failure) Interlocked.CompareExchange(ref unconfined, failure, null);
             output(line);
         };
-        var start = new ChildProcessStart { Program = seam.Runner!, Arguments = [RunnerPlugin.Mode], Environment = environment, WorkingDirectory = home, Log = log };
+        var start = new ChildProcessStart { Program = seam.Runner!, Arguments = [RunnerPlugin.Mode], Environment = environment, WorkingDirectory = home, Log = log, Sandbox = sandbox };
         var options = new IsolationPeerOptions
         {
             Calls = (call, token) => call.TargetObject is Session session
@@ -272,9 +292,13 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
             },
             Log = log,
         };
-        var init = new RunnerInit(manifest.Id, directory, home, temp, manifest.Ui ?? "", manifest.Assets ?? "", manifest.Host ?? "",
-            Path.Combine(stateDirectory, "plugin-state", manifest.Id));
-        plugin.runner = await RunnerSession.StartAsync(start, options, init, seam.StartTimeout, cancellationToken).ConfigureAwait(false);
+        var init = new RunnerInit(manifest.Id, directory, home, temp, manifest.Ui ?? "", manifest.Assets ?? "", manifest.Host ?? "", storage, granted);
+        try { plugin.runner = await RunnerSession.StartAsync(start, options, init, seam.StartTimeout, cancellationToken).ConfigureAwait(false); }
+        catch (IOException) when (Volatile.Read(ref unconfined) is not null)
+        {
+            // Nothing of the plugin ran. There is no second try without the sandbox.
+            throw new InvalidOperationException("tereditor could not sandbox the plugin, so it did not start: " + unconfined);
+        }
         if (plugin.runner.Hello.ApiTableHash.Split('.')[0] != PluginHostContextMembers.Hash)
         {
             await plugin.DisposeAsync().ConfigureAwait(false);
@@ -309,6 +333,7 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
             session.Registrations = RunnerPlugin.DecodeRegistrations(reply.Payload);
             if (session.Registrations.Count > MostRegistrations || session.Registrations.Any(registration => registration.Payload.Length > PayloadChars))
                 throw new IsoCallException(IsoError.InvalidParams, "The plugin registered more than a client takes.");
+            foreach (var registration in session.Registrations) Demand(registration.Member);
             return session;
         }
         catch
@@ -382,6 +407,7 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
             // A shared frame buffer is the host's to make; a client in another process gets tiles.
             if (call.Member == SurfaceProtocol.Buffer)
                 return SharedFrames ? Relay.Buffer(call.Payload) : throw new IsoCallException(IsoError.Unknown, "This client takes frames as tiles.");
+            plugin.Demand(call.Member);
             var queued = Queue(call, answered: true);
             using var cancelled = cancellationToken.Register(queued.Abandon);
             return IsoResult.Of(await queued.Reply.ConfigureAwait(false));
@@ -399,7 +425,11 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
                 else if (call.Member == SurfaceProtocol.Automation) Relay.Automation(call.Payload);
                 else if (call.Member == SurfaceProtocol.Clipboard) Relay.Clipboard(call.Payload);
                 else if (call.Member == SurfaceProtocol.Drag) Relay.Drag(call.Payload);
-                else Queue(call, answered: false);
+                else
+                {
+                    plugin.Demand(call.Member);
+                    Queue(call, answered: false);
+                }
             }
             catch (IsoCallException) { }
         }

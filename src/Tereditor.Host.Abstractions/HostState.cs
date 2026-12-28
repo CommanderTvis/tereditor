@@ -107,7 +107,7 @@ public sealed record HostSettings
     public bool? GroupWorkspacesUnderCreator { get; init; }
     /// <summary>
     /// Whether this host runs the external plugins the user turned on, each in a plugin process of its own. Off by default; while off,
-    /// external plugins are listed but nothing of theirs runs. They run with the user's full trust: no sandbox, no signature. Protocol 31.
+    /// external plugins are listed but nothing of theirs runs. Each runs in a sandbox, with the permissions the user agreed to. There is no signature. Protocol 31.
     /// </summary>
     public bool DeveloperMode { get; init; }
     /// <summary>
@@ -226,6 +226,8 @@ public sealed record HostState
     public IReadOnlyDictionary<string, JsonElement> PluginSettings { get; init; } = new Dictionary<string, JsonElement>();
     /// <summary>Extra directories scanned for external plugins, besides the state directory's <c>plugins</c>.</summary>
     public IReadOnlyList<string> PluginPaths { get; init; } = [];
+    /// <summary>What the user allowed each external plugin, by plugin id. Host-local: it is persisted and never sent to a client, which reads the roster's <see cref="PluginRosterEntry.Ungranted"/>.</summary>
+    public IReadOnlyDictionary<string, PluginGrant> PluginGrants { get; init; } = new Dictionary<string, PluginGrant>();
     /// <summary>The plugin roster as the host's runtime last reconciled it. Not persisted.</summary>
     public IReadOnlyList<PluginRosterEntry> Plugins { get; init; } = [];
     /// <summary>The agent record of each terminal that has one; persisted, and dropped when its terminal closes. A plugin writes it: the host only stores and broadcasts it, and holds no agent behavior.</summary>
@@ -328,6 +330,13 @@ public enum TerminalTitleSource
     Program = 2
 }
 
+/// <summary>
+/// The permissions the user agreed to for one external plugin (<see cref="PluginPermissions"/>), and the plugin's folder at that moment.
+/// Another folder with the same plugin id is another plugin, so it has to ask again. An empty folder, which only someone who writes the
+/// state file by hand leaves, means any folder.
+/// </summary>
+public sealed record PluginGrant(string Folder, IReadOnlyList<string> Permissions);
+
 public sealed record HostStateChange(string Kind, string Key = "", string Value = "")
 {
     public const int RecentLimit = 10;
@@ -364,6 +373,11 @@ public sealed record HostStateChange(string Kind, string Key = "", string Value 
     /// <summary>Merges a JSON object into one plugin's settings namespace; null resets the namespace.</summary>
     public static HostStateChange PluginSettings(string id, string? json) => new("plugin-settings", id, json ?? "");
     public static HostStateChange PluginEnabled(string id, bool enabled) => PluginSettings(id, enabled ? """{"enabled":true}""" : """{"enabled":false}""");
+    /// <summary>
+    /// Agrees to the permissions an external plugin asks for, as the user read them. The host stores those the plugin's manifest still
+    /// asks for, in place of an earlier answer. Protocol 36.
+    /// </summary>
+    public static HostStateChange GrantPlugin(string id, IReadOnlyList<string> permissions) => new("plugin-grant", id, JsonSerializer.Serialize(permissions, HostAbstractionsJson.Default.IReadOnlyListString));
     /// <summary>Answers a pending <see cref="HostState.PendingEmigrations"/> request; an unknown or answered id changes nothing.</summary>
     public static HostStateChange AnswerEmigration(string id, bool approved) => new("terminal-emigration-answer", id, approved ? "approve" : "deny");
     /// <summary>Answers a revived tab's <see cref="HostState.ResumeOffers"/> entry: resume its session, or start a fresh one.</summary>

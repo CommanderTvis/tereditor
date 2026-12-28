@@ -8,9 +8,10 @@ public static class IsoProtocol
 {
     /// <summary>
     /// The channel protocol both sides speak; a runner that speaks another is refused. 2 added the host half's members
-    /// (<see cref="RunnerPlugin.DescribeHost"/> and the rest) and the UI activation's client key.
+    /// (<see cref="RunnerPlugin.DescribeHost"/> and the rest) and the UI activation's client key. 3 added the sandbox and what the
+    /// user granted.
     /// </summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     public static string Encode(RunnerHello hello) => JsonSerializer.Serialize(hello, IsolationJsonContext.Default.RunnerHello);
     public static string Encode(RunnerInit init) => JsonSerializer.Serialize(init, IsolationJsonContext.Default.RunnerInit);
@@ -34,9 +35,11 @@ public sealed record RunnerHello(int Protocol, int Pid, string Mode, string ApiT
 /// What the host tells a runner it started. In <c>plugin</c> mode <see cref="Entry"/> is the UI half's assembly,
 /// <see cref="HostEntry"/> the host half's and <see cref="Assets"/> the assets directory, each relative to
 /// <see cref="Directory"/> as the manifest names them and empty when it names none. <see cref="StateDirectory"/> is the
-/// plugin's files directory and <see cref="PluginStateDirectory"/> the one its JSON state files live in.
+/// plugin's files directory and <see cref="PluginStateDirectory"/> the one its JSON state files live in. <see cref="Granted"/> is what
+/// the user allowed (<c>PluginPermissions</c>): the runner uses it for clear errors and to give up starting programs. The sandbox and
+/// the host enforce it.
 /// </summary>
-public sealed record RunnerInit(string PluginId = "", string Directory = "", string StateDirectory = "", string TempDirectory = "", string Entry = "", string Assets = "", string HostEntry = "", string PluginStateDirectory = "");
+public sealed record RunnerInit(string PluginId = "", string Directory = "", string StateDirectory = "", string TempDirectory = "", string Entry = "", string Assets = "", string HostEntry = "", string PluginStateDirectory = "", IReadOnlyList<string>? Granted = null);
 
 /// <summary>The runner is ready to serve, or names why it cannot (<see cref="Error"/>), and then exits.</summary>
 public sealed record RunnerReady(string Detail = "", string Error = "");
@@ -135,6 +138,8 @@ public sealed class RunnerSession : IAsyncDisposable
         {
             await peer.DisposeAsync().ConfigureAwait(false);
             await process.DisposeAsync().ConfigureAwait(false);
+            // What the process wrote last says why it ended (a sandbox that was not applied): let the caller's log have it first.
+            await Task.WhenAny(process.LogEnded, Task.Delay(ExitGrace, CancellationToken.None)).ConfigureAwait(false);
             throw;
         }
     }

@@ -148,6 +148,8 @@ internal static class PluginWire
             Reason = Optional(entry.Reason),
             AgentRouting = entry.AgentRouting.Length == 0 ? null : PluginJson.Deserialize<AgentRouting>(entry.AgentRouting),
             DependsOn = entry.DependsOn.ToArray(),
+            Permissions = entry.Permissions.ToArray(),
+            Ungranted = entry.Ungranted.ToArray(),
             Contributes = new()
             {
                 SideTools = entry.SideTools.Select(tool => new PluginSideToolContribution(tool.Tool, tool.Label, tool.Icon, Parse(tool.DefaultSide, PluginToolSide.Left))

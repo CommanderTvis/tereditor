@@ -47,6 +47,7 @@ public sealed partial class HostStateStore : IHostStateService
         public List<WorkspaceRecord> Workspaces { get; set; } = [];
         public Dictionary<string, JsonElement> PluginSettings { get; set; } = [];
         public List<string> PluginPaths { get; set; } = [];
+        public Dictionary<string, PluginGrant> PluginGrants { get; set; } = [];
         public List<TerminalAgent> TerminalAgents { get; set; } = [];
         public List<TerminalTitle> TerminalTitles { get; set; } = [];
         // The terminal whose workspace_create made each workspace; only that terminal may emigrate into it.
@@ -191,6 +192,12 @@ public sealed partial class HostStateStore : IHostStateService
     public Func<string, JsonElement, JsonElement>? PluginNamespaceValidator { get; set; }
 
     /// <summary>
+    /// The grant to store when the user agrees to an external plugin's permissions, given its id and the ones they read; null when no
+    /// such plugin is known. The plugin runtime registers it, under the same rules as <see cref="PluginNamespaceValidator"/>.
+    /// </summary>
+    public Func<string, IReadOnlyList<string>, PluginGrant?>? PluginGrantSource { get; set; }
+
+    /// <summary>
     /// Every transitive dependent of a plugin given the namespaces stored now, so turning it off turns them off in the same
     /// batch. A dependent that was on carries the dependency that took it down, which the batch writes as its suspension mark.
     /// It runs as the validator does.
@@ -246,6 +253,7 @@ public sealed partial class HostStateStore : IHostStateService
                     Workspaces = [.. (stored.Workspaces ?? []).Select(record => record is null ? record! : record with { ProjectRoot = ProjectPaths.Heal(record.ProjectRoot), Path = ProjectPaths.Heal(record.Path) })],
                     PluginSettings = stored.PluginSettings ?? [],
                     PluginPaths = stored.PluginPaths ?? [],
+                    PluginGrants = stored.PluginGrants ?? [],
                     // Sessions end with the app, so a record whose workspace folder is gone can never resume; plugins
                     // that follow every recorded workspace would otherwise read and watch folders that no longer exist.
                     TerminalAgents = (stored.TerminalAgents ?? []).Where(agent => agent?.Terminal?.WorkspaceId is { } workspace && Directory.Exists(workspace)).ToList(),
@@ -661,6 +669,7 @@ public sealed partial class HostStateStore : IHostStateService
                 Workspaces = snapshot.Workspaces.ToList(),
                 PluginSettings = snapshot.PluginSettings.ToDictionary(),
                 PluginPaths = snapshot.PluginPaths.ToList(),
+                PluginGrants = snapshot.PluginGrants.ToDictionary(),
                 TerminalAgents = snapshot.TerminalAgents.ToList(),
                 // A program's OSC title lives only as long as its shell.
                 TerminalTitles = snapshot.TerminalTitles.Where(title => title.Source != TerminalTitleSource.Program).ToList(),
@@ -781,6 +790,8 @@ public sealed partial class HostStateStore : IHostStateService
                 (!entry.Value.TryGetProperty("enabled", out var enabled) || enabled.ValueKind is JsonValueKind.True or JsonValueKind.False))
             .ToDictionary(entry => entry.Key, entry => JsonSerializer.SerializeToElement(entry.Value, HostJson.Default.JsonElement)),
             PluginPaths = value.PluginPaths.Where(item => item is not null && ValidPath(item)).Distinct().ToArray(),
+            PluginGrants = value.PluginGrants.Where(entry => PluginIdentity.IsPluginId(entry.Key) && entry.Value is not null)
+                .ToDictionary(entry => entry.Key, entry => new PluginGrant(entry.Value.Folder ?? "", PluginPermissions.Normalize(entry.Value.Permissions ?? []))),
             Plugins = [],
             TerminalAgents = value.TerminalAgents.Where(agent => agent?.Terminal is { WorkspaceId: { } workspace, TabKey: { Length: > 0 } } && ValidPath(workspace) &&
                 agent.Record is { Kind: not null, Command: not null }).DistinctBy(agent => agent.Terminal).ToArray(),
@@ -1049,6 +1060,12 @@ public sealed partial class HostStateStore : IHostStateService
                 if (!paths.All(item => item is not null && ValidPath(item))) throw new ArgumentException("Plugin paths must be absolute directories.");
                 paths = paths.Distinct().ToArray();
                 return paths.SequenceEqual(current.PluginPaths) ? current : current with { PluginPaths = paths };
+            case "plugin-grant":
+                string[] permissions;
+                try { permissions = JsonSerializer.Deserialize(value, HostJson.Default.StringArray) ?? throw new JsonException(); }
+                catch (JsonException) { throw new ArgumentException("Plugin permissions must be a JSON array of names."); }
+                var grant = PluginGrantSource?.Invoke(key, permissions) ?? throw new ArgumentException($"Plugin {key} asks for no permissions here.");
+                return current with { PluginGrants = new Dictionary<string, PluginGrant>(current.PluginGrants) { [key] = grant } };
             default: throw new ArgumentException($"Unknown state change {change.Kind}.");
         }
     }

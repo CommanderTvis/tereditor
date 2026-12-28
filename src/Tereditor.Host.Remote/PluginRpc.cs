@@ -154,6 +154,8 @@ internal static class PluginWire
         Reason = entry.Reason ?? "",
         AgentRouting = entry.AgentRouting is null ? "" : PluginJson.Serialize(entry.AgentRouting),
         DependsOn = entry.DependsOn.ToList(),
+        Permissions = entry.Permissions.ToList(),
+        Ungranted = entry.Ungranted.ToList(),
         SideTools = entry.Contributes.SideTools.Select(tool => new PluginSideToolMessage
         {
             Tool = tool.Tool,
