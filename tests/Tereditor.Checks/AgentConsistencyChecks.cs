@@ -134,7 +134,7 @@ internal static class AgentConsistencyChecks
         finally { window.Close(); }
     }
 
-    private static readonly Dictionary<string, AgentContextChecks.Fixture> Fixtures = [];
+    internal static readonly Dictionary<string, AgentContextChecks.Fixture> Fixtures = [];
 
     internal static AgentConfigPane Omp()
     {
@@ -179,6 +179,7 @@ internal static class AgentConsistencyChecks
         fixture.Answers[typeof(ListedTools)] = Listed;
         fixture.Answers[typeof(CodexAccount)] = new CodexAccount(true, true, [new("primary", "5h limit", 42), new("secondary", "Weekly limit", 80)])
         { Version = "0.99.0", AuthMethod = "chatgpt", Email = "dev@example.com", Plan = "pro", UsageFetchedAt = DateTimeOffset.UtcNow.AddMinutes(-5).ToString("O") };
+        Fixtures[nameof(Codex)] = fixture;
         return CodexPanel.Create(fixture.Context(), "ws");
     }
 

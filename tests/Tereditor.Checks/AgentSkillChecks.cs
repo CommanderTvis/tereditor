@@ -13,14 +13,25 @@ using Avalonia.VisualTree;
 using Tereditor.Host.Abstractions;
 using Tereditor.Host.Core;
 using Tereditor.Host.Core.Plugins;
+using Tereditor.Plugins.Acp;
+using Tereditor.Plugins.Acp.Host;
 using Tereditor.Plugins.Agent.Host;
 using Tereditor.Plugins.Agent.Host.Skills;
 using Tereditor.Plugins.Agent.UI;
+using Tereditor.Plugins.Antigravity;
+using Tereditor.Plugins.Antigravity.Host;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.ClaudeCode;
+using Tereditor.Plugins.ClaudeCode.Host;
 using Tereditor.Plugins.Codex;
 using Tereditor.Plugins.Codex.Host;
+using Tereditor.Plugins.Codex.UI;
+using Tereditor.Plugins.Freehand;
+using Tereditor.Plugins.Freehand.Host;
+using Tereditor.Plugins.Omp;
+using Tereditor.Plugins.Omp.Host;
 using Tereditor.Plugins.Pi;
 using Tereditor.Plugins.Pi.Host;
 using Tereditor.Plugins.Pi.UI;
@@ -60,6 +71,7 @@ internal static class AgentSkillChecks
         await Hostile(Path.Combine(root, "hostile"));
         await Writes(Path.Combine(root, "writes"));
         await Stops(Path.Combine(root, "stops"));
+        await Agents(Path.Combine(root, "agents"));
         Require(Temporary().Length == 0, "no download is left in the temporary folder: " + string.Join(", ", Temporary()));
         Console.WriteLine("PASS agent skills, host: sources, layouts, hostile repositories, review, replace, rollback, cancel and where a skill came from");
     }
@@ -396,7 +408,7 @@ internal static class AgentSkillChecks
             var context = Create<IPluginHostContext, Host>();
             var fake = (Host)context;
             fake.Project = Directory.CreateDirectory(Path.Combine(root, "project")).FullName;
-            AgentSkillFolder At(string agent, string scope, string path, bool own = true) => new(agent, char.ToUpperInvariant(agent[0]) + agent[1..], scope, path) { Own = own };
+            static AgentSkillFolder At(string agent, string scope, string path, bool own = true) => new(agent, char.ToUpperInvariant(agent[0]) + agent[1..], scope, path) { Own = own };
             fake.Folders =
             [
                 At("one", AgentSkillFolder.Project, Path.Combine(fake.Project, ".one/skills")), At("one", AgentSkillFolder.User, Path.Combine(root, "home/.one/skills")),
@@ -618,6 +630,82 @@ internal static class AgentSkillChecks
         await Refused(() => last.FetchAsync(new("w", "../../x", "acme/skills"), _ => { }, default), "an id that is not one");
     }
 
+    // --- Every agent's plugin ---
+
+    private static async Task Agents(string root)
+    {
+        var project = Directory.CreateDirectory(Path.Combine(root, "project")).FullName;
+        var (home, stateDirectory) = (Directory.CreateDirectory(Path.Combine(root, "home")).FullName, Path.Combine(root, "state"));
+        using var variables = new Variables(("CLAUDE_CONFIG_DIR", Path.Combine(home, "claude")), ("CODEX_HOME", Path.Combine(home, "codex")), ("PI_CODING_AGENT_DIR", Path.Combine(home, "pi")),
+            (AntigravityProfile.HomeVariable, null));
+        var state = new HostStateStore(stateDirectory);
+        await using var runtime = new PluginRuntime(new()
+        {
+            StateDirectory = stateDirectory,
+            State = state,
+            Builtins =
+            [
+                (ClaudeCodeManifest.Manifest, new ClaudeCodeHost()), (CodexManifest.Manifest, new CodexHost()), (PiManifest.Manifest, new PiHost()), (OmpManifest.Manifest, new OmpHost()),
+                (AcpManifest.Manifest, new AcpHost { DataDirectory = Path.Combine(root, "acp"), EnvironmentVariable = _ => null }),
+                (AntigravityManifest.Manifest, new AntigravityHost { UserHome = home }), (FreehandManifest.Manifest, new FreehandHost { State = stateDirectory, Windows = false })
+            ],
+            Worktrees = (_, _) => Task.FromResult<IReadOnlyList<WorktreeInfo>>([]),
+            Log = (_, _, _) => { }
+        });
+        string[] served = ["claude-code", "codex", "pi", "omp", "acp"], all = [.. served.SkipLast(1), "antigravity", "freehand"];
+        await state.ChangeAsync([HostStateChange.OpenProject(project), .. served.Concat(all).Distinct().Select(id => HostStateChange.PluginEnabled(id, true))]);
+        await runtime.Start();
+        async Task<IReadOnlyList<AgentSkillFolder>> Folders(string plugin) =>
+            PluginJson.Convert<AgentSkillFolderList>(await runtime.CallAsync(new(plugin, AgentSkillsContract.Folders.Name, new AgentSkillQuery(project), "skill-check"))).Folders;
+        var first = await Folders("claude-code");
+        foreach (var plugin in served) Require((await Folders(plugin)).SequenceEqual(first), $"the dialog of {plugin} offers the same agents");
+        Require(first.Select(folder => folder.AgentId).Distinct().Order(StringComparer.Ordinal).SequenceEqual(all.Order(StringComparer.Ordinal)), "every agent with a skills folder is offered: " + string.Join(", ", first.Select(folder => folder.AgentId).Distinct()));
+        foreach (var id in all)
+            foreach (var scope in new[] { AgentSkillFolder.Project, AgentSkillFolder.User })
+            {
+                var own = first.Where(folder => folder.AgentId == id && folder.Scope == scope && folder.Own).ToArray();
+                Require(own.Length == 1 && (scope != AgentSkillFolder.Project || own[0].Path.StartsWith(project + "/", StringComparison.Ordinal)), $"{id} has one folder of its own for {scope}");
+            }
+        await state.ChangeAsync([HostStateChange.PluginEnabled("pi", false)]);
+        await runtime.Schedule();
+        Require((await Folders("codex")).All(folder => folder.AgentId != "pi"), "an agent whose plugin is off is not offered");
+    }
+
+    private static void Bands()
+    {
+        var installed = new AgentSkillInstalledList([new("pdf", "Reads PDFs.", "/work/.agents/skills/pdf/SKILL.md", AgentSkillFolder.Project, "From acme/skills, commit 0123456")]);
+        foreach (var (name, build) in new (string, Func<Control>)[] { ("Codex", AgentConsistencyChecks.Codex), ("omp", AgentConsistencyChecks.Omp) })
+        {
+            var pane = build();
+            AgentConsistencyChecks.Fixtures[name == "omp" ? "Omp" : name].Answers[typeof(AgentSkillInstalledList)] = installed;
+            if (pane is AgentConfigPane config) config.ShowTab(AgentPaneTab.Capabilities);
+            else CodexPanel.ShowTab(pane, AgentPaneTab.Capabilities);
+            var window = new Window { Width = 420, Height = 900, Content = pane };
+            window.Show();
+            try
+            {
+                ForgeChecks.Pump(() => ForgeChecks.Words(pane).Any(word => word.Contains("From acme/skills, commit 0123456", StringComparison.Ordinal)), name + "'s Skills band with the source");
+                var (button, entry) = name == "omp" ? ("OmpExtensionAdd", "OmpExtensionAdd_skill") : ("CodexCapabilityAdd", "CodexCapabilityAdd_skill");
+                Require(Equals(AgentConsistencyChecks.Entry(pane, button, entry).Header, "Add a skill…"), name + " has the entry");
+                AgentSignInChecks.Save(window, name + "-band", "agent-skills");
+            }
+            finally { window.Close(); }
+        }
+        var answers = new Dictionary<string, Func<object>>
+        {
+            [AcpContract.Child.Name] = () => new AcpChildInfo("Google Antigravity", null),
+            [AcpContract.McpServers.Name] = () => new AcpMcpServerList([]),
+            [AgentToolsContract.Tools.Name] = () => new ListedTools([], "No tools here."),
+            [AgentSkillsContract.Installed.Name] = () => installed,
+            [AgentSkillsContract.Folders.Name] = () => new AgentSkillFolderList([new("antigravity", "Google Antigravity", AgentSkillFolder.Project, "/work/.agents/skills")])
+        };
+        var acp = AcpChildrenChecks.Pane(AcpChildrenChecks.UiContext([], answers), AcpChildrenChecks.Listed() with { ChildPlugins = new Dictionary<string, string> { [AcpChildrenChecks.Agy.Id] = "antigravity" } }, AcpChildrenChecks.Agy.Id, AgentPaneTab.Capabilities);
+        var shown = new Window { Width = 420, Height = 900, Content = acp };
+        shown.Show();
+        try { ForgeChecks.Pump(() => AgentConsistencyChecks.Entry(acp, "AcpAdd", "AcpAdd_skill") is { IsEnabled: true, Header: "Add a skill…" }, "the entry for an ACP agent whose plugin names a folder"); }
+        finally { shown.Close(); }
+    }
+
     // --- The dialog, over the real hosts ---
 
     private static ValueTask<T> Forward<T>(PluginRuntime runtime, string method, object parameters, CancellationToken token) =>
@@ -757,6 +845,7 @@ internal static class AgentSkillChecks
             window?.Close();
             Off(async () => await runtime.DisposeAsync());
         }
+        Bands();
         Console.WriteLine("PASS agent skills, dialog: source, choice, review of every file, one copy for agents that share a folder, replace only after a yes, and the source on the card");
     }
 }
