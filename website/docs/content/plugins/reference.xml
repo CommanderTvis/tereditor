@@ -22,6 +22,7 @@
     <fact>The runner is in the <c>plugin-runner</c> folder beside the program, in <c>Contents/Resources</c> on macOS and in <c>client</c> in the Windows ZIP.</fact>
     <fact><c>TEREDITOR_PLUGIN_RUNNER</c> names another runner. Only a runner from a source build needs an installed .NET 11, found through <c>DOTNET_ROOT</c> first.</fact>
     <fact>The headless archives and image have no runner. A headless tereditor with one runs only plugins whose manifest says <c>"headless": "yes"</c>, and only their host half.</fact>
+    <fact>Without a window nobody can agree to permissions, so write them in <c>state.json</c> in the state directory: <c>"PluginGrants": { "my-plugin": { "Folder": "/path/to/plugin", "Permissions": ["network"] } }</c>. Stop tereditor first.</fact>
     <fact>Android and browser apps connected to a host run the host half but do not show the UI half. The browser Playground runs no external plugins. The UI half draws in the plugin's process. Pixels travel through shared memory on your computer and as compressed tiles from a remote host.</fact>
   </topic>
   <topic id="plugin-project" name="Project file">
@@ -48,6 +49,7 @@
       <row><cell><c>apiGeneration</c></cell><cell>Must equal the one of the tereditor you run.</cell></row>
       <row><cell><c>wireVersion</c></cell><cell>Raise it when a method or channel changes.</cell></row>
       <row><cell><c>dependsOn</c></cell><cell>Plugins this one needs, each with <c>id</c> and the exact <c>wireVersion</c>. Yours runs only while they do.</cell></row>
+      <row><cell><c>permissions</c></cell><cell>What the plugin needs beyond its own folder: <c>projects.read</c>, <c>projects.write</c>, <c>network</c>, <c>programs</c>, <c>agents</c>. See <see ref="plugin-permissions">Permissions</see>.</cell></row>
       <row><cell><c>headless</c></cell><cell><c>yes</c> if the host half also works in headless tereditor.</cell></row>
       <row><cell><c>contributes.sideTools</c></cell><cell>The side tools of the UI half. <c>requiresGit</c> hides one where there is no Git repository.</cell></row>
       <row><cell><c>contributes.fileViewers</c></cell><cell>Files the viewers open, by <c>extensions</c> without the dot and by <c>names</c>. Set <c>read</c> to <c>none</c> if the viewer reads the file itself.</cell></row>
@@ -56,6 +58,15 @@
       <say>The source types <c>PluginManifest</c> and its parts list every manifest field.</say>
       <api src="src/Tereditor.Plugins.Api/PluginManifest.cs" types="PluginManifest PluginDependency PluginContributions PluginToolSide PluginSideToolContribution PluginFileRead PluginFileViewerContribution" />
     </topic>
+  </topic>
+  <topic id="plugin-permissions" name="Permissions">
+    <say>List in <c>permissions</c> only what the plugin needs: the user reads the list and agrees to it as a whole.</say>
+    <fact>The operating system refuses everything else with an ordinary error, such as <c>UnauthorizedAccessException</c> or <c>SocketException</c>, so handle it as you would any failure. <c>context.Tool</c> throws without <c>agents</c>. An unknown permission refuses the plugin.</fact>
+    <fact>A plugin may write only its storage, which is also its home folder and its folder for temporary files. It cannot write its own folder. <c>projects.write</c> includes reading.</fact>
+    <fact>A program that you start gets the plugin's permissions. It reads the system's program folders and the folders of <c>PATH</c>, but not its settings in your home folder. Tools that live elsewhere in the home folder may not start.</fact>
+    <fact>A plugin with a project permission restarts when a project opens or closes, because a sandbox cannot change while it runs. Keep what matters in a state file.</fact>
+    <fact>On Windows a plugin with <c>network</c> cannot connect to <c>localhost</c>.</fact>
+    <api src="src/Tereditor.Plugins.Api/PluginPermissions.cs" />
   </topic>
   <topic id="plugin-example" name="Sample">
     <say>The Hello sample offers an agent tool and shows a counter that it remembers.</say>

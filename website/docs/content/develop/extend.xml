@@ -16,6 +16,7 @@
   <topic id="develop-extend-plugins" name="External plugins">
     <say>External plugins run only with Developer Mode on, from folders you add or <c>&lt;stateDir&gt;/plugins/</c>.</say>
     <fact>A plugin under <c>&lt;stateDir&gt;/plugins</c> is in a subfolder named by its id. Removing a plugin folder unloads its plugins. Turning Developer Mode off stops them all.</fact>
+    <fact>Each runs in the sandbox that <c>PluginSandbox</c> describes: <c>tereditor-confine</c> (<c>src/Tereditor.Plugins.Runner/native/confine.c</c>) on Linux, a Seatbelt profile on macOS, <c>AppContainer</c> on Windows. <c>PluginAccess</c> turns the user's grants into folders and rights, and the host checks each call against them again. A plugin without a sandbox never starts.</fact>
   </topic>
   <topic id="develop-extend-mcp" name="Tools for agents">
     <say>Agents get tools to manage workspaces and processes and to query language servers.</say>

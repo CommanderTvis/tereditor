@@ -24,6 +24,14 @@ Check usage asks the ACP entry's program when it serves ACP as `acp`, else the t
 Homebrew, `/usr/local/bin`), and names the one that answered. Tab-separated output reads like the JSON. The sign-in buttons wrap. ACP wire 10.
 Checked on Linux with fake programs: build, format, `--acp`, `--antigravity`, the full suite. Not checked: a real `agy` 1.6.4, macOS, Windows
 (its installer's folder is not searched).
+## 2026-12-28 — Sandbox and permissions for external plugins
+
+An external plugin's process runs in Landlock and seccomp (Linux), Seatbelt (macOS) or an AppContainer (Windows), applied before its code loads; without
+one it does not start. The manifest's `permissions` (`projects.read`, `projects.write`, `network`, `programs`, `agents`) are shown when the user turns the
+plugin on, and again when the list grows or the folder changes. The answer is `PluginGrants` in the host's `state.json`. The host checks each call too.
+`--plugin-sandbox` tries to break out from inside, with and without each permission; CI runs it on all four systems. It found that a root host's
+capabilities opened other processes' memory, so the helper drops them all. Checked in the cloud: Linux x64 only, as root, and the helper alone as another
+user. Not checked: macOS, Windows, ARM64, the packages and the AppImage, which wait for CI. What each system leaves open: `plugins-sandbox-limits`.
 
 ## 2026-12-27 — Noticed defects in terminals, agents and settings
 

@@ -355,7 +355,10 @@ Every desktop package carries the plugin runner, which runs external plugins in 
 beside the app (in `Contents/Resources` of the macOS bundle, in `client` of the Windows zip, whose standalone host uses the
 same one). It is published for the package's platform only, self-contained and untrimmed, so it starts on its own .NET 11
 runtime and needs nothing installed (`PublishPluginRunner` in `lib/Tasks.cs`). The folder is also the plugin SDK: a plugin's
-project imports `Tereditor.Plugin.props` there. The headless archives and image have no runner.
+project imports `Tereditor.Plugin.props` there. On Linux it also holds
+`tereditor-confine`, a small C program that applies the plugin sandbox. The runner's project builds it: with `cc` for a source
+build, with the pinned zig for a package, against glibc 2.31 (the MSBuild
+property `TereditorLinuxCc` names another compiler). The headless archives and image have no runner.
 
 ```sh
 scripts/mise run package:macos        # defaults to osx-arm64; osx-x64 as an argument

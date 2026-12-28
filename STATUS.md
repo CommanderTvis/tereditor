@@ -13,11 +13,14 @@ Work that is still open.
 - Runtime async is off, because .NET 11.0.0 has defects in it: a possible heap corruption, memory leaks and a lost
   local. Turn it back on after .NET 11.0.1, once that release's notes show the fixes.
   [Runtime async](website/docs/content/develop/platform.xml)
-- External plugins run only in Developer Mode, unsandboxed. They cannot use most of the host API yet (terminals,
+- External plugins run only in Developer Mode, in a sandbox. On macOS it needs `sandbox-exec`, which Apple calls
+  deprecated. On Windows a plugin cannot reach `localhost`. Plugins cannot use most of the host API yet (terminals,
   workspaces, Git, language servers, routes), and the browser and Android apps do not show an external plugin's UI half.
 
 ## Missing tests
 
+- The plugin sandbox outside Linux x64: only CI runs it on macOS, Windows and ARM64. Nobody tried it in a container or on a
+  system that turns Landlock off, where external plugins must refuse to start.
 - External plugin views on a real Mac and Windows: frame pacing on a real display, sharp text on a Retina and a 125%/150%
   screen and while moving a window between screens, live resize, drag out into the app, and the full collections a stream
   of plugin frames causes in the headless checks (about four a second, source not found). Shared GPU textures (IOSurface,

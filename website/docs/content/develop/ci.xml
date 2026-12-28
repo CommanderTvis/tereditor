@@ -8,9 +8,9 @@
       <row><cell>Job</cell><cell>What it runs</cell></row>
       <row><cell><c>build</c></cell><cell>Restore, audit, format check, build, perf self-test</cell></row>
       <row><cell><c>checks</c></cell><cell><c>--sync</c>, <c>--workspaces</c>, <c>--terminals</c> and three shards of the merge lane</cell></row>
-      <row><cell><c>windows</c></cell><cell>Windows package, format check, packaged check, <c>--plugin-channel</c></cell></row>
-      <row><cell><c>linux</c>, <c>linux-arm64</c></cell><cell>AppImage package and packaged check. arm64 does not gate merges.</cell></row>
-      <row><cell><c>macos</c></cell><cell>macOS package, packaged check, <c>--plugin-channel</c>, <c>--mac-app-menu</c></cell></row>
+      <row><cell><c>windows</c></cell><cell>Windows package, format check, packaged check, <c>--plugin-channel</c>, <c>--plugin-sandbox</c></cell></row>
+      <row><cell><c>linux</c>, <c>linux-arm64</c></cell><cell>AppImage package and packaged check. arm64 also runs <c>--plugin-sandbox</c>, and does not gate merges.</cell></row>
+      <row><cell><c>macos</c></cell><cell>macOS package, packaged check, <c>--plugin-channel</c>, <c>--plugin-sandbox</c>, <c>--mac-app-menu</c></cell></row>
     </table>
   </topic>
   <topic id="develop-ci-nightly" name="Nightly">

@@ -30,7 +30,7 @@
         <fact>The folder is usually <c>bin/Release/net11.0</c>.</fact>
         <image src="../images/plugins-developer-mode.png" alt="The Plugins page with Developer Mode on and a plugin folder added" />
       </topic>
-      <fact>Turn the plugin on in the list. A new plugin always starts off.</fact>
+      <fact>Turn the plugin on in the list. A new plugin always starts off. If it needs more than its own folder, tereditor shows <see ref="plugins-permissions">what it asks for</see> first.</fact>
       <fact>To change something, ask the agent, let it build again, and click Reload at the top of the page.</fact>
     </steps>
   </topic>
@@ -42,8 +42,8 @@
       <image src="../images/plugins-hello.png" alt="The Hello sample plugin with its counter in a side tool" />
     </topic>
     <topic id="plugins-host-half">
-      <say>A plugin's host half works next to your project: it may read files and start programs.</say>
-      <fact>It also remembers its own state between runs.</fact>
+      <say>A plugin's host half works next to your project: with your permission it reads files and starts programs.</say>
+      <fact>It also remembers its own state between runs. That needs no permission.</fact>
     </topic>
     <topic id="plugins-tools">
       <say>Every agent that has tereditor's tools can call the tools a plugin adds.</say>
@@ -58,11 +58,39 @@
   <topic id="plugins-trouble" name="If it does not work">
     <say>If a plugin does not work, its card in Settings › Plugins says what is wrong.</say>
     <fact>Log on the card shows what the plugin wrote. Copy it to your agent. A crash stops only that plugin. Retry on its card starts it again. Tereditor stops a plugin that uses more than 2 GB of memory, or whose UI half does not answer for 15 seconds.</fact>
-    <fact>If the card says the plugin runner is missing, install tereditor again. A headless server has no runner. In a source checkout, <c>scripts/mise run plugins:demo</c> shows two working plugins without touching your own settings.</fact>
+    <fact>If the card says the plugin runner is missing, install tereditor again. If a plugin fails with "access denied" or "not permitted", its manifest may lack a <see ref="plugins-permissions">permission</see>. Tell your agent. A headless server has no runner. In a source checkout, <c>scripts/mise run plugins:demo</c> shows two working plugins without touching your own settings.</fact>
   </topic>
   <topic id="plugins-safety" name="Safety">
-    <say>Only add plugins you trust: a plugin can read your files and run programs.</say>
-    <fact>There is no sandbox and no permission question. It is like any program you start.</fact>
+    <say>A plugin runs in a sandbox: it can use only its own folder and what you allowed.</say>
+    <fact>Without permissions a plugin reads its own folder and keeps files in its own storage. It has no network, starts no programs, and does not see your projects or your home folder. Programs that a plugin starts have the same limits.</fact>
+    <topic id="plugins-permissions" name="Permissions">
+      <say>When you turn a plugin on, tereditor shows what it asks for, and you allow all of it or leave it off.</say>
+      <table>
+        <row><cell>Permission</cell><cell>What it allows</cell></row>
+        <row><cell><c>projects.read</c></cell><cell>Read all files in your open projects and their worktrees, including any passwords or keys in them.</cell></row>
+        <row><cell><c>projects.write</c></cell><cell>Read, change and delete those files. That includes code that you run later, such as build scripts and Git hooks.</cell></row>
+        <row><cell><c>network</c></cell><cell>Use the network, including services on your own computer.</cell></row>
+        <row><cell><c>programs</c></cell><cell>Start programs installed on your computer.</cell></row>
+        <row><cell><c>agents</c></cell><cell>Give tools to your agents. An agent reads what the plugin says and answers.</cell></row>
+      </table>
+      <fact>Tereditor asks again only when a new version of the plugin asks for more, or when the plugin is in another folder. The plugin then waits, and its card shows Review permissions…. Your answer is kept in tereditor's own state on the host, which no plugin can read or change.</fact>
+    </topic>
+    <topic id="plugins-never" name="Never allowed">
+      <say>No permission gives a plugin your SSH keys, your sign-ins, tereditor's own files or another plugin's storage.</say>
+      <fact>A project that contains such a folder, or that is opened through a link, is not given to plugins. The plugin's log says so. Local sockets are closed too, such as those of the SSH agent and Docker.</fact>
+    </topic>
+    <topic id="plugins-sandbox-limits" name="What it does not stop">
+      <say>The sandbox limits the damage a bad plugin can do, but a permission you allow can still be misused.</say>
+      <fact>A plugin with both project and network permission can send your code away. A plugin that may change a project can change code that you or your agents run later, outside the sandbox. A plugin that gives tools to agents can mislead them. Only allow what the plugin needs.</fact>
+      <table>
+        <row><cell>System</cell><cell>Sandbox</cell><cell>What stays open</cell></row>
+        <row><cell>Linux</cell><cell>Landlock and seccomp, from Linux 5.13</cell><cell>A plugin can learn whether a path exists, its size and its dates. With <c>programs</c> it can also see the command lines of your other programs, and on kernels before 6.12 end them.</cell></row>
+        <row><cell>macOS</cell><cell>Seatbelt</cell><cell>A plugin can learn whether a path exists, its size and its dates. Apple calls the tool that starts the sandbox deprecated.</cell></row>
+        <row><cell>Windows</cell><cell>AppContainer, from Windows 10</cell><cell>A plugin can read files and registry keys that Windows opens to every app package. With <c>network</c> it cannot reach services on your own computer. Tereditor adds access entries to the folders you allow, and they stay.</cell></row>
+      </table>
+      <fact>Memory and processor use are not limited by the sandbox, but <see ref="plugins-trouble">tereditor stops a plugin that takes too much memory</see>. A flaw in the operating system can break any sandbox.</fact>
+    </topic>
+    <fact>If your computer cannot run the sandbox, external plugins do not start, and the card says why. There is no way to run one without it. The plugins that come with tereditor are part of the app and have no sandbox.</fact>
   </topic>
   <topic src="plugins/reference.xml" />
 </topic>
