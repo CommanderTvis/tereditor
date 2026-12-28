@@ -118,7 +118,7 @@ internal sealed partial class ChatFolder
             foreach (var block in content.EnumerateArray())
                 switch (Str(block, "type"))
                 {
-                    case "tool_result": ToolResult(block); break;
+                    case "tool_result": ToolResult(block, message); break;
                     case "text": texts.Add(Str(block, "text") ?? ""); break;
                     case "image": attachments.Add(new ChatAttachment("image", "") { Kind = "image" }); break;
                     case "document": attachments.Add(new ChatAttachment(Str(block, "title") ?? "document", "") { Kind = "document" }); break;

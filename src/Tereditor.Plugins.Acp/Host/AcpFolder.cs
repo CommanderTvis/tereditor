@@ -323,6 +323,7 @@ internal sealed partial class AcpFolder
         var name = subagent ?? (Str(update, "title") is { Length: > 0 } title ? title : existing?.Name ?? (Str(update, "kind") is { Length: > 0 } kind ? kind : "Tool"));
         var state = update.ContainsKey("status") ? StateOf(Str(update, "status")) : existing?.State ?? ChatToolState.Pending;
         var path = (update["locations"] as JsonArray)?.OfType<JsonObject>().Select(location => Str(location, "path")).FirstOrDefault(p => p.Length > 0) ?? existing?.FilePath;
+        var fileLine = (update["locations"] as JsonArray)?.OfType<JsonObject>().Select(location => location["line"] is JsonValue value && value.TryGetValue<int>(out var number) && number > 0 ? number : (int?)null).FirstOrDefault() ?? existing?.FileLine;
         string? output = existing?.Output;
         var a2ui = existing?.A2ui;
         if (update["content"] is JsonArray content)
@@ -352,7 +353,7 @@ internal sealed partial class AcpFolder
         var truncated = output is { } o && o.Length > ChatContract.OutputLimit;
         if (truncated) full[id] = output!;
         var summary = existing?.Summary ?? (subagent is not null && Str(update, "title") is { Length: > 0 } described ? described : path is { Length: > 0 } ? path : null);
-        Put(new ChatToolItem(id, existing?.Seq ?? Next(), name, input, state) { ParentId = ParentOf(update) ?? existing?.ParentId, Summary = summary, Output = truncated ? output![..ChatContract.OutputLimit] : output, OutputTruncated = truncated, FilePath = path, A2ui = a2ui ?? ChatA2ui.FromText(output) });
+        Put(new ChatToolItem(id, existing?.Seq ?? Next(), name, input, state) { ParentId = ParentOf(update) ?? existing?.ParentId, Summary = summary, Output = truncated ? output![..ChatContract.OutputLimit] : output, OutputTruncated = truncated, FilePath = path, FileLine = fileLine, A2ui = a2ui ?? ChatA2ui.FromText(output) });
     }
 
     /// <summary>The id of the config option that sets the model, or null when the agent lists its models through <c>models</c> (set by <c>session/set_model</c>).</summary>

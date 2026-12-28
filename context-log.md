@@ -17,6 +17,13 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into the code, `website/docs` or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-28 — AI chat: file tool rows open their file
+
+The file name in a Read, Edit, Write or notebook row (also Pi's and ACP's, and the steps of an opened activity group) opens the file, at
+the first changed line each agent reports (`ChatToolItem.FileLine`) or a read's offset. Missing or outside files stay plain text, like
+reply links. Long paths lose leading folders, not the name. Checked headless on Linux (`--chat-tool-files`); not seen on macOS, and the
+line fields are checked against sample messages, not live CLIs.
+
 ## 2026-12-28 — Chat notices show inline code
 
 Notice lines (the model switch chip and other notice kinds) draw backtick spans as code (`Markdown.Inline(codeOnly: true)`); all other
@@ -175,7 +182,3 @@ New builtin plugin Freehand (early support, off by default, needs ACP): terminal
 ## 2026-12-13 — Two racy or width-dependent checks fixed
 
 The Air Context sign-out check waited for a text that lasts one 100 ms poll; `pane-retarget` compared width-cut path text. Both now assert stable values. Not verified: the miss was not reproduced by injected ordering; CI is the full-suite answer.
-
-## 2026-12-13 — Chat chips wrap one by one, one hover look for tool calls
-
-Composer chips flow beside the "+" and wrap under it (`--chat-composer-narrow`). Tool call rows have one hover background and keep chevron and dot at full strength. Not verified: macOS rendering; the hover job had not finished its full suite when landed, so CI is the answer.

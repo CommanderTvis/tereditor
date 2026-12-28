@@ -1497,6 +1497,15 @@ internal static class Program
             Console.WriteLine("PASS Claude chat UI checks");
             return;
         }
+        if (args.SequenceEqual(["--chat-tool-files"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            ClaudeChatUiChecks.ToolFileLines();
+            ClaudeChatUiChecks.ToolFileNames();
+            Console.WriteLine("PASS chat tool file checks");
+            return;
+        }
         if (args.SequenceEqual(["--chat-mentions"]))
         {
             ChatMentionChecks.Run(root);

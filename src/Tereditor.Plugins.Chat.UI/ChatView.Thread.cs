@@ -6,11 +6,13 @@ namespace Tereditor.Plugins.Chat.UI;
 
 internal sealed partial class ChatView
 {
-    private sealed class ThreadActions(ChatTranscript thread) : IChatRowActions
+    private sealed class ThreadActions(ChatTranscript thread, ChatView view) : IChatRowActions
     {
         public void Activate(ChatRow row, ChatHitKind kind, string? arg = null)
         {
             if (kind == ChatHitKind.Toggle) thread.Toggle(row.Id);
+            // Files open from a subagent's rows too; its other actions belong to the chat itself.
+            else if (kind is ChatHitKind.OpenFile or ChatHitKind.Link) view.Activate(row, kind, arg);
         }
     }
 
@@ -27,7 +29,7 @@ internal sealed partial class ChatView
             if (transcript.Under(item, taskId)) thread.Upsert(InThread(item, taskId));
         }
         transcript.ItemChanged += Follow;
-        var threadList = new ChatList(thread, new ThreadActions(thread)) { Name = "ChatThreadList", Height = 460, MinWidth = 640 };
+        var threadList = new ChatList(thread, new ThreadActions(thread, this)) { Name = "ChatThreadList", Height = 460, MinWidth = 640, KnownFile = KnownFile };
         var dialog = DialogWindow.Create("Subagent: " + (task.Summary ?? task.Name), 720);
         dialog.Tag = "ChatSubagentThread";
         dialog.FindControl<TextBlock>("DialogExplanation")!.Text = "Everything this subagent did, live.";

@@ -169,6 +169,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         Name = "ChatView";
         InitZoom();
         list = new ChatList(transcript, this) { KnownFile = KnownFile, Inline = new ChatInline(new InlineHost(this)) };
+        transcript.ItemChanged += RecheckWritten;
         jump = new Button
         {
             Name = "ChatJumpToLatest",
@@ -972,6 +973,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
             case ChatHitKind.Allow or ChatHitKind.Deny or ChatHitKind.Always when row.Item is ChatPermissionItem permission:
                 _ = Answer(permission, kind); break;
             case ChatHitKind.OpenDiff: _ = OpenDiff(row.Item); break;
+            case ChatHitKind.OpenFile when arg is not null: _ = OpenToolFile(arg); break;
             case ChatHitKind.OpenThread when arg is not null: OpenThread(arg); break;
             case ChatHitKind.Retry: _ = RetryLast(); break;
             case ChatHitKind.NoticeAction when arg is { Length: > 0 }: _ = env.RunInTerminal(arg); break;
@@ -1041,14 +1043,16 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         catch (Exception error) when (error is not OperationCanceledException) { }
         fileChecks.Remove(text);
         fileAnswers[text] = (found?.Root, found?.Path, Environment.TickCount64);
-        if (found is not null) list.RefreshLinks();
+        if (found is null) return;
+        list.RefreshLinks();
+        threadDialog?.RefreshLinks();
     }
 
     // The file a reference names, as (root, path relative to that root): an absolute path or file:// address counts when it lies inside the
     // chat's directory or the workspace; a bare name or a path from another directory matches the one file of the root it ends.
     private async Task<(string Root, string Path)?> FindFile(string text)
     {
-        if (Markdown.FileTarget(text) is not { } file) return null;
+        if (Reference(text) is not { } file) return null;
         var roots = new List<string>();
         if (transcript.Header?.Cwd is { Length: > 0 } cwd) roots.Add(cwd.Length > 1 ? cwd.TrimEnd('/') : cwd);
         if (!roots.Contains(workspaceId)) roots.Add(workspaceId);
@@ -1075,21 +1079,41 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         return null;
     }
 
+    // A reply's reference is parsed out of text; a tool call's path is taken as written.
+    private static (string Path, int Line, int Column)? Reference(string text) =>
+        text is [ChatRowLayout.ToolPathReference, .. var path] ? (path, 0, 0) : Markdown.FileTarget(text);
+
+    // The header of a file tool's row: "line\npath". The same lookup and the same answer as a reference in a reply.
+    private Task OpenToolFile(string arg)
+    {
+        var split = arg.IndexOf('\n');
+        return OpenFileLink(arg[split..], int.Parse(arg[..split], System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    // A call that just finished may have created the file its row names, so a miss from while it ran is asked again at once.
+    private void RecheckWritten(ChatItem item)
+    {
+        if (item is not ChatToolItem { State: ChatToolState.Done } tool || ToolCards.FileOf(tool) is not { } file) return;
+        var key = ChatRowLayout.ToolPathReference + file.Path;
+        if (fileAnswers.TryGetValue(key, out var answer) && answer.Root is null && fileChecks.Add(key)) _ = CheckFile(key);
+    }
+
     // Opens the file at its line; a file that is gone says so instead of handing the editor a path it cannot find.
-    internal async Task OpenFileLink(string target)
+    internal async Task OpenFileLink(string target, int line = 0)
     {
         (string Root, string Path)? found = null;
         try { found = await Task.Run(() => FindFile(target)); }
         catch (Exception error) when (error is not OperationCanceledException) { }
-        if (found is not { } located || Markdown.FileTarget(target) is not { } file)
+        if (found is not { } located || Reference(target) is not { } file)
         {
             fileAnswers[target] = (null, null, Environment.TickCount64);
             list.RefreshLinks();
-            env.Notify(PluginNotificationKind.Info, "File not found in this workspace", Markdown.FileTarget(target)?.Path ?? target);
+            env.Notify(PluginNotificationKind.Info, "File not found in this workspace", Reference(target)?.Path ?? target);
             return;
         }
-        if (located.Root != workspaceId && env.OpenFileIn is { } openIn) await openIn(located.Root, located.Path, file.Line, file.Column);
-        else await env.OpenFileAt(located.Path, file.Line, file.Column);
+        var at = line > 0 ? line : file.Line;
+        if (located.Root != workspaceId && env.OpenFileIn is { } openIn) await openIn(located.Root, located.Path, at, file.Column);
+        else await env.OpenFileAt(located.Path, at, file.Column);
     }
 
     /// <summary>

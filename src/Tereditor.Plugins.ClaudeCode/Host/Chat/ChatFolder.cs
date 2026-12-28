@@ -627,6 +627,7 @@ internal sealed partial class ChatFolder
         {
             Summary = ToolSummary(name, input),
             FilePath = ToolFile(name, input),
+            FileLine = existing?.FileLine,
             ParentId = parent,
             Uuid = uuid ?? existing?.Uuid,
             Output = existing?.Output,
@@ -666,7 +667,20 @@ internal sealed partial class ChatFolder
         Put(question with { Outcome = outcome, Reason = reason, Decision = decision });
     }
 
-    private void ToolResult(JsonElement block)
+    // Where an edit's change starts in the new file: the first hunk's start, past its leading context. The stream names the
+    // result "tool_use_result", a saved transcript "toolUseResult".
+    private static int? FirstChangedLine(JsonElement message)
+    {
+        if (!message.TryGetProperty("tool_use_result", out var result) && !message.TryGetProperty("toolUseResult", out result)) return null;
+        if (result.ValueKind != JsonValueKind.Object || !result.TryGetProperty("structuredPatch", out var patch) || patch.ValueKind != JsonValueKind.Array || patch.GetArrayLength() == 0) return null;
+        var hunk = patch[0];
+        if (Long(hunk, "newStart") is not { } start) return null;
+        if (hunk.TryGetProperty("lines", out var lines) && lines.ValueKind == JsonValueKind.Array)
+            start += lines.EnumerateArray().TakeWhile(line => line.ValueKind == JsonValueKind.String && line.GetString()!.StartsWith(' ')).Count();
+        return start is > 0 and <= int.MaxValue ? (int)start : null;
+    }
+
+    private void ToolResult(JsonElement block, JsonElement message)
     {
         if (Str(block, "tool_use_id") is not { } id || items.GetValueOrDefault(id) is not ChatToolItem tool) return;
         // One string per output: a large Read or Bash output would otherwise be copied three times onto the large-object heap.
@@ -690,7 +704,7 @@ internal sealed partial class ChatFolder
         if (cut) fullText[id] = all; else fullText.Remove(id);
         var failed = Flag(block, "is_error");
         SettleQuestion(id, all);
-        var done = tool with { Output = shown, OutputTruncated = cut, A2ui = a2ui, State = tool.State == ChatToolState.Denied ? ChatToolState.Denied : failed ? ChatToolState.Failed : ChatToolState.Done };
+        var done = tool with { FileLine = (failed ? null : FirstChangedLine(message)) ?? tool.FileLine, Output = shown, OutputTruncated = cut, A2ui = a2ui, State = tool.State == ChatToolState.Denied ? ChatToolState.Denied : failed ? ChatToolState.Failed : ChatToolState.Done };
         // Code mode: the whole text is read before it is cut, so a long result keeps its closing tags.
         if (tool.Display == ChatToolDisplay.Script) done = done with { Script = ScriptResult(id, CodeModeOutput.Script(all, failed)) };
         else if (tool.Display == ChatToolDisplay.Wait) done = done with { Events = SettleScripts(id, CodeModeOutput.Events(all)) };

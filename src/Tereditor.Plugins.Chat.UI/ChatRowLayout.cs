@@ -10,7 +10,7 @@ using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.Chat.UI;
 
-internal enum ChatHitKind { Toggle, Allow, Deny, Always, Rewind, Fork, OpenDiff, LoadFull, Link, EditInput, OpenThread, OpenText, Pick, OtherText, Submit, CancelAsk, Retry, StopShell, CopyCode, Tip, DismissSide, NoticeAction, NoticeRequest, Jump }
+internal enum ChatHitKind { Toggle, Allow, Deny, Always, Rewind, Fork, OpenDiff, OpenFile, LoadFull, Link, EditInput, OpenThread, OpenText, Pick, OtherText, Submit, CancelAsk, Retry, StopShell, CopyCode, Tip, DismissSide, NoticeAction, NoticeRequest, Jump }
 
 // Group ties the per-line rectangles of one wrapped link together; 0 means the hit is a single rectangle.
 internal readonly record struct ChatHit(Rect Bounds, ChatHitKind Kind, string? Arg = null, int Group = 0);
@@ -484,6 +484,37 @@ internal sealed partial class ChatRowLayout : IDisposable
         return layout;
     }
 
+    // A path too long for its room loses its leading folders, never the file name at its end.
+    private string FitPath(string path, double room, double size)
+    {
+        bool Fits(string text)
+        {
+            using var layout = Make(text, Ui.TextBrush, size, 100000, mono: true, noWrap: true);
+            return layout.Width <= room;
+        }
+        if (Fits(path)) return path;
+        for (var at = path.IndexOf('/', 1); at >= 0; at = path.IndexOf('/', at + 1))
+            if (Fits("\u2026" + path[at..])) return "\u2026" + path[at..];
+        var from = path.LastIndexOf('/') + 1;
+        while (from < path.Length - 1 && !Fits("\u2026" + path[from..])) from++;
+        return "\u2026" + path[from..];
+    }
+
+    // The file name in a tool row becomes a target of its own, ahead of the row's toggle. A file that is gone or outside the chat's
+    // folders stays plain text, as a reference to it in a reply does.
+    private void FileHit(TextLayout layout, Point origin, int start, int length, (string Path, int Line) file)
+    {
+        if (length <= 0 || !(known?.Invoke(ToolPathReference + file.Path) ?? true)) return;
+        foreach (var rect in layout.HitTestTextRange(start, length))
+        {
+            var width = Math.Min(rect.Width, layout.Width - rect.X);
+            if (width > 0) hits.Add(new(new Rect(origin.X + rect.X, origin.Y + rect.Y, width, rect.Height), ChatHitKind.OpenFile, file.Line.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n" + file.Path));
+        }
+    }
+
+    /// <summary>Marks a file reference as a tool call's own path, taken as written: it may hold spaces or have no extension.</summary>
+    internal const char ToolPathReference = '\n';
+
     private Rect Place(TextLayout text, double x, double top, bool hoverOnly = false, bool selectable = true, Rect? clip = null)
     {
         texts.Add(new(new Point(x, top), text, hoverOnly, selectable && !hoverOnly, clip));
@@ -826,7 +857,20 @@ internal sealed partial class ChatRowLayout : IDisposable
                 _ => ""
             };
             if (step is ChatThinkingItem) nest = 0;
-            Block(line, Ui.Muted, 11, indent: 14 + nest, mono: true, maxLines: 1);
+            var indent = 14 + nest;
+            // A step that read a file names it, and opens it.
+            var file = step is ChatToolItem read && ToolCards.FileOf(read) is { } found && found.Path.StartsWith(read.Summary ?? "", StringComparison.Ordinal) ? found : ((string Path, int Line)?)null;
+            var lead = 0;
+            if (file is { } opened)
+            {
+                var prefix = ((ChatToolItem)step).Name + "  ";
+                using var measured = Make(prefix, Ui.Muted, 11, 100000, mono: true, noWrap: true);
+                lead = prefix.Length;
+                line = prefix + FitPath(opened.Path, inner - indent - measured.WidthIncludingTrailingWhitespace, 11);
+            }
+            var origin = new Point(left + indent, y);
+            Block(line, Ui.Muted, 11, indent: indent, mono: true, maxLines: 1);
+            if (file is { } target) FileHit(texts[^1].Text, origin, lead, line.Length - lead, target);
             if (step is ChatThinkingItem) nest = 14;
         }
         y += 2;
@@ -952,8 +996,21 @@ internal sealed partial class ChatRowLayout : IDisposable
         }
         if (right - nameBox.Right - 8 >= 20)
         {
-            var summary = Make(review?.Summary ?? head.Secondary, Ui.Muted, 12, right - nameBox.Right - 8, mono: true, maxLines: 1);
-            Place(summary, nameBox.Right + 8, y + 3);
+            var room = right - nameBox.Right - 8;
+            var text = review?.Summary ?? head.Secondary;
+            // What of the text names the call's file: all of it (a path), or the file name it starts with.
+            var file = review is null ? ToolCards.FileOf(tool) : null;
+            var named = 0;
+            if (file is { } found)
+            {
+                var basename = ToolCards.Basename(found.Path);
+                if (text.Length > 0 && found.Path.StartsWith(text, StringComparison.Ordinal) && text != basename) named = (text = FitPath(found.Path, room, 12)).Length;
+                else if (basename.Length > 0 && text.StartsWith(basename, StringComparison.Ordinal)) named = basename.Length;
+            }
+            var summary = Make(text, Ui.Muted, 12, room, mono: true, maxLines: 1);
+            var origin = new Point(nameBox.Right + 8, y + 3);
+            Place(summary, origin.X, origin.Y);
+            if (file is { } target) FileHit(summary, origin, 0, named, target);
         }
         hits.Add(new(new Rect(left, y, inner, 22), ChatHitKind.Toggle));
         y += 24;
@@ -984,7 +1041,9 @@ internal sealed partial class ChatRowLayout : IDisposable
                 var path = tool.FilePath ?? InputText(input, "file_path");
                 if (path.Length > 0)
                 {
-                    var link = Make("Open diff: " + path, Ui.Accent, 12, inner - 8, mono: true, maxLines: 1);
+                    const string label = "Open diff: ";
+                    using var measured = Make(label, Ui.Accent, 12, 100000, mono: true, noWrap: true);
+                    var link = Make(label + FitPath(path, inner - 8 - measured.WidthIncludingTrailingWhitespace, 12), Ui.Accent, 12, inner - 8, mono: true, maxLines: 1);
                     var linkBox = Place(link, left + 4, y);
                     hits.Add(new(linkBox.Inflate(2), ChatHitKind.OpenDiff));
                     y += link.Height + 4;

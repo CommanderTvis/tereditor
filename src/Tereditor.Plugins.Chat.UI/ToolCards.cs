@@ -40,6 +40,22 @@ internal static class ToolCards
 
     private static string Words(string text) => ChatRowLayout.Preview(text);
 
+    /// <summary>
+    /// The file a call reads or changes, as the agent wrote it, and the line to open it at (0 for the top). Null when it names none.
+    /// Claude Code's file tools say it in their input, Pi's (lower case) in <c>path</c>; an ACP call has a free title, so only its
+    /// location counts, and only when that is what the card shows.
+    /// </summary>
+    internal static (string Path, int Line)? FileOf(ChatToolItem tool)
+    {
+        var input = tool.Input;
+        var named = tool.Name.ToLowerInvariant() is "read" or "edit" or "write" or "multiedit" or "notebookedit" or "notebookread";
+        var path = !named ? tool.Summary == tool.FilePath ? tool.FilePath : null
+            : new[] { tool.FilePath, Str(input, "file_path"), Str(input, "notebook_path"), Str(input, "path") }.FirstOrDefault(value => value is { Length: > 0 });
+        if (path is not { Length: > 0 }) return null;
+        var offset = string.Equals(tool.Name, "Read", StringComparison.OrdinalIgnoreCase) ? Number(input, "offset") : null;
+        return (path, Math.Max(0, tool.FileLine ?? offset ?? 0));
+    }
+
     internal static Head Header(ChatToolItem tool)
     {
         if (tool.Display == ChatToolDisplay.Script) return ScriptHead(tool);
@@ -57,7 +73,7 @@ internal static class ToolCards
                     var range = offset is { } from && limit is { } count ? $" (lines {from}-{from + count - 1})"
                         : offset is { } start ? $" (from line {start})"
                         : limit is { } only ? $" (lines 1-{only})" : "";
-                    return new("Read", Basename(Str(input, "file_path")) + range);
+                    return new("Read", Basename(tool.FilePath ?? Str(input, "file_path")) + range);
                 }
             case "Edit" or "Write":
                 return new(tool.Name, Basename(tool.FilePath ?? Str(input, "file_path")));

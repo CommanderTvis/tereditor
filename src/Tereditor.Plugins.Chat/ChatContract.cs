@@ -136,6 +136,8 @@ public sealed record ChatToolItem(string Id, long Seq, string Name, JsonElement 
     public bool OutputTruncated { get; init; }
     /// <summary>For an edit or write: the file the call changes, so the card can open the IDE diff.</summary>
     public string? FilePath { get; init; }
+    /// <summary>The one-based line of the file where the call's change starts, or where it read, once the agent says; the card opens the file there.</summary>
+    public int? FileLine { get; init; }
     /// <summary>The subagent, workflow or background task this call started, when it started one.</summary>
     public string? TaskId { get; init; }
     /// <summary>The started task's latest status, kept on the call so its card shows how a background workflow or monitor is doing.</summary>

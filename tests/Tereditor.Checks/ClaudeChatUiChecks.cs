@@ -360,6 +360,8 @@ internal static partial class ClaudeChatUiChecks
         T(nameof(ToolCardsText), ToolCardsText);
         T("CodeModeRows", ClaudeChatCodeModeChecks.Layout);
         T(nameof(WorkflowDisplay), WorkflowDisplay);
+        T(nameof(ToolFileLines), ToolFileLines);
+        T(nameof(ToolFileNames), ToolFileNames);
         T(nameof(Selection), Selection);
         T(nameof(TextCursors), TextCursors);
         T(nameof(CopiesLinks), CopiesLinks);
