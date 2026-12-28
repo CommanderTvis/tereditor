@@ -18,6 +18,13 @@ ACP agents run by them only while their Account tab is on screen. Check usage is
 at most 20 s, a program that hung is asked last next time, and a process left behind with the output open no longer holds up a read
 (`ProgramOutput`, also Claude Code's). Checked on Linux with fake programs: build, format, `--acp`, `--antigravity`, `--codex`, `--claude-code`,
 `--agent-consistency`, `--agent-refresh`, the full suite, the browser build. Not checked: a real `agy`, Android, macOS, Windows (its installer's folder is not searched).
+## 2026-12-28 — The Context pane measures once
+
+`claude /context` ran without end: with `--plugin-dir` Claude Code counts the plugin's use in `~/.claude.json` (`pluginUsage`) on every start, and the
+baseline compared that file by size and time. It now compares only what shapes the context (`ContextState` in `ContextUsage.cs`). Automatic
+runs of one entry also keep five minutes apart; a refresh and an edit made through the pane do not wait.
+Known, not changed: Claude Code files a worktree's or subfolder's local MCP servers under the main checkout, and the pane looks them up by folder.
+Checked on Linux: real Claude Code 2.1.358 (19 runs in 20 s before, no loop after), build, format, the full suite. Not checked: the app itself, macOS, Windows.
 
 ## 2026-12-28 — Add a skill from a repository
 
@@ -151,7 +158,3 @@ The Air Context sign-out check waited for a text that lasts one 100 ms poll; `pa
 ## 2026-12-13 — Chat chips wrap one by one, one hover look for tool calls
 
 Composer chips flow beside the "+" and wrap under it (`--chat-composer-narrow`). Tool call rows have one hover background and keep chevron and dot at full strength. Not verified: macOS rendering; the hover job had not finished its full suite when landed, so CI is the answer.
-
-## 2026-12-12 — Every agent lists the full tereditor tools
-
-Claude Code, Codex, Pi, omp and ACP (with child plugins) read the tool list through one host call, `AgentToolsContract.Tools`, served by `AgentToolsReader` (Agent.Host); the shared `TereditorToolsView` loads it when the tab is shown and drops stale workspace answers. Agents that are Off or Unavailable list nothing. Wire versions: Claude 6, Codex 7, Pi 5, omp 5. `--agent-consistency` covers the view and both panes. Not verified: the `agent-teams` gate case fails here because the container's `claude` CLI has no TmuxBackend module (environment, not this change); macOS, Android and Browser builds.
