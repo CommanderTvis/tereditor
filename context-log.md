@@ -17,6 +17,11 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into the code, `website/docs` or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-28 — Chat notices show inline code
+
+Notice lines (the model switch chip and other notice kinds) draw backtick spans as code (`Markdown.Inline(codeOnly: true)`); all other
+text stays as written, and command output keeps its backticks. Checked on Linux headless (`--chat-copy`); not seen on macOS.
+
 ## 2026-12-28 — The plugin sandbox on macOS and Windows
 
 CI run 52345611461 failed on both. macOS: `(deny file-read-data …)` beat the later `(allow file-read* …)`, so a plugin could write its storage and not load its code

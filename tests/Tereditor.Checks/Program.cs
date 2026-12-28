@@ -1512,7 +1512,8 @@ internal static class Program
             SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
             ChatCopyChecks.Run();
             ChatCopyChecks.Menu();
-            Console.WriteLine("PASS Chat copy whole conversation checks");
+            ChatCopyChecks.Notices();
+            Console.WriteLine("PASS Chat copy whole conversation and notice text checks");
             return;
         }
         if (args.SequenceEqual(["--chat-outline"]))
@@ -2471,7 +2472,7 @@ internal static class Program
         Gate.Case("git-events-ui", () => GitEventChecks.RunUi(root));
         Gate.Case("a2ui-submit", A2uiSubmitChecks.Run);
         Gate.Case("agent-resume", () => { AgentResumeChecks.RunHost(Path.Combine(root, "agent-resume")); AgentResumeChecks.RunUi(root); });
-        Gate.Case("chat-copy", () => { ChatCopyChecks.Run(); ChatCopyChecks.Menu(); });
+        Gate.Case("chat-copy", () => { ChatCopyChecks.Run(); ChatCopyChecks.Menu(); ChatCopyChecks.Notices(); });
         Gate.Case("acp-mcp-servers", () => Task.Run(() => AcpMcpServersChecks.Run(Path.Combine(root, "acp-mcp-servers"))).GetAwaiter().GetResult());
         Gate.Case("diff-lsp", () => DiffLanguageChecks.Run(root));
         // Off the dispatcher's context, as in the --acp mode, so every await finishes.

@@ -4,6 +4,7 @@ using Avalonia;
 
 using Tereditor.Plugins.Chat;
 using Tereditor.Plugins.Chat.UI;
+using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Checks;
 
@@ -61,6 +62,36 @@ internal static class ChatCopyChecks
         var many = Enumerable.Range(0, 5000).Select(n => (ChatItem)new ChatAssistantItem("m" + n, n, "reply " + n)).ToList();
         var big = Format(many, _ => null);
         Require(big.Contains("reply 0") && big.Contains("reply 4999") && big.IndexOf("reply 4999", StringComparison.Ordinal) > big.IndexOf("reply 10\n", StringComparison.Ordinal), "A long conversation is whole and in order.");
+    }
+
+    /// <summary>A notice line shows (and so selects and copies) inline code without its backticks, and everything else as written.</summary>
+    internal static void Notices()
+    {
+        const string written = "Read src/__init__.py, **/*.cs and a_b_c; [x](y) **z**";
+        // A lone or empty pair of backticks, and a pair split over two lines, are not code.
+        const string unpaired = "one ` tick\nan empty `` pair and ```\nopens ` here\ncloses ` there";
+        static string Shown(ChatNoticeItem notice)
+        {
+            using var layout = ChatRowLayout.Build(new ChatRow(notice, 0, 1, false, null), 700, true);
+            return layout.SelectableText();
+        }
+        string?[] categories = [null, ChatNoticeKinds.CommandResult, ChatNoticeKinds.Meta, ChatNoticeKinds.Interrupt, ChatNoticeKinds.RefusalFallback, ChatNoticeKinds.Skipped,
+            ChatNoticeKinds.TaskNotification, ChatNoticeKinds.Peer, ChatNoticeKinds.Diagnostics, ChatNoticeKinds.Failure, ChatNoticeKinds.Retry, ChatNoticeKinds.Restart];
+        foreach (var category in categories)
+        {
+            ChatNoticeItem Notice(string text) => new("n", 1, ChatNoticeLevel.Info, text) { Category = category };
+            var code = Shown(Notice("Switched to `opus (claude-opus-5-6)` in `a_*.cs`"));
+            Require(code.Contains("Switched to opus (claude-opus-5-6) in a_*.cs") && !code.Contains('`'), $"A {category ?? "plain"} notice shows inline code without backticks: {code}");
+            // A folded peer row previews its first line only.
+            var plain = category == ChatNoticeKinds.Peer ? unpaired.Split('\n')[0] : unpaired;
+            Require(Shown(Notice(written)).Contains(written) && Shown(Notice(plain)).Contains(plain), $"A {category ?? "plain"} notice keeps other text as written: {Shown(Notice(written))} / {Shown(Notice(plain))}");
+        }
+        // The span wears the code font a reply's code has, and a file it names is not a link: a notice line has none.
+        var (plain2, spans, links) = Markdown.Inline("a `b.cs` c", Ui.TextBrush, Ui.Accent, 12, codeOnly: true);
+        Require(plain2 == "a b.cs c" && spans is [{ Start: 2, Length: 4 } span] && span.Value.Typeface.FontFamily.Equals(Ui.CodeFont) && links.Count == 0, "A notice's inline code is drawn in the code font, with no link.");
+        // Command output in a box is terminal text, not prose.
+        var output = Shown(new("n", 1, ChatNoticeLevel.Error, "no `such` thing") { Category = ChatNoticeKinds.CommandResult });
+        Require(output == "no `such` thing", $"Command output keeps its backticks: {output}");
     }
 
     internal static void Menu()

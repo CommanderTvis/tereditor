@@ -492,12 +492,20 @@ internal sealed partial class ChatRowLayout : IDisposable
 
     // A block of text at the running position; returns its bounds and advances.
     private Rect Block(string text, IBrush brush, double size, double indent = 0, bool mono = false, bool bold = false, bool italic = false,
-        int maxLines = 0, IReadOnlyList<ValueSpan<TextRunProperties>>? spans = null)
+        int maxLines = 0, IReadOnlyList<ValueSpan<TextRunProperties>>? spans = null, bool code = false)
     {
+        if (code) (text, spans) = CodeSpans(text, brush, size);
         var layout = Make(text.Length == 0 ? " " : text, brush, size, inner - indent, mono, bold, italic, maxLines, spans);
         var bounds = Place(layout, left + indent, y);
         y += layout.Height;
         return bounds;
+    }
+
+    // A notice line is not Markdown: only its inline code is read, so paths, globs and underscores stay as written.
+    private static (string Plain, IReadOnlyList<ValueSpan<TextRunProperties>> Spans) CodeSpans(string text, IBrush brush, double size)
+    {
+        var (plain, spans, _) = Markdown.Inline(text, brush, Ui.Accent, size, codeOnly: true);
+        return (plain, spans);
     }
 
     private void Boxed(string text, IBrush brush, IBrush background, int maxLines = 0, double reserve = 0)
@@ -638,10 +646,12 @@ internal sealed partial class ChatRowLayout : IDisposable
     }
 
     // A row folded to one line with a chevron: its label, a colon and a preview, the body when opened.
-    private void Disclosure(string label, string? preview, bool open, Action body, bool italic = false)
+    private void Disclosure(string label, string? preview, bool open, Action body, bool italic = false, bool code = false)
     {
         var text = preview is { Length: > 0 } ? label + ": " + preview : label;
-        var head = Make(text, Ui.Muted, 12, inner - 20, italic: italic, maxLines: 1);
+        IReadOnlyList<ValueSpan<TextRunProperties>>? spans = null;
+        if (code) (text, spans) = CodeSpans(text, Ui.Muted, 12);
+        var head = Make(text, Ui.Muted, 12, inner - 20, italic: italic, maxLines: 1, spans: spans);
         Chevron(LineCentre(head, y + 3), open);
         Place(head, left + 14, y + 3);
         hits.Add(new(new Rect(left, y, inner, 22), ChatHitKind.Toggle));
@@ -1174,14 +1184,14 @@ internal sealed partial class ChatRowLayout : IDisposable
         switch (notice.Category)
         {
             case ChatNoticeKinds.Interrupt or ChatNoticeKinds.Meta or ChatNoticeKinds.Skipped or ChatNoticeKinds.RefusalFallback:
-                Block(notice.Text, Ui.Muted, 12, italic: notice.Category != ChatNoticeKinds.Skipped);
+                Block(notice.Text, Ui.Muted, 12, italic: notice.Category != ChatNoticeKinds.Skipped, code: true);
                 return;
             case ChatNoticeKinds.TaskNotification:
-                if (notice.Sections.Count == 0) Block(notice.Text, Ui.Muted, 12, italic: true);
-                else Disclosure(notice.Text, null, open, () => Sections(notice), italic: true);
+                if (notice.Sections.Count == 0) Block(notice.Text, Ui.Muted, 12, italic: true, code: true);
+                else Disclosure(notice.Text, null, open, () => Sections(notice), italic: true, code: true);
                 return;
             case ChatNoticeKinds.Peer:
-                Disclosure(notice.Label is { Length: > 0 } lead ? lead : "Sender not recorded", Preview(notice.Detail ?? notice.Text), open, () => Block(notice.Detail ?? notice.Text, Ui.TextBrush, 12, indent: 14));
+                Disclosure(notice.Label is { Length: > 0 } lead ? lead : "Sender not recorded", Preview(notice.Detail ?? notice.Text), open, () => Block(notice.Detail ?? notice.Text, Ui.TextBrush, 12, indent: 14), code: true);
                 return;
             case ChatNoticeKinds.Wrapped:
                 Disclosure(notice.Label ?? notice.Text, null, open, () => Block(notice.Detail ?? notice.Text, Ui.TextBrush, 12, indent: 14));
@@ -1199,7 +1209,8 @@ internal sealed partial class ChatRowLayout : IDisposable
             case ChatNoticeKinds.CommandResult:
                 if (notice.Detail is null && notice.Level != ChatNoticeLevel.Error)
                 {
-                    var chip = Make(notice.Text, Ui.Muted, 12, inner - 20, italic: true, maxLines: 1);
+                    var (line, spans) = CodeSpans(notice.Text, Ui.Muted, 12);
+                    var chip = Make(line, Ui.Muted, 12, inner - 20, italic: true, maxLines: 1, spans: spans);
                     fills.Add(new(new Rect(left, y, Math.Min(inner, chip.Width + 16), chip.Height + 6), Ui.Hover, 4, null));
                     Place(chip, left + 8, y + 3);
                     y += chip.Height + 8;
@@ -1207,7 +1218,7 @@ internal sealed partial class ChatRowLayout : IDisposable
                 else Boxed(notice.Detail ?? notice.Text, notice.Level == ChatNoticeLevel.Error ? Ui.Danger : Ui.TextBrush, notice.Level == ChatNoticeLevel.Error ? Ui.DangerWash : Ui.Hover);
                 return;
             case ChatNoticeKinds.Diagnostics:
-                Block("\u26A0 " + notice.Text, Ui.Warning, 12);
+                Block("\u26A0 " + notice.Text, Ui.Warning, 12, code: true);
                 foreach (var section in notice.Sections) Block(section.Label + (section.Text.Length > 0 ? ": " + section.Text : ""), Ui.Muted, 11, indent: 14, mono: true);
                 return;
             case ChatNoticeKinds.Compaction:
@@ -1217,7 +1228,7 @@ internal sealed partial class ChatRowLayout : IDisposable
             case ChatNoticeKinds.Failure:
                 var top = y;
                 y += 6;
-                Block(notice.Text, Ui.Danger, 12, indent: 10);
+                Block(notice.Text, Ui.Danger, 12, indent: 10, code: true);
                 if (notice.Subtype is { Length: > 0 } subtype) Block(subtype, Ui.Muted, 11, indent: 10, mono: true);
                 // What is known behind the line (codes, the agent's reason, its error output): closed by default, selectable when open.
                 if (notice.Detail is { Length: > 0 } failureDetail) Disclosure("Details", null, open, () => Block(failureDetail, Ui.TextBrush, 11, indent: 14, mono: true));
@@ -1253,10 +1264,10 @@ internal sealed partial class ChatRowLayout : IDisposable
                 fills.Insert(0, new(new Rect(left, top, inner, y - top), Ui.DangerWash, 6, new Pen(Ui.Danger)));
                 return;
             case ChatNoticeKinds.Retry:
-                Block("\u21BB " + notice.Text, Ui.Warning, 12, italic: true);
+                Block("\u21BB " + notice.Text, Ui.Warning, 12, italic: true, code: true);
                 return;
             case ChatNoticeKinds.Restart:
-                Block("\u21BA " + notice.Text, Ui.Muted, 12, italic: true);
+                Block("\u21BA " + notice.Text, Ui.Muted, 12, italic: true, code: true);
                 return;
             case ChatNoticeKinds.SideAnswer:
                 SideCard(notice);
@@ -1265,7 +1276,7 @@ internal sealed partial class ChatRowLayout : IDisposable
                 ServersCard(notice);
                 return;
         }
-        Block(notice.Text, notice.Level switch { ChatNoticeLevel.Error => Ui.Danger, ChatNoticeLevel.Warning => Ui.Warning, _ => Ui.Muted }, 12, italic: notice.Level == ChatNoticeLevel.Info);
+        Block(notice.Text, notice.Level switch { ChatNoticeLevel.Error => Ui.Danger, ChatNoticeLevel.Warning => Ui.Warning, _ => Ui.Muted }, 12, italic: notice.Level == ChatNoticeLevel.Info, code: true);
     }
 
     // A /btw side question: a tinted card apart from the conversation with the question, the answer as Markdown and Dismiss at the right.
@@ -1283,7 +1294,7 @@ internal sealed partial class ChatRowLayout : IDisposable
         Place(head, left + 10, y + 2);
         y += Math.Max(head.Height + 6, 24);
         if (notice.Running && notice.Text.Length == 0) Block("Answering\u2026", Ui.Muted, 12, indent: 10, italic: true);
-        else if (failed) Block(notice.Text, Ui.Danger, 12, indent: 10);
+        else if (failed) Block(notice.Text, Ui.Danger, 12, indent: 10, code: true);
         else foreach (var piece in Markdown.Parse(notice.Text)) Piece(piece, false);
         Block("Side question. It is not added to the conversation.", Ui.Hint, 11, indent: 10, italic: true);
         y += 6;
@@ -1393,6 +1404,8 @@ internal static class Markdown
 
     internal sealed record Piece(Kind Kind, string Text, int Level = 0, string Marker = "", IReadOnlyList<IReadOnlyList<string>>? Rows = null);
 
+    // One backtick on each side and something between them on one line: a run of two or more never opens or closes it.
+    private static readonly System.Text.RegularExpressions.Regex LoneCodeSpan = new(@"(?<!`)`(?!`)([^`\n]+)`(?!`)");
     private static readonly System.Text.RegularExpressions.Regex ItemLine = new(@"^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$");
     private static readonly System.Text.RegularExpressions.Regex RuleLine = new(@"^\s*([-*_])(\s*\1){2,}\s*$");
     private static readonly System.Text.RegularExpressions.Regex TableSeparator = new(@"^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$");
@@ -1514,7 +1527,7 @@ internal static class Markdown
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" or "mailto";
 
     public static (string Plain, IReadOnlyList<ValueSpan<TextRunProperties>> Spans, IReadOnlyList<(int Start, int Length, string Url)> Links) Inline(
-        string text, IBrush ink, IBrush accent, double size, Func<string, bool>? known = null, bool italicBody = false, bool openEnd = false)
+        string text, IBrush ink, IBrush accent, double size, Func<string, bool>? known = null, bool italicBody = false, bool openEnd = false, bool codeOnly = false)
     {
         var plain = new StringBuilder();
         var spans = new List<ValueSpan<TextRunProperties>>();
@@ -1624,7 +1637,20 @@ internal static class Markdown
             }
             Flush(bold, italic, strike, link);
         }
-        Scan(text, false, false, false, false);
+        // Code spans alone, for text that is not Markdown: everything else stays as written.
+        void ScanCode()
+        {
+            var from = 0;
+            foreach (System.Text.RegularExpressions.Match match in LoneCodeSpan.Matches(text))
+            {
+                plain.Append(text, from, match.Index - from);
+                Run(match.Groups[1].Value, new Typeface(Ui.CodeFont, italicBody ? FontStyle.Italic : FontStyle.Normal), size - 1, accent);
+                from = match.Index + match.Length;
+            }
+            plain.Append(text, from, text.Length - from);
+        }
+        if (codeOnly) ScanCode();
+        else Scan(text, false, false, false, false);
         return (plain.ToString(), spans, links);
     }
 }
