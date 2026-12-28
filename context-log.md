@@ -9,6 +9,16 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into the code, `website/docs` or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-28 — Agent usage loads by itself
+
+Claude Code, Codex and ACP agents draw usage with one control (`AccountUsage`, Agent.UI): percent used, "Session (5 hr)" before "Weekly (7 day)",
+age, and after a failed read the last numbers with the reason (Codex too now). Antigravity and Freehand name
+their provider first. `AgentUsagePoller` (Agent.Host) holds Claude Code's freshness rules;
+ACP agents run by them only while their Account tab is on screen. Check usage is gone; ACP wire 11. A read of all programs together takes
+at most 20 s, a program that hung is asked last next time, and a process left behind with the output open no longer holds up a read
+(`ProgramOutput`, also Claude Code's). Checked on Linux with fake programs: build, format, `--acp`, `--antigravity`, `--codex`, `--claude-code`,
+`--agent-consistency`, `--agent-refresh`, the full suite, the browser build. Not checked: a real `agy`, Android, macOS, Windows (its installer's folder is not searched).
+
 ## 2026-12-28 — Add a skill from a repository
 
 Every agent with a skills folder (Claude Code, Codex, Pi, omp, Antigravity, Freehand) has "Add a skill…" in its Capabilities tab. One host
