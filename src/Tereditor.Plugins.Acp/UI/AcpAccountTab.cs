@@ -10,46 +10,64 @@ namespace Tereditor.Plugins.Acp.UI;
 
 /// <summary>
 /// The Account tab of an ACP agent, in the groups every agent's Account tab has: how it signs in with what its child plugin knows of its logins,
-/// its usage when the child can check it, and the version of the program.
+/// its usage when the child can read it, and the version of the program. The usage loads by itself while the tab is on screen, by the rules of
+/// Claude Code's, which the host keeps.
 /// </summary>
 internal sealed class AcpAccountTab : AcpTab
 {
     private readonly StackPanel logins = new() { Name = Prefix + "View", Spacing = 4 };
     private readonly StackPanel surface;
     private readonly StackPanel foot = new();
-    private StackPanel? usageSection;
-    // What the tab shows now, so a failed usage check can keep it.
-    private AcpChildInfo? shown;
+    private readonly RefreshHost host;
+    private readonly AccountUsageWatch watch;
+    // Asks for the usage again; it takes its place at the Usage heading once there is one.
+    private readonly RefreshButton refresh = new() { Name = Prefix + "UsageRefresh", Tip = "Refresh account and usage" };
+    private AccountUsage? usageSection;
+    // The last reading shown, so a failed request can keep it.
+    private AcpChildUsage? reading;
+    private string label = "";
+    private int asked;
+    private bool asking;
+
+    /// <summary>The longest this tab waits for the host, which has a shorter limit of its own: a lost answer must not leave the button turning.</summary>
+    internal static TimeSpan UsageWait { get; set; } = TimeSpan.FromSeconds(45);
 
     public AcpAccountTab(IPluginUIContext context, AcpAgentEntry entry, string workspaceId, string? childLabel) : base(context, entry, workspaceId, childLabel)
     {
         Name = "AcpAccount";
         surface = Agent.UI.Account.Surface(
             // A terminal session signs in inside the agent's own interface: ACP has no connection to run its sign-in on.
-            entry.Origin == "terminal" ? Agent.UI.Account.Section("Account", logins) : Agent.UI.Account.Section("Account", new AcpSignInSection(context, entry.Id, 13), logins),
+            entry.Origin == "terminal" ? Agent.UI.Account.Section("Account", logins) : Agent.UI.Account.Section("Account", new AcpSignInSection(context, entry.Id, 13, () => AskUsage(AcpUsageAsk.Refresh)), logins),
             entry.Version is { Length: > 0 } version ? Agent.UI.Account.Section(entry.Name + " CLI", Agent.UI.Account.Row("Version", version),
                 entry.Description is { Length: > 0 } description ? Ui.Note(description, Ui.Hint, 12) : null) : null);
-        Children.Add(surface);
+        Children.Add(host = new RefreshHost(surface));
         Children.Add(foot);
+        refresh.Click += (_, _) => { AskUsage(AcpUsageAsk.Refresh); ReadChild(); };
         if (childLabel is not null) logins.Children.Add(Note("Reading what " + childLabel + " finds…", "Reading", size: 13));
+        watch = new AccountUsageWatch(this, () => AskUsage(AcpUsageAsk.Opened), () => AskUsage(AcpUsageAsk.Tick));
+        watch.Start();
         ReadChild();
     }
 
     protected override void Show(AcpChildInfo info)
     {
-        shown = info;
         logins.Children.Clear();
         foot.Children.Clear();
-        if (usageSection is not null) surface.Children.Remove(usageSection);
-        usageSection = null;
         if (info.Answer is not { } answer)
         {
             logins.Children.Add(Note(info.Error.Length > 0 ? info.Error : "No plugin reads this agent's files.", "Error", size: 13));
             return;
         }
         foreach (var value in answer.Values.Where(value => value.Tab == "account")) logins.Children.Add(Login(value));
-        // Usage sits between the account and the program, as on the other agents' tabs.
-        if ((usageSection = Usage(info)) is not null) surface.Children.Insert(1, usageSection);
+        if (info.HasUsage)
+        {
+            label = info.Label;
+            reading = info.Usage ?? reading;
+            var first = usageSection is null;
+            ShowUsage();
+            // The tab came on screen before it knew that there is a usage to ask for.
+            if (first && watch.Shown) AskUsage(AcpUsageAsk.Opened);
+        }
         foot.Children.AddRange(Gaps(answer, "account"));
     }
 
@@ -67,76 +85,61 @@ internal sealed class AcpAccountTab : AcpTab
         return row;
     }
 
-    // The Account tab's usage: the last reading's quotas (a bar each, or a count), its text when it had no numbers, why the last check failed,
-    // and the Check usage button. Nothing runs until the button is pressed.
-    private StackPanel? Usage(AcpChildInfo info)
+    private void ShowUsage()
     {
-        if (!info.CanCheckUsage && info.Usage is null) return null;
-        var section = Agent.UI.Account.Section("Usage");
-        section.Name = Prefix + "Usage";
-        section.Spacing = 8;
-        if (info.Usage is { } usage)
+        // A read that failed without earlier numbers has no answer whose age could be told.
+        var answered = reading is { } last && (last.Windows.Count > 0 || last.Text.Length > 0);
+        var next = new AccountUsageReading(label)
         {
-            var index = 0;
-            var group = "";
-            foreach (var window in usage.Windows)
+            Limits = [.. (reading?.Windows ?? []).Select((window, index) => new AccountUsageLimit("quota" + index, window.Label, window.PercentUsed)
             {
-                if (window.Group != group && (group = window.Group).Length > 0)
-                {
-                    var heading = Note(group, "UsageGroup");
-                    heading.FontWeight = Avalonia.Media.FontWeight.SemiBold;
-                    section.Children.Add(heading);
-                    if (window.GroupNote.Length > 0) section.Children.Add(Note(window.GroupNote, "UsageGroupNote", hint: true));
-                }
-                if (window.PercentUsed is { } used)
-                    section.Children.Add(Agent.UI.Account.UsageWindow("quota" + index++, window.Label, used, window.ResetsAt, Prefix));
-                else
-                {
-                    var row = new StackPanel { Name = Prefix + "UsageCount", Tag = window.Label, Spacing = 2 };
-                    row.Children.Add(Agent.UI.Account.Row(window.Label, window.Value));
-                    if (window.ResetsAt is { } at && Agent.UI.Account.ResetLabel(at) is { } reset) row.Children.Add(Note(reset, "UsageReset", hint: true));
-                    section.Children.Add(row);
-                }
-            }
-            if (usage.Text.Length > 0)
-            {
-                var text = Note(usage.Text, "UsageText");
-                text.FontFamily = Ui.CodeFont;
-                section.Children.Add(text);
-            }
-            if (usage.Problem.Length > 0) section.Children.Add(Note(usage.Problem, "UsageProblem"));
-            if (usage.Windows.Count > 0 || usage.Text.Length > 0) section.Children.Add(Agent.UI.Account.Reading(usage.Program.Length > 0 ? usage.Program : info.Label, usage.FetchedAt, Prefix + "UsageRead"));
-        }
-        else if (info.CanCheckUsage) section.Children.Add(Note("Press Check usage to ask " + info.Label + " for its quota. Nothing runs until you press it.", "UsageHint", hint: true));
-        if (info.CanCheckUsage)
+                Value = window.Value,
+                ResetsAt = window.ResetsAt,
+                Group = window.Group,
+                GroupNote = window.GroupNote
+            })],
+            Text = reading?.Text ?? "",
+            ReadAt = answered ? reading!.FetchedAt : null,
+            Source = reading?.Program ?? "",
+            Error = reading?.Problem
+        };
+        if (usageSection is not null)
         {
-            Button check = null!;
-            check = Ui.Button("Check usage", () =>
-            {
-                check.IsEnabled = false;
-                if (check.Content is TextBlock label) label.Text = "Checking…";
-                CheckUsage();
-            });
-            check.Name = Prefix + "UsageCheck";
-            check.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
-            section.Children.Add(check);
+            usageSection.Show(next);
+            return;
         }
-        return section;
+        usageSection = new AccountUsage(next, Prefix) { Name = Prefix + "Usage" };
+        RefreshSlot.Claim(usageSection);
+        // Usage sits between the account and the program, as on the other agents' tabs.
+        surface.Children.Insert(1, usageSection);
+        host.Take(refresh);
     }
 
-    // The program runs in ACP's host, off this thread; the view redraws with the answer unless a newer tab replaced it.
-    private void CheckUsage() => _ = Task.Run(async () =>
+    // The program runs in ACP's host, off this thread. What is shown stays until the answer, and an answer for a tab that was replaced is dropped.
+    private void AskUsage(AcpUsageAsk ask)
     {
-        AcpChildInfo? info = null;
-        var problem = "";
-        try { info = await context.RequestAsync(AcpContract.ChildUsage, new AcpChildParams(workspaceId, Entry.Id)); }
-        catch (Exception error) when (error is not OperationCanceledException) { problem = "Couldn't check usage: " + error.Message; }
-        // A failed request keeps the tab and says why under the last reading.
-        Dispatcher.UIThread.Post(() =>
+        if (usageSection is null || Retired || asking && ask != AcpUsageAsk.Refresh) return;
+        var mine = ++asked;
+        asking = true;
+        refresh.Work = "Refreshing";
+        _ = Task.Run(async () =>
         {
-            if (Retired) return;
-            if (info is { Answer: not null }) Show(info);
-            else if (shown is { } last) Show(last with { Usage = (last.Usage ?? new()) with { Problem = problem.Length > 0 ? problem : info?.Error is { Length: > 0 } error ? error : "ACP sent nothing." } });
+            AcpChildUsage? next = null;
+            var problem = "";
+            using var limit = new CancellationTokenSource(UsageWait);
+            try { next = (await context.RequestAsync(AcpContract.ChildUsage, new AcpChildUsageParams(workspaceId, Entry.Id, ask), limit.Token).AsTask().WaitAsync(limit.Token)).Usage; }
+            // Also a canceled request: the button must not turn for a host that went away.
+            catch (OperationCanceledException) { problem = limit.IsCancellationRequested ? label + " did not answer in time." : ""; }
+            catch (Exception error) { problem = "Could not read the usage: " + error.Message; }
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (Retired || mine != asked) return;
+                asking = false;
+                refresh.Work = null;
+                if (next is not null) reading = next;
+                else if (problem.Length > 0) reading = (reading ?? new()) with { Problem = problem };
+                ShowUsage();
+            });
         });
-    });
+    }
 }

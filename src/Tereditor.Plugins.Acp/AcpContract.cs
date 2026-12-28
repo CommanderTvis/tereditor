@@ -161,7 +161,7 @@ public sealed record AcpBufferReply(string Id, string? Text);
 
 public static class AcpContract
 {
-    public const int WireVersion = 10;
+    public const int WireVersion = 11;
 
     public const string DocumentScheme = "acp-chat";
 
@@ -215,10 +215,10 @@ public static class AcpContract
     /// <summary>Creates a file the agent's child offered and answers its path.</summary>
     public static readonly PluginMethod<AcpChildCreateParams, AcpChildInfo> ChildCreate = new("childCreate");
     /// <summary>
-    /// Check usage: runs the agent's program with its child's usage arguments once (never twice at once), has the child read the output and answers
-    /// what <see cref="Child"/> answers with the new reading. Only the pane's button calls it.
+    /// The usage an Account tab shows: starts a read of the agent's program when one is due (never two at once), has the child read the output and
+    /// answers the last reading. Only a pane that shows the usage calls it.
     /// </summary>
-    public static readonly PluginMethod<AcpChildParams, AcpChildInfo> ChildUsage = new("childUsage");
+    public static readonly PluginMethod<AcpChildUsageParams, AcpChildUsageInfo> ChildUsage = new("childUsage");
     /// <summary>ACP asks a child about an agent's files; only the child it names answers.</summary>
     public static readonly PluginChannel<AcpChildAsk> ChildAsk = PluginChannel<AcpChildAsk>.Event("childAsk");
     /// <summary>A child plugin came or went: the agent list's <see cref="AcpAgentList.Children"/> changed.</summary>
@@ -232,6 +232,7 @@ public static class AcpContract
         AcpJson.Default, ChatContract.Json, AgentToolsContract.Json, AgentSkillsContract.Json);
 }
 
+[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<AcpUsageAsk>)])]
 [JsonSerializable(typeof(AcpSettings))]
 [JsonSerializable(typeof(AcpNoParams))]
 [JsonSerializable(typeof(AcpAgentList))]
@@ -270,4 +271,6 @@ public static class AcpContract
 [JsonSerializable(typeof(AcpChildCreateParams))]
 [JsonSerializable(typeof(AcpChildUsageOutput))]
 [JsonSerializable(typeof(AcpChildUsage))]
+[JsonSerializable(typeof(AcpChildUsageParams))]
+[JsonSerializable(typeof(AcpChildUsageInfo))]
 internal sealed partial class AcpJson : JsonSerializerContext;

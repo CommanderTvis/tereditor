@@ -9,6 +9,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
+using Tereditor.Plugins.Acp;
 using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Antigravity;
 using Tereditor.Plugins.Antigravity.UI;
@@ -187,11 +188,12 @@ internal static class AgentConsistencyChecks
     {
         UiChecks.EnsureHeadlessApp();
         Shared();
+        Usage();
         ToolsRow();
         Launcher();
         TerminalAgents();
         Render();
-        Console.WriteLine("PASS agent consistency: Capabilities laid out like Claude Code's, shared add dialog, one shared tereditor tools row, shared Account words, Pi launch menu, terminal agents built from the shared parts, side-by-side renders");
+        Console.WriteLine("PASS agent consistency: Capabilities laid out like Claude Code's, shared add dialog, one shared tereditor tools row, shared Account words, usage drawn alike by Claude Code, Codex and ACP agents, Pi launch menu, terminal agents built from the shared parts, side-by-side renders");
     }
 
     // Both Capabilities tabs are built from the same parts, and so are both Account version lines.
@@ -249,6 +251,57 @@ internal static class AgentConsistencyChecks
         finally { codexWindow.Close(); }
     }
 
+    // The same numbers in Claude Code's, Codex's and an ACP agent's Account tab look the same to the pixel, with a good reading and with a failed
+    // one after it: words, fonts, colors and places, relative to the section's own corner.
+    private static void Usage()
+    {
+        var read = DateTimeOffset.UtcNow.AddMinutes(-5);
+        var resets = DateTimeOffset.UtcNow.AddMinutes(90);
+        foreach (var error in new[] { null, "It did not answer in time." })
+        {
+            var claudeHost = new AgentContextChecks.Fixture();
+            claudeHost.Answers[typeof(ClaudeAccount)] = new ClaudeAccount(true, [new("s", "Session (5 hr)", 42, ClaudeUsageSeverity.Normal) { ResetsAt = resets.ToString("O") }, new("w", "Weekly (7 day)", 7, ClaudeUsageSeverity.Normal)])
+            { ProviderInternal = true, UsageFetchedAt = read.ToString("O"), UsageError = error };
+            var claude = new ClaudeAccountSurface(claudeHost.Context()) { Spacing = 16, Margin = new Thickness(8) };
+            claude.Read(refresh: false);
+            var codexHost = new AgentContextChecks.Fixture();
+            codexHost.Answers[typeof(CodexAccount)] = new CodexAccount(true, true, [new("codex:primary", "codex", 42) { WindowDurationMins = 300, ResetsAt = resets.ToUnixTimeSeconds() }, new("codex:secondary", "codex", 7) { WindowDurationMins = 10080 }])
+            { AuthMethod = "chatgpt", UsageFetchedAt = read.ToString("O"), UsageError = error };
+            var usage = new AcpChildUsage { Windows = [new("Session (5 hr)") { PercentUsed = 41.6, ResetsAt = resets }, new("Weekly (7 day)") { PercentUsed = 7.2 }], FetchedAt = read, Problem = error ?? "" };
+            var acp = AcpChildrenChecks.Pane(AcpChildrenChecks.UiContext([], new Dictionary<string, Func<object>>
+            {
+                [AcpContract.Child.Name] = () => new AcpChildInfo("Google Antigravity", new("q")) { HasUsage = true, Usage = usage },
+                [AcpContract.ChildUsage.Name] = () => new AcpChildUsageInfo(usage),
+                [AcpContract.SignIn.Name] = () => new AcpSignInInfo(AcpChildrenChecks.Agy.Id, [], "", [])
+            }), AcpChildrenChecks.Listed(), AcpChildrenChecks.Agy.Id, AgentPaneTab.Account);
+
+            string? expected = null;
+            foreach (var (agent, tab) in new (string, Control)[] { ("Claude Code", claude), ("Codex", CodexAccountSurface.Create(codexHost.Context())), ("Google Antigravity", acp) })
+            {
+                var window = new Window { Width = 360, Height = 900, Content = tab };
+                window.Show();
+                try
+                {
+                    Pump(() => Find<AccountUsage>(tab, section => section.IsEffectivelyVisible).Count == 1);
+                    window.UpdateLayout();
+                    var section = Find<AccountUsage>(tab, _ => true).Single();
+                    // The heading's row is left out: it makes room for a refresh button only inside a pane.
+                    var parts = section.Children.Skip(1).SelectMany(child => child.GetVisualDescendants().Prepend(child)).OfType<Control>().Where(part => part.IsEffectivelyVisible && part is TextBlock or Border)
+                        .Select(part => part switch
+                        {
+                            TextBlock text => $"{text.Text?.Replace(agent, "AGENT", StringComparison.Ordinal)} {text.FontSize} {text.FontWeight} {text.Foreground}",
+                            _ => $"fill {((Border)part).Background} {((Border)part).CornerRadius}"
+                        } + $" at {part.TranslatePoint(default, section)} {part.Bounds.Size}");
+                    var look = $"{section.Bounds.Width}\n" + string.Join('\n', parts);
+                    Require(look.Contains("42%", StringComparison.Ordinal) && look.Contains("AGENT read this 5m ago.", StringComparison.Ordinal) && look.Contains("out of date", StringComparison.Ordinal) == error is not null, $"{agent}: the usage is drawn: {look}");
+                    expected ??= look;
+                    Require(look == expected, $"{agent}'s usage looks like Claude Code's:\n{expected}\n--- {agent}\n{look}");
+                }
+                finally { window.Close(); }
+            }
+        }
+    }
+
     // Names of tools that must never show inline in a tab; they live in the popup only.
     private static readonly string[] ToolNames = [.. TereditorToolsRow.DefaultGroups.SelectMany(group => group.Tools).Select(tool => tool.Name), "workspace_create", "set_title", "processes_status", "visualize"];
 
@@ -285,6 +338,14 @@ internal static class AgentConsistencyChecks
             var host = string.Join('\n', Directory.EnumerateFiles(Path.Combine(sources, "Tereditor.Plugins." + plugin, "Host"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText));
             Require(host.Contains("AgentToolsReader.Serve(context)", StringComparison.Ordinal) || plugin == "Acp" && host.Contains("AgentToolsContract.Tools", StringComparison.Ordinal), $"{plugin}: its host serves the shared tools call");
             if (plugin != "Acp") Require(uiSources.All(text => !text.Contains("TereditorToolsRow.Create(TereditorToolsState.Provided", StringComparison.Ordinal)), $"{plugin}: no Provided row built without the shared list");
+        }
+        // No agent draws a usage bar of its own.
+        foreach (var plugin in new[] { "ClaudeCode", "Codex", "Acp", "Pi", "Omp", "Antigravity", "Freehand" })
+        {
+            var folder = Path.Combine(sources, "Tereditor.Plugins." + plugin, "UI");
+            var own = Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories).Where(file => (file.EndsWith(".cs", StringComparison.Ordinal) || file.EndsWith(".axaml", StringComparison.Ordinal)) && !file.Contains("/obj/") && !file.Contains("/bin/"))
+                .Where(file => File.ReadAllText(file) is var text && (text.Contains("Account.UsageWindow(", StringComparison.Ordinal) || text.Contains("Heading(\"Usage\")", StringComparison.Ordinal))).ToArray();
+            Require(own.Length == 0, $"{plugin}: the usage is the shared AccountUsage, not drawn in {string.Join(", ", own)}");
         }
         // ACP's child plugins use ACP's pane and its shared tools row: none builds a pane, a tools row or a tools call of its own.
         foreach (var child in new[] { "Antigravity", "Freehand" })

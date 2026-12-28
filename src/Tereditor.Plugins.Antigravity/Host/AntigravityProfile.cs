@@ -35,12 +35,13 @@ internal static class AntigravityProfile
         PlanPath = "_meta.antigravity.tier.name",
         ProtectedFolders = [".agents", ".agent", "_agents", "_agent", ".gemini", ".aiexclude", ".antigravityignore"],
         ProtectedWhy = "These hold Antigravity's hooks, rules, skills, settings and ignore rules. Hooks run commands.",
-        // Antigravity CLI 1.5.32 serves ACP as `antigravity acp` and prints the account's quota with `antigravity usage --json`.
+        // Antigravity CLI 1.5.32 serves ACP as `antigravity acp` and prints the account's quota with `antigravity usage --json`:
+        // no model turn (its answer counts zero tokens) and no prompt, so it may run by itself while the Account tab is shown.
         UsageArgs = ["usage", "--json"],
         UsageFirstArg = "acp",
         // The quota is the account's, so any installed CLI can answer for every way Antigravity is used.
         UsagePrograms = ["agy", "antigravity"],
-        UsageMissing = "No Antigravity program was found. Install agy from " + AntigravityLaunch.InstallUrl + " and check again.",
+        UsageMissing = "No Antigravity program was found. Install agy from " + AntigravityLaunch.InstallUrl + " to see your usage.",
         // Without it the CLI starts a background update that replaces its own program (seen: 1.5.32 became 1.6.1), which would swap the
         // checked registry install behind ACP's back. Whether a chat's `antigravity acp` updates itself too was not checked.
         UsageVariables = new Dictionary<string, string> { ["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true" }

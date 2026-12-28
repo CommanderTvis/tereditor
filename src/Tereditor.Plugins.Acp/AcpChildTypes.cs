@@ -45,7 +45,8 @@ public sealed record AcpChildProfile(string PluginId, string Label)
     public string InstructionsVariable { get; init; } = "";
     /// <summary>
     /// Arguments that make the agent's own program print the account's usage (for example <c>usage --json</c>); empty for none. ACP runs the
-    /// program with them only when the user presses Check usage on the Account tab, never in the background, and hands the output to the child.
+    /// program with them while an Account tab shows the usage, never for a pane nobody opened, and hands the output to the child. They must start no
+    /// model turn, spend nothing and need no terminal.
     /// </summary>
     public IReadOnlyList<string> UsageArgs { get; init; } = [];
     /// <summary>
@@ -58,7 +59,7 @@ public sealed record AcpChildProfile(string PluginId, string Label)
     /// in the usual install folders.
     /// </summary>
     public IReadOnlyList<string> UsagePrograms { get; init; } = [];
-    /// <summary>What Check usage says when no program to ask is found: how to install one.</summary>
+    /// <summary>What the Account tab says when no program to ask is found: how to install one.</summary>
     public string UsageMissing { get; init; } = "";
     /// <summary>Variables set for the usage run only (for example one that stops the program updating itself); a value the entry sets wins.</summary>
     public IReadOnlyDictionary<string, string> UsageVariables { get; init; } = new Dictionary<string, string>();
@@ -71,7 +72,7 @@ public sealed record AcpChildProfile(string PluginId, string Label)
 /// serves, or, when none is set up, an entry of its own made from this record, which starts no chat and is stored nowhere.
 /// </summary>
 /// <param name="Kind">The kind the child writes in a terminal's agent record.</param>
-/// <param name="Command">The program, for the pane and for Check usage.</param>
+/// <param name="Command">The program, for the pane and for its usage.</param>
 public sealed record AcpChildTerminal(string Kind, string Command)
 {
     /// <summary>The program's version; null when it did not say.</summary>
@@ -92,7 +93,7 @@ public sealed record AcpChildAsk(string QueryId, string PluginId, string AgentId
     public string WorkspaceRoot { get; init; } = "";
     /// <summary>Which of the profile's credential variables are set and not empty in the agent's environment: names only.</summary>
     public IReadOnlyList<string> SetVariables { get; init; } = [];
-    /// <summary>Set when the user pressed Check usage: what the agent's program printed for the profile's usage arguments. The child answers with <see cref="AcpChildAnswer.Usage"/> only.</summary>
+    /// <summary>Set when ACP reads the usage: what the agent's program printed for the profile's usage arguments. The child answers with <see cref="AcpChildAnswer.Usage"/> only.</summary>
     public AcpChildUsageOutput? UsageOutput { get; init; }
 }
 
@@ -186,11 +187,28 @@ public sealed record AcpChildParams(string WorkspaceId, string AgentId);
 /// </summary>
 public sealed record AcpChildInfo(string Label, AcpChildAnswer? Answer, string Error = "")
 {
-    /// <summary>Whether the Account tab offers Check usage: the child names usage arguments. Which program answers is found on the press.</summary>
-    public bool CanCheckUsage { get; init; }
-    /// <summary>The last usage reading of this run of the app, or null before the first press.</summary>
+    /// <summary>Whether the Account tab has a usage section: the child names usage arguments. Which program answers is found at the read.</summary>
+    public bool HasUsage { get; init; }
+    /// <summary>The last usage reading of this run of the app, or null before the first.</summary>
     public AcpChildUsage? Usage { get; init; }
 }
+
+/// <summary>Why a pane asks for usage: whether a read is due follows from it, by the rules of Claude Code's usage.</summary>
+public enum AcpUsageAsk
+{
+    /// <summary>The usage came on screen: a read is due when the last one is over a minute old.</summary>
+    Opened,
+    /// <summary>It is still on screen: a read is due every 15 minutes, less often after failures.</summary>
+    Tick,
+    /// <summary>The refresh button: a read at once.</summary>
+    Refresh
+}
+
+/// <summary>A pane that shows an agent's usage asks for it.</summary>
+public sealed record AcpChildUsageParams(string WorkspaceId, string AgentId, AcpUsageAsk Ask);
+
+/// <summary>The last usage reading, or null when there is none yet.</summary>
+public sealed record AcpChildUsageInfo(AcpChildUsage? Usage);
 
 /// <summary>Creates a file the agent's child offered (an empty instructions file), inside the workspace only.</summary>
 public sealed record AcpChildCreateParams(string WorkspaceId, string AgentId, string Path);

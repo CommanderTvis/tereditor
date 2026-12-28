@@ -282,7 +282,7 @@ internal static partial class AcpChildrenChecks
             Require(logins.Select(control => (string)control.Tag!).SequenceEqual(answer.Values.Where(value => value.Tab == "account").Select(value => value.Label)), "The Account tab draws the sign-in sources.");
             Require(!logins.SelectMany(control => control.GetLogicalDescendants()).OfType<Control>().Any(control => control.Name == "AcpChildValueOpen"), "No login file is a link.");
             Picture("account");
-            UsageUi(window, answer);
+            UsageUi(window, answer, Picture);
             lock (requests) requests.Clear();
             var plain = Pane(UiContext(requests, answers), Listed(), "plain", AgentPaneTab.Context);
             window.Content = plain;

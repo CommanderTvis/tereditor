@@ -16,11 +16,14 @@ internal sealed class AcpSignInSection : StackPanel
     private readonly IPluginUIContext context;
     private readonly string agentId;
     private readonly double size;
+    private readonly Action? signedIn;
     private int generation;
 
     /// <param name="size">The text size: 12 on the settings page, 13 on the Account tab.</param>
-    internal AcpSignInSection(IPluginUIContext context, string agentId, double size = 12)
+    /// <param name="signedIn">Called on the UI thread after a sign-in that a button here started.</param>
+    internal AcpSignInSection(IPluginUIContext context, string agentId, double size = 12, Action? signedIn = null)
     {
+        this.signedIn = signedIn;
         this.size = size;
         this.context = context;
         this.agentId = agentId;
@@ -108,7 +111,11 @@ internal sealed class AcpSignInSection : StackPanel
         var problem = await AuthenticateAsync(context, new AcpAuthenticateParams(agentId, methodId).Encode());
         if (problem is not null) context.Notify(PluginNotificationKind.Error, "Couldn't sign in", problem);
         else context.Notify(PluginNotificationKind.Info, "Signed in", "Chats with this agent that were waiting for it continue now.");
-        await Dispatcher.UIThread.InvokeAsync(Refresh);
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            Refresh();
+            if (problem is null) signedIn?.Invoke();
+        });
     }
 
     /// <summary>The handler of a chat's sign-in card buttons (<see cref="AcpChatSignIn"/>): null when the host took it, else what went wrong.</summary>

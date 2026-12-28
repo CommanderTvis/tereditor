@@ -561,6 +561,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
 
     public async Task DisposeAsync()
     {
+        await usageStop.CancelAsync();
         var all = sessions.Values.ToArray();
         sessions.Clear();
         await Task.WhenAll(all.Select(session => session.DisposeAsync().AsTask()));

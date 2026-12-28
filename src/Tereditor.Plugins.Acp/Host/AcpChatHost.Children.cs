@@ -53,7 +53,7 @@ internal sealed partial class AcpChatHost
         var entry = PaneEntry(agentId);
         if (entry is null || Children.Of(entry) is not { } child) return new("", null);
         var info = await AskChildAsync(entry, child, workspaceId, null, cancellationToken);
-        return info with { CanCheckUsage = child.UsageArgs.Count > 0, Usage = usages.GetValueOrDefault(entry.Id) };
+        return info with { HasUsage = child.UsageArgs.Count > 0, Usage = usages.GetValueOrDefault(entry.Id) };
     }
 
     private async Task<AcpChildInfo> AskChildAsync(AcpAgentEntry entry, AcpChildProfile child, string workspaceId, AcpChildUsageOutput? usage, CancellationToken cancellationToken)
@@ -105,7 +105,7 @@ internal sealed partial class AcpChatHost
         });
         context.Method(AcpContract.Child, async (p, _, ct) => await ChildInfoAsync(p.WorkspaceId, p.AgentId, ct));
         context.Method(AcpContract.ChildCreate, async (p, _, ct) => await ChildCreateAsync(p, ct));
-        context.Method(AcpContract.ChildUsage, async (p, _, ct) => await ChildUsageAsync(p.WorkspaceId, p.AgentId, ct));
+        context.Method(AcpContract.ChildUsage, async (p, _, ct) => await ChildUsageAsync(p, ct));
         context.Method(AcpContract.ChildRegister, (p, _, _) =>
         {
             Children.Register(p);

@@ -44,12 +44,13 @@ internal static class AntigravityChecks
         if (!condition) throw new InvalidOperationException("antigravity: " + message);
     }
 
-    /// <summary>A fixture <c>agy</c>: it answers <c>--version</c> and otherwise records its arguments, folder and variables, and stays.</summary>
+    /// <summary>A fixture <c>agy</c>: it answers <c>--version</c> and <c>usage</c>, and otherwise records its arguments, folder and variables, and stays.</summary>
     private static string Fake(string directory, string version = "1.6.4")
     {
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, "agy");
         File.WriteAllText(path, "#!/bin/sh\nif [ \"$1\" = --version ]; then echo " + version + "; exit 0; fi\n" +
+            "if [ \"$1\" = usage ]; then printf 'Gemini Models\\tWeekly Limit Remaining\\t92%%\\t\\n'; exit 0; fi\n" +
             $"cd_=$(pwd); cd '{directory}'\nprintf '%s' \"$TEREDITOR_ANTIGRAVITY_DIR\" > dir.txt\nprintf '%s' \"$TEREDITOR_UI_LAUNCH\" > marker.txt\nprintf '%s' \"$cd_\" > cwd.txt\n" +
             "printf '%s\\n' \"$@\" > argv.tmp; mv argv.tmp argv.txt\nsleep 300\n");
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -384,7 +385,8 @@ internal static class AntigravityChecks
             AgentPaneChecks.Tab(app, "capabilities");
             E2eWorkspace.Until(() => Find<TextBlock>(app.Window, "AcpAgentSupport").Any(text => text.IsEffectivelyVisible && text.Text!.Contains("get its tools and instructions", StringComparison.Ordinal)));
             AgentPaneChecks.Tab(app, "account");
-            E2eWorkspace.Until(() => Find<Button>(app.Window, "AcpChildUsageCheck").Any(button => button.IsEffectivelyVisible));
+            // The usage loads by itself.
+            E2eWorkspace.Until(() => Find<TextBlock>(app.Window, "AcpChildUsagePercent").Any(text => text.IsEffectivelyVisible && text.Text == "8%"));
 
             // Resume lists what this workspace's terminals had, focuses the one that runs, and starts another by its id.
             Report(State("idle", Second, "Second talk"));

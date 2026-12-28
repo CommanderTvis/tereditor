@@ -18,7 +18,7 @@ public sealed class AcpHost : PluginHostModule
     /// <summary>Reads the host's environment; a check gives an empty one so the machine's variables cannot change its answers.</summary>
     internal Func<string, string?> EnvironmentVariable { get; init; } = System.Environment.GetEnvironmentVariable;
 
-    /// <summary>The user's home folder and the system folders Check usage searches for an installed program; a check sets both.</summary>
+    /// <summary>The user's home folder and the system folders searched for an installed program that tells the usage; a check sets both.</summary>
     internal string Home { get; init; } = System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
     internal IReadOnlyList<string> SystemPrograms { get; init; } = OperatingSystem.IsWindows() ? [] : ["/opt/homebrew/bin", "/usr/local/bin"];
 

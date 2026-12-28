@@ -10,9 +10,9 @@ namespace Tereditor.Plugins.Antigravity.Host;
 /// <summary>
 /// Reads what <c>agy usage --json</c> printed into quota rows: tab-separated lines (group, quota, percent left, reset time), or <c>command.data.groups[].buckets[]</c>, each bucket with a <c>window</c>
 /// (<c>weekly</c> or <c>5h</c>), a <c>remaining_fraction</c> and, for a group in use, a <c>reset_time</c>. A missing or reshaped field is left
-/// out. Output with no quota in it shows as plain text: its <c>response</c> string, else the whole output. The shape is from Antigravity CLI 1.5.32,
-/// the Go program the registry now ships. It asks Google with its own login, so tereditor sees no token; whether a check counts against a quota is not
-/// known. Signed out it exits 1 with the reason on the error stream, and still writes logs and an id under <c>&lt;home&gt;/antigravity-cli</c>.
+/// out. The program says what is left; the rows say what is used, as every agent's do. Output with no quota in it shows as plain text: its <c>response</c> string, else the whole output. The shape is from Antigravity CLI 1.5.32,
+/// the Go program the registry now ships. It asks Google with its own login, so tereditor sees no token; its answer counts
+/// no tokens. Signed out it exits 1 with the reason on the error stream, and still writes logs and an id under <c>&lt;home&gt;/antigravity-cli</c>.
 /// </summary>
 internal static class AntigravityUsage
 {
@@ -39,6 +39,26 @@ internal static class AntigravityUsage
         return Rows(stdout) is { Count: > 0 } rows ? new() { Windows = rows } : new() { Text = Plain(stdout) };
     }
 
+    // The names and the order every agent's usage has.
+    private const string Session = "Session (5 hr)", Weekly = "Weekly (7 day)";
+
+    // The program names what remains; the row says what is used.
+    private static string Limit(string name)
+    {
+        const string Left = " Remaining";
+        if (name.EndsWith(Left, StringComparison.OrdinalIgnoreCase)) name = name[..^Left.Length];
+        return name.Length > 0 ? name : "Quota";
+    }
+
+    // The session before the week, within each group; the groups and other quotas keep the program's order.
+    private static List<AcpChildUsageWindow> Ordered(List<AcpChildUsageWindow> windows)
+    {
+        for (var index = 1; index < windows.Count; index++)
+            if (windows[index].Label == Session && windows[index - 1].Label == Weekly && windows[index].Group == windows[index - 1].Group)
+                (windows[index - 1], windows[index]) = (windows[index], windows[index - 1]);
+        return windows;
+    }
+
     // "Gemini Models<tab>Weekly Limit Remaining<tab>92%<tab>2026-12-28T12:17:01Z"; the time is empty for a quota not in use. Other lines are skipped.
     private static List<AcpChildUsageWindow> Rows(string text)
     {
@@ -49,17 +69,17 @@ internal static class AntigravityUsage
             if (fields.Length < 3 || !fields[2].EndsWith('%')
                 || !double.TryParse(fields[2][..^1], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var left)) continue;
             var name = Plain(fields[1]);
-            var label = name.StartsWith("Weekly", StringComparison.OrdinalIgnoreCase) ? "Weekly"
-                : name.StartsWith("Five Hour", StringComparison.OrdinalIgnoreCase) ? "Five hours"
-                : name.Length > 0 ? name : "Quota";
+            var label = name.StartsWith("Weekly", StringComparison.OrdinalIgnoreCase) ? Weekly
+                : name.StartsWith("Five Hour", StringComparison.OrdinalIgnoreCase) ? Session
+                : Limit(name);
             rows.Add(new(label)
             {
                 Group = Plain(fields[0]),
-                Value = Math.Clamp(left, 0, 100).ToString("0", CultureInfo.InvariantCulture) + "% left",
+                PercentUsed = 100 - Math.Clamp(left, 0, 100),
                 ResetsAt = fields.Length > 3 ? Time(fields[3]) : null
             });
         }
-        return rows;
+        return Ordered(rows);
     }
 
     private static DateTimeOffset? Time(string? text) =>
@@ -93,22 +113,23 @@ internal static class AntigravityUsage
             {
                 var label = Text(bucket, "window") switch
                 {
-                    "weekly" => "Weekly",
-                    "5h" => "Five hours",
-                    _ => Line(bucket, "name") is { Length: > 0 } own ? own : "Quota"
+                    "weekly" => Weekly,
+                    "5h" => Session,
+                    _ => Limit(Line(bucket, "name"))
                 };
-                double? left = bucket["remaining_fraction"] is JsonValue value && value.TryGetValue<double>(out var fraction) && double.IsFinite(fraction)
-                    ? Math.Clamp(fraction, 0, 1) * 100 : null;
+                double? used = bucket["remaining_fraction"] is JsonValue value && value.TryGetValue<double>(out var fraction) && double.IsFinite(fraction)
+                    ? 100 - Math.Clamp(fraction, 0, 1) * 100 : null;
                 windows.Add(new(label)
                 {
                     Group = name,
                     GroupNote = models,
-                    Value = left is { } percent ? percent.ToString("0", CultureInfo.InvariantCulture) + "% left" : "No number given",
+                    PercentUsed = used,
+                    Value = used is null ? "No number given" : "",
                     ResetsAt = Time(Text(bucket, "reset_time"))
                 });
             }
         }
-        return windows;
+        return Ordered(windows);
     }
 
     private static string? Text(JsonObject map, string key) => map[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;

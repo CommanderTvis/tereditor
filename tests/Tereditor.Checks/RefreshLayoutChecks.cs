@@ -91,6 +91,21 @@ internal static class RefreshLayoutChecks
         var acp = AcpChildrenChecks.Pane(AcpChildrenChecks.UiContext(requests, new Dictionary<string, Func<object>>()), AcpChildrenChecks.Listed(child: false), "plain", AgentPaneTab.Context);
         Tabbed("acp", acp, acp.ShowTab, width, theme, button: false);
 
+        // An ACP agent with a usage has Claude Code's button at that heading, on the Account tab only.
+        var usage = new AcpChildUsage { Windows = [new("Session (5 hr)") { PercentUsed = 30, ResetsAt = DateTimeOffset.UtcNow.AddHours(3) }], FetchedAt = DateTimeOffset.UtcNow };
+        var antigravity = AcpChildrenChecks.Pane(AcpChildrenChecks.UiContext([], new Dictionary<string, Func<object>>
+        {
+            [AcpContract.Child.Name] = () => new AcpChildInfo("Google Antigravity", new("q")) { HasUsage = true, Usage = usage },
+            [AcpContract.ChildUsage.Name] = () => new AcpChildUsageInfo(usage),
+            [AcpContract.SignIn.Name] = () => new AcpSignInInfo(AcpChildrenChecks.Agy.Id, [], "", [])
+        }), AcpChildrenChecks.Listed(), AcpChildrenChecks.Agy.Id, AgentPaneTab.Account);
+        using (var shown = new Shown(antigravity, width))
+        {
+            shown.Settle(() => antigravity.GetVisualDescendants().OfType<RefreshButton>().Any(item => item.Work is null));
+            Check(shown, antigravity, $"acp usage at {width}", button: true);
+            shown.Capture($"acp-usage-{theme}-{width}");
+        }
+
         // The other states of the Account tab: no usage, another plugin's account, and a source's problem.
         foreach (var (name, account) in new (string, ClaudeAccount)[]
         {

@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using Tereditor.Host.Abstractions;
 using Tereditor.Plugins.Acp;
 using Tereditor.Plugins.Acp.Host;
+using Tereditor.Plugins.Acp.UI;
 using Tereditor.Plugins.Antigravity;
 using Tereditor.Plugins.Antigravity.Host;
 using Tereditor.Plugins.Api;
@@ -16,7 +17,7 @@ using Tereditor.Plugins.Api.UI;
 namespace Tereditor.Checks;
 
 /// <summary>
-/// Antigravity's Check usage: <c>antigravity usage --json</c> read into quota rows, run by ACP only when the button is pressed. The JSON below is
+/// Antigravity's usage: <c>antigravity usage --json</c> read into limits, run by ACP by itself while an Account tab shows it. The JSON below is
 /// what a signed-in <c>agy usage --json</c> printed, unchanged.
 /// </summary>
 internal static partial class AcpChildrenChecks
@@ -29,12 +30,12 @@ internal static partial class AcpChildrenChecks
     private static void UsageParsing()
     {
         var read = AntigravityUsage.Read(new(0, "loading…\n" + UsageJson, ""));
-        static string Rows(AcpChildUsage usage) => string.Join("; ", usage.Windows.Select(window => $"{window.Group}/{window.Label}={window.Value}"));
-        Require(Rows(read) == "Gemini Models/Weekly=90% left; Gemini Models/Five hours=100% left; Claude and GPT models/Weekly=100% left; Claude and GPT models/Five hours=100% left",
-            "Each group's weekly and five-hour quota shows what remains: " + Rows(read));
+        static string Rows(AcpChildUsage usage) => string.Join("; ", usage.Windows.Select(window => $"{window.Group}/{window.Label}={(window.PercentUsed is { } used ? used.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "%" : window.Value)}"));
+        Require(Rows(read) == "Gemini Models/Session (5 hr)=0%; Gemini Models/Weekly (7 day)=10%; Claude and GPT models/Session (5 hr)=0%; Claude and GPT models/Weekly (7 day)=0%",
+            "Each group's session and week show what is used, named and ordered like Claude Code's: " + Rows(read));
         Require(read.Windows.Select(window => window.ResetsAt).SequenceEqual(new DateTimeOffset?[]
-            { new(2026, 12, 28, 12, 17, 1, TimeSpan.Zero), new(2026, 12, 24, 16, 42, 55, TimeSpan.Zero), null, null }), "A group not in use has no reset time, and none is made up.");
-        Require(read.Windows[2].GroupNote == "Models within this group: Claude Opus 5.5, Claude Sonnet 5.5" && read.Windows.All(window => window.PercentUsed is null)
+            { new(2026, 12, 24, 16, 42, 55, TimeSpan.Zero), new(2026, 12, 28, 12, 17, 1, TimeSpan.Zero), null, null }), "A group not in use has no reset time, and none is made up.");
+        Require(read.Windows[2].GroupNote == "Models within this group: Claude Opus 5.5, Claude Sonnet 5.5" && read.Windows.All(window => window.PercentUsed is not null)
             && read.Text.Length == 0 && read.Problem.Length == 0, "A group says which models it covers, and a reading with quotas has no text and no problem.");
 
         var reshaped = AntigravityUsage.Read(new(0, """
@@ -44,11 +45,13 @@ internal static partial class AcpChildrenChecks
             "Missing and reshaped fields are left out without a failure: " + Rows(reshaped));
         foreach (var other in new[] { """{"command":"usage"}""", """{"command":{"data":[]}}""", """{"command":{"data":{"groups":{}}}}""", "{}", "[1]" })
             Require(AntigravityUsage.Read(new(0, other, "")) is { Windows.Count: 0, Problem.Length: 0 } none && none.Text == other, "JSON with no quota shows as text, never as rows: " + other);
-        Require(Rows(AntigravityUsage.Read(new(0, """{"response":"Gemini Models\tWeekly\t90%"}""", ""))) == "Gemini Models/Weekly=90% left", "Without groups, the program's own summary is read line by line.");
+        Require(Rows(AntigravityUsage.Read(new(0, """{"response":"Gemini Models\tWeekly\t90%"}""", ""))) == "Gemini Models/Weekly (7 day)=10%", "Without groups, the program's own summary is read line by line.");
         Require(AntigravityUsage.Read(new(0, """{"response":"Ask again later"}""", "")).Text == "Ask again later", "A summary with no quota lines shows as text.");
         var plain = AntigravityUsage.Read(new(0, "Gemini Models\tWeekly Limit Remaining\t92%\t2026-12-28T12:17:01Z\r\nGemini Models\tFive Hour Limit Remaining\t100%\t\r\nnoise\n", ""));
-        Require(Rows(plain) == "Gemini Models/Weekly=92% left; Gemini Models/Five hours=100% left" && plain.Text.Length == 0
-            && plain.Windows[0].ResetsAt == new DateTimeOffset(2026, 12, 28, 12, 17, 1, TimeSpan.Zero) && plain.Windows[1].ResetsAt is null, "Tab-separated lines read into the same rows: " + Rows(plain));
+        Require(Rows(plain) == "Gemini Models/Session (5 hr)=0%; Gemini Models/Weekly (7 day)=8%" && plain.Text.Length == 0
+            && plain.Windows[1].ResetsAt == new DateTimeOffset(2026, 12, 28, 12, 17, 1, TimeSpan.Zero) && plain.Windows[0].ResetsAt is null, "Tab-separated lines read into the same rows: " + Rows(plain));
+
+        Require(Rows(AntigravityUsage.Read(new(0, "Models\tDaily Limit Remaining\t30%\t\n", ""))) == "Models/Daily Limit=70%", "Another limit keeps its name without the word for what remains.");
 
         var signedOut = AntigravityUsage.Read(new(1, "", "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.\n"));
         Require(signedOut is { Windows.Count: 0, Text.Length: 0 } && signedOut.Problem == "Please sign in to view account usage. Launch the CLI without arguments to sign in.",
@@ -57,12 +60,12 @@ internal static partial class AcpChildrenChecks
         var text = AntigravityUsage.Read(new(0, "Gemini 3 Pro: 25% left\u001b[0m\r\nresets in 3h\u202e", ""));
         Require(text is { Windows.Count: 0, Problem.Length: 0 } && text.Text == "Gemini 3 Pro: 25% left[0m\nresets in 3h", "Text that is not JSON shows as plain text, control and format characters out: " + text.Text);
         Require(AntigravityUsage.Read(new(0, new string('x', 10_000), "")).Text.Length == AntigravityUsage.TextLimit, "The text is cut.");
-        Console.WriteLine("PASS ACP children: Antigravity's captured usage JSON read into each group's remaining quota and reset, with the sign-in error and the text fallback");
+        Console.WriteLine("PASS ACP children: Antigravity's captured usage JSON read into each group's used quota and reset, with the sign-in error and the text fallback");
     }
 
     /// <summary>
-    /// ACP and the child in the real runtime over a fake <c>antigravity</c>: reading the tab runs nothing, a press runs <c>usage --json</c> once and
-    /// later reads reuse it, a failure keeps the numbers with the reason and a slow program is stopped.
+    /// ACP and the child in the real runtime over a fake <c>antigravity</c>: reading the tab's facts runs nothing, showing the usage runs <c>usage --json</c>
+    /// by the rules of Claude Code's usage, a failure keeps the numbers with the reason, and a program that hangs or leaves a process behind ends quickly.
     /// </summary>
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     private static async Task Usage(string directory)
@@ -71,11 +74,11 @@ internal static partial class AcpChildrenChecks
         var bin = Path.Combine(directory, "antigravity");
         var log = bin + ".log";
         var output = bin + ".out";
-        void Fake(string stdout, string stderr = "", int exit = 0, int sleep = 0)
+        void Fake(string stdout, string stderr = "", int exit = 0, int sleep = 0, string left = "")
         {
             File.WriteAllText(output, stdout);
             File.WriteAllText(bin + ".err", stderr);
-            File.WriteAllText(bin, $"#!/bin/sh\necho \"$* update=$AGY_CLI_DISABLE_AUTO_UPDATE\" >> '{log}'\n{(sleep > 0 ? $"sleep {sleep}\n" : "")}cat '{output}'\ncat '{bin}.err' >&2\nexit {exit}\n");
+            File.WriteAllText(bin, $"#!/bin/sh\necho \"$* update=$AGY_CLI_DISABLE_AUTO_UPDATE\" >> '{log}'\n{(sleep > 0 ? $"sleep {sleep}\n" : "")}cat '{output}'\ncat '{bin}.err' >&2\n{left}exit {exit}\n");
             File.SetUnixFileMode(bin, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
         int Runs() => File.Exists(log) ? File.ReadAllLines(log).Length : 0;
@@ -84,40 +87,76 @@ internal static partial class AcpChildrenChecks
         var entry = new AcpAgentEntry(AntigravityProfile.AgentId, "Google Antigravity", bin) { Origin = "registry", Cwd = folder, Args = ["acp", "--process-per-session"] };
         await fixture.Call(AcpContract.AddAgent, entry);
         var key = new AcpChildParams(fixture.Workspace, entry.Id);
+        AcpChildUsageParams Ask(AcpUsageAsk ask) => new(fixture.Workspace, entry.Id, ask);
+        var refresh = Ask(AcpUsageAsk.Refresh);
 
         var before = await fixture.Call(AcpContract.Child, key);
-        Require(before is { CanCheckUsage: true, Usage: null } && Runs() == 0, "Reading the tab offers Check usage and runs nothing.");
-        var checkedOnce = await fixture.Call(AcpContract.ChildUsage, key);
-        Require(checkedOnce.Usage is { Windows.Count: 4, Problem.Length: 0 } && checkedOnce.Answer is not null && File.ReadAllText(log).Trim() == "usage --json update=true",
-            "A press runs `usage --json` once, with the CLI's self-update off, and answers the quotas with the tab's facts: " + checkedOnce.Usage?.Problem + checkedOnce.Error);
+        Require(before is { HasUsage: true, Usage: null } && Runs() == 0, "Another tab's read says there is a usage and runs nothing.");
+        var checkedOnce = await fixture.Call(AcpContract.ChildUsage, Ask(AcpUsageAsk.Opened));
+        Require(checkedOnce.Usage is { Windows.Count: 4, Problem.Length: 0 } && File.ReadAllText(log).Trim() == "usage --json update=true",
+            "Showing the usage runs `usage --json` once, with the CLI's self-update off, and answers the quotas: " + checkedOnce.Usage?.Problem);
         var fetched = checkedOnce.Usage!.FetchedAt;
         Require((await fixture.Call(AcpContract.Child, key)).Usage?.FetchedAt == fetched && Runs() == 1, "A later read shows the same reading and runs nothing.");
+        // Claude Code's freshness rules: not again within a minute, after 15 minutes while shown.
+        var clockWas = AcpChatHost.UsageClock;
+        var now = DateTimeOffset.UtcNow;
+        AcpChatHost.UsageClock = () => now;
+        try
+        {
+            await fixture.Call(AcpContract.ChildUsage, refresh);
+            Require(Runs() == 2, "The refresh button reads at once.");
+            now += TimeSpan.FromSeconds(30);
+            Require((await fixture.Call(AcpContract.ChildUsage, Ask(AcpUsageAsk.Opened))).Usage is { Windows.Count: 4 } && Runs() == 2, "Numbers under a minute old are shown as they are.");
+            now += TimeSpan.FromMinutes(1);
+            await fixture.Call(AcpContract.ChildUsage, Ask(AcpUsageAsk.Tick));
+            Require(Runs() == 2, "A shown tab does not read each minute.");
+            await fixture.Call(AcpContract.ChildUsage, Ask(AcpUsageAsk.Opened));
+            Require(Runs() == 3, "Showing the tab again reads numbers over a minute old.");
+            now += TimeSpan.FromMinutes(14);
+            await fixture.Call(AcpContract.ChildUsage, Ask(AcpUsageAsk.Tick));
+            Require(Runs() == 3, "No read before 15 minutes.");
+            now += TimeSpan.FromMinutes(1);
+            await fixture.Call(AcpContract.ChildUsage, Ask(AcpUsageAsk.Tick));
+            Require(Runs() == 4, "A shown tab reads every 15 minutes.");
+        }
+        finally { AcpChatHost.UsageClock = clockWas; }
+        fetched = (await fixture.Call(AcpContract.Child, key)).Usage!.FetchedAt;
         Require(fixture.Runtime.AllowsExternalFile(fixture.Workspace, Path.Combine(home, ".gemini", "GEMINI.md")), "A usage answer leaves the listed files open-able.");
 
         Fake("SENTINEL-USAGE-77", "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in. SENTINEL-USAGE-77\n", 1);
-        var failed = await fixture.Call(AcpContract.ChildUsage, key);
-        Require(failed.Usage is { Windows.Count: 4 } kept && kept.FetchedAt == fetched && kept.Problem.StartsWith("Please sign in", StringComparison.Ordinal) && Runs() == 2,
+        var failed = await fixture.Call(AcpContract.ChildUsage, refresh);
+        Require(failed.Usage is { Windows.Count: 4 } kept && kept.FetchedAt == fetched && kept.Problem.StartsWith("Please sign in", StringComparison.Ordinal) && Runs() == 5,
             "A failed check keeps the last numbers and their time, with the agent's reason: " + failed.Usage?.Problem);
         Require(!fixture.Log.Any(line => line.Contains("SENTINEL", StringComparison.Ordinal)), "The program's words never reach the host log.");
 
         var wait = AcpChatHost.UsageTimeout;
-        AcpChatHost.UsageTimeout = TimeSpan.FromMilliseconds(500);
+        AcpChatHost.UsageTimeout = TimeSpan.FromSeconds(1);
         try
         {
             Fake(UsageJson, sleep: 30);
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            var slow = await fixture.Call(AcpContract.ChildUsage, key);
+            var slow = await fixture.Call(AcpContract.ChildUsage, refresh);
             Require(slow.Usage!.Problem.Contains("did not answer", StringComparison.Ordinal) && clock.Elapsed < TimeSpan.FromSeconds(10), "A program that does not answer is stopped and says so: " + slow.Usage.Problem);
+            // One that waits for input reads its end at once instead.
+            File.WriteAllText(bin, $"#!/bin/sh\necho input >> '{log}'\nread answer\necho \"Error: No answer.\" >&2\nexit 1\n");
+            var asked = await fixture.Call(AcpContract.ChildUsage, refresh);
+            Require(asked.Usage!.Problem == "No answer.", "A program that waits for input gets none and ends: " + asked.Usage.Problem);
         }
         finally { AcpChatHost.UsageTimeout = wait; }
 
-        // Two presses at once run the program once.
+        // A program that ends but leaves a process behind, which keeps its output open: the numbers show at once, not after the time limit.
+        Fake(UsageJson, left: "sleep 30 &\n");
+        var prompt = System.Diagnostics.Stopwatch.StartNew();
+        var behind = await fixture.Call(AcpContract.ChildUsage, refresh);
+        Require(behind.Usage is { Windows.Count: 4, Problem.Length: 0 } && prompt.Elapsed < TimeSpan.FromSeconds(10), $"A process left behind does not hold the numbers back: {behind.Usage?.Problem} {prompt.Elapsed}");
+
+        // Two panes at once run the program once.
         Fake(UsageJson, sleep: 1);
         var runs = Runs();
-        var both = await Task.WhenAll(fixture.Call(AcpContract.ChildUsage, key), fixture.Call(AcpContract.ChildUsage, key));
-        Require(Runs() == runs + 1 && both.All(info => info.Usage is { Windows.Count: 4, Problem.Length: 0 }), $"Two presses at once share one run: {Runs() - runs} runs.");
+        var both = await Task.WhenAll(fixture.Call(AcpContract.ChildUsage, refresh), fixture.Call(AcpContract.ChildUsage, refresh));
+        Require(Runs() == runs + 1 && both.All(info => info.Usage is { Windows.Count: 4, Problem.Length: 0 }), $"Two panes at once share one run: {Runs() - runs} runs.");
 
-        Console.WriteLine("PASS ACP children: Antigravity's Check usage runs `antigravity usage --json` only on a press, once at a time, keeps the last numbers on failure and stops a slow program");
+        Console.WriteLine("PASS ACP children: Antigravity's usage runs `antigravity usage --json` while it is shown, by Claude Code's freshness rules, once at a time, keeps the last numbers on failure, and neither a hanging program nor a process left behind holds it up");
     }
 
     /// <summary>A program that prints <paramref name="stdout"/> and adds its name and arguments to <paramref name="log"/>.</summary>
@@ -150,12 +189,12 @@ internal static partial class AcpChildrenChecks
         var wrapper = FakeProgram(Path.Combine(directory, "wrapper", "bunx"), log, PlainUsage);
         var entry = new AcpAgentEntry("my-agy", "My Antigravity", wrapper) { Origin = "custom", Cwd = folder, Args = ["--bun", "@google/antigravity-acp@1.5.2"], Env = new Dictionary<string, string> { ["TOKEN"] = "entry" } };
         await fixture.Call(AcpContract.AddAgent, entry);
-        var key = new AcpChildParams(fixture.Workspace, entry.Id);
-        Require(await fixture.Call(AcpContract.Child, key) is { Label: AntigravityManifest.Name, CanCheckUsage: true }, "A wrapped entry that never chatted is Antigravity's by its command line, and offers Check usage.");
+        var key = new AcpChildUsageParams(fixture.Workspace, entry.Id, AcpUsageAsk.Refresh);
+        Require(await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, entry.Id)) is { Label: AntigravityManifest.Name, HasUsage: true }, "A wrapped entry that never chatted is Antigravity's by its command line, and has a usage.");
 
         var none = await fixture.Call(AcpContract.ChildUsage, key);
         Require(none.Usage is { Windows.Count: 0 } && none.Usage.Problem.StartsWith("No Antigravity program was found", StringComparison.Ordinal)
-            && none.Usage.Problem.Contains(AntigravityLaunch.InstallUrl, StringComparison.Ordinal) && Runs().Length == 0, "With no program the check says how to install one and never runs the wrapper: " + none.Usage?.Problem);
+            && none.Usage.Problem.Contains(AntigravityLaunch.InstallUrl, StringComparison.Ordinal) && Runs().Length == 0, "With no program the reason says how to install one and never runs the wrapper: " + none.Usage?.Problem);
 
         // An editor's command opens a window: found by name, but never run.
         var editor = FakeProgram(Path.Combine(directory, "editor", "resources", "app", "bin", "antigravity"), log, PlainUsage);
@@ -181,6 +220,23 @@ internal static partial class AcpChildrenChecks
         var both = await fixture.Call(AcpContract.ChildUsage, key);
         Require(both.Usage is { Windows.Count: 1, Problem: "Please sign in." }, "The installed program's reason shows over the last numbers: " + both.Usage?.Problem);
 
+        // The entry's own program hangs: the installed one still answers within the limit, and is asked first the next time.
+        FakeProgram(onPath, log, PlainUsage);
+        File.WriteAllText(server, $"#!/bin/sh\necho \"$0 $*\" >> '{log}'\nsleep 30\n");
+        var limit = AcpChatHost.UsageTimeout;
+        AcpChatHost.UsageTimeout = TimeSpan.FromSeconds(6);
+        try
+        {
+            before = Runs().Length;
+            var hung = await fixture.Call(AcpContract.ChildUsage, key);
+            Require(hung.Usage is { Windows.Count: 1, Problem.Length: 0 } && hung.Usage.Program == onPath && Runs()[before..] is [var stuck, _] && stuck.StartsWith(server, StringComparison.Ordinal),
+                "A program that hangs leaves time for the next one: " + hung.Usage?.Problem);
+            before = Runs().Length;
+            await fixture.Call(AcpContract.ChildUsage, key);
+            Require(Runs()[before..] is [var only] && only.StartsWith(onPath, StringComparison.Ordinal), "The next read does not wait for it again: " + string.Join('|', Runs()[before..]));
+        }
+        finally { AcpChatHost.UsageTimeout = limit; }
+
         // Served by its command line, it stays while the plugin is on, as every agent of a child does.
         var kept = false;
         try { await fixture.Call(AcpContract.RemoveAgent, new AcpChooseParams("", "", entry.Id)); }
@@ -188,7 +244,7 @@ internal static partial class AcpChildrenChecks
         Require(kept, "A recognized entry is not removed while the plugin is on.");
 
         await TerminalUsage(Path.Combine(directory, "terminal"), home, log);
-        Console.WriteLine("PASS ACP children: Check usage finds the program by itself for wrapped entries and terminal sessions, and says how to install one");
+        Console.WriteLine("PASS ACP children: the usage finds its program by itself for wrapped entries and terminal sessions, passes one that hangs, and says how to install one");
     }
 
     // No ACP agent at all: the terminal's entry asks the program the plugin's settings name.
@@ -206,62 +262,92 @@ internal static partial class AcpChildrenChecks
             Require(clock.Elapsed < TimeSpan.FromSeconds(10), "An installed agy gets the terminal entry.");
             await Task.Delay(20);
         }
-        var terminal = await fixture.Call(AcpContract.ChildUsage, new AcpChildParams(fixture.Workspace, AntigravityManifest.Id + "-terminal"));
-        Require(terminal.Usage is { Windows.Count: 1, Problem.Length: 0 } && terminal.Usage.Program == configured, "Terminal sessions check usage with the set program: " + terminal.Usage?.Problem);
+        var terminal = await fixture.Call(AcpContract.ChildUsage, new AcpChildUsageParams(fixture.Workspace, AntigravityManifest.Id + "-terminal", AcpUsageAsk.Opened));
+        Require(terminal.Usage is { Windows.Count: 1, Problem.Length: 0 } && terminal.Usage.Program == configured, "Terminal sessions read usage with the set program: " + terminal.Usage?.Problem);
     }
 
-    /// <summary>The Account tab's usage section over a host stub: a hint and the button before a press, the quotas after it, the text fallback and a failed press.</summary>
-    private static void UsageUi(Window window, AcpChildAnswer answer)
+    /// <summary>The Account tab's usage over a host stub: it loads by itself when shown and only then, with Claude Code's control and refresh button.</summary>
+    private static void UsageUi(Window window, AcpChildAnswer answer, Action<string> picture)
     {
         var requests = new List<string>();
-        AcpChildInfo next = new("Google Antigravity", answer) { CanCheckUsage = true };
+        AcpChildInfo next = new("Google Antigravity", answer) { HasUsage = true };
         var reading = AntigravityUsage.Read(new(0, UsageJson, "")) with { FetchedAt = DateTimeOffset.Now };
-        // A child may also give a percent used, drawn as a bar.
-        reading = reading with { Windows = [.. reading.Windows, new("Bar") { PercentUsed = 75 }], Program = "~/.local/bin/agy" };
-        Func<object> usage = () => next with { Usage = reading };
+        // A quota without a number shows in words.
+        reading = reading with { Windows = [.. reading.Windows, new("Daily") { Value = "No number given" }], Program = "~/.local/bin/agy" };
+        Func<object> usage = () => new AcpChildUsageInfo(reading);
+        using var hold = new ManualResetEventSlim(true);
         var answers = new Dictionary<string, Func<object>>
         {
             [AcpContract.Child.Name] = () => next,
-            [AcpContract.ChildUsage.Name] = () => usage(),
+            [AcpContract.ChildUsage.Name] = () => { hold.Wait(TimeSpan.FromSeconds(10)); return usage(); },
             [AcpContract.SignIn.Name] = () => new AcpSignInInfo(Agy.Id, [], "", [new("google", "Log in with Google", null) { Authenticate = true }, new("enterprise", "Log in with Gemini Enterprise", null) { Authenticate = true }])
         };
         List<Control> Named(Control root, string name) => [.. root.GetLogicalDescendants().OfType<Control>().Where(control => control.Name == name)];
-        void Press(Control root)
-        {
-            var button = (Button)Named(root, "AcpChildUsageCheck").Single();
-            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Require(!button.IsEnabled && ((TextBlock)button.Content!).Text == "Checking…", "The button says it is checking and cannot be pressed twice.");
-        }
+        int Asked() { lock (requests) return requests.Count(name => name == AcpContract.ChildUsage.Name); }
 
+        // Not for a pane nobody sees: one that is built and one in a hidden side ask nothing.
         var account = Pane(UiContext(requests, answers), Listed(), Agy.Id, AgentPaneTab.Account);
-        window.Content = account;
-        Dispatcher.UIThread.RunJobs();
-        E2E.E2eWorkspace.Until(() => Named(account, "AcpChildUsageCheck").Count == 1);
-        Require(Texts(account, "AcpChildUsageHint").Single().Contains("Nothing runs until you press it", StringComparison.Ordinal), "Before a press the tab says nothing runs by itself.");
-        lock (requests) Require(!requests.Contains(AcpContract.ChildUsage.Name), "Opening the tab checks no usage.");
+        E2E.E2eWorkspace.Until(() => Named(account, "AcpChildUsage").Count == 1);
+        var side = new Border { Child = account, IsVisible = false };
+        window.Content = side;
+        for (var pass = 0; pass < 20; pass++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
+        Require(Asked() == 0, "A hidden pane reads no usage.");
 
-        Press(account);
+        hold.Reset();
+        side.IsVisible = true;
+        E2E.E2eWorkspace.Until(() => Asked() == 1);
+        var refresh = (Tereditor.Plugins.Agent.UI.RefreshButton)Named(account, "AcpChildUsageRefresh").Single();
+        Require(refresh.Turning && refresh.Work == "Refreshing" && Texts(account, "AcpChildUsageEmpty").Single() == "No usage reading yet. Google Antigravity is asked for one in the background.",
+            "The usage loads by itself when it is shown, with Claude Code's words and button.");
+        Require(account.GetLogicalDescendants().OfType<Button>().All(button => button.Name != "AcpChildUsageCheck") && !account.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text?.Contains("Check usage", StringComparison.Ordinal) == true),
+            "Nothing asks for a press.");
+        hold.Set();
         E2E.E2eWorkspace.Until(() => Named(account, "AcpChildUsageWindow").Count > 0);
-        Require(Named(account, "AcpChildUsageCount").Select(control => (string)control.Tag!).SequenceEqual(["Weekly", "Five hours", "Weekly", "Five hours"])
-            && Named(account, "AcpChildUsageWindow").Count == 1 && Texts(account, "AcpChildUsagePercent").SequenceEqual(["75%"]), "Quotas are rows, a percent used is a bar.");
+        Require(refresh.Work is null, "The button is idle after the answer.");
+        Require(Named(account, "AcpChildUsageWindow").Count == 4 && Texts(account, "AcpChildUsagePercent").SequenceEqual(["0%", "10%", "0%", "0%"])
+            && Named(account, "AcpChildUsageCount").Select(control => (string)control.Tag!).SequenceEqual(["Daily"]), "Each limit is a bar with the whole percent used: " + string.Join(", ", Texts(account, "AcpChildUsagePercent")));
         Require(Texts(account, "AcpChildUsageGroup").SequenceEqual(["Gemini Models", "Claude and GPT models"]) && Texts(account, "AcpChildUsageGroupNote").Count == 2,
             "Each group has one heading with its models.");
         // The sample's reset times are fixed dates, so their words depend on today; the unused group has none.
         Require(Texts(account, "AcpChildUsageReset").Count(text => text.Length > 0) == 2, "Only a quota with a reset time says when it resets.");
-        Require(Texts(account, "AcpChildUsageRead").Single().StartsWith("~/.local/bin/agy read this", StringComparison.Ordinal), "The reading says which program read it, and when.");
-        Require(Named(account, "AcpChildUsageCheck").Single().IsEnabled, "The button works again after the answer.");
-        lock (requests) Require(requests.Count(name => name == AcpContract.ChildUsage.Name) == 1, "One press, one check.");
+        var age = (TextBlock)Named(account, "AcpChildUsageAge").Single();
+        Require(age.Text == "Google Antigravity read this just now." && ((string)ToolTip.GetTip(age)!).EndsWith("~/.local/bin/agy", StringComparison.Ordinal), "The reading says who read it and when, and its tooltip names the program: " + age.Text);
+        Require(Asked() == 1, "One showing, one read.");
 
+        picture("usage");
+
+        // Shown again: the host is asked again and decides whether a read is due.
+        window.Content = null;
+        Dispatcher.UIThread.RunJobs();
+        window.Content = side;
+        E2E.E2eWorkspace.Until(() => Asked() == 2 && refresh.Work is null);
+
+        void Press() => refresh.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         reading = new() { Text = "Gemini 3 Pro: 25% left", FetchedAt = DateTimeOffset.Now };
-        Press(account);
+        Press();
         E2E.E2eWorkspace.Until(() => Texts(account, "AcpChildUsageText").Count == 1);
         Require(Texts(account, "AcpChildUsageText").Single() == "Gemini 3 Pro: 25% left" && Named(account, "AcpChildUsageWindow").Count == 0, "Output without numbers shows as its text.");
 
         usage = () => throw new InvalidOperationException("ACP stopped.");
-        Press(account);
-        E2E.E2eWorkspace.Until(() => Texts(account, "AcpChildUsageProblem").Count == 1);
-        Require(Texts(account, "AcpChildUsageProblem").Single().StartsWith("Couldn't check usage", StringComparison.Ordinal) && Texts(account, "AcpChildUsageText").Count == 1
-            && Named(account, "AcpChildValue").Count > 0, "A failed press keeps the tab and the last reading, and says why.");
+        Press();
+        E2E.E2eWorkspace.Until(() => Texts(account, "AcpChildUsageStale").Count == 1);
+        Require(Texts(account, "AcpChildUsageStale").Single() == "Could not read the usage: ACP stopped. These numbers may be out of date." && Texts(account, "AcpChildUsageText").Count == 1
+            && Named(account, "AcpChildValue").Count > 0 && refresh.Work is null, "A failed read keeps the tab and the last reading, and says why.");
+
+        // A request canceled under the tab (the host went away) must not leave the button turning: this once stayed at "Checking…" for good.
+        usage = () => throw new OperationCanceledException();
+        Press();
+        E2E.E2eWorkspace.Until(() => refresh.Work is null);
+        // Nor may an answer that never comes.
+        var wait = AcpAccountTab.UsageWait;
+        AcpAccountTab.UsageWait = TimeSpan.FromMilliseconds(200);
+        try
+        {
+            hold.Reset();
+            Press();
+            E2E.E2eWorkspace.Until(() => refresh.Work is null);
+        }
+        finally { AcpAccountTab.UsageWait = wait; hold.Set(); }
 
         // A narrow side pane: the sign-in buttons wrap instead of running off the right edge.
         var width = window.Width;
