@@ -86,7 +86,7 @@
         <row><cell>System</cell><cell>Sandbox</cell><cell>What stays open</cell></row>
         <row><cell>Linux</cell><cell>Landlock and seccomp, from Linux 5.13</cell><cell>A plugin can learn whether a path exists, its size and its dates. With <c>programs</c> it can also see the command lines of your other programs, change the mode, owner and dates of your other files, and on kernels before 6.12 end your programs.</cell></row>
         <row><cell>macOS</cell><cell>Seatbelt</cell><cell>A plugin can learn whether a path exists, its size and its dates. Apple calls the tool that starts the sandbox deprecated.</cell></row>
-        <row><cell>Windows</cell><cell>AppContainer, from Windows 10</cell><cell>A plugin can read files and registry keys that Windows opens to every app package. With <c>network</c> it cannot reach services on your own computer. Tereditor adds access entries to the folders you allow, and they stay.</cell></row>
+        <row><cell>Windows</cell><cell>AppContainer, from Windows 10</cell><cell>A plugin can read files and registry keys that Windows opens to every app package. With <c>network</c> it cannot reach services on your own computer. Tereditor adds access entries to the folders you allow, and they stay. It never changes the permissions of Windows or of installed programs.</cell></row>
       </table>
       <fact>Memory and processor use are not limited by the sandbox, but <see ref="plugins-trouble">tereditor stops a plugin that takes too much memory</see>. A flaw in the operating system can break any sandbox.</fact>
     </topic>

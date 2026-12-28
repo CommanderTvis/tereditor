@@ -29,6 +29,7 @@ public static class PluginRunnerLocation
         // a runner started after the host resolved the login shell's PATH gets that one. Any other plugin gets none.
         RunnerEnvironment = new LiveEnvironment("PATH", LiveEnvironment.InvariantGlobalization),
         DotnetRoot = FindDotnetRoot,
+        TraceSandbox = Environment.GetEnvironmentVariable(PluginIsolation.TraceVariable) == "1",
     };
 
     /// <summary>The runner executable: the one <see cref="RunnerVariable"/> names, else this program's own.</summary>

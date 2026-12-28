@@ -45,6 +45,7 @@ internal static class PluginSandboxChecks
         Members();
         Folders(Path.Combine(root, "sandbox-folders"));
         Profile();
+        WindowsFolders();
         if (PluginChannelChecks.Runner() is not { } runner)
         {
             Console.WriteLine("SKIP plugin sandbox: these checks run self-contained, and the framework-dependent runner needs a shared .NET runtime");
@@ -110,17 +111,53 @@ internal static class PluginSandboxChecks
         Require(text.StartsWith("(version 1)", StringComparison.Ordinal) && text.Contains("(deny default)", StringComparison.Ordinal) && !text.Contains("(allow default)", StringComparison.Ordinal), "The profile denies by default.");
         Require(!text.Contains("network", StringComparison.Ordinal) && !text.Contains("process-fork", StringComparison.Ordinal), "Without the permissions the profile allows no network and no programs.");
         Require(text.Contains("\"/project \\\"one\\\"\"", StringComparison.Ordinal), "A quote in a folder's name stays inside its string.");
-        var denied = text.IndexOf("(deny file-read-data", StringComparison.Ordinal);
-        Require(denied > 0 && text.LastIndexOf("(subpath \"/state/plugin-state/a\")", StringComparison.Ordinal) > denied, "The last rule wins, so the plugin's storage comes after the denied state directory.");
+        foreach (var profile in new[] { text, SeatbeltProfile.Write(sandbox with { Network = true, Programs = true, ProgramFolders = ["/tools"] }, "/runner/runner") })
+        {
+            var rules = new SeatbeltText(profile);
+            // Reading, writing and mapping code, as an assembly that is loaded needs.
+            void Decides(string path, bool read, bool write, bool code)
+            {
+                foreach (var (operation, expected) in new[] { ("file-read-data", read), ("file-write-data", write), ("file-write-create", write), ("file-write-unlink", write), ("file-map-executable", code) })
+                    Require(rules.Allows(operation, path) == expected, $"The profile must {(expected ? "allow" : "deny")} {operation} of {path}:\n{profile}");
+            }
+            Decides("/runner/System.Private.CoreLib.dll", true, false, true);
+            Decides("/state/plugin-state/a/temp/code/Plugin.dll", true, true, true);
+            Decides("/project \"one\"/Program.cs", true, true, true);
+            Decides("/state/state.json", false, false, false);
+            Decides("/state/plugin-state", false, false, false);
+            Decides("/state/plugin-state/ab/secret.txt", false, false, false);
+            Decides("/elsewhere/secret.txt", false, false, false);
+            Decides("/tools/git", profile != text, false, profile != text);
+        }
+        // A folder that is only read may lie in the state directory too, and a denied folder inside a given one stays denied.
+        var installed = new SeatbeltText(SeatbeltProfile.Write(sandbox with { Read = ["/runner", "/state/plugins/a"], Write = ["/state/plugin-state/a", "/home/work"], Denied = ["/state", "/home/work/.ssh"] }, "/runner/runner"));
+        Require(installed.Allows("file-read-data", "/state/plugins/a/A.dll") && !installed.Allows("file-write-data", "/state/plugins/a/A.dll") && !installed.Allows("file-read-data", "/state/plugins/b/B.dll"), "A plugin installed in tereditor's plugins folder reads its own folder there and no other.");
+        Require(installed.Allows("file-write-data", "/home/work/a") && !installed.Allows("file-read-data", "/home/work/.ssh/id") && !installed.Allows("file-write-create", "/home/work/.ssh/id"), "A denied folder inside a given one is denied.");
         var all = SeatbeltProfile.Write(sandbox with { Network = true, Programs = true }, "/runner/runner");
         Require(all.Contains("(allow network-outbound (remote ip))", StringComparison.Ordinal) && all.Contains("(allow process-fork)", StringComparison.Ordinal), "The permissions add their rules.");
         try { SeatbeltProfile.Write(sandbox with { Read = ["/a\nb"] }, "/runner/runner"); }
         catch (InvalidOperationException)
         {
-            Console.WriteLine("PASS plugin sandbox profile: the macOS profile denies by default, quotes folder names and keeps the denied folders last");
+            Console.WriteLine("PASS plugin sandbox profile: the macOS profile denies by default, quotes folder names and means the same whichever of its rules wins: storage inside the denied state directory can be read, written and loaded from, and nothing beside it");
             return;
         }
         Require(false, "A folder name with a line break must be refused.");
+    }
+
+    /// <summary>When Windows already lets every app package into a folder, and the folders whose permissions never change.</summary>
+    private static void WindowsFolders()
+    {
+        const uint readAndExecute = 0x200A9, modify = 0x301BF, generic = 0xA0000000;
+        var here = new FolderAccess.Entry(0x1200A9, Here: true, Folders: false, Files: false);
+        var inherited = new FolderAccess.Entry(generic, Here: false, Folders: true, Files: true);
+        Require(FolderAccess.Opens([here, inherited], readAndExecute), "The two entries of System32 and Program Files, one for the folder and one to be inherited, open it for reading.");
+        Require(FolderAccess.Opens([new(0x1200A9, true, true, true)], readAndExecute) && FolderAccess.Opens([new(0x1301BF, true, true, true)], modify), "One entry for all opens the folder.");
+        Require(!FolderAccess.Opens([here], readAndExecute) && !FolderAccess.Opens([inherited], readAndExecute) && !FolderAccess.Opens([], readAndExecute), "Half of the pair does not open a folder.");
+        Require(!FolderAccess.Opens([here, inherited with { Files = false }], readAndExecute) && !FolderAccess.Opens([new(0x120089, true, true, true)], readAndExecute) && !FolderAccess.Opens([here, inherited], modify), "Entries that leave out files, running or writing do not give them.");
+        string[] system = [@"C:\Windows", @"C:\Program Files", ""];
+        Require(FolderAccess.Within(@"c:\windows\System32", system) && FolderAccess.Within(@"C:\Windows", system) && FolderAccess.Within(@"C:\Program Files\Git\cmd\", system), "A system folder's permissions do not change.");
+        Require(!FolderAccess.Within(@"C:\Windows.old", system) && !FolderAccess.Within(@"C:\Users\me\tools", system), "Other folders are not system folders.");
+        Console.WriteLine("PASS plugin sandbox Windows folders: the entries Windows gives its own folders are read as open to app packages, and system folders are known");
     }
 
     internal static void Install(string folder, params string[] permissions)
@@ -213,13 +250,15 @@ internal static class PluginSandboxChecks
         using (var probe = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified)) await probe.ConnectAsync(new UnixDomainSocketEndPoint(socketPath));
 
         var state = new HostStateStore(profile);
-        var runtime = Runtime(profile, state, PluginIsolatedUIChecks.Seam(runner));
+        var seam = PluginIsolatedUIChecks.Seam(runner) with { TraceSandbox = true };
+        var runtime = Runtime(profile, state, seam);
         try
         {
             await runtime.Start();
             // A folder that was just added is read in the background, so for a moment the plugin is not listed.
             async Task<PluginRosterEntry?> Row() => (await runtime.ListAsync()).SingleOrDefault(entry => entry.Id == Id);
-            async Task<string> Story() => $"{await Row()}: {(await Row())?.Reason}. Its log: {string.Join(" | ", await runtime.LogAsync(Id))}";
+            // Only for a failure: it asks the system for what it denied.
+            async Task<string> Story() => $"{await Row()}: {(await Row())?.Reason}. Its log:\n{string.Join('\n', await runtime.LogAsync(Id))}{await SandboxEvidence.Denials()}";
             async Task<Outcome> Try(string kind, string target = "", string text = "", int number = 0)
             {
                 var parameters = new JsonObject { ["kind"] = kind, ["target"] = target, ["text"] = text, ["number"] = number };
@@ -229,13 +268,13 @@ internal static class PluginSandboxChecks
             async Task Refused(string what, string kind, string target = "", string text = "", int number = 0)
             {
                 var outcome = await Try(kind, target, text, number);
-                Require(!outcome.Worked && !outcome.Detail.Contains("Unknown attempt", StringComparison.Ordinal), $"The plugin could {what}: {outcome.Detail}");
+                if (outcome.Worked || outcome.Detail.Contains("Unknown attempt", StringComparison.Ordinal)) Require(false, $"The plugin could {what} ({kind} {target} {text}): {outcome.Detail}. {await Story()}");
                 Require(!outcome.Detail.Contains(Secret, StringComparison.Ordinal), $"Trying to {what} showed the secret: {outcome.Detail}");
             }
             async Task<string> Works(string what, string kind, string target = "", string text = "", int number = 0)
             {
                 var outcome = await Try(kind, target, text, number);
-                Require(outcome.Worked, $"The plugin could not {what}: {outcome.Detail}. {await Story()}");
+                if (!outcome.Worked) Require(false, $"The plugin could not {what} ({kind} {target} {text}): {outcome.Detail}. {await Story()}");
                 return outcome.Detail;
             }
             async Task Active(string when) => await Until(async () => await Row() is { Status: PluginStatus.Active }, async () => $"The plugin does not run {when}: {await Story()}");
@@ -371,7 +410,7 @@ internal static class PluginSandboxChecks
             // The answer is kept: a restart of the host does not ask again, and a shorter list does not either.
             await runtime.DisposeAsync();
             state = new HostStateStore(profile);
-            runtime = Runtime(profile, state, PluginIsolatedUIChecks.Seam(runner));
+            runtime = Runtime(profile, state, seam);
             await runtime.Start();
             await Active("after a restart of the host");
             Declare(plugin, PluginPermissions.Network);

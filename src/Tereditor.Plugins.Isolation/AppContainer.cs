@@ -11,7 +11,7 @@ namespace Tereditor.Plugins.Isolation;
 
 /// <summary>
 /// The Windows sandbox of one runner: an AppContainer, whose token opens only what names it. Windows lets every AppContainer read its
-/// own folders and those of installed programs. For any other folder, an entry is added to the folder's access list, for a capability
+/// own folders and those of installed programs, and tereditor never changes the permissions there. For any other folder, an entry is added to the folder's access list, for a capability
 /// made from the folder's path and the kind of access, and the runner's token holds the capabilities of the folders it was allowed.
 /// So the entry a folder keeps afterwards helps no process that tereditor does not start with it, and a permission the user takes
 /// back is gone at the next start. An AppContainer cannot connect to this computer's own ports, whatever its capabilities.
@@ -36,7 +36,8 @@ internal sealed unsafe class AppContainer : IDisposable
     [StructLayout(LayoutKind.Sequential)] private struct SidAndAttributes { internal nint Sid; internal uint Attributes; }
 
     /// <summary>Makes the container and lets it into its folders. The first time it opens a folder to a plugin, Windows walks everything in it.</summary>
-    internal static AppContainer Open(PluginSandbox sandbox)
+    /// <param name="log">Hears of each of the <see cref="PluginSandbox.ProgramFolders"/> that Windows does not open.</param>
+    internal static AppContainer Open(PluginSandbox sandbox, Action<string>? log)
     {
         var container = new AppContainer();
         try
@@ -47,9 +48,17 @@ internal sealed unsafe class AppContainer : IDisposable
             if (result != 0) throw new IOException("Windows could not make the plugin's sandbox (AppContainer): " + new Win32Exception(result).Message);
             var capabilities = new List<string>();
             foreach (var folder in sandbox.Read)
-                if (Allow(folder, write: false) is { } capability) capabilities.Add(capability);
+                if (Allow(folder, write: false, sandbox.Trace) is { } capability) capabilities.Add(capability);
             foreach (var folder in sandbox.Write)
-                if (Allow(folder, write: true) is { } capability) capabilities.Add(capability);
+                if (Allow(folder, write: true, sandbox.Trace) is { } capability) capabilities.Add(capability);
+            foreach (var folder in sandbox.ProgramFolders)
+            {
+                try
+                {
+                    if (Allow(folder, write: false, sandbox.Trace, program: true) is { } capability) capabilities.Add(capability);
+                }
+                catch (IOException error) { log?.Invoke($"The plugin cannot start the programs in {folder}. {error.Message}"); }
+            }
             if (sandbox.Network) capabilities.AddRange(NetworkCapabilities);
             var list = (SidAndAttributes*)container.Allocate(sizeof(SidAndAttributes) * Math.Max(1, capabilities.Count));
             for (var index = 0; index < capabilities.Count; index++)
@@ -83,20 +92,25 @@ internal sealed unsafe class AppContainer : IDisposable
     }
 
     // Answers the capability the folder needs, or null when every AppContainer reads it already (Program Files, Windows).
-    private static string? Allow(string folder, bool write)
+    private static string? Allow(string folder, bool write, Action<string>? trace, bool program = false)
     {
         var sid = Capability(folder, write);
         var rights = write ? FileSystemRights.Modify : FileSystemRights.ReadAndExecute;
-        const InheritanceFlags everything = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
         try
         {
             var directory = new DirectoryInfo(folder);
             var security = directory.GetAccessControl(AccessControlSections.Access);
-            var rules = security.GetAccessRules(true, true, typeof(SecurityIdentifier)).OfType<FileSystemAccessRule>()
-                .Where(rule => rule.AccessControlType == AccessControlType.Allow && (rule.FileSystemRights & rights) == rights && (rule.InheritanceFlags & everything) == everything).ToArray();
-            if (!write && rules.Any(rule => rule.IdentityReference.Value == AllPackages)) return null;
-            if (rules.Any(rule => rule.IdentityReference.Value == sid)) return sid;
-            security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid), rights, everything, PropagationFlags.None, AccessControlType.Allow));
+            trace?.Invoke($"{(write ? "write" : "read")} {folder}: {security.GetSecurityDescriptorSddlForm(AccessControlSections.Access)}");
+            var rules = security.GetAccessRules(true, true, typeof(SecurityIdentifier)).OfType<FileSystemAccessRule>().Where(rule => rule.AccessControlType == AccessControlType.Allow).ToArray();
+            bool Opens(string identity) => FolderAccess.Opens(rules.Where(rule => rule.IdentityReference.Value == identity).Select(rule => new FolderAccess.Entry(
+                (uint)rule.FileSystemRights, !rule.PropagationFlags.HasFlag(PropagationFlags.InheritOnly),
+                rule.InheritanceFlags.HasFlag(InheritanceFlags.ContainerInherit) && !rule.PropagationFlags.HasFlag(PropagationFlags.NoPropagateInherit),
+                rule.InheritanceFlags.HasFlag(InheritanceFlags.ObjectInherit) && !rule.PropagationFlags.HasFlag(PropagationFlags.NoPropagateInherit))), (uint)rights);
+            if (!write && Opens(AllPackages)) return null;
+            if (Opens(sid)) return sid;
+            if (FolderAccess.Within(folder, SystemFolders(program)))
+                throw new UnauthorizedAccessException("The folder belongs to Windows or to installed programs, and tereditor does not change permissions there.");
+            security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid), rights, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
             directory.SetAccessControl(security);
             return sid;
         }
@@ -104,6 +118,16 @@ internal sealed unsafe class AppContainer : IDisposable
         {
             throw new IOException($"Windows did not let tereditor open {folder} to the plugin's sandbox: {error.Message}", error);
         }
+    }
+
+    // Folders whose permissions stay as they are, even when tereditor runs as an administrator and could change them. ProgramData is one only
+    // for the programs on PATH: a user may keep a project there.
+    private static IEnumerable<string> SystemFolders(bool program)
+    {
+        yield return Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        yield return Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        yield return Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        if (program) yield return Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
     }
 
     private nint Allocate(int bytes)

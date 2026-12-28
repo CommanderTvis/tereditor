@@ -328,7 +328,7 @@ public sealed class ChildProcess : IAsyncDisposable
             Check(Native.Windows.UpdateProcThreadAttribute(attributes, 0, Native.Windows.HandleListAttribute, list, (nuint)(IntPtr.Size * inherited.Length), 0, 0));
             if (start.Sandbox is { } sandbox)
             {
-                container = AppContainer.Open(sandbox);
+                container = AppContainer.Open(sandbox, start.Log);
                 Check(Native.Windows.UpdateProcThreadAttribute(attributes, 0, Native.Windows.SecurityCapabilitiesAttribute, container.Capabilities, (nuint)AppContainer.CapabilitiesSize, 0, 0));
             }
             if (alone)

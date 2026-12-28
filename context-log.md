@@ -17,6 +17,14 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into the code, `website/docs` or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-28 — The plugin sandbox on macOS and Windows
+
+CI run 52345611461 failed on both. macOS: `(deny file-read-data …)` beat the later `(allow file-read* …)`, so a plugin could write its storage and not load its code
+from it. The deny rule now leaves the plugin's folders out (`require-not`), and `--plugin-sandbox` reads the profile's text on every system
+(`SeatbeltText`). Windows: System32 opens itself to app packages with two entries, which the code read as closed (`FolderAccess`). Tereditor never changes permissions
+under Windows or Program Files now, and leaves out a folder of PATH that Windows does not open (`PluginSandbox.ProgramFolders`). `TEREDITOR_PLUGIN_SANDBOX_TRACE=1` writes the
+sandbox to the plugin's log, and failed checks print it with the macOS kernel's refusals. Checked on Linux only: nothing here has run on macOS or Windows yet.
+
 ## 2026-12-28 — Agent usage loads by itself
 
 Claude Code, Codex and ACP agents draw usage with one control (`AccountUsage`, Agent.UI): percent used, "Session (5 hr)" before "Weekly (7 day)",

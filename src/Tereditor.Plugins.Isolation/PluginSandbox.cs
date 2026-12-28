@@ -26,6 +26,12 @@ public sealed record PluginSandbox
     /// <summary>Folders the process reads and writes: the plugin's storage and what the user allowed.</summary>
     public required IReadOnlyList<string> Write { get; init; }
 
+    /// <summary>
+    /// Folders the process also reads, for the programs in them, when it may start programs. Unlike <see cref="Read"/> they are a
+    /// convenience: one that the system does not open is left out, and the plugin's log says so.
+    /// </summary>
+    public IReadOnlyList<string> ProgramFolders { get; init; } = [];
+
     /// <summary>Folders and files denied even inside an allowed folder, where the system can say that (macOS).</summary>
     public IReadOnlyList<string> Denied { get; init; } = [];
 
@@ -37,6 +43,9 @@ public sealed record PluginSandbox
 
     /// <summary>Whether the process may watch folders for changes.</summary>
     public bool Watch { get; init; }
+
+    /// <summary>Hears, line by line, what the system is told when the process starts; for finding out why something was denied.</summary>
+    public Action<string>? Trace { get; init; }
 
     /// <summary>The Linux helper that applies the sandbox, beside the runner.</summary>
     public const string LinuxHelper = "tereditor-confine";
@@ -67,13 +76,19 @@ public sealed record PluginSandbox
     [UnsupportedOSPlatform("windows")]
     internal (string Program, IReadOnlyList<string> Arguments) Command(ChildProcessStart start)
     {
-        if (OperatingSystem.IsMacOS()) return (MacHelper, ["-p", SeatbeltProfile.Write(this, start.Program), start.Program, .. start.Arguments]);
+        if (OperatingSystem.IsMacOS())
+        {
+            var profile = SeatbeltProfile.Write(this, start.Program);
+            foreach (var line in profile.Split('\n', StringSplitOptions.RemoveEmptyEntries)) Trace?.Invoke(line);
+            return (MacHelper, ["-p", profile, start.Program, .. start.Arguments]);
+        }
         var arguments = new List<string>();
         if (Network) arguments.Add("--network");
         if (Programs) arguments.Add("--programs");
         if (Watch) arguments.Add("--watch");
-        foreach (var path in Read) arguments.AddRange(["--read", path]);
+        foreach (var path in Read.Concat(ProgramFolders)) arguments.AddRange(["--read", path]);
         foreach (var path in Write) arguments.AddRange(["--write", path]);
+        Trace?.Invoke(LinuxHelper + " " + string.Join(' ', arguments));
         return (Helper(start.Program), [.. arguments, "--", start.Program, .. start.Arguments]);
     }
 
@@ -100,6 +115,7 @@ public static class SeatbeltProfile
     public static string Write(PluginSandbox sandbox, string program)
     {
         var text = new StringBuilder();
+        string[] read = [.. sandbox.Read, .. sandbox.ProgramFolders];
         text.AppendLine("(version 1)");
         text.AppendLine("(deny default)");
         // Apple's own base for confined system programs: the dynamic loader, system libraries, time zones, /dev/null and random numbers.
@@ -118,7 +134,7 @@ public static class SeatbeltProfile
         // .NET compiles code at run time, and on x64 maps it twice through a memory object of this name.
         text.AppendLine("(when (defined? 'dynamic-code-generation) (allow dynamic-code-generation))");
         text.AppendLine("(allow ipc-posix-shm* (ipc-posix-name-regex #\"^/doublemapper_\"))");
-        foreach (var path in sandbox.Read) text.AppendLine($"(allow file-read* file-map-executable (subpath {Quote(path)}))");
+        foreach (var path in read) text.AppendLine($"(allow file-read* file-map-executable (subpath {Quote(path)}))");
         foreach (var path in sandbox.Write) text.AppendLine($"(allow file-read* file-write* file-map-executable (subpath {Quote(path)}))");
         text.AppendLine($"(allow process-exec (literal {Quote(program)}))");
         if (sandbox.Programs)
@@ -126,7 +142,7 @@ public static class SeatbeltProfile
             text.AppendLine("(allow process-fork)");
             text.AppendLine("(allow process-exec (subpath \"/bin\") (subpath \"/sbin\") (subpath \"/usr\") (subpath \"/opt\") (subpath \"/Library/Developer\") (subpath \"/Applications/Xcode.app\") (subpath \"/System/Library\"))");
             text.AppendLine("(allow file-read* file-map-executable (subpath \"/bin\") (subpath \"/sbin\") (subpath \"/usr\") (subpath \"/opt\") (subpath \"/Library/Developer\") (subpath \"/Applications/Xcode.app\") (literal \"/private/var/select/sh\") (literal \"/private/var/select/developer_dir\") (literal \"/private/etc/shells\") (literal \"/private/etc/paths\"))");
-            foreach (var path in sandbox.Read.Concat(sandbox.Write)) text.AppendLine($"(allow process-exec (subpath {Quote(path)}))");
+            foreach (var path in read.Concat(sandbox.Write)) text.AppendLine($"(allow process-exec (subpath {Quote(path)}))");
             text.AppendLine("(allow signal (target same-sandbox))");
             text.AppendLine("(allow process-info* (target same-sandbox))");
         }
@@ -142,15 +158,21 @@ public static class SeatbeltProfile
             text.AppendLine("(allow mach-lookup (global-name \"com.apple.trustd\") (global-name \"com.apple.trustd.agent\") (global-name \"com.apple.SystemConfiguration.configd\") (global-name \"com.apple.SystemConfiguration.DNSConfiguration\"))");
             text.AppendLine("(allow file-read* (literal \"/private/etc/hosts\") (literal \"/private/etc/resolv.conf\") (literal \"/private/etc/services\") (literal \"/private/etc/protocols\") (subpath \"/private/etc/ssl\") (subpath \"/Library/Keychains\"))");
         }
-        // The last rule that matches wins, so these hold inside an allowed folder too.
-        foreach (var path in sandbox.Denied) text.AppendLine($"(deny file-read-data file-write* (subpath {Quote(path)}))");
-        // The plugin's own storage may lie inside one of those (tereditor's state directory does).
-        foreach (var path in sandbox.Read) if (Inside(path, sandbox.Denied)) text.AppendLine($"(allow file-read* file-map-executable (subpath {Quote(path)}))");
-        foreach (var path in sandbox.Write) if (Inside(path, sandbox.Denied)) text.AppendLine($"(allow file-read* file-write* file-map-executable (subpath {Quote(path)}))");
+        // The last rule that matches wins, so these hold inside an allowed folder too. A folder the plugin was given may lie inside one of
+        // them (its storage is in tereditor's state directory), so the rule itself leaves that folder out. Allowing it again afterwards does
+        // not work: a rule for one operation (file-read-data) beats every rule for a group (file-read*), whichever comes last, so the
+        // plugin could write its storage and not read it.
+        foreach (var path in sandbox.Denied)
+        {
+            var given = read.Concat(sandbox.Write).Where(folder => Inside(folder, path)).Distinct().Select(folder => $" (require-not (subpath {Quote(folder)}))").ToArray();
+            text.AppendLine(given.Length == 0
+                ? $"(deny file-read-data file-write* (subpath {Quote(path)}))"
+                : $"(deny file-read-data file-write* (require-all (subpath {Quote(path)}){string.Concat(given)}))");
+        }
         return text.ToString();
     }
 
-    private static bool Inside(string path, IReadOnlyList<string> folders) => folders.Any(folder => path.StartsWith(folder.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase));
+    private static bool Inside(string path, string folder) => path.StartsWith(folder.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase);
 
     private static string Quote(string path)
     {

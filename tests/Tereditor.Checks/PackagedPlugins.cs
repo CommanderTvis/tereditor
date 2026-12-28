@@ -88,6 +88,8 @@ internal static class PackagedPlugins
         environment["PATH"] = string.Join(Path.PathSeparator, (environment["PATH"] ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Where(directory => !File.Exists(Path.Combine(directory, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet"))));
         if (!OperatingSystem.IsWindows()) environment["HOME"] = none;
+        // A plugin that does not start then says in its log what its sandbox allows.
+        environment[PluginIsolation.TraceVariable] = "1";
     }
 
     private static async Task HostHalf(ShippedHost shipped, string plugin, string folder)
@@ -119,7 +121,8 @@ internal static class PackagedPlugins
         {
             var entry = (await plugins.ListAsync()).FirstOrDefault(entry => entry.Id == Id);
             if (entry?.Status == status) return;
-            Require(entry?.Status != PluginStatus.Failed && clock.Elapsed < PluginChannelChecks.Patience, $"Hello is {entry?.Status.ToString() ?? "not listed"}, not {status}: {entry?.Reason}");
+            if (entry?.Status == PluginStatus.Failed || clock.Elapsed >= PluginChannelChecks.Patience)
+                Require(false, $"Hello is {entry?.Status.ToString() ?? "not listed"}, not {status}: {entry?.Reason}. Its log:\n{string.Join('\n', await plugins.LogAsync(Id))}{await SandboxEvidence.Denials()}");
             await Task.Delay(20);
         }
     }

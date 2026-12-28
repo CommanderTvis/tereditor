@@ -66,6 +66,7 @@ internal static class PluginAccess
         var read = new List<string> { Resolved(Path.GetDirectoryName(runner)!), own };
         if (dotnet is not null) read.Add(Resolved(dotnet));
         var write = new List<string> { Resolved(storage) };
+        var tools = new List<string>();
         var programs = granted.Contains(PluginPermissions.Programs);
         var reads = PluginPermissions.Allows(granted, PluginPermissions.ProjectsRead);
         if (reads)
@@ -82,13 +83,14 @@ internal static class PluginAccess
             }
         if (programs)
             foreach (var folder in (path ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries).Where(Path.IsPathFullyQualified))
-                if (Directory.Exists(folder) && PluginSandbox.Resolve(folder) is { } found && Exposes(found, secrets) is null && !read.Concat(write).Any(known => Within(found, known)))
-                    read.Add(found);
+                if (Directory.Exists(folder) && PluginSandbox.Resolve(folder) is { } found && Exposes(found, secrets) is null && !read.Concat(write).Concat(tools).Any(known => Within(found, known)))
+                    tools.Add(found);
         return new()
         {
             Identity = write[0],
             Read = [.. read.Distinct()],
             Write = [.. write.Distinct()],
+            ProgramFolders = tools,
             Denied = [.. secrets.Where(secret => File.Exists(secret) || Directory.Exists(secret))],
             Network = granted.Contains(PluginPermissions.Network),
             Programs = programs,

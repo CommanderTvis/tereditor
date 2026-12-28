@@ -49,6 +49,12 @@ public sealed record PluginIsolation
     /// <summary>What a person reads when <see cref="Runner"/> does not exist and they did not name it themselves.</summary>
     public string NoRunner { get; init; } = "This copy of tereditor has no plugin runner, so it cannot run external plugins. Install tereditor again. In a source checkout, run scripts/mise run build.";
 
+    /// <summary>Set to 1, it makes the host write what it tells the system's sandbox to each plugin's log.</summary>
+    internal const string TraceVariable = "TEREDITOR_PLUGIN_SANDBOX_TRACE";
+
+    /// <summary>Whether a plugin's log gets the text of its sandbox (<see cref="PluginSandbox.Trace"/>).</summary>
+    public bool TraceSandbox { get; init; }
+
     private Lazy<string?>? root;
 
     /// <summary>Whether the runner needs an installed .NET runtime: it does unless it carries its own.</summary>
@@ -267,6 +273,11 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
         if (seam.Runtime() is { } dotnet) environment["DOTNET_ROOT"] = dotnet;
         var storage = Path.Combine(stateDirectory, "plugin-state", manifest.Id);
         var sandbox = PluginAccess.Sandbox(seam.Runner!, environment.GetValueOrDefault("DOTNET_ROOT"), environment.GetValueOrDefault("PATH"), directory, stateDirectory, storage, granted, projects, log);
+        if (seam.TraceSandbox)
+        {
+            var trace = log;
+            sandbox = sandbox with { Trace = line => trace("[sandbox] " + line) };
+        }
         // Where the user keeps programs is the business of a plugin that may start them.
         if (!sandbox.Programs) environment.Remove("PATH");
         string? unconfined = null;

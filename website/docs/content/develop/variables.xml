@@ -21,6 +21,7 @@
       <row><cell><c>TEREDITOR_BIND</c>, <c>TEREDITOR_PORT</c>, <c>TEREDITOR_TOKEN</c>, <c>TEREDITOR_BROWSER_ROOT</c></cell><cell>Standalone remote host: address, port, bearer token (without it only paired browsers connect) and browser client files.</cell></row>
       <row><cell><c>TEREDITOR_HEADLESS_MCP</c></cell><cell><c>1</c> makes the remote host serve <c>POST /mcp</c> for one fixed root.</cell></row>
       <row><cell><c>TEREDITOR_PLUGIN_RUNNER</c></cell><cell>Runs external plugins with this runner executable instead of the staged one.</cell></row>
+      <row><cell><c>TEREDITOR_PLUGIN_SANDBOX_TRACE</c></cell><cell><c>1</c> writes what each external plugin's sandbox allows to the plugin's log.</cell></row>
       <row><cell><c>DOTNET_ROOT</c></cell><cell>Where a source build's plugin runner looks for the .NET runtime first.</cell></row>
       <row><cell><c>TEREDITOR_LSP_DISABLE</c></cell><cell><c>1</c> turns language services off.</cell></row>
       <row><cell><c>TEREDITOR_GH_OFFLINE</c></cell><cell><c>1</c> keeps the GitHub plugin offline.</cell></row>
