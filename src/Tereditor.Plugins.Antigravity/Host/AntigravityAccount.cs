@@ -24,6 +24,8 @@ internal static class AntigravityAccount
     {
         var values = new List<AcpChildValue>
         {
+            // First, as on every agent's Account tab. Antigravity takes no Model source.
+            new("account", "Provider", "Antigravity's own provider (built in)") { Open = false },
             Login(place, GoogleFiles, "Google login", ""),
             Login(place, EnterpriseFiles, "Gemini Enterprise login", "The location of this login is not confirmed. A login kept in the system keychain is not seen.")
         };

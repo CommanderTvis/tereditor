@@ -481,9 +481,9 @@ internal static partial class AcpChildrenChecks
         var relocated = await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, entry.Id));
         Require(relocated.Answer!.Files[0].Path == Path.Combine(moved, "GEMINI.md"), "GEMINI_HOME moves the global file: " + relocated.Answer.Files[0].Path);
         static string Account(AcpChildAnswer answer) => string.Join("; ", answer.Values.Where(value => value.Tab == "account").Select(value => value.Label + "=" + value.Value + (value.Open ? " (opens)" : "")));
-        Require(Account(info.Answer) == "Google login=Signed in; Gemini Enterprise login=Not signed in; GEMINI_API_KEY=Not set; GOOGLE_API_KEY=Not set; GOOGLE_CLOUD_PROJECT=Not set; GOOGLE_CLOUD_LOCATION=Not set",
+        Require(Account(info.Answer) == "Provider=Antigravity's own provider (built in); Google login=Signed in; Gemini Enterprise login=Not signed in; GEMINI_API_KEY=Not set; GOOGLE_API_KEY=Not set; GOOGLE_CLOUD_PROJECT=Not set; GOOGLE_CLOUD_LOCATION=Not set",
             "The Account tab: login files by existence, never opened, variables by name: " + Account(info.Answer));
-        Require(Account(relocated.Answer).StartsWith("Google login=Not signed in", StringComparison.Ordinal) && Account(relocated.Answer).Contains("GEMINI_API_KEY=Set", StringComparison.Ordinal),
+        Require(Account(relocated.Answer).Contains("Google login=Not signed in", StringComparison.Ordinal) && Account(relocated.Answer).Contains("GEMINI_API_KEY=Set", StringComparison.Ordinal),
             "GEMINI_HOME moves the login files, and a key in the agent's environment shows as set: " + Account(relocated.Answer));
         Require(!fixture.Log.Any(line => line.Contains("SENTINEL", StringComparison.Ordinal)) && !System.Text.Json.JsonSerializer.Serialize(relocated.Answer, AcpChildrenJson.Default.AcpChildAnswer).Contains("SENTINEL", StringComparison.Ordinal), "A key in the agent's environment reaches neither the answer nor the log.");
 
