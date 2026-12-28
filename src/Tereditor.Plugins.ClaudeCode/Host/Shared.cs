@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 
+using Tereditor.Plugins.Agent.Host;
+
 namespace Tereditor.Plugins.ClaudeCode.Host;
 
 /// <summary>Content hashing and compare-and-swap writes for the configuration files the pane edits.</summary>
@@ -55,8 +57,8 @@ internal static class Bounded
         using (process)
         {
             process.StandardInput.Close();
-            var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
-            var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
+            var output = new ProgramOutput(process.StandardOutput);
+            var errors = new ProgramOutput(process.StandardError);
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             deadline.CancelAfter(timeout);
             try { await process.WaitForExitAsync(deadline.Token); }
@@ -64,15 +66,11 @@ internal static class Bounded
             {
                 try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
                 cancellationToken.ThrowIfCancellationRequested();
-                return new(false, await Drain(output), await Drain(errors), TimedOut: true);
+                return new(false, await output.AfterExitAsync(), await errors.AfterExitAsync(), TimedOut: true);
             }
-            return new(process.ExitCode == 0, await output, await errors);
+            return new(process.ExitCode == 0, await output.AfterExitAsync(), await errors.AfterExitAsync());
         }
     }
-
-    // A killed child's grandchildren can hold the pipes open; take what arrived rather than wait for them.
-    private static async Task<string> Drain(Task<string> stream) =>
-        await Task.WhenAny(stream, Task.Delay(250)) == stream ? await stream : "";
 }
 
 /// <summary>The paths and variables both the configuration reader and the IDE bridge resolve against.</summary>
