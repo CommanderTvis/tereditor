@@ -424,7 +424,7 @@ public sealed record ClaudeCodeSettings
     public bool AppendSystemPrompt { get; set; } = true;
     /// <summary>The <c>--permission-mode</c> tereditor launches with; empty adds no flag, so Claude's own default applies.</summary>
     public string PermissionMode { get; set; } = "";
-    /// <summary>Adds <c>--chrome</c> to every tereditor launch; off adds nothing, so the CLI's own Chrome setting applies.</summary>
+    /// <summary>Adds <c>--chrome</c> to every tereditor launch; off leaves the CLI's own Chrome default in charge (a chat applies that default itself).</summary>
     public bool Chrome { get; init; }
     /// <summary>Starts new sessions with Claude Code's experimental code mode (<c>CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1</c>). Each session keeps the mode it started in.</summary>
     public bool CodeMode { get; init; }
@@ -446,6 +446,9 @@ public sealed record WorkspaceParams(string WorkspaceId)
 {
     public string? TabKey { get; init; }
 }
+
+/// <summary>Claude Code's own Chrome default (<c>claudeInChromeDefaultEnabled</c>).</summary>
+public sealed record ChromeDefaultResult(bool Enabled);
 
 public sealed record SessionModeParams(string WorkspaceId)
 {
@@ -614,6 +617,8 @@ public static class ClaudeCodeContract
     public static readonly PluginMethod<ClaudeApplyRequest, ClaudeEditPlan> ApplyEdit = new("applyEdit");
     /// <summary>The permission modes the host's CLI accepts, read once from its help, and the user's configured default.</summary>
     public static readonly PluginMethod<NoParams, PermissionModesResult> PermissionModesGet = new("permissionModesGet");
+    /// <summary>Whether the host's Claude Code turns Chrome on by itself, so the pane and the launcher say what a start really does.</summary>
+    public static readonly PluginMethod<NoParams, ChromeDefaultResult> ChromeDefault = new("chromeDefault");
     /// <summary>Whether a session of the workspace's folder ran in code mode, from its own session file; with no id, the newest session, which <c>--continue</c> picks up.</summary>
     public static readonly PluginMethod<SessionModeParams, SessionModeResult> SessionMode = new("sessionMode");
     public static readonly PluginMethod<IdeSelectionChanged, Ack> SelectionChanged = new("selectionChanged");
@@ -647,10 +652,10 @@ public static class ClaudeCodeContract
     /// <summary>A project's <c>.tereditor/instructions.toml</c> changed; open instruction views re-read their sections.</summary>
     public static readonly PluginChannel<InstructionSectionsChanged> InstructionsChanged = PluginChannel<InstructionSectionsChanged>.Event("instructionsChanged");
 
-    public static readonly PluginContract Contract = PluginContract.Create<ClaudeCodeSettings>(Id, 10,
+    public static readonly PluginContract Contract = PluginContract.Create<ClaudeCodeSettings>(Id, 11,
         [.. ChatContract.Methods, ChatContract.DebugLog, ChatContract.DebugClear, ConfigGet, Account, SystemPromptGet, Installed, InstructionsList, InstructionsSet, PluginUninstallPlan, PluginUninstall, PluginMovePlan, PluginMove,
             SkillMovePlan, SkillMove, EntryDeletePlan, EntryDelete, MarketplacePlan, MarketplaceRun, McpList, McpAct, McpStatesSnapshot, ContextUsageSnapshot, NestedRules, ReadFile, WriteFile, PlanEdit, ApplyEdit, PermissionModesGet, SessionMode, SelectionChanged, DocumentClosed,
-            AtMention, ActionReply, StatusSnapshot, ContextUsageGet, TeammatesSnapshot, AgentTeamsGet, AgentToolsContract.Tools, .. AgentSkillsContract.Methods, AgentSignInContract.SignIn],
+            AtMention, ActionReply, StatusSnapshot, ContextUsageGet, TeammatesSnapshot, AgentTeamsGet, ChromeDefault, AgentToolsContract.Tools, .. AgentSkillsContract.Methods, AgentSignInContract.SignIn],
         [Status, Teammates, McpStates, IdeAction, ContextUsage, ConfigChange, AccountUsage, InstructionsChanged, ChatContract.Updates, AgentToolsContract.Changed, AgentSkillsContract.Progress], ClaudeCodeJson.Default, ChatContract.Json, AgentToolsContract.Json, AgentSkillsContract.Json, AgentSignInContract.Json);
 }
 
@@ -681,6 +686,7 @@ public static class ClaudeCodeContract
 [JsonSerializable(typeof(CommandOutput))]
 [JsonSerializable(typeof(NoParams))]
 [JsonSerializable(typeof(PermissionModesResult))]
+[JsonSerializable(typeof(ChromeDefaultResult))]
 [JsonSerializable(typeof(SessionModeParams))]
 [JsonSerializable(typeof(SessionModeResult))]
 [JsonSerializable(typeof(SystemPromptFile))]

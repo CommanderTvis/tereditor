@@ -84,6 +84,23 @@ internal static class ClaudeEnvironment
         Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") is { } overridden && overridden.Trim().Length > 0 ? overridden : Path.Combine(Home(), ".claude");
 
     /// <summary>Follows <c>CLAUDE_CONFIG_DIR</c> exactly as Claude Code resolves it: the state file sits inside it, else in the home directory.</summary>
-    public static string ClaudeStatePath() =>
-        Path.Combine(Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") is { } overridden && overridden.Trim().Length > 0 ? overridden : Home(), ".claude.json");
+    public static string ClaudeStatePath(string? configDirectory = null) =>
+        Path.Combine((configDirectory ?? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR")) is { } overridden && overridden.Trim().Length > 0 ? overridden : Home(), ".claude.json");
+
+    /// <summary>
+    /// Whether Claude Code itself turns Chrome on by default (<c>claudeInChromeDefaultEnabled</c> in its state file, the only key read).
+    /// The CLI applies it to a terminal session but not to a headless one, so a chat has to pass <c>--chrome</c> itself (seen with 2.1.358).
+    /// <paramref name="configDirectory"/> is the launch's own <c>CLAUDE_CONFIG_DIR</c>, when it sets one. Reads a file.
+    /// </summary>
+    public static bool ChromeByDefault(string? configDirectory = null)
+    {
+        try
+        {
+            using var stream = File.OpenRead(ClaudeStatePath(configDirectory));
+            using var document = System.Text.Json.JsonDocument.Parse(stream);
+            return document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("claudeInChromeDefaultEnabled", out var value) && value.ValueKind == System.Text.Json.JsonValueKind.True;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException or NotSupportedException) { return false; }
+    }
 }

@@ -142,6 +142,12 @@ internal static partial class ClaudeChatChecks
                   sleep 0.1
                   emit '{"type":"assistant","message":{"id":"m1","content":[{"type":"text","text":"Hi there"}],"usage":{"input_tokens":2,"cache_read_input_tokens":10}},"parent_tool_use_id":null,"uuid":"as-1"}'
                   result ;;
+                *browse*)
+                  emit '{"type":"assistant","message":{"id":"m9","content":[{"type":"tool_use","id":"toolu_nav","name":"mcp__claude-in-chrome__navigate","input":{"url":"https://example.com"}}]},"parent_tool_use_id":null,"uuid":"as-9"}'
+                  emit '{"type":"control_request","request_id":"nav-1","request":{"subtype":"can_use_tool","tool_name":"mcp__claude-in-chrome__navigate","input":{"url":"https://example.com"},"tool_use_id":"toolu_nav"}}'
+                  IFS= read -r answer; echo "$answer" > "$D/nav.txt"
+                  emit '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_nav","content":"ok"}]},"parent_tool_use_id":null}'
+                  result ;;
                 *tool*)
                   emit '{"type":"assistant","message":{"id":"m2","content":[{"type":"tool_use","id":"toolu_bash","name":"Bash","input":{"command":"ls -la\nmore"}}]},"parent_tool_use_id":null,"uuid":"as-2"}'
                   emit '{"type":"assistant","message":{"id":"m3","content":[{"type":"tool_use","id":"toolu_edit","name":"Edit","input":{"file_path":"/tmp/x.txt","old_string":"a","new_string":"b"}}]},"parent_tool_use_id":null,"uuid":"as-3"}'
@@ -255,7 +261,7 @@ internal static partial class ClaudeChatChecks
             Directory.CreateDirectory(path);
             Environment.SetEnvironmentVariable(name, path);
         }
-        try { await RunIn(directory); await SharedDraft(Path.Combine(directory, "shared-draft")); await BashMode(Path.Combine(directory, "bash-mode")); await SideQuestion(Path.Combine(directory, "side-question")); await ChromeOverride(Path.Combine(directory, "chrome")); await LeftoverAdvisor(Path.Combine(directory, "leftover-advisor")); await ExitStderr(Path.Combine(directory, "exit-stderr")); await ClearConversation(Path.Combine(directory, "clear")); await McpServers(Path.Combine(directory, "mcp")); await DebugLogCases(Path.Combine(directory, "debug")); }
+        try { await RunIn(directory); await SharedDraft(Path.Combine(directory, "shared-draft")); await BashMode(Path.Combine(directory, "bash-mode")); await SideQuestion(Path.Combine(directory, "side-question")); await ChromeOverride(Path.Combine(directory, "chrome")); await ChromeByDefault(Path.Combine(directory, "chrome-default")); await LeftoverAdvisor(Path.Combine(directory, "leftover-advisor")); await ExitStderr(Path.Combine(directory, "exit-stderr")); await ClearConversation(Path.Combine(directory, "clear")); await McpServers(Path.Combine(directory, "mcp")); await DebugLogCases(Path.Combine(directory, "debug")); }
         finally { foreach (var (name, value) in previous) Environment.SetEnvironmentVariable(name, value); }
     }
 
@@ -495,6 +501,68 @@ internal static partial class ClaudeChatChecks
         }
     }
 
+    // Every combination of the run's choice, tereditor's setting, Claude Code's own default and a flag in the launch command; then
+    // /chrome, a Chrome tool's permission card, and a changed default reaching a chat at its next start.
+    private static async Task ChromeByDefault(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var holder = new StateHolder();
+        var argsLog = Path.Combine(directory, "fake", "args.log");
+        var config = Path.Combine(directory, "config");
+        Directory.CreateDirectory(config);
+        void Default(bool? on) => File.WriteAllText(Path.Combine(config, ".claude.json"), on is { } value ? "{\"claudeInChromeDefaultEnabled\":" + (value ? "true" : "false") + ",\"projects\":{}}" : "not json");
+        async Task<string[]> Spawn(Fixture fixture, string chat, bool? choice)
+        {
+            fixture.Watch(chat);
+            await fixture.Call(ChatContract.Open, new ChatOpenParams(fixture.Project, chat) { Chrome = choice });
+            await fixture.Until(chat, view => view.Header.Status == ChatStatus.Idle, "the chat");
+            return [.. File.ReadAllLines(argsLog).Last(line => line.Contains("stream-json", StringComparison.Ordinal) && line.Contains(chat, StringComparison.Ordinal)).Split(' ').Where(word => word is "--chrome" or "--no-chrome")];
+        }
+        var followed = Guid.NewGuid().ToString();
+        foreach (var setting in new[] { false, true })
+        {
+            await using var fixture = await Start(directory, holder, chrome: setting, commandPrefix: $"CLAUDE_CONFIG_DIR={config} ");
+            foreach (var byDefault in new bool?[] { null, false, true })
+            {
+                Default(byDefault);
+                foreach (var choice in new bool?[] { null, false, true })
+                {
+                    string[] expected = choice == false ? ["--no-chrome"] : choice == true || setting || byDefault == true ? ["--chrome"] : [];
+                    var passed = await Spawn(fixture, Guid.NewGuid().ToString(), choice);
+                    Require(passed.SequenceEqual(expected), $"Choice {choice?.ToString() ?? "none"}, setting {setting}, CLI default {byDefault?.ToString() ?? "unreadable"}: {string.Join(' ', passed)}");
+                }
+            }
+            var read = await fixture.Call(ClaudeCodeContract.ChromeDefault, new NoParams());
+            Require(read.Enabled, "The host reports the CLI default that the launch command's configuration directory holds.");
+            if (setting) continue;
+
+            // A chat without a choice follows the default it starts under; a later start reads it again.
+            Default(false);
+            Require((await Spawn(fixture, followed, null)).Length == 0, "With both off a chat starts without a Chrome flag.");
+            await fixture.Call(ChatContract.Send, new ChatSendParams(fixture.Project, followed, "/chrome"));
+            var told = await fixture.Until(followed, view => view.Items.OfType<ChatNoticeItem>().Any(), "the /chrome notice");
+            Require(told.Items.OfType<ChatNoticeItem>().Single().Text is var off && off.Contains("Claude in Chrome: always enable", StringComparison.Ordinal) && off.Contains("open it again", StringComparison.Ordinal) &&
+                !told.Items.OfType<ChatUserItem>().Any(), "/chrome says how to turn Chrome on and never reaches the CLI: " + off);
+            await fixture.Call(ChatContract.Close, new ChatKey(fixture.Project, followed));
+            Default(true);
+            Require((await Spawn(fixture, followed, null)).SequenceEqual(["--chrome"]), "A chat opened again takes a changed default.");
+
+            await fixture.Call(ChatContract.Send, new ChatSendParams(fixture.Project, followed, "browse the page"));
+            var asked = await fixture.Until(followed, view => view.Items.OfType<ChatPermissionItem>().Any(), "the Chrome tool's permission card");
+            var card = asked.Items.OfType<ChatPermissionItem>().Single();
+            Require(asked.Header.Status == ChatStatus.AwaitingPermission && card.RequestId == "nav-1", "A Chrome tool asks through a permission card.");
+            await fixture.Call(ChatContract.Answer, new ChatAnswerParams(fixture.Project, followed, "nav-1", true));
+            await fixture.Until(followed, view => view.Header.Status == ChatStatus.Idle && view.Items.OfType<ChatPermissionItem>().Single().Decision == ChatPermissionDecision.Allowed, "the allowed Chrome tool");
+            Require(File.ReadAllText(Path.Combine(directory, "fake", "nav.txt")).Contains("\"behavior\":\"allow\"", StringComparison.Ordinal), "The CLI gets the allow answer.");
+        }
+        await using (var fixture = await Start(directory, holder, commandPrefix: $"CLAUDE_CONFIG_DIR={config} ", commandSuffix: " --no-chrome"))
+        {
+            Default(true);
+            Require((await Spawn(fixture, Guid.NewGuid().ToString(), null)).SequenceEqual(["--no-chrome"]), "A Chrome flag in the launch command is the user's word.");
+        }
+        Console.WriteLine("PASS Claude chat Chrome: run choice, setting, CLI default and command flag decide the launch; /chrome explains; Chrome tools ask with a card");
+    }
+
     // A failed start names what the child said on stderr; a clean exit or a silent child keeps the bare notice.
     private static async Task ExitStderr(string directory)
     {
@@ -521,7 +589,7 @@ internal static partial class ClaudeChatChecks
         Require(clean.Header.Status == ChatStatus.Exited && none.Length == 0, "A zero exit adds no error notice.");
     }
 
-    private static async Task<Fixture> Start(string directory, StateHolder holder, bool chrome = false, bool debug = false, Func<string, string, Task>? seed = null)
+    private static async Task<Fixture> Start(string directory, StateHolder holder, bool chrome = false, bool debug = false, Func<string, string, Task>? seed = null, string commandPrefix = "", string commandSuffix = "")
     {
         var project = Path.Combine(directory, "project");
         Directory.CreateDirectory(project);
@@ -544,9 +612,9 @@ internal static partial class ClaudeChatChecks
         });
         await runtime.Start();
         if (seed is null)
-            await state.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = fake, mode = "Chat", chrome, debugMode = debug }))]);
+            await state.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = commandPrefix + fake + commandSuffix, mode = "Chat", chrome, debugMode = debug }))]);
         await runtime.Schedule();
-        Require((await runtime.ListAsync()).Single().Status == PluginStatus.Active, "The Claude Code host activates with the scripted CLI as its command.");
+        Require((await runtime.ListAsync()).Single().Status == PluginStatus.Active, "The Claude Code host activates with the scripted CLI as its command. " + (await runtime.ListAsync()).Single());
         return new Fixture { Runtime = runtime, Project = project, Directory = directory };
     }
 

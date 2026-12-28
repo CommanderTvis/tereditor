@@ -615,11 +615,28 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         };
     }
 
+    private void ShowChrome()
+    {
+        lock (gate)
+        {
+            folder.AddNotice(ChatNoticeLevel.Info, folder.Header.Chrome
+                ? "This chat runs with Claude in Chrome. /chrome opens its settings only in a terminal."
+                : "This chat runs without Claude in Chrome, and /chrome works only in a terminal. To turn Chrome on, check \u201cClaude in Chrome: always enable\u201d in Settings, Claude Code. Then close this chat and open it again.");
+            ScheduleFlush();
+        }
+    }
+
     public async Task SendAsync(string text, IReadOnlyList<ChatAttachment>? attachments)
     {
         if (text.Trim() == "/mcp" && attachments is not { Count: > 0 })
         {
             ShowMcp();
+            return;
+        }
+        // /chrome is the terminal's own screen: a headless run has none, so the chat says how Chrome is turned on for it.
+        if (text.Trim() == "/chrome" && attachments is not { Count: > 0 })
+        {
+            ShowChrome();
             return;
         }
         // /btw never reaches the conversation: the CLI answers it apart, as a side_question control request.

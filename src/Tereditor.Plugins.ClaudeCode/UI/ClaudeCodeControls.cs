@@ -26,6 +26,7 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
     private readonly ComboBox agentTeams;
     private readonly TextBlock agentTeamsNote;
     private readonly CheckBox chrome;
+    private readonly TextBlock chromeNote;
     private readonly CheckBox codeMode;
     private readonly TextBlock codeModeNote;
     private readonly CheckBox debugMode;
@@ -90,6 +91,12 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
         };
         AttachedToVisualTree += async (_, _) => ShowAgentTeamsNote(await ClaudeAgentTeamsState.RefreshAsync(context));
         chrome = this.FindControl<CheckBox>("ClaudeChrome")!;
+        chromeNote = this.FindControl<TextBlock>("ClaudeChromeNote")!;
+        AttachedToVisualTree += async (_, _) =>
+        {
+            await ClaudeChromeSource.RefreshAsync(context);
+            ShowChromeNote(context.Settings<ClaudeCodeSettings>());
+        };
         chrome.IsCheckedChanged += (_, _) => Update(settings => settings with { Chrome = chrome.IsChecked == true }, "Couldn't change the Claude in Chrome setting");
         codeMode = this.FindControl<CheckBox>("ClaudeCodeMode")!;
         codeModeNote = this.FindControl<TextBlock>("ClaudeCodeModeNote")!;
@@ -130,12 +137,15 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
         ShowPermissionNote(settings.PermissionMode);
         agentTeams.SelectedItem = agentTeams.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, settings.AgentTeams.ToString()));
         chrome.IsChecked = settings.Chrome;
+        ShowChromeNote(settings);
         ShowCodeMode(settings);
         debugMode.IsChecked = settings.DebugMode;
         agentView.IsChecked = settings.DisableAgentView;
         systemPrompt.IsChecked = settings.AppendSystemPrompt;
         applying = false;
     }
+
+    private void ShowChromeNote(ClaudeCodeSettings settings) => chromeNote.Text = ClaudeChromeSource.Note(settings.Chrome, ClaudeChromeSource.ByDefault);
 
     private const string AgentTeamsText = "Agent teams are experimental in Claude Code. When on, tereditor turns them on for the sessions it starts. As terminals, each teammate opens beside the lead. The launcher's right-click menu can start one session with agent teams. Teams run only in terminals: Claude Code does not start teammates in a chat, so With agent teams opens a terminal even in Chat mode.";
 
@@ -328,12 +338,23 @@ internal static class ClaudeLauncherAction
         FillPermissions(PermissionModeSource.Current);
         menu.Opening += async (_, _) => FillPermissions(await PermissionModeSource.RefreshAsync(context));
         menu.Items.Add(permissions);
-        // One toggle: it turns Chrome on for this run, or off for this run when Settings always enables it.
+        // One toggle: it turns Chrome on for this run, or off for this run when a plain start would have it.
         var chromeRun = new MenuItem { Name = "ClaudeLaunch_chrome" };
-        void ShowChrome() => chromeRun.Header = context.Settings<ClaudeCodeSettings>().Chrome ? "Without Claude in Chrome" : "With Claude in Chrome";
+        var runsChrome = false;
+        void ShowChrome()
+        {
+            runsChrome = ClaudeChromeSource.Effective(context.Settings<ClaudeCodeSettings>());
+            chromeRun.Header = runsChrome ? "Without Claude in Chrome" : "With Claude in Chrome";
+        }
         ShowChrome();
-        menu.Opening += (_, _) => ShowChrome();
-        chromeRun.Click += (_, _) => Launch(chrome: !context.Settings<ClaudeCodeSettings>().Chrome);
+        menu.Opening += async (_, _) =>
+        {
+            ShowChrome();
+            await ClaudeChromeSource.RefreshAsync(context);
+            ShowChrome();
+        };
+        // The click does what the item said.
+        chromeRun.Click += (_, _) => Launch(chrome: !runsChrome);
         menu.Items.Add(chromeRun);
         // One session in code mode (experimental), whatever the Settings switch says.
         var codeRun = new MenuItem { Name = "ClaudeLaunch_codemode", Header = "In code mode (experimental)" };

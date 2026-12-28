@@ -31,6 +31,7 @@ public sealed class ClaudeCodeUI : PluginUIModule
             try
             {
                 _ = PermissionModeSource.RefreshAsync(context);
+                _ = ClaudeChromeSource.RefreshAsync(context);
                 var read = await context.RequestAsync(ClaudeCodeContract.Installed, new NoParams());
                 if (!disposed) Dispatcher.UIThread.Post(() => { install = read; context.Invalidate(); });
             }

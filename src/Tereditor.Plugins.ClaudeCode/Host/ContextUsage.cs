@@ -187,7 +187,7 @@ internal static class ContextState
 internal static class ContextLaunch
 {
     private static readonly HashSet<string> ValueFlags = ["--plugin-dir", "--add-dir", "--model", "--effort", "--mcp-config", "--settings", "--setting-sources", "--system-prompt-file", "--disallowedTools", "--disallowed-tools"];
-    private static readonly HashSet<string> SwitchFlags = ["--strict-mcp-config"];
+    private static readonly HashSet<string> SwitchFlags = ["--strict-mcp-config", "--chrome", "--no-chrome"];
 
     /// <summary>
     /// The context-shaping flags of <paramref name="command"/>, in order; session flags (resume, continue, a prompt) are
@@ -197,8 +197,23 @@ internal static class ContextLaunch
     {
         var flags = new List<string>();
         foreach (var file in SessionContext.AppendedPromptFiles(command, cwd)) flags.AddRange(["--append-system-prompt-file", file]);
-        var words = command.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        for (var index = 1; index < words.Length; index++)
+        Add(flags, command.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), 1);
+        return flags;
+    }
+
+    /// <summary>The same flags of a launch's argument list, a chat's; its appended prompt file is one of the words.</summary>
+    public static IReadOnlyList<string> Flags(IReadOnlyList<string> arguments)
+    {
+        var flags = new List<string>();
+        for (var index = 0; index + 1 < arguments.Count; index++)
+            if (arguments[index] == "--append-system-prompt-file") flags.AddRange(["--append-system-prompt-file", arguments[index + 1]]);
+        Add(flags, arguments, 0);
+        return flags;
+    }
+
+    private static void Add(List<string> flags, IReadOnlyList<string> words, int from)
+    {
+        for (var index = from; index < words.Count; index++)
         {
             var word = words[index];
             var equals = word.IndexOf('=', StringComparison.Ordinal);
@@ -207,10 +222,9 @@ internal static class ContextLaunch
             else if (ValueFlags.Contains(name))
             {
                 if (equals > 0) flags.AddRange([name, word[(equals + 1)..]]);
-                else if (index + 1 < words.Length) flags.AddRange([name, words[++index]]);
+                else if (index + 1 < words.Count) flags.AddRange([name, words[++index]]);
             }
         }
-        return flags;
     }
 }
 

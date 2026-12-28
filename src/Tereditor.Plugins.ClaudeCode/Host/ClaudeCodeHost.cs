@@ -58,6 +58,9 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
 
     private string Command() => context.Settings<ClaudeCodeSettings>().Command.Trim() is { Length: > 0 } command ? command : "claude";
 
+    private bool ChromeByDefault() =>
+        ClaudeEnvironment.ChromeByDefault(ClaudeCommands.ClaudeEnvironment(Command()).GetValueOrDefault("CLAUDE_CONFIG_DIR"));
+
     private sealed record ConfigScope(string Root, IReadOnlyList<string> PromptFiles);
 
     // What a session in this tab loads depends on where it is now and how it was started, so the root is the claude
@@ -66,7 +69,8 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
     {
         if (tabKey is null) return new(workspaceId, []);
         var terminal = new TerminalRef(workspaceId, tabKey);
-        if (context.AgentRecord(terminal) is not { Kind: "claude" } record) return new(workspaceId, []);
+        // With no Claude in such a tab, the key may name a chat, which works in its own directory.
+        if (context.AgentRecord(terminal) is not { Kind: "claude" } record) return new(chat?.CwdOf(workspaceId, tabKey) ?? workspaceId, []);
         var pid = claudePidOfTab.TryGetValue(terminal, out var found) ? found : 0;
         var reported = statuses.Snapshot(workspaceId).FirstOrDefault(push => push.TabKey == tabKey)?.Report.Cwd;
         var root = (pid > 0 ? ProcessTree.CaptureCwd(pid) : null) ?? (reported is { Length: > 0 } ? reported : null) ?? workspaceId;
@@ -169,6 +173,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
             failed => context.Publish(ClaudeCodeContract.AccountUsage, new AccountUsageChanged(failed)));
         usagePoller.Start();
         context.Method(ClaudeCodeContract.PermissionModesGet, async (_, _, _) => await permissionModes.GetAsync(Command()));
+        context.Method(ClaudeCodeContract.ChromeDefault, async (_, _, ct) => new ChromeDefaultResult(await Task.Run(ChromeByDefault, ct)));
         context.Method(ClaudeCodeContract.SessionMode, async (p, _, ct) => await Task.Run(() =>
         {
             var id = p.SessionId ?? AgentResume.LatestSessionId(p.WorkspaceId);
@@ -538,6 +543,8 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
         List<string> flags;
         if (tabKey is not null && context.AgentRecord(new(workspaceId, tabKey)) is { Kind: "claude" } record)
             flags = [.. ContextLaunch.Flags(record.Command, scope.Root)];
+        else if (tabKey is not null && chat?.ArgumentsOf(workspaceId, tabKey) is { } chatArguments)
+            flags = [.. ContextLaunch.Flags(chatArguments)];
         else
         {
             flags = [];
@@ -556,7 +563,10 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
             if (ClaudeToolPolicy.FlagFor(ClaudeCommandLine.Parse(settings.Command).Arguments) is { } denial) flags.Add(denial);
             if (settings.Model is { Length: > 0 } model) flags.AddRange(["--model", model]);
             if (settings.Effort is { Length: > 0 } effort) flags.AddRange(["--effort", effort]);
+            if (settings.Chrome) flags.Add("--chrome");
         }
+        // The measuring run is headless, which skips the CLI's own Chrome default that a session here would apply.
+        if (!flags.Contains("--chrome") && !flags.Contains("--no-chrome") && ChromeByDefault()) flags.Add("--chrome");
         var environment = new Dictionary<string, string>(ClaudeCommands.ClaudeEnvironment(Command()))
         {
             ["TEREDITOR_MCP_URL"] = $"{LoopbackRoot()}/mcp/{context.TerminalToken(new(workspaceId, McpListProbeTabKey))}",

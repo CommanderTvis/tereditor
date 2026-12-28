@@ -385,6 +385,19 @@ internal sealed class ClaudeChatHost
         return launch with { Arguments = arguments, Debug = false };
     }
 
+    /// <summary>The directory a chat works in, or null when there is no chat of this id. Reads memory and the plugin's state.</summary>
+    public string? CwdOf(string workspaceId, string chatId) =>
+        (sessions.TryGetValue((workspaceId, chatId), out var live) ? live.Record : LoadRecord(workspaceId, chatId)) is { } record
+            ? record.Cwd is { } known && Directory.Exists(known) ? known : workspaceId : null;
+
+    /// <summary>The command line the chat's next start would get, for measuring what it loads; null when there is no such chat or its launch is blocked.</summary>
+    public IReadOnlyList<string>? ArgumentsOf(string workspaceId, string chatId)
+    {
+        if ((sessions.TryGetValue((workspaceId, chatId), out var live) ? live.Record : LoadRecord(workspaceId, chatId)) is not { } record) return null;
+        try { return Launch(record, new ChatSpawn(null, null, false, null)).Arguments; }
+        catch (InvalidOperationException) { return null; }
+    }
+
     // The child gets what a terminal launch gets: the plugin's environment (prompt file, IDE bridge port, scratch and
     // worktree directories), the host's MCP address keyed to this chat, and every other plugin's launch contribution.
     private ChatLaunch Launch(ChatRecord record, ChatSpawn spawn)
@@ -442,7 +455,13 @@ internal sealed class ClaudeChatHost
         if (record.Model is { Length: > 0 } model) arguments.AddRange(["--model", model]);
         if (record.Effort is { Length: > 0 } effort) arguments.AddRange(["--effort", effort]);
         if (record.PermissionMode is { Length: > 0 } mode) arguments.AddRange(["--permission-mode", mode]);
-        if (record.Chrome ?? settings.Chrome) arguments.Add("--chrome");
+        // A chat behaves like a terminal session: a run without its own choice gets Chrome when tereditor's setting or the CLI's own default
+        // is on. A flag in the launch command is the user's word and stays.
+        if (!arguments.Any(word => word is "--chrome" or "--no-chrome"))
+        {
+            if (record.Chrome == false) arguments.Add("--no-chrome");
+            else if (record.Chrome == true || settings.Chrome || ClaudeEnvironment.ChromeByDefault(environment.GetValueOrDefault("CLAUDE_CONFIG_DIR"))) arguments.Add("--chrome");
+        }
         if (settings.AppendSystemPrompt && environment.TryGetValue(ClaudeCodeContract.PromptFileVariable, out var promptFile)) arguments.AddRange(["--append-system-prompt-file", promptFile]);
         arguments.AddRange(["--plugin-dir", hookPluginDirectory]);
         return new ChatLaunch(prefix[0], [.. prefix.Skip(1), .. arguments], environment, cwd) { Debug = settings.DebugMode };

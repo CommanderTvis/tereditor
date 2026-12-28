@@ -34,7 +34,7 @@
         <row><cell>Default model</cell><cell>An alias or a model id. Blank uses Claude Code's default.</cell></row>
         <row><cell>Default permission mode</cell><cell>How much Claude Code asks before it acts.</cell></row>
         <row><cell>Agent teams</cell><cell>Lets a lead session start teammates. See <see ref="agent-teams">agent teams</see>.</cell></row>
-        <row><cell>Claude in Chrome: always enable</cell><cell>Starts sessions with <c>--chrome</c>.</cell></row>
+        <row><cell>Claude in Chrome: always enable</cell><cell>Starts sessions and chats with <c>--chrome</c>. When it is off, Claude Code's own default still counts, in a chat as in a terminal. Change that default with <c>/chrome</c> in a terminal. The launcher's right-click menu overrides both for one run. An open chat keeps what it started with: close it and open it again.</cell></row>
         <row><cell>Code mode (experimental)</cell><cell>Claude writes and runs JavaScript that calls its tools. See <see ref="context-code-mode">code mode</see>.</cell></row>
         <row><cell>Start Claude Code without its own agent view</cell><cell>Turns off the background agent view of the program.</cell></row>
         <row><cell>Tell Claude Code it is running in tereditor</cell><cell>Adds a short note about the workspace and tereditor's tools.</cell></row>
