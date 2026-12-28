@@ -84,7 +84,7 @@
       <fact>A plugin with both project and network permission can send your code away. A plugin that may change a project can change code that you or your agents run later, outside the sandbox. A plugin that gives tools to agents can mislead them. Only allow what the plugin needs.</fact>
       <table>
         <row><cell>System</cell><cell>Sandbox</cell><cell>What stays open</cell></row>
-        <row><cell>Linux</cell><cell>Landlock and seccomp, from Linux 5.13</cell><cell>A plugin can learn whether a path exists, its size and its dates. With <c>programs</c> it can also see the command lines of your other programs, and on kernels before 6.12 end them.</cell></row>
+        <row><cell>Linux</cell><cell>Landlock and seccomp, from Linux 5.13</cell><cell>A plugin can learn whether a path exists, its size and its dates. With <c>programs</c> it can also see the command lines of your other programs, change the mode, owner and dates of your other files, and on kernels before 6.12 end your programs.</cell></row>
         <row><cell>macOS</cell><cell>Seatbelt</cell><cell>A plugin can learn whether a path exists, its size and its dates. Apple calls the tool that starts the sandbox deprecated.</cell></row>
         <row><cell>Windows</cell><cell>AppContainer, from Windows 10</cell><cell>A plugin can read files and registry keys that Windows opens to every app package. With <c>network</c> it cannot reach services on your own computer. Tereditor adds access entries to the folders you allow, and they stay.</cell></row>
       </table>
