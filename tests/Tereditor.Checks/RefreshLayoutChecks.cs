@@ -156,8 +156,8 @@ internal static class RefreshLayoutChecks
         Require(buttons.Length == (button ? 1 : 0), $"{where}: {buttons.Length} refresh buttons");
         if (!button) return;
         var at = Box(buttons[0]);
-        // Claude Code's title row of Capabilities ends with "+", and the refresh button sits just before it.
-        var after = pane.GetVisualDescendants().OfType<Button>().Any(item => item.Name == "ClaudeAdd" && item.IsEffectivelyVisible) ? 24 : 0;
+        // Claude Code's and Codex's title row of Capabilities ends with "+", and the refresh button sits just before it.
+        var after = pane.GetVisualDescendants().OfType<Button>().Any(item => item.Name is "ClaudeAdd" or "CodexCapabilityAdd" && item.IsEffectivelyVisible) ? 24 : 0;
         Require(at.Size == new Size(24, 24) && at.Top >= 0 && Math.Abs(pane.Bounds.Width - at.Right - Inset - after) < 0.5, $"{where}: the button ends at the inset, not at {at} of {pane.Bounds.Width}");
         foreach (var other in pane.GetVisualDescendants().OfType<Control>().Where(item => item is TextBlock or TextBox or ProgressBar or Button && item != buttons[0] && item.IsEffectivelyVisible))
         {

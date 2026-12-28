@@ -200,7 +200,7 @@ internal sealed partial class SkillGit(SkillLimits limits, string protocols = Sk
     [GeneratedRegex(@"(Counting objects|Compressing objects|Receiving objects|Resolving deltas):\s+(\d+)%")]
     private static partial Regex Percent();
 
-    [GeneratedRegex(@"://[^/\s@']*@")]
+    [GeneratedRegex(@"://[^/\s']*@")]
     private static partial Regex UserInfo();
 
     [GeneratedRegex(@"couldn't find remote ref|not our ref|unadvertised object", RegexOptions.IgnoreCase)]

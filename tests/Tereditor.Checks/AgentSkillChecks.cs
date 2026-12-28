@@ -147,6 +147,7 @@ internal static class AgentSkillChecks
             throw new InvalidOperationException($"agent skills: \"{bad}\" must be refused");
         }
         Require(SkillGit.Redact("fatal: unable to access 'https://ann:secret@host/x.git/'") == "fatal: unable to access 'https://host/x.git/'", "a password in git's own message is taken out");
+        Require(SkillGit.Redact("'https://ann:sec@ret@host/x' and 'https://host/x@y'") == "'https://host/x' and 'https://host/x@y'", "also one with an @ in it, and a path keeps its own");
         Require(SkillGit.Explain("fatal: could not read Username for 'https://github.com': terminal prompts disabled", "acme/x").StartsWith("acme/x was not found, or git may not read it.", StringComparison.Ordinal), "a repository that needs a sign-in says so");
         Require(SkillGit.Explain("Host key verification failed.\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights", "x").StartsWith("ssh does not know", StringComparison.Ordinal), "an unknown ssh host says so");
     }
