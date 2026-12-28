@@ -26,6 +26,8 @@ C# solution (`Tereditor.slnx`): Avalonia workbench over a transport-independent 
 - Shared UI sources must compile for Android and Browser: desktop-only code goes under `#if !ANDROID && !BROWSER` or in files those projects exclude (see `website/docs/content/develop/code.xml`).
 - Codex and Claude Code terminal integrations are in scope, so are chat modes over Claude Code's stream-json, Pi's RPC mode and the Agent Client Protocol (ACP, early support), sharing one chat view (no other embedded AI chat UI); Pi has early support (its side pane reads Pi's files and runs `pi install|remove`; a pinned Pi can be downloaded through the Runtimes plugin) and omp basic (early) support (a pinned omp can be downloaded and run on the Runtimes plugin's Bun the same way), and Model providers keeps their API keys. Every agent's Account tab names the model provider it runs under.
 
+- All agent UIs look and behave the same: Claude Code is the reference. The same thing (usage bars, account rows, settings, capabilities, buttons) uses the same shared control with the same layout and wording in every agent's pane, never a look of its own. Usage and similar readings load by themselves; no agent asks for a button press that Claude Code does not.
+
 ## User-facing text
 
 - Anything a user reads in the app (toasts, labels, errors, settings text, README and docs prose) uses simple grammar: short sentences, plain words, active voice.
