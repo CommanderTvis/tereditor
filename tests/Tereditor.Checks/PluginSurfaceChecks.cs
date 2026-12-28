@@ -889,7 +889,7 @@ internal static class PluginSurfaceChecks
         return found!;
     }
 
-    internal sealed record Shown(int Width, int Height, byte[] Pixels, Dictionary<string, double[]> Bounds, Dictionary<string, string> Texts);
+    internal sealed record Shown(int Width, int Height, byte[] Pixels, Dictionary<string, double[]> Bounds, Dictionary<string, string> Texts, int Frames = 0);
 
     /// <summary>
     /// Waits until the pixels the app decoded equal a fresh render in the plugin's process (and differ from
@@ -913,10 +913,11 @@ internal static class PluginSurfaceChecks
             var capture = held.CaptureAsync(Names, popup);
             E2eWorkspace.Until(() => capture.IsCompleted);
             var reference = capture.GetAwaiter().GetResult();
+            var frames = surface.Frames;
             var (width, height, pixels) = popup == 0 ? surface.Snapshot() : surface.Snapshot(popup);
             var expected = Convert.FromBase64String(reference.Pixels);
             if (width == reference.Width && height == reference.Height && AtSent(surface, popup, reference.Width, reference.Height) && pixels.AsSpan().SequenceEqual(expected) && (changedFrom is null || !pixels.AsSpan().SequenceEqual(changedFrom)))
-                return new(width, height, pixels, reference.Bounds, reference.Texts ?? []);
+                return new(width, height, pixels, reference.Bounds, reference.Texts ?? [], frames);
             last = $"app {width}x{height}, plugin {reference.Width}x{reference.Height}, sent {surface.Sent.Size} at {surface.Sent.Scale}, differing bytes {(pixels.Length == expected.Length ? pixels.Where((value, index) => value != expected[index]).Count() : -1)}{Differing(pixels, expected, width, reference.Bounds)}";
             var wait = Stopwatch.StartNew();
             E2eWorkspace.Until(() => wait.ElapsedMilliseconds > 50);
@@ -951,8 +952,18 @@ internal static class PluginSurfaceChecks
     /// <summary>The app's own rendered frame shows the surface's (or a popup's) opaque pixels where it sits.</summary>
     internal static void Drawn(TopLevel window, Visual surface, Shown shown)
     {
-        using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("The app's window rendered nothing.");
-        using var locked = frame.Lock();
+        var clock = Stopwatch.StartNew();
+        var frame = window.CaptureRenderedFrame();
+        // A plugin may draw again on its own after it was captured (a scroll bar hides itself), so both sides must be of one frame.
+        while (surface is RemoteSurface remote && remote.Frames != shown.Frames)
+        {
+            Require(clock.Elapsed < PluginChannelChecks.Patience, "The surface never stops drawing.");
+            shown = Settle(remote, "the surface before it is compared with the window");
+            frame?.Dispose();
+            frame = window.CaptureRenderedFrame();
+        }
+        using var rendered = frame ?? throw new InvalidOperationException("The app's window rendered nothing.");
+        using var locked = rendered.Lock();
         var scale = window.RenderScaling;
         var origin = surface.TranslatePoint(default, window) ?? throw new InvalidOperationException("The surface is not in the window.");
         var (left, top) = ((int)Math.Round(origin.X * scale), (int)Math.Round(origin.Y * scale));
