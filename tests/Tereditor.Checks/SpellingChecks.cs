@@ -36,7 +36,7 @@ internal static partial class SpellingChecks
         root ??= DesignSources.Root();
         if (root is null) return;
         var failures = new List<string>();
-        foreach (var path in Files(root))
+        foreach (var path in Files(root, [Path.Combine(root, ".agents", "skills"), Path.Combine(root, ".cc-cloud-job")]))
         {
             var extension = Path.GetExtension(path);
             var relative = Path.GetRelativePath(root, path);
@@ -80,7 +80,12 @@ internal static partial class SpellingChecks
         Console.WriteLine("PASS spelling: user-visible text uses American English");
     }
 
-    private static IEnumerable<string> Files(string directory)
+    /// <summary>
+    /// Yields the files whose spelling is ours. <paramref name="excluded"/> are folders whose text is not ours to edit:
+    /// third-party skills copied in from another project (<c>skills-lock.json</c>) and the cloud job's own brief
+    /// (<c>.cc-cloud-job</c>). Only those folders are skipped.
+    /// </summary>
+    private static IEnumerable<string> Files(string directory, string[] excluded)
     {
         foreach (var file in Directory.EnumerateFiles(directory))
         {
@@ -89,7 +94,7 @@ internal static partial class SpellingChecks
             if (Path.GetExtension(file) is ".md" or ".axaml" or ".cs") yield return file;
         }
         foreach (var child in Directory.EnumerateDirectories(directory))
-            if (!SkippedDirectories.Contains(Path.GetFileName(child)))
-                foreach (var file in Files(child)) yield return file;
+            if (!SkippedDirectories.Contains(Path.GetFileName(child)) && !excluded.Any(folder => Path.GetFullPath(folder) == Path.GetFullPath(child)))
+                foreach (var file in Files(child, excluded)) yield return file;
     }
 }
