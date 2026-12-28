@@ -133,7 +133,10 @@ static class Tasks
         Check(Dotnet, ["publish", "src/Tereditor.Plugins.Runner", "-c", "Release", "-r", rid, "--self-contained", "true", "--no-restore", "-o", directory]);
         foreach (var symbols in Directory.EnumerateFiles(directory, "*.pdb", SearchOption.AllDirectories).ToArray()) File.Delete(symbols);
         var program = Path.Combine(directory, rid.StartsWith("win-", StringComparison.Ordinal) ? "Tereditor.PluginRunner.exe" : "Tereditor.PluginRunner");
-        foreach (var file in new[] { program, Path.Combine(directory, "Tereditor.Plugin.props"), Path.Combine(directory, "Tereditor.Plugins.Api.dll") })
+        // Without its sandbox helper a Linux runner starts nothing (PluginSandbox in Tereditor.Plugins.Isolation).
+        string[] needed = [program, Path.Combine(directory, "Tereditor.Plugin.props"), Path.Combine(directory, "Tereditor.Plugins.Api.dll"),
+            .. rid.StartsWith("linux-", StringComparison.Ordinal) ? [Path.Combine(directory, "tereditor-confine")] : Array.Empty<string>()];
+        foreach (var file in needed)
             if (!File.Exists(file)) throw new TaskFailure($"The plugin runner's publish has no {Path.GetFileName(file)}.");
     }
 

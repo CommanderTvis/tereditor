@@ -8,6 +8,7 @@ using Tereditor.Host.Abstractions;
 using Tereditor.Host.Client;
 using Tereditor.Host.Core.Plugins.Isolation;
 using Tereditor.Plugins.Api;
+using Tereditor.Plugins.Isolation;
 using Tereditor.UI.Plugins;
 
 namespace Tereditor.Checks;
@@ -64,6 +65,7 @@ internal static class PackagedPlugins
         Require(File.Exists(runner), "the package has no plugin runner at " + runner);
         Require(PluginRunnerLocation.HasRuntime(runner), "the runner's folder has no .NET runtime: " + folder);
         Require(folder.StartsWith(OperatingSystem.IsMacOS() ? Path.GetDirectoryName(client)! : client, StringComparison.Ordinal), "the runner is not the package's own: " + folder);
+        Require(PluginSandbox.Unavailable(runner) is null, "the package cannot sandbox plugins: " + PluginSandbox.Unavailable(runner));
         var files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories);
         var unwanted = files.Select(file => Path.GetRelativePath(folder, file)).Where(name => name.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase) || name.StartsWith("runtimes", StringComparison.Ordinal)
             || Path.GetExtension(name) is ".so" or ".dylib" && Path.GetExtension(name) != (OperatingSystem.IsLinux() ? ".so" : OperatingSystem.IsMacOS() ? ".dylib" : "")).ToArray();
