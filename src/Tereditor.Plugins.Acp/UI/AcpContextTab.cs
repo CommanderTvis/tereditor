@@ -13,12 +13,11 @@ internal sealed class AcpContextTab : AcpTab
 {
     private readonly StackPanel list = new() { Name = Prefix + "View" };
 
-    public AcpContextTab(IPluginUIContext context, AcpAgentEntry entry, string workspaceId, string? childLabel) : base(context, entry, workspaceId, childLabel)
+    public AcpContextTab(IPluginUIContext context, AcpAgentEntry entry, string workspaceId, string? childLabel, Control heading) : base(context, entry, workspaceId, childLabel)
     {
         Name = "AcpContext";
-        // Without a child plugin the agent reports its context only in the chat.
-        Children.Add(AgentContextList.Intro($"Showing what a new {entry.Name} {(entry.Origin == "terminal" ? "session" : "chat")} here would load",
-            childLabel is null ? "The agent reports its own context in the chat." : AgentContextList.OpenHint, "AcpContextIntro"));
+        (heading.Parent as Panel)?.Children.Remove(heading);
+        Children.Add(heading);
         Children.Add(list);
         if (childLabel is not null) list.Children.Add(AgentCapabilities.Line("Reading what " + childLabel + " finds…", Prefix + "Reading"));
         ReadChild();

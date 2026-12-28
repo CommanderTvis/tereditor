@@ -20,6 +20,11 @@ namespace Tereditor.Checks;
 /// </summary>
 internal static class AgentPaneChecks
 {
+    /// <summary>A window with no projects or terminals, for a stubbed context's <see cref="IPluginUIContext.Host"/>.</summary>
+    internal static PluginHostProjection NoHost() => new([], new Dictionary<string, IReadOnlyList<HostWorkspace>>(), null, null, null,
+        new PluginAppSettings("t", false, 80, false, 80, false, []), new Dictionary<string, IReadOnlyList<TerminalTabInfo>>(), new Dictionary<string, IReadOnlyList<string>>(),
+        new Dictionary<string, int>(), [], null);
+
     /// <summary>
     /// A program every machine the checks run on has: <c>sh</c> for the agents that only need their file found, <c>git</c> for omp, whose status
     /// runs <c>--version</c> and needs exit code 0 (dash, the Linux <c>sh</c>, rejects the flag).
@@ -234,7 +239,7 @@ internal static class AgentPaneChecks
         var second = Heading();
         Require(first.Length > 0 && second.Length > 0 && first != second, $"Each focused session of the agent is the one its Context tab describes: '{first}' and '{second}'.");
         focus(content, new PluginDocumentTabRef(app.Root, "claude-chat", "chat-1"));
-        Require(Find<StackPanel>(app, "ClaudeConfigScope") is { Tag: "workspace" }, "A focused chat describes the workspace.");
+        Require(Find<StackPanel>(app, "ClaudeConfigScope") is { Tag: "chat" }, "A focused chat is the session the pane describes, ahead of a shown terminal.");
         RefreshSharesTitle(content, "ClaudeConfigScope", "ClaudeConfigRefresh");
         Console.WriteLine("PASS agent pane follows the focused session of one agent");
     }

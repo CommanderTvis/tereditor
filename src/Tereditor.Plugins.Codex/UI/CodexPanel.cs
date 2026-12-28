@@ -188,7 +188,7 @@ public static class CodexPanel
             scope.Tag = session is not null ? "session" : "workspace";
             if (session is not null)
             {
-                scopeHeading.Text = $"Context of Codex in tab {TabNames.Quote(session.Title)}";
+                scopeHeading.Text = AgentSessionWords.Tab("Codex", session.Title);
                 scopeDetail.Text = TerminalFacts.CwdLabel(snapshot?.Root) ?? "…";
                 scopeFolder.IsVisible = true;
                 scopeDetail.FontFamily = Ui.CodeFont;
@@ -197,8 +197,8 @@ public static class CodexPanel
             }
             else
             {
-                scopeHeading.Text = activeTab is not null ? $"No Codex in tab {TabNames.Quote(activeTab.Title)}" : "No terminal open";
-                scopeDetail.Text = "Showing what a new session here would load";
+                scopeHeading.Text = activeTab is not null ? $"No Codex in tab {TabNames.Quote(activeTab.Title)}" : AgentSessionWords.NoSession;
+                scopeDetail.Text = AgentSessionWords.WouldLoad;
                 scopeFolder.IsVisible = false;
                 scopeDetail.ClearValue(TextBlock.FontFamilyProperty);
                 scopeDetail.Foreground = Ui.Hint;

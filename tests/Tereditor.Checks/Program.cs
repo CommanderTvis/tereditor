@@ -1419,6 +1419,7 @@ internal static class Program
             SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
             ClaudeChatE2E.TabClicks(root);
             ClaudeChatE2E.Run(root);
+            ClaudeChatE2E.AgentPane(root);
             ClaudeChatE2E.StartWork(root);
             ClaudeChatDraftE2E.Run(root);
             Console.WriteLine("PASS Claude chat end-to-end checks");
@@ -2402,7 +2403,7 @@ internal static class Program
         Gate.Case("agent-effort-pickers", AgentUiChecks.EffortPickers);
         Gate.Case("agent-context", AgentContextChecks.Run);
         Gate.Case("content-ui", () => ContentChecks.RunUi(root));
-        Gate.Case("claude-chat-e2e", () => { ClaudeChatE2E.TabClicks(root); ClaudeChatE2E.Run(root); ClaudeChatE2E.StartWork(root); ClaudeChatDraftE2E.Run(root); });
+        Gate.Case("claude-chat-e2e", () => { ClaudeChatE2E.TabClicks(root); ClaudeChatE2E.Run(root); ClaudeChatE2E.AgentPane(root); ClaudeChatE2E.StartWork(root); ClaudeChatDraftE2E.Run(root); });
         Gate.Case("codex-terminals", () => E2E.CodexE2E.RunTerminals(root));
         Gate.Case("workspace-views", WorkspaceViewChecks.Run);
         Gate.Case("headless", () => RunPumped(() => HeadlessChecks.Run(root)));

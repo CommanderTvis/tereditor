@@ -91,7 +91,7 @@ public sealed class AcpUI : PluginUIModule
     /// tab leads there; the pane's gear opens Settings, Plugins. The chips read the list and the icons already in memory: nothing starts, downloads or signs in.
     /// </summary>
     internal static AgentPaneRegistration PaneRegistration(IPluginUIContext context, AcpAgents agents, AcpTabIcons tabIcons) =>
-        new("acp", "ACP", AcpManifest.Manifest.Icon, workspace => new AcpAgentPane(context, agents, workspace))
+        new("acp", "ACP", AcpManifest.Manifest.Icon, workspace => new AcpAgentPane(context, agents, workspace, tabIcons))
         {
             Agents = _ => [.. agents.Chips().Select(agent => new AgentPaneAgent(agent.Id, agent.Name, tabIcons.IconOf(agent.Id)))],
             AddLabel = "Add an ACP agent",
@@ -100,7 +100,8 @@ public sealed class AcpUI : PluginUIModule
             AgentOf = tab => tab is PluginDocumentTabRef { Scheme: AcpContract.DocumentScheme } chat ? tabIcons.AgentOf(chat.WorkspaceId, chat.Id) : agents.OfTerminal(KindOf(context, tab))?.Id,
             SelectAgent = (pane, id) => (pane as AcpAgentPane)?.Select(id),
             Retarget = (pane, workspace) => pane is AcpAgentPane acp && acp.Retarget(workspace),
-            ShowTab = (pane, tab) => (pane as AcpAgentPane)?.ShowTab(tab)
+            ShowTab = (pane, tab) => (pane as AcpAgentPane)?.ShowTab(tab),
+            Focus = (pane, tab) => (pane as AcpAgentPane)?.Focus(tab)
         };
 
     // The agents' icons are also worn by the terminals of child plugins, which read them through AgentChats.

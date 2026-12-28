@@ -80,6 +80,9 @@ public abstract class AgentConfigPane : DockPanel
     /// <summary>Shows one of the four tabs the Agent pane offers.</summary>
     public abstract void ShowTab(AgentPaneTab tab);
 
+    /// <summary>Tells the pane which of its agent's sessions the user is looking at (<see cref="AgentPaneRegistration.Focus"/>).</summary>
+    public virtual void Focus(TabRef? tab) { }
+
     /// <summary>Starts watching for changes; disposed when the pane leaves the screen.</summary>
     protected abstract IDisposable Watch();
 
@@ -108,7 +111,8 @@ public abstract class AgentConfigPane : DockPanel
             Usable = usable,
             Owns = tab => tab is PluginDocumentTabRef document ? document.Scheme == documentScheme : Runs(context, tab, agentId),
             Retarget = (pane, workspace) => pane is AgentConfigPane own && own.Retarget(workspace),
-            ShowTab = (pane, tab) => (pane as AgentConfigPane)?.ShowTab(tab)
+            ShowTab = (pane, tab) => (pane as AgentConfigPane)?.ShowTab(tab),
+            Focus = (pane, tab) => (pane as AgentConfigPane)?.Focus(tab)
         };
 
     /// <summary>Whether the tab is a terminal the host sees <paramref name="agentId"/> running in. Reads in-memory state only.</summary>

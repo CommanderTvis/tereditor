@@ -4,7 +4,15 @@ Recent task outcomes that a later session may need to continue: what landed, wha
 Durable facts belong in a comment at the code they protect or in `website/docs`, and open work is in [STATUS.md](STATUS.md).
 Code is the source of truth.
 
-Rules for adding to it: one short entry per landed task (heading `## YYYY-MM-DD — topic`, at most about ten lines:
+Rules for adding to it: one short entry per landed task (heading `## 2026-12-28 — AI chat: Chrome tools, and the Agent pane sees chats
+
+A Claude chat passes `--chrome` when tereditor's setting or Claude Code's own `claudeInChromeDefaultEnabled` is on, and `--no-chrome` for a
+run without it (`ClaudeChatHost.Launch`): headless runs do not apply the CLI default. `/chrome` in a chat says how to turn it on. The Agent pane
+of Claude Code, Pi and ACP agents describes the focused or shown chat (`AgentChatFollow`, `AgentSessionHeading`); with neither chat nor
+terminal it says "No session is open". Claude Code wire version 11. Checked on Linux with the fake CLI (`--claude-chat-host`,
+`--claude-chat-e2e`, `--agent-pane`); not with real Chrome, a real CLI, or on macOS.
+
+## YYYY-MM-DD — topic`, at most about ten lines:
 what changed, checks run, what was not verified). Keep roughly the last twenty entries; when adding one, delete the
 oldest, and delete any entry whose facts have moved into the code, `website/docs` or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.

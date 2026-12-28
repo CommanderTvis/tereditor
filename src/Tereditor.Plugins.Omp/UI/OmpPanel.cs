@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.Chat.UI;
 using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.Omp.UI;
@@ -29,6 +30,7 @@ internal sealed partial class OmpPanel : AgentConfigPane
     private readonly ContentControl version = new() { Name = "OmpVersion", HorizontalContentAlignment = HorizontalAlignment.Stretch },
         provider = new() { Name = "OmpProviderHost", HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly Button install, importSignIn;
+    private readonly AgentSessionHeading heading;
     private readonly AgentSettingsList settingsList = new("Omp", "omp has no other settings here. Change these in Settings, omp.");
     private bool installed, importing;
     // What the rows and offers last drawn were built from: an identical snapshot (every refresh, settings change and
@@ -56,8 +58,9 @@ internal sealed partial class OmpPanel : AgentConfigPane
         error = frame.FindControl<TextBlock>("OmpError")!;
         rows = frame.FindControl<StackPanel>("OmpContextRows")!;
         offers = frame.FindControl<StackPanel>("OmpOffers")!;
-        frame.FindControl<ContentControl>("OmpContextIntroHost")!.Content =
-            AgentContextList.Intro("Showing what a new omp session here would load", AgentContextList.OpenHint, "OmpContextIntro");
+        heading = new AgentSessionHeading(context, workspaceId, "OmpContextIntro", "omp", "Showing what a new omp session here would load", AgentContextList.OpenHint,
+            tab => tab.Agent?.Kind == OmpManifest.Id);
+        frame.FindControl<ContentControl>("OmpContextIntroHost")!.Content = heading;
         frame.FindControl<ScrollViewer>("OmpSettingsTab")!.Content = settingsList;
 
         install = Ui.WebLink("Install from omp.sh", () => TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(OmpLaunch.InstallUrl)));
@@ -81,6 +84,8 @@ internal sealed partial class OmpPanel : AgentConfigPane
         Children.Add(frame);
     }
 
+    public override void Focus(TabRef? tab) => heading.Focus(tab);
+
     public override void ShowTab(AgentPaneTab tab)
     {
         foreach (var (page, name) in new[]
@@ -96,6 +101,7 @@ internal sealed partial class OmpPanel : AgentConfigPane
     // The sign-in result and the install status are host-wide, not workspace data, so they stay.
     protected override void Forget()
     {
+        heading.Retarget(WorkspaceId);
         rows.Children.Clear();
         offers.Children.Clear();
         rowsKey = offersKey = null;

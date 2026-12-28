@@ -11,5 +11,6 @@
     <InternalsVisibleTo Include="Tereditor.Plugins.ClaudeCode.UI" />
     <InternalsVisibleTo Include="Tereditor.Plugins.Pi.UI" />
     <InternalsVisibleTo Include="Tereditor.Plugins.Acp.UI" />
+    <InternalsVisibleTo Include="Tereditor.Plugins.Omp.UI" />
   </ItemGroup>
 </Project>

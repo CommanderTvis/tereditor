@@ -694,3 +694,10 @@ static Tereditor.Plugins.Agent.UI.AccountUsageLimit.operator ==(Tereditor.Plugin
 static Tereditor.Plugins.Agent.UI.AccountUsageReading.operator !=(Tereditor.Plugins.Agent.UI.AccountUsageReading? left, Tereditor.Plugins.Agent.UI.AccountUsageReading? right) -> bool
 static Tereditor.Plugins.Agent.UI.AccountUsageReading.operator ==(Tereditor.Plugins.Agent.UI.AccountUsageReading? left, Tereditor.Plugins.Agent.UI.AccountUsageReading? right) -> bool
 Tereditor.Plugins.Agent.UI.AccountUsageWatch.Shown.get -> bool
+const Tereditor.Plugins.Agent.UI.AgentSessionWords.NoSession = "No session is open" -> string!
+const Tereditor.Plugins.Agent.UI.AgentSessionWords.WouldLoad = "Showing what a new session here would load" -> string!
+static Tereditor.Plugins.Agent.UI.AgentSessionWords.Chat(string! agent, string? title) -> string!
+static Tereditor.Plugins.Agent.UI.AgentSessionWords.ChatTokens(long? used, long? window) -> string?
+static Tereditor.Plugins.Agent.UI.AgentSessionWords.Tab(string! agent, string! title) -> string!
+Tereditor.Plugins.Agent.UI.AgentSessionWords
+virtual Tereditor.Plugins.Agent.UI.AgentConfigPane.Focus(Tereditor.Plugins.Api.UI.TabRef? tab) -> void

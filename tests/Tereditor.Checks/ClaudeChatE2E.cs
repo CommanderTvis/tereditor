@@ -50,6 +50,79 @@ internal static class ClaudeChatE2E
         finally { foreach (var (name, value) in previous) Environment.SetEnvironmentVariable(name, value); }
     }
 
+    /// <summary>
+    /// The Agent pane beside a real chat: the chat is its session, with its tokens, also while a file has the focus, and closing it
+    /// leaves no session open. Claude Code's own Chrome default is on, so the chat and the pane's measurement both pass --chrome.
+    /// </summary>
+    public static void AgentPane(string root)
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var directory = Path.Combine(root, "claude-chat-agent-pane");
+        var previous = new Dictionary<string, string?>();
+        foreach (var (name, path) in new Dictionary<string, string>
+        {
+            ["CLAUDE_CONFIG_DIR"] = Path.Combine(directory, "claude-home"),
+            ["TEREDITOR_STATE_DIR"] = Path.Combine(directory, "state"),
+            [ClaudeCodeContract.PluginDirectoryVariable] = Path.Combine(AppContext.BaseDirectory, "plugins", ClaudeCodeContract.Id, "assets", "marketplace", "claude-plugin")
+        })
+        {
+            previous[name] = Environment.GetEnvironmentVariable(name);
+            Directory.CreateDirectory(path);
+            Environment.SetEnvironmentVariable(name, path);
+        }
+        File.WriteAllText(Path.Combine(directory, "claude-home", ".claude.json"), """{"claudeInChromeDefaultEnabled":true}""");
+        try { AgentPaneIn(directory); }
+        finally { foreach (var (name, value) in previous) Environment.SetEnvironmentVariable(name, value); }
+    }
+
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static void AgentPaneIn(string directory)
+    {
+        var project = Path.Combine(directory, "project");
+        Directory.CreateDirectory(project);
+        File.WriteAllText(Path.Combine(project, "a.txt"), "a");
+        var fake = Path.Combine(directory, "fake", "claude");
+        Directory.CreateDirectory(Path.GetDirectoryName(fake)!);
+        File.WriteAllText(fake, ClaudeChatChecks.FakeClaude.Replace("\r\n", "\n"));
+        File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var log = Path.Combine(directory, "fake", "args.log");
+        string[] Runs(string containing) => File.Exists(log) ? [.. File.ReadAllLines(log).Where(line => line.Contains(containing, StringComparison.Ordinal))] : [];
+        using var app = new E2eWorkspace(project, openFiles: false, pluginTerminals: true);
+        E2eWorkspace.Until(() => app.Workbench.PluginLoader!.Registry.Entry("claude-code") is not null);
+        StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = fake, mode = "Chat" }))]));
+        E2eWorkspace.Until(() => app.Window.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "NewClaude" && button.IsEffectivelyVisible));
+        E2eWorkspace.Settle(550);
+        app.UntilDialogsGone();
+
+        var pane = AgentPaneChecks.Show(app, "claude");
+        string Scope() => string.Join("\n", pane.GetLogicalDescendants().OfType<StackPanel>().Where(panel => panel.Name == "ClaudeConfigScope")
+            .SelectMany(panel => panel.GetLogicalDescendants().OfType<TextBlock>()).Select(text => text.Text));
+        E2eWorkspace.Until(() => Scope().Contains("No session is open", StringComparison.Ordinal));
+
+        app.Click(app.Window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "NewClaude" && button.IsEffectivelyVisible), freshGesture: false);
+        E2eWorkspace.Until(() => View(app)?.Transcript.Header is { Status: ChatStatus.Idle });
+        var view = View(app)!;
+        Require(view.Transcript.Header is { Chrome: true } && Runs("--output-format stream-json").Single().Contains("--chrome", StringComparison.Ordinal),
+            "With tereditor's setting off and Claude Code's own default on, a chat starts with --chrome.");
+        E2eWorkspace.Until(() => Scope().Contains("Context of this Claude chat", StringComparison.Ordinal));
+        // Typing starts with a press in the composer, which makes the chat the focused tab.
+        app.Click(view.Input, freshGesture: false);
+        view.Input.Text = "hello";
+        Await(view.Submit());
+        E2eWorkspace.Until(() => Scope().Contains("12 of 200k tokens in this chat's context", StringComparison.Ordinal));
+        E2eWorkspace.Until(() => Runs("/context ").Any(line => line.Contains("--chrome", StringComparison.Ordinal) && line.Contains("--model fake-model", StringComparison.Ordinal)));
+
+        var tab = app.Window.Layout.State.Workspaces.Values.SelectMany(workspace => workspace.Documents.Values.SelectMany(tabs => tabs)).Single(item => item.Kind == "plugin");
+        var group = app.Window.Layout.State.Groups.First(item => app.Window.Layout.Tabs(item.Id).Any(candidate => candidate.Id == tab.Id)).Id;
+        Await(app.Window.OpenDocumentAsync("a.txt", true));
+        E2eWorkspace.Settle(300);
+        Require(Scope().Contains("Context of this Claude chat", StringComparison.Ordinal), "A file taking the focus leaves the pane on the chat: " + Scope());
+
+        app.Window.Layout.Close(group, tab.Id);
+        E2eWorkspace.Until(() => Scope().Contains("No session is open", StringComparison.Ordinal));
+        Console.WriteLine("PASS Claude chat in the Agent pane: the chat is the session, with its tokens, until its tab closes; Claude Code's Chrome default reaches the chat and the measurement");
+    }
+
     /// <summary>Two chat tabs in one workspace: a real press and release on a tab button switches to it, also while the shown chat streams (a document id reads as a plugin tool id).</summary>
     public static void TabClicks(string root)
     {

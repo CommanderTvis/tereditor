@@ -11,7 +11,7 @@
       <row><cell>Capabilities</cell><cell>What can it reach, such as MCP servers and plugins?</cell></row>
       <row><cell>Account</cell><cell>Who is signed in, and how much is left?</cell></row>
     </table>
-    <fact>The pane follows the agent tab you focus. Without a running Claude Code or Codex terminal, it shows what a new session here would load. The gear after the chips opens the plugin settings, where you turn agents on.</fact>
+    <fact>The pane follows the agent tab you focus. A chat is a session too: the pane shows its context and token numbers. With no terminal and no chat open, it says that no session is open and shows what a new session here would load. The gear after the chips opens the plugin settings, where you turn agents on.</fact>
   </topic>
   <topic id="context-loaded">
     <say>The Context tab lists what a new Claude Code session loads, with each token count and the total.</say>

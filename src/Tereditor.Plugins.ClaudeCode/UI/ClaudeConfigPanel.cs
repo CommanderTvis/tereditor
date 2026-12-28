@@ -13,14 +13,16 @@ using Avalonia.Threading;
 using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.Chat.UI;
+using Tereditor.Plugins.ClaudeCode.UI.Chat;
 using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.ClaudeCode.UI;
 
 /// <summary>
 /// The Claude Code side tool: what a Claude session in this workspace loads (context, settings, capabilities) with the
-/// provenance of each part, and the account. It describes one terminal session, the first shown tab running Claude, else
-/// what a new session at the workspace root would load. Every change is composed, scoped, reviewed as a diff, then written.
+/// provenance of each part, and the account. It describes one session: the focused chat or terminal, else the first shown tab
+/// running Claude, else a chat on screen, else what a new session at the workspace root would load. Every change is composed, scoped, reviewed as a diff, then written.
 /// </summary>
 internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, IClaudeSettingsHost
 {
@@ -62,18 +64,22 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     private int generation;
     private TerminalTabInfo? session;
     private TerminalTabInfo? activeTab;
-    // The tab the Agent pane says the user is looking at: null follows the first shown Claude, a terminal key pins that session, "" is a chat (no terminal).
+    // The terminal the Agent pane says the user is looking at: null follows the first shown Claude. A focused chat is the follow's.
     private string? subject;
+    private readonly AgentChatFollow chats;
+    // The chat described now; null while a terminal, or nothing, is.
+    private string? chatSession;
     private string settingsQuery = "";
     private bool showDocumented;
     private IDisposable? watch;
     private string snapshotKey = "", reachedKey = "";
-    private (Surface, string, string, string, string?, string, string)? rendered;
-    private (Surface, string?, string?, string?, string?)? renderedScope;
+    private (Surface, string, string, string, string?, string, string, bool)? rendered;
+    private (Surface, string?, string?, string?, string?, string?, string?, string?)? renderedScope;
 
     public ClaudeConfigPanel(IPluginUIContext context, ClaudeGlyph glyph, string workspaceId)
     {
         this.context = context; this.glyph = glyph; this.workspaceId = workspaceId;
+        chats = new AgentChatFollow(new PluginChatClient(context), ClaudeChat.DocumentScheme, null, ChatChanged);
         usageView.RetryRequested += () => LoadUsage(refresh: true);
         Name = "ClaudeConfigPanel";
         Background = Ui.Sidebar;
@@ -98,6 +104,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
             configChannel?.Dispose(); configChannel = null;
             mcpChannel?.Dispose(); mcpChannel = null;
             minute?.Stop(); minute = null;
+            chats.Stop();
             Ui.ThemeChanged -= ThemeChanged;
         };
     }
@@ -114,7 +121,8 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         generation++; usageGeneration++;
         usagePending = measureAsked = configPending = nestedPending = serversPending = false; requestedAt = null;
         nestedRead?.Cancel();
-        snapshot = null; nested = null; reached = []; declaredStates = liveStates = []; liveKey = ""; error = null; contextUsage = null; session = activeTab = null; subject = null;
+        snapshot = null; nested = null; reached = []; declaredStates = liveStates = []; liveKey = ""; error = null; contextUsage = null; session = activeTab = null; subject = null; chatSession = null;
+        chats.Retarget(next);
         snapshotKey = nestedKey = reachedKey = memoryKey = ""; settingsQuery = ""; surface = Surface.Context;
         expandedRows.Clear();
         collapsedGroups.Clear();
@@ -132,31 +140,51 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     }
 
     /// <summary>
-    /// Points the pane at the tab the Agent pane reports as focused (null: none of Claude's, so the first shown Claude is described).
-    /// A terminal pins that session; a chat has no terminal, so the pane shows the workspace's context.
+    /// Points the pane at the session the Agent pane reports as focused, a terminal or a chat of Claude's (null: none, so the
+    /// default session is described).
     /// </summary>
     internal void Focus(TabRef? tab)
     {
-        var next = tab switch { null => null, TerminalTabRef terminal => terminal.TabKey, _ => "" };
-        if (next == subject) return;
-        var (previousTab, previousCommand) = (session?.TabKey, session?.Agent?.Command);
-        subject = next;
-        (session, activeTab) = Shown(context.Host());
-        if (session?.TabKey != previousTab || session?.Agent?.Command != previousCommand) { Load(); LoadUsage(refresh: false); }
+        var before = SessionKey();
+        subject = (tab as TerminalTabRef)?.TabKey;
+        chats.Focus(tab);
+        SessionMoved(before);
+    }
+
+    private void ChatChanged() => SessionMoved(SessionKey());
+
+    // What a session loads is asked by this key: a terminal tab, else a chat.
+    private string? SessionTab => session?.TabKey ?? chatSession;
+    private (string?, string?) SessionKey() => (SessionTab, session?.Agent?.Command);
+
+    private void SessionMoved((string?, string?) before)
+    {
+        Resolve(context.Host());
+        if (SessionKey() != before)
+        {
+            Load();
+            LoadUsage(refresh: false);
+        }
         RenderScope();
     }
 
-    // The session this pane describes: the focused tab's when the Agent pane pinned one, else among the terminals the workspace shows, the first running Claude.
+    private void Resolve(PluginHostProjection host)
+    {
+        (session, activeTab) = Shown(host);
+        chatSession = session is null ? chats.ChatId : null;
+    }
+
+    // The terminal session this pane describes: the focused one, else among the terminals the workspace shows the first running
+    // Claude, unless the user looks at a chat.
     private (TerminalTabInfo? Session, TerminalTabInfo? Active) Shown(PluginHostProjection host)
     {
         var tabs = host.Terminals.GetValueOrDefault(workspaceId) ?? [];
         var shownKeys = host.ShownTerminalTabKeys.GetValueOrDefault(workspaceId) ?? [];
         // Pinned only while its tab is still visible: a terminal hidden behind an editor is no longer what the user looks at.
-        var pinned = subject is { Length: > 0 } && shownKeys.Contains(subject) ? tabs.FirstOrDefault(tab => tab.TabKey == subject && tab.Agent?.Kind == "claude") : null;
+        var pinned = subject is not null && shownKeys.Contains(subject) ? tabs.FirstOrDefault(tab => tab.TabKey == subject && tab.Agent?.Kind == "claude") : null;
         if (pinned is not null) return (pinned, pinned);
         var shown = shownKeys.Select(key => tabs.FirstOrDefault(tab => tab.TabKey == key)).OfType<TerminalTabInfo>().ToArray();
-        // A focused chat has no terminal: its context is the workspace's, whatever Claude terminal is also open.
-        return (subject == "" ? null : shown.FirstOrDefault(tab => tab.Agent?.Kind == "claude"), shown.FirstOrDefault());
+        return (chats.Focused ? null : shown.FirstOrDefault(tab => tab.Agent?.Kind == "claude"), shown.FirstOrDefault());
     }
 
     private void Start()
@@ -181,19 +209,13 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
             minute.Tick += (_, _) => auto.Tick();
             minute.Start();
         }
-        (session, activeTab) = Shown(context.Host());
+        chats.Start(workspaceId);
+        Resolve(context.Host());
         watch ??= context.WatchHost(host =>
         {
             var (found, active) = Shown(host);
             return (found?.TabKey, found?.Title, found?.Agent?.Command, active?.TabKey, active?.Title);
-        }, (_, previous) =>
-        {
-            var previousTab = previous.Item1;
-            var previousCommand = previous.Item3;
-            (session, activeTab) = Shown(context.Host());
-            if (session?.TabKey != previousTab || session?.Agent?.Command != previousCommand) { Load(); LoadUsage(refresh: false); }
-            RenderScope();
-        });
+        }, (_, _) => SessionMoved(SessionKey()));
         RenderScope();
         Load();
         LoadUsage(refresh: false);
@@ -274,7 +296,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         measureAsked |= refresh;
         Spin();
         var owner = workspaceId;
-        var tabKey = session?.TabKey;
+        var tabKey = SessionTab;
         _ = Task.Run(async () =>
         {
             ClaudeContextUsage result;
@@ -307,7 +329,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     private void Load()
     {
         var mine = ++generation;
-        var tabKey = session?.TabKey;
+        var tabKey = SessionTab;
         configPending = serversPending = true;
         Spin();
         LoadNestedRules(mine, tabKey);
@@ -416,21 +438,34 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
 
     private void RenderScope()
     {
-        var key = (surface, session?.TabKey, session?.Title, activeTab?.Title, snapshot?.Root);
+        var tokens = chatSession is null ? null : AgentSessionWords.ChatTokens(chats.Header?.Usage.ContextTokens, chats.Header?.Usage.ContextWindow);
+        var chatTitle = chatSession is null ? null : chats.Header?.Title;
+        var key = (surface, session?.TabKey, session?.Title, activeTab?.Title, snapshot?.Root, chatSession, chatTitle, tokens);
         if (renderedScope == key) return;
         renderedScope = key;
         scopeBlock.Children.Clear();
         scopeBlock.IsVisible = surface == Surface.Context;
-        scopeBlock.Tag = session is not null ? "session" : "workspace";
+        scopeBlock.Tag = session is not null ? "session" : chatSession is not null ? "chat" : "workspace";
         if (session is not null)
         {
-            scopeBlock.Children.Add(RefreshSlot.Title(Wrapped(Ui.Text($"Context of Claude in tab {TabNames.Quote(session.Title)}", Ui.Muted, 13))));
+            scopeBlock.Children.Add(RefreshSlot.Title(Wrapped(Ui.Text(AgentSessionWords.Tab("Claude", session.Title), Ui.Muted, 13))));
             scopeBlock.Children.Add(new PathLine { Path = snapshot?.Root });
+        }
+        else if (chatSession is not null)
+        {
+            scopeBlock.Children.Add(RefreshSlot.Title(Wrapped(Ui.Text(AgentSessionWords.Chat("Claude", chatTitle), Ui.Muted, 13))));
+            scopeBlock.Children.Add(new PathLine { Path = snapshot?.Root });
+            if (tokens is not null)
+            {
+                var line = Ui.Note(tokens, Ui.Muted, 12);
+                line.Name = "ClaudeChatTokens";
+                scopeBlock.Children.Add(line);
+            }
         }
         else
         {
-            scopeBlock.Children.Add(RefreshSlot.Title(Wrapped(Ui.Text(activeTab is not null ? $"No Claude in tab {TabNames.Quote(activeTab.Title)}" : "No terminal open", Ui.Muted, 13))));
-            scopeBlock.Children.Add(Ui.Note("Showing what a new session here would load", Ui.Hint, 12));
+            scopeBlock.Children.Add(RefreshSlot.Title(Wrapped(Ui.Text(activeTab is not null ? $"No Claude in tab {TabNames.Quote(activeTab.Title)}" : AgentSessionWords.NoSession, Ui.Muted, 13))));
+            scopeBlock.Children.Add(Ui.Note(AgentSessionWords.WouldLoad, Ui.Hint, 12));
         }
         var rightClick = Ui.Text("Right-click to turn off tool/skill to save tokens", Ui.Hint, 12);
         rightClick.Name = "ClaudeContextHint";
@@ -446,12 +481,12 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
 #pragma warning restore TDT001
     {
         if (ClaudeParts.Owner(this) is not { } owner) return;
-        await ReviewDialogs.EditAsync(context, owner, workspaceId, session?.TabKey, pending);
+        await ReviewDialogs.EditAsync(context, owner, workspaceId, SessionTab, pending);
     }
 
     private void Render()
     {
-        var key = (surface, snapshotKey, nestedKey, reachedKey + liveKey, error, settingsQuery, memoryKey);
+        var key = (surface, snapshotKey, nestedKey, reachedKey + liveKey, error, settingsQuery, memoryKey, chatSession is not null);
         if (rendered == key) return;
         rendered = key;
         (surface == Surface.Context ? headerHost : bodyHost).Take(refresh);
@@ -976,7 +1011,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         rowDenials = ClaudeDenials.From(snapshot);
         var baseline = breakdown is null ? [] : ContextRows(breakdown, claudePrompt, snapshot, reached);
         var sum = memoryTokens.Values.Sum() + (appendedRow is not null ? appended ?? 0 : 0) + baseline.Sum(row => row.Tokens);
-        list.Children.Add(AgentContextList.Heading(measured is null ? Unmeasured() : Measure(sum, Ui.TextBrush, " in new session"), ClaudeNames));
+        list.Children.Add(AgentContextList.Heading(measured is null ? Unmeasured() : Measure(sum, Ui.TextBrush, chatSession is null ? " in new session" : " at chat start"), ClaudeNames));
         // The appended prompt is drawn as tereditor's instructions entry below, not as a file row.
         var files = layers.Where(layer => !ReferenceEquals(layer, appendedRow)).ToList();
         layers = files;
@@ -1133,14 +1168,14 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     async void IClaudeCapabilityHost.Uninstall(PluginUninstallTarget target)
 #pragma warning restore TDT001
     {
-        if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.UninstallAsync(context, owner, workspaceId, session?.TabKey, target);
+        if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.UninstallAsync(context, owner, workspaceId, SessionTab, target);
     }
 
 #pragma warning disable TDT001 // A button opens a review dialog; nothing awaits it, so a failure reaches the UI error guard.
     async void IClaudeCapabilityHost.Move(PluginMoveTarget target)
 #pragma warning restore TDT001
     {
-        if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.MoveAsync(context, owner, workspaceId, session?.TabKey, target);
+        if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.MoveAsync(context, owner, workspaceId, SessionTab, target);
     }
 
     string? IClaudeCapabilityHost.ProjectRoot => snapshot?.Root;
@@ -1150,7 +1185,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
 
     bool IClaudeCapabilityHost.CanSignIn(string server) => ClaudeMcpFlow.CanSignIn(server, context.RevealLabel() is not null);
 
-    void IClaudeCapabilityHost.Mcp(string server, ClaudeMcpAction action) => _ = RunMcpAsync(new(workspaceId, server, action) { TabKey = session?.TabKey });
+    void IClaudeCapabilityHost.Mcp(string server, ClaudeMcpAction action) => _ = RunMcpAsync(new(workspaceId, server, action) { TabKey = SessionTab });
 
     private async Task RunMcpAsync(ClaudeMcpActionParams action)
     {
@@ -1176,21 +1211,21 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     private async void DeleteEntry(ClaudeEntryKind kind, string path, string name)
 #pragma warning restore TDT001
     {
-        if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.DeleteEntryAsync(context, owner, workspaceId, session?.TabKey, kind, path, name);
+        if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.DeleteEntryAsync(context, owner, workspaceId, SessionTab, kind, path, name);
     }
 
 #pragma warning disable TDT001 // A button opens a review dialog; nothing awaits it, so a failure reaches the UI error guard.
     async void IClaudeCapabilityHost.MoveSkill(SkillMoveTarget target)
 #pragma warning restore TDT001
     {
-        if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.MoveSkillAsync(context, owner, workspaceId, session?.TabKey, target);
+        if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.MoveSkillAsync(context, owner, workspaceId, SessionTab, target);
     }
 
 #pragma warning disable TDT001 // A button opens a review dialog; nothing awaits it, so a failure reaches the UI error guard.
     async void IClaudeCapabilityHost.Marketplace(ClaudeMarketplaceAction action)
 #pragma warning restore TDT001
     {
-        if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.MarketplaceAsync(context, owner, workspaceId, session?.TabKey, action);
+        if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.MarketplaceAsync(context, owner, workspaceId, SessionTab, action);
     }
 
 #pragma warning disable TDT001 // A button opens a compose dialog; nothing awaits it, so a failure reaches the UI error guard.

@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.Chat.UI;
 using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.Pi.UI;
@@ -37,6 +38,7 @@ internal sealed class PiConfigPanel : AgentConfigPane
     // Kept across renders: a chat's change redraws the tab while the user types in the filter or a change runs.
     private readonly AgentChangeStatus packageStatus;
     private readonly AgentSettingsList settingsList;
+    private readonly AgentSessionHeading heading;
     // What the add dialog starts with: the source of an install that was canceled or failed, and where it was to go.
     private string typedSource = "";
     private bool typedLocal;
@@ -46,6 +48,8 @@ internal sealed class PiConfigPanel : AgentConfigPane
         : base(workspaceId, "Pi", "Pi", badgeTip: "Early support: chat, terminal, MCP, packages and context files work. Deeper integration is still to come.")
     {
         this.context = context;
+        heading = new AgentSessionHeading(context, workspaceId, "PiConfigScope", "Pi", "Showing what a new Pi session here would load", AgentContextList.OpenHint,
+            tab => tab.Agent?.Kind == PiManifest.Id, new PluginChatClient(context), PiChat.Agent.Scheme);
         Name = "PiConfigPanel";
         SetDock(notices, Dock.Top);
         Children.Add(notices);
@@ -69,6 +73,7 @@ internal sealed class PiConfigPanel : AgentConfigPane
     protected override void Forget()
     {
         snapshot = null; error = "";
+        heading.Retarget(WorkspaceId);
         packageStatus.Show("", ok: true);
         Render();
     }
@@ -182,6 +187,8 @@ internal sealed class PiConfigPanel : AgentConfigPane
         });
     }
 
+    public override void Focus(TabRef? tab) => heading.Focus(tab);
+
     public override void ShowTab(AgentPaneTab tab)
     {
         var next = (Surface)(int)tab;
@@ -209,7 +216,8 @@ internal sealed class PiConfigPanel : AgentConfigPane
     private Control ContextSurface(PiConfigSnapshot current)
     {
         var list = new StackPanel();
-        list.Children.Add(AgentContextList.Intro("Showing what a new Pi session here would load", AgentContextList.OpenHint, "PiConfigScope"));
+        (heading.Parent as Panel)?.Children.Remove(heading);
+        list.Children.Add(heading);
         // The same heading and rows as every agent's Context tab. Pi measures no tokens, so the heading has no total.
         var instructions = Items(current, PiConfigKinds.Context);
         if (instructions.Count == 0) list.Children.Add(AgentContextList.Empty("No instruction files reach this workspace.", "PiContextNone"));

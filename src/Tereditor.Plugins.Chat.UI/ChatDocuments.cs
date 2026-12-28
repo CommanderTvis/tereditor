@@ -15,7 +15,14 @@ internal static class ChatDocuments
         var selection = new SelectionSource();
         var watch = context.Editors.OnEvent(change => selection.Observe(change, editor => context.Editors.List(editor.WorkspaceId).Any(listed => listed.Id == editor.Id)));
         context.Document(new PluginDocumentRegistration(agent.Scheme,
-            props => new ChatView(Environment(context, client, agent, readFile, props.WorkspaceId, selection, noticeRequest), props.WorkspaceId, props.Id))
+            props =>
+            {
+                var view = new ChatView(Environment(context, client, agent, readFile, props.WorkspaceId, selection, noticeRequest), props.WorkspaceId, props.Id);
+                var chat = (agent.Scheme, props.WorkspaceId, props.Id);
+                view.AttachedToVisualTree += (_, _) => Shown(chat, true);
+                view.DetachedFromVisualTree += (_, _) => Shown(chat, false);
+                return view;
+            })
         {
             Icon = agent.Icon,
             // A chat tab hosts the same embedded companion panes as a terminal (the visualize view, for one).
@@ -23,11 +30,45 @@ internal static class ChatDocuments
             // Beside another document the chat keeps a width its text and composer can use.
             MinWidth = ChatView.MinDocumentWidth,
             // Closing the tab ends the child process; the transcript stays on disk and reopening the chat resumes it.
-            Closed = props => { ChatView.ForgetChat(props.WorkspaceId, props.Id); _ = CloseAsync(context, client, props); },
+            Closed = props => { Ended((agent.Scheme, props.WorkspaceId, props.Id)); ChatView.ForgetChat(props.WorkspaceId, props.Id); _ = CloseAsync(context, client, props); },
             Rename = (props, title) => _ = RenameAsync(context, client, props, title)
         });
         return watch;
     }
+
+    // The chat documents on screen, latest first, and those whose tab was closed: what the Agent pane describes. UI thread only.
+    private static readonly List<(string Scheme, string WorkspaceId, string ChatId)> onScreen = [];
+    private static readonly HashSet<(string Scheme, string WorkspaceId, string ChatId)> ended = [];
+
+    /// <summary>A chat document came on screen, left it or was closed. Raised later on the UI thread, never during a layout pass.</summary>
+    public static event Action? Changed;
+
+    /// <summary>The chats of the agent that are on screen in the workspace, the latest first.</summary>
+    public static IEnumerable<string> OnScreen(string scheme, string workspaceId) =>
+        onScreen.Where(chat => chat.Scheme == scheme && chat.WorkspaceId == workspaceId).Select(chat => chat.ChatId);
+
+    /// <summary>Whether the chat's tab was closed and not opened again.</summary>
+    public static bool IsEnded(string scheme, string workspaceId, string chatId) => ended.Contains((scheme, workspaceId, chatId));
+
+    private static void Shown((string, string, string) chat, bool shown)
+    {
+        onScreen.Remove(chat);
+        if (shown)
+        {
+            onScreen.Insert(0, chat);
+            ended.Remove(chat);
+        }
+        Announce();
+    }
+
+    private static void Ended((string, string, string) chat)
+    {
+        onScreen.Remove(chat);
+        ended.Add(chat);
+        Announce();
+    }
+
+    private static void Announce() => Avalonia.Threading.Dispatcher.UIThread.Post(() => Changed?.Invoke());
 
     private static async Task CloseAsync(IPluginUIContext context, IChatClient client, PluginDocumentProps props)
     {

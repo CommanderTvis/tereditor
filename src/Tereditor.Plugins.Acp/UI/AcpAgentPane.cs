@@ -4,6 +4,7 @@ using Avalonia.Threading;
 
 using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.Chat.UI;
 using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.Acp.UI;
@@ -86,10 +87,14 @@ internal sealed class AcpAgentPane : DockPanel
     private AgentPaneTab tab = AgentPaneTab.Context;
     private string rendered = "";
     private AcpTab? shown;
+    private readonly AcpTabIcons? tabIcons;
+    // The Context tab's words about the session, kept across renders so it remembers the focus.
+    private (AgentSessionHeading View, string Key)? heading;
+    private TabRef? focus;
 
-    public AcpAgentPane(IPluginUIContext context, AcpAgents agents, string workspaceId)
+    public AcpAgentPane(IPluginUIContext context, AcpAgents agents, string workspaceId, AcpTabIcons? tabIcons = null)
     {
-        this.context = context; this.agents = agents; this.workspaceId = workspaceId;
+        this.context = context; this.agents = agents; this.tabIcons = tabIcons; this.workspaceId = workspaceId;
         Name = "AcpAgentPane";
         Background = Ui.Sidebar;
         Children.Add(new ScrollViewer { Name = "AcpAgentBody", Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
@@ -102,6 +107,8 @@ internal sealed class AcpAgentPane : DockPanel
     {
         if (next == workspaceId) return true;
         workspaceId = next;
+        focus = null;
+        heading?.View.Retarget(next);
         rendered = "";
         Render();
         return true;
@@ -111,6 +118,27 @@ internal sealed class AcpAgentPane : DockPanel
     internal void Select(string id) { if (agentId == id) return; agentId = id; Render(); }
 
     internal void ShowTab(AgentPaneTab next) { if (tab == next) return; tab = next; Render(); }
+
+    internal void Focus(TabRef? tab)
+    {
+        focus = tab;
+        heading?.View.Focus(tab);
+    }
+
+    // Without a child plugin the agent reports its context only in the chat.
+    private AgentSessionHeading Heading(AcpAgentEntry entry, string? childLabel)
+    {
+        var key = entry.Id + "|" + entry.Name + "|" + entry.Origin + "|" + childLabel;
+        if (heading is { } held && held.Key == key) return held.View;
+        var view = new AgentSessionHeading(context, workspaceId, "AcpContextIntro", entry.Name,
+            $"Showing what a new {entry.Name} {(entry.Origin == "terminal" ? "session" : "chat")} here would load",
+            childLabel is null ? "The agent reports its own context in the chat." : AgentContextList.OpenHint,
+            tab => agents.OfTerminal(tab.Agent?.Kind)?.Id == entry.Id, new PluginChatClient(context), AcpContract.DocumentScheme,
+            (workspace, chat) => tabIcons?.AgentOf(workspace, chat) == entry.Id);
+        view.Focus(focus);
+        heading = (view, key);
+        return view;
+    }
 
     private void Render()
     {
@@ -133,7 +161,7 @@ internal sealed class AcpAgentPane : DockPanel
         }
         body.Content = shown = tab switch
         {
-            AgentPaneTab.Context => new AcpContextTab(context, entry, workspaceId, childLabel),
+            AgentPaneTab.Context => new AcpContextTab(context, entry, workspaceId, childLabel, Heading(entry, childLabel)),
             AgentPaneTab.Settings => new AcpSettingsTab(context, entry, workspaceId, childLabel, agents.PluginOf(entry.Id)),
             AgentPaneTab.Capabilities => new AcpCapabilitiesView(context, entry, workspaceId, childLabel, agents.PluginOf(entry.Id)),
             _ => new AcpAccountTab(context, entry, workspaceId, childLabel)

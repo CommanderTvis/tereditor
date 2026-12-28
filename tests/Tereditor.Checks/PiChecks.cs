@@ -709,6 +709,7 @@ internal static class PiChecks
             if (method.Name == nameof(IPluginUIContext.Notify)) { notices.Add((string)args![1]!); return null; }
             if (method.ReturnType == typeof(IDisposable)) return Stream.Null; // A subscription that never reports.
             if (method.ReturnType.IsGenericType && method.ReturnType.GetGenericArguments()[0] == typeof(PiConfigSnapshot)) return Activator.CreateInstance(method.ReturnType, snapshot);
+            if (method.Name == nameof(IPluginUIContext.Host)) return AgentPaneChecks.NoHost();
             return Activator.CreateInstance(method.ReturnType);
         };
         var panel = new PiConfigPanel(context, "ws");
@@ -869,7 +870,9 @@ internal static class PiChecks
     internal class Stub : DispatchProxy
     {
         internal Func<MethodInfo, object?[]?, object?>? Handle { get; set; }
-        protected override object? Invoke(MethodInfo? method, object?[]? args) => Handle!(method!, args);
+        // The host view is never null in the app: a check that scripts none gets an empty window.
+        protected override object? Invoke(MethodInfo? method, object?[]? args) =>
+            Handle!(method!, args) ?? (method!.Name == nameof(IPluginUIContext.Host) ? AgentPaneChecks.NoHost() : null);
     }
 
     internal static async Task Run(string root)
@@ -968,6 +971,7 @@ internal static class PiChecks
                 var value = result == typeof(PiConfigSnapshot) ? snapshot : null;
                 return Activator.CreateInstance(method.ReturnType, new object?[] { value });
             }
+            if (method?.Name == nameof(IPluginUIContext.Host)) return AgentPaneChecks.NoHost();
             return null;
         }
     }
