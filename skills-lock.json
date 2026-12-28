@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "software-factory-at-home": {
+      "computedHash": "5523c7301a36870090a2165db6d03d914ef2df018ed65024af5bda4699bcc277",
+      "installMode": "copy",
+      "skillPath": "SKILL.md",
+      "source": "https://github.com/CommanderTvis/software-factory-at-home/releases/download/nightly-2026-12-28/skill.tar.gz",
+      "sourceType": "download",
+      "sourceUrl": "https://github.com/CommanderTvis/software-factory-at-home/releases/download/nightly-2026-12-28/skill.tar.gz"
+    }
+  },
+  "version": 2
+}
