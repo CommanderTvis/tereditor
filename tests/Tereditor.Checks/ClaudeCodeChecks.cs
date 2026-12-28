@@ -15,6 +15,7 @@ using Tereditor.Checks.E2E;
 using Tereditor.Host.Abstractions;
 using Tereditor.Host.Core;
 using Tereditor.Host.Core.Plugins;
+using Tereditor.Plugins.Agent.Host;
 using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
@@ -1502,7 +1503,7 @@ internal static class ClaudeCodeChecks
         var start = new DateTimeOffset(2026, 11, 10, 9, 0, 0, TimeSpan.Zero);
         var clock = start;
         var events = new List<bool>();
-        using var poller = new ClaudeUsagePoller(() => clock, manual => ClaudeAccountReader.PollAsync(bin, manual), events.Add);
+        using var poller = new AgentUsagePoller(() => clock, manual => ClaudeAccountReader.PollAsync(bin, manual), events.Add);
         void Settle(int count)
         {
             for (var waited = 0; events.Count < count && waited < 200; waited++) Thread.Sleep(50);
@@ -1511,14 +1512,14 @@ internal static class ClaudeCodeChecks
 
         Require(poller.Tick() && !poller.Tick(), "The first tick reads at start and does not start a second read.");
         Settle(1);
-        Require(Runs(bin) == 1 && events[0] == false && poller.Due == start + ClaudeUsagePoller.Interval, "The startup read ran /usage once and set the next one 15 minutes out.");
+        Require(Runs(bin) == 1 && events[0] == false && poller.Due == start + AgentUsagePoller.Interval, "The startup read ran /usage once and set the next one 15 minutes out.");
         Require((await ClaudeAccountReader.ReadAsync(bin, false)) is { Usage.Count: 3, UsageError: null }, "The polled numbers are what the Account method returns.");
         clock = start.AddMinutes(14);
         Require(!poller.Tick() && Runs(bin) == 1, "No read before 15 minutes.");
         clock = start.AddMinutes(15);
         Require(poller.Tick(), "A read starts at 15 minutes.");
         Settle(2);
-        Require(Runs(bin) == 2 && poller.Due == clock + ClaudeUsagePoller.Interval, "The 15-minute tick ran /usage and moved the next read.");
+        Require(Runs(bin) == 2 && poller.Due == clock + AgentUsagePoller.Interval, "The 15-minute tick ran /usage and moved the next read.");
 
         // A failure keeps the last numbers, shows the reason and doubles the wait up to an hour.
         File.WriteAllText(bin + ".fail", "");
@@ -1542,7 +1543,7 @@ internal static class ClaudeCodeChecks
         File.Delete(bin + ".fail");
         clock = start.AddMinutes(130);
         Require(await poller.RefreshAsync() == UsagePoll.Ok, "A manual refresh reads even while backing off.");
-        Require(poller.Failures == 0 && poller.Due == clock + ClaudeUsagePoller.Interval && (await ClaudeAccountReader.ReadAsync(bin, false)).UsageError is null,
+        Require(poller.Failures == 0 && poller.Due == clock + AgentUsagePoller.Interval && (await ClaudeAccountReader.ReadAsync(bin, false)).UsageError is null,
             "A good read resets the backoff, restarts the timer and clears the reason.");
         events.Clear();
         clock = start.AddMinutes(130).AddSeconds(30);
@@ -1563,18 +1564,18 @@ internal static class ClaudeCodeChecks
         // No CLI: nothing runs, nothing is reported.
         var missing = Path.Combine(fakes, "no-such-claude");
         var told = 0;
-        using var absent = new ClaudeUsagePoller(() => clock, manual => ClaudeAccountReader.PollAsync(missing, manual), _ => told++);
+        using var absent = new AgentUsagePoller(() => clock, manual => ClaudeAccountReader.PollAsync(missing, manual), _ => told++);
         Require(absent.Tick(), "A tick tries the missing CLI.");
         for (var waited = 0; absent.Due <= clock && waited < 200; waited++) Thread.Sleep(50);
-        Require(told == 0 && absent.Failures == 0 && !File.Exists(missing + ".log") && absent.Due == clock + ClaudeUsagePoller.Interval, "A missing CLI is skipped without an error and checked again in 15 minutes.");
+        Require(told == 0 && absent.Failures == 0 && !File.Exists(missing + ".log") && absent.Due == clock + AgentUsagePoller.Interval, "A missing CLI is skipped without an error and checked again in 15 minutes.");
 
         // One read at a time: a tick while a read is running does nothing, and a refresh joins it.
         var release = new TaskCompletionSource();
         var calls = 0;
-        using var slow = new ClaudeUsagePoller(() => clock, async _ => { Interlocked.Increment(ref calls); await release.Task; return UsagePoll.Ok; }, _ => { });
+        using var slow = new AgentUsagePoller(() => clock, async _ => { Interlocked.Increment(ref calls); await release.Task; return UsagePoll.Ok; }, _ => { });
         Require(slow.Tick(), "A slow read starts.");
         for (var waited = 0; Volatile.Read(ref calls) == 0 && waited < 200; waited++) Thread.Sleep(50);
-        clock += ClaudeUsagePoller.Interval * 2;
+        clock += AgentUsagePoller.Interval * 2;
         var joined = slow.RefreshAsync();
         Require(!slow.Tick() && !slow.Opened() && calls == 1, "A tick, an open and a refresh while a read runs start no second one.");
         release.SetResult();

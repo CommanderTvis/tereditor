@@ -29,10 +29,10 @@ internal sealed partial class AccountUsageWindow : StackPanel
         Name = prefix + "UsageWindow";
         Tag = id;
         this.FindControl<TextBlock>("Label")!.Text = label;
-        var used = Math.Clamp(percent, 0, 100);
+        var used = Math.Round(Math.Clamp(percent, 0, 100), MidpointRounding.AwayFromZero);
         var shown = this.FindControl<TextBlock>("Percent")!;
         shown.Name = prefix + "UsagePercent";
-        shown.Text = used.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+        shown.Text = used.ToString("0", CultureInfo.InvariantCulture) + "%";
         var bar = this.FindControl<ProgressBar>("Usage")!;
         bar.Value = used;
         bar.Foreground = severity switch

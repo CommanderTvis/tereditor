@@ -267,7 +267,7 @@ internal static class CodexE2E
         Require(Texts(One<Control>(panel, "CodexCliSection")).Contains("Version", StringComparison.Ordinal) && Texts(One<Control>(panel, "CodexCliSection")).Contains("1.0.0", StringComparison.Ordinal),
             "the CLI version has its own section");
         Require(Texts(windows[0]).Contains("25%", StringComparison.Ordinal) && windows[0].GetLogicalDescendants().OfType<ProgressBar>().Single().Value == 25 &&
-            Texts(windows[0]).Contains(Units.Pair("5", "hr"), StringComparison.Ordinal) && Texts(windows[0]).Contains("Resets", StringComparison.Ordinal), "the first window: " + Texts(windows[0]));
+            Texts(windows[0]).Contains("(5 hr)", StringComparison.Ordinal) && Texts(windows[0]).Contains("Resets", StringComparison.Ordinal), "the first window: " + Texts(windows[0]));
         Require(Texts(windows[1]).Contains("80%", StringComparison.Ordinal), "the second window");
         var pid = LastPid(log);
 
@@ -279,10 +279,10 @@ internal static class CodexE2E
 
         Set(new() { Account = identity, Limits = Limits(40), Error = "account/rateLimits/read" });
         AgentPaneChecks.PressRefresh(codex.App, One<Button>(panel, "CodexConfigRefresh"));
-        E2eWorkspace.Until(() => Has(panel, "CodexUsageError"));
-        Require(One<TextBlock>(panel, "CodexUsageError").Text!.Contains("Usage temporarily unavailable", StringComparison.Ordinal) &&
-            Texts(One<Control>(panel, "CodexAccount")).Contains("codex@example.test", StringComparison.Ordinal) && All<Control>(panel, "CodexUsageWindow").Count == 0,
-            "an error keeps the identity, never the old usage");
+        E2eWorkspace.Until(() => Has(panel, "CodexUsageStale"));
+        Require(One<TextBlock>(panel, "CodexUsageStale").Text!.Contains("Usage temporarily unavailable", StringComparison.Ordinal) &&
+            Texts(One<Control>(panel, "CodexAccount")).Contains("codex@example.test", StringComparison.Ordinal) && All<Control>(panel, "CodexUsageWindow").Count == 2 && Has(panel, "CodexUsageAge"),
+            "an error keeps the identity and the last usage with its age and the reason");
 
         Set(new() { Account = JsonSerializer.SerializeToElement(new { account = new { type = "apiKey" }, requiresOpenaiAuth = true }) });
         AgentPaneChecks.PressRefresh(codex.App, One<Button>(panel, "CodexConfigRefresh"));

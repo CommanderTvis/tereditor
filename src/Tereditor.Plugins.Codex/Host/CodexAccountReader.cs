@@ -7,7 +7,7 @@ namespace Tereditor.Plugins.Codex.Host;
 
 /// <summary>
 /// Reads identity and ChatGPT usage allowances over one lazy, retained app-server connection per activation. Concurrent
-/// reads share one request sequence; nothing is polled or cached between reads.
+/// reads share one request sequence and nothing is polled. Only the last good usage is kept: a failed read shows it with its time and the reason.
 /// </summary>
 public sealed class CodexAccountReader(Func<string> command, TimeSpan? timeout = null)
 {
@@ -16,6 +16,8 @@ public sealed class CodexAccountReader(Func<string> command, TimeSpan? timeout =
     private CodexAppServer? server;
     private Task<CodexAccount>? inFlight;
     private bool stopped;
+    // Written by the one read that runs at a time.
+    private CodexAccount? lastGood;
 
     public Task<CodexAccount> ReadAsync()
     {
@@ -72,9 +74,15 @@ public sealed class CodexAccountReader(Func<string> command, TimeSpan? timeout =
                 await connection.StopAsync();
                 throw new InvalidOperationException("Invalid Codex rate-limits response.");
             }
-            return result with { Usage = usage, UsageFetchedAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture) };
+            return lastGood = result with { Usage = usage, UsageFetchedAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture) };
         }
-        catch (Exception error) { return result with { UsageError = error.Message }; }
+        catch (Exception error)
+        {
+            // Another account's numbers are never shown.
+            return lastGood is { } last && last.Email is not null && last.Email == result.Email && last.Plan == result.Plan
+                ? result with { Usage = last.Usage, UsageFetchedAt = last.UsageFetchedAt, UsageError = error.Message }
+                : result with { UsageError = error.Message };
+        }
     }
 
     private static bool ValidAccount(JsonElement response, out JsonElement? account)

@@ -1,10 +1,26 @@
 <StackPanel xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
             xmlns:kit="using:Tereditor.Plugins.UI.Kit" x:Class="Tereditor.Plugins.Agent.UI.AccountUsageWindow"
             x:ClassModifier="internal" Spacing="2">
-  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+  <StackPanel.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="FontWeight" Value="{x:Static kit:Ui.InterfaceWeight}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+  </StackPanel.Styles>
+  <DockPanel>
+    <TextBlock x:Name="Percent" DockPanel.Dock="Right" Foreground="{x:Static kit:Ui.TextBrush}" FontSize="13" />
     <TextBlock x:Name="Label" Foreground="{x:Static kit:Ui.TextBrush}" FontSize="13" />
-    <TextBlock x:Name="Percent" Grid.Column="1" Foreground="{x:Static kit:Ui.TextBrush}" FontSize="13" />
-  </Grid>
-  <ProgressBar x:Name="Usage" Minimum="0" Maximum="100" Height="4" MinHeight="4" CornerRadius="2" Background="{x:Static kit:Ui.Elevated}" />
+  </DockPanel>
+  <!-- A plain track and fill, without the theme's own minimum sizes and animation; the ProgressBar keeps the value readable for a screen reader. -->
+  <ProgressBar x:Name="Usage" Minimum="0" Maximum="100" Height="4" MinHeight="0" MinWidth="0" CornerRadius="2" Background="{x:Static kit:Ui.Elevated}">
+    <ProgressBar.Template>
+      <ControlTemplate TargetType="ProgressBar">
+        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" ClipToBounds="True">
+          <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" HorizontalAlignment="Left" />
+        </Border>
+      </ControlTemplate>
+    </ProgressBar.Template>
+  </ProgressBar>
   <TextBlock x:Name="Reset" Foreground="{x:Static kit:Ui.Hint}" FontSize="12" />
 </StackPanel>

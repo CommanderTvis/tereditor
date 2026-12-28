@@ -14,6 +14,15 @@ namespace Tereditor.Plugins.Codex.UI;
 /// <summary>With another plugin governing Codex launches, that source's account and credits instead; otherwise identity, ChatGPT usage windows and the CLI version, read through the plugin's <c>account</c> method on each show.</summary>
 public static class CodexAccountSurface
 {
+    // Codex's own limits have the names every agent gives them; another limit keeps its own name with its length.
+    private static string Label(CodexUsageWindow window) => window switch
+    {
+        { WindowDurationMins: 300 } when window.Id.StartsWith("codex:", StringComparison.Ordinal) => "Session (5 hr)",
+        { WindowDurationMins: 10080 } when window.Id.StartsWith("codex:", StringComparison.Ordinal) => "Weekly (7 day)",
+        { WindowDurationMins: { } minutes } => $"{window.Label} ({Duration(minutes)})",
+        _ => window.Label
+    };
+
     private static string Duration(double minutes) =>
         minutes % 1440 == 0 ? Units.Pair($"{minutes / 1440:0}", "day") : minutes % 60 == 0 ? Units.Pair($"{minutes / 60:0}", "hr") : Units.Pair($"{minutes:0}", "min");
 
@@ -33,15 +42,24 @@ public static class CodexAccountSurface
     {
         var host = new ContentControl { Content = new RefreshSlot(Line("CodexAccountReading", "Reading account…", Ui.Muted)), Margin = new Thickness(8) };
         var running = false;
+        long asked = 0;
         // One for the surface's life: a reload draws the account again, and a sign-in that runs stays.
         AgentSignInView? signIn = null;
         Reload();
+        // Codex answers from the server it already runs, so a read is cheap: on show, and while shown as often as Claude Code's.
+        new AccountUsageWatch(host, () => ReloadAfter(TimeSpan.FromMinutes(1)), () => ReloadAfter(TimeSpan.FromMinutes(15))).Start();
         return (host, Reload);
+
+        void ReloadAfter(TimeSpan age)
+        {
+            if (Environment.TickCount64 - asked >= age.TotalMilliseconds) Reload();
+        }
 
         void Reload()
         {
             if (running) return;
             running = true;
+            asked = Environment.TickCount64;
             reading(true);
             // Off the UI thread: the embedded host would otherwise start the read on the caller's thread.
             _ = Task.Run(Load);
@@ -58,7 +76,7 @@ public static class CodexAccountSurface
             // A canceled read leaves what is shown.
             catch (Exception error) when (error is not OperationCanceledException)
             {
-                next = () => new RefreshSlot(Line("CodexAccountError", error.Message, Ui.Danger));
+                next = () => new RefreshSlot(Line("CodexAccountError", "Could not read the account: " + error.Message, Ui.Danger));
             }
             finally
             {
@@ -99,20 +117,14 @@ public static class CodexAccountSurface
         }
         panel.Children.Add(identity);
 
-        var usage = new StackPanel { Name = "CodexUsageSection", Spacing = 8 };
-        usage.Children.Add(Account.Heading("Usage"));
-        if (account.UsageError is { } error) usage.Children.Add(Line("CodexUsageError", error, Ui.Danger));
-        else if (account.Usage.Count == 0)
-            usage.Children.Add(Line("CodexUsageEmpty", account.AuthMethod == "chatgpt"
-                ? "No usage limits returned by Codex."
-                : "Remaining usage limits are available for ChatGPT accounts.", Ui.Muted));
-        else
-            foreach (var window in account.Usage)
-                usage.Children.Add(Account.UsageWindow(window.Id,
-                    window.WindowDurationMins is { } minutes ? $"{window.Label} ({Duration(minutes)})" : window.Label,
-                    window.UsedPercent, window.ResetsAt is { } at ? DateTimeOffset.FromUnixTimeSeconds(at) : null, "Codex"));
-        if (account.UsageFetchedAt is { } fetched && DateTimeOffset.TryParse(fetched, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var reading))
-            usage.Children.Add(Account.Reading("Codex", reading, "CodexUsageAge"));
+        var usage = new AccountUsage(new("Codex")
+        {
+            Limits = [.. account.Usage.Select(window => new AccountUsageLimit(window.Id, Label(window), window.UsedPercent) { ResetsAt = window.ResetsAt is { } at ? DateTimeOffset.FromUnixTimeSeconds(at) : null })],
+            ReadAt = DateTimeOffset.TryParse(account.UsageFetchedAt, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var fetched) ? fetched : null,
+            Error = account.UsageError,
+            Empty = account.UsageError is not null ? null : account.AuthMethod == "chatgpt" ? "No usage limits returned by Codex." : "Remaining usage limits are available for ChatGPT accounts."
+        }, "Codex")
+        { Name = "CodexUsageSection" };
         panel.Children.Add(usage);
         // The reload button is at the usage, which a press reads again.
         RefreshSlot.Claim(usage);

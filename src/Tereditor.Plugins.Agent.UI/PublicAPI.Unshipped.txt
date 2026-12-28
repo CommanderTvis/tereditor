@@ -637,3 +637,60 @@ const Tereditor.Plugins.Agent.UI.AgentSkillDialog.Tag = "AgentSkillDialog" -> st
 static Tereditor.Plugins.Agent.UI.AgentSkillDialog.AddItem(System.Action! run) -> Tereditor.Plugins.Agent.UI.AgentAddItem!
 static Tereditor.Plugins.Agent.UI.AgentSkillDialog.ShowAsync(Tereditor.Plugins.Api.UI.IPluginUIContext! context, Avalonia.Controls.Window! owner, string! workspaceId, string! agentId) -> System.Threading.Tasks.Task<bool>!
 static Tereditor.Plugins.Agent.UI.AgentSkillsSection.ReadAsync(Tereditor.Plugins.Api.UI.IPluginUIContext! context, string! workspaceId, string! agentId) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillInstalled!>!>!
+Tereditor.Plugins.Agent.UI.AccountUsage
+Tereditor.Plugins.Agent.UI.AccountUsage.AccountUsage(Tereditor.Plugins.Agent.UI.AccountUsageReading! reading, string! prefix) -> void
+Tereditor.Plugins.Agent.UI.AccountUsage.Show(Tereditor.Plugins.Agent.UI.AccountUsageReading! next) -> void
+Tereditor.Plugins.Agent.UI.AccountUsageLimit
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.<Clone>$() -> Tereditor.Plugins.Agent.UI.AccountUsageLimit!
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.AccountUsageLimit(string! Id, string! Label, double? PercentUsed) -> void
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.Deconstruct(out string! Id, out string! Label, out double? PercentUsed) -> void
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.Equals(Tereditor.Plugins.Agent.UI.AccountUsageLimit? other) -> bool
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.Group.get -> string!
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.Group.init -> void
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.GroupNote.get -> string!
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.GroupNote.init -> void
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.Id.get -> string!
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.Id.init -> void
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.Label.get -> string!
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.Label.init -> void
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.PercentUsed.get -> double?
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.PercentUsed.init -> void
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.ResetsAt.get -> System.DateTimeOffset?
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.ResetsAt.init -> void
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.Severity.get -> Tereditor.Plugins.Agent.UI.AccountSeverity
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.Severity.init -> void
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.Value.get -> string!
+Tereditor.Plugins.Agent.UI.AccountUsageLimit.Value.init -> void
+Tereditor.Plugins.Agent.UI.AccountUsageReading
+Tereditor.Plugins.Agent.UI.AccountUsageReading.<Clone>$() -> Tereditor.Plugins.Agent.UI.AccountUsageReading!
+Tereditor.Plugins.Agent.UI.AccountUsageReading.AccountUsageReading(string! Agent) -> void
+Tereditor.Plugins.Agent.UI.AccountUsageReading.Agent.get -> string!
+Tereditor.Plugins.Agent.UI.AccountUsageReading.Agent.init -> void
+Tereditor.Plugins.Agent.UI.AccountUsageReading.Deconstruct(out string! Agent) -> void
+Tereditor.Plugins.Agent.UI.AccountUsageReading.Empty.get -> string?
+Tereditor.Plugins.Agent.UI.AccountUsageReading.Empty.init -> void
+Tereditor.Plugins.Agent.UI.AccountUsageReading.Equals(Tereditor.Plugins.Agent.UI.AccountUsageReading? other) -> bool
+Tereditor.Plugins.Agent.UI.AccountUsageReading.Error.get -> string?
+Tereditor.Plugins.Agent.UI.AccountUsageReading.Error.init -> void
+Tereditor.Plugins.Agent.UI.AccountUsageReading.Limits.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AccountUsageLimit!>!
+Tereditor.Plugins.Agent.UI.AccountUsageReading.Limits.init -> void
+Tereditor.Plugins.Agent.UI.AccountUsageReading.ReadAt.get -> System.DateTimeOffset?
+Tereditor.Plugins.Agent.UI.AccountUsageReading.ReadAt.init -> void
+Tereditor.Plugins.Agent.UI.AccountUsageReading.Source.get -> string!
+Tereditor.Plugins.Agent.UI.AccountUsageReading.Source.init -> void
+Tereditor.Plugins.Agent.UI.AccountUsageReading.Text.get -> string!
+Tereditor.Plugins.Agent.UI.AccountUsageReading.Text.init -> void
+Tereditor.Plugins.Agent.UI.AccountUsageWatch
+Tereditor.Plugins.Agent.UI.AccountUsageWatch.AccountUsageWatch(Avalonia.Controls.Control! view, System.Action! opened, System.Action! tick) -> void
+Tereditor.Plugins.Agent.UI.AccountUsageWatch.Start() -> void
+override Tereditor.Plugins.Agent.UI.AccountUsageLimit.Equals(object? obj) -> bool
+override Tereditor.Plugins.Agent.UI.AccountUsageLimit.GetHashCode() -> int
+override Tereditor.Plugins.Agent.UI.AccountUsageLimit.ToString() -> string!
+override Tereditor.Plugins.Agent.UI.AccountUsageReading.Equals(object? obj) -> bool
+override Tereditor.Plugins.Agent.UI.AccountUsageReading.GetHashCode() -> int
+override Tereditor.Plugins.Agent.UI.AccountUsageReading.ToString() -> string!
+static Tereditor.Plugins.Agent.UI.AccountUsageLimit.operator !=(Tereditor.Plugins.Agent.UI.AccountUsageLimit? left, Tereditor.Plugins.Agent.UI.AccountUsageLimit? right) -> bool
+static Tereditor.Plugins.Agent.UI.AccountUsageLimit.operator ==(Tereditor.Plugins.Agent.UI.AccountUsageLimit? left, Tereditor.Plugins.Agent.UI.AccountUsageLimit? right) -> bool
+static Tereditor.Plugins.Agent.UI.AccountUsageReading.operator !=(Tereditor.Plugins.Agent.UI.AccountUsageReading? left, Tereditor.Plugins.Agent.UI.AccountUsageReading? right) -> bool
+static Tereditor.Plugins.Agent.UI.AccountUsageReading.operator ==(Tereditor.Plugins.Agent.UI.AccountUsageReading? left, Tereditor.Plugins.Agent.UI.AccountUsageReading? right) -> bool
+Tereditor.Plugins.Agent.UI.AccountUsageWatch.Shown.get -> bool

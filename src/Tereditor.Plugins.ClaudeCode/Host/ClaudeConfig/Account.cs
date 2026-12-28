@@ -1,10 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Tereditor.Plugins.ClaudeCode.Host.ClaudeConfig;
+using Tereditor.Plugins.Agent.Host;
 
-/// <summary>How a background usage read ended: it ran, it failed, or it did not run (no CLI, not signed in).</summary>
-internal enum UsagePoll { Ok, Failed, Skipped }
+namespace Tereditor.Plugins.ClaudeCode.Host.ClaudeConfig;
 
 /// <summary>Who Claude Code is signed in as, its version, and the usage limits <c>/usage</c> reports.</summary>
 internal static class ClaudeAccountReader
@@ -106,7 +105,7 @@ internal static class ClaudeAccountReader
     }
 
     /// <summary>
-    /// One background read for <see cref="ClaudeUsagePoller"/>. Unless <paramref name="manual"/>, it runs only when the CLI starts and
+    /// One background read for <see cref="AgentUsagePoller"/>. Unless <paramref name="manual"/>, it runs only when the CLI starts and
     /// is signed in; otherwise it is skipped, without an error to show.
     /// </summary>
     public static async Task<UsagePoll> PollAsync(string claudeCommand, bool manual)

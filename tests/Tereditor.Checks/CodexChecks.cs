@@ -909,11 +909,15 @@ internal static class CodexChecks
             await other.Reader.StopAsync();
         }
 
-        // A rate-limit error keeps the identity but never old usage.
+        // A rate-limit error keeps the identity and the last numbers with their time and the reason, as Claude Code's usage does; another
+        // account's numbers are never shown.
         var failing = Fixture();
-        await failing.Reader.ReadAsync();
+        var good = await failing.Reader.ReadAsync();
         failing.Configure(new() { Error = "account/rateLimits/read" });
-        Require(await failing.Reader.ReadAsync() is { Email: "test@example.com", Usage.Count: 0, UsageError: "quota unavailable" }, "a limits error");
+        var kept = await failing.Reader.ReadAsync();
+        Require(kept is { Email: "test@example.com", UsageError: "quota unavailable" } && good.Usage.Count > 0 && kept.Usage.SequenceEqual(good.Usage) && kept.UsageFetchedAt == good.UsageFetchedAt, "a limits error keeps the last usage");
+        failing.Configure(new() { Error = "account/rateLimits/read", Account = JsonSerializer.SerializeToElement(new { account = new { type = "chatgpt", email = "other@example.com", planType = "pro" }, requiresOpenaiAuth = true }) });
+        Require(await failing.Reader.ReadAsync() is { Email: "other@example.com", Usage.Count: 0, UsageFetchedAt: null, UsageError: "quota unavailable" }, "never another account's usage");
         await failing.Reader.StopAsync();
 
         // Exit, a malformed line and a hang each invalidate the process; the next read starts a fresh one.

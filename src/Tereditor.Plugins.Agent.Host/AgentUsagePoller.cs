@@ -1,13 +1,17 @@
-namespace Tereditor.Plugins.ClaudeCode.Host.ClaudeConfig;
+namespace Tereditor.Plugins.Agent.Host;
+
+/// <summary>How a usage read ended: it ran, it failed, or it did not run (no program, not signed in).</summary>
+internal enum UsagePoll { Ok, Failed, Skipped }
 
 /// <summary>
-/// Keeps the account usage fresh without anyone asking: <c>claude /usage</c> starts no model turn and spends no tokens, so
-/// the host reads it at start and then every <see cref="Interval"/>. One read runs at a time; a tick that finds one running does
-/// nothing. A failed read doubles the wait up to <see cref="MaxWait"/> and a good one resets it. A manual refresh runs at once
+/// When an agent's account usage is read without anyone asking, by one set of rules for every agent. Claude Code's <c>/usage</c> starts no
+/// model turn, so its host calls <see cref="Start"/>: a read at start and then every <see cref="Interval"/>. An agent whose program must not run for
+/// a pane nobody opened never starts it: its shown Account tab calls <see cref="Opened"/> and then <see cref="Tick"/>. One read runs at a
+/// time; a tick that finds one running does nothing. A failed read doubles the wait up to <see cref="MaxWait"/> and a good one resets it. A manual refresh runs at once
 /// and restarts the wait. A read that cannot run (no CLI, not signed in) is skipped quietly. Time comes from an injected clock
 /// and <see cref="Tick"/> is driven by a timer, so a check drives it without waiting.
 /// </summary>
-internal sealed class ClaudeUsagePoller(Func<DateTimeOffset> now, Func<bool, Task<UsagePoll>> read, Action<bool> changed) : IDisposable
+internal sealed class AgentUsagePoller(Func<DateTimeOffset> now, Func<bool, Task<UsagePoll>> read, Action<bool> changed) : IDisposable
 {
     /// <summary>The wait between background reads.</summary>
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(15);
@@ -33,6 +37,9 @@ internal sealed class ClaudeUsagePoller(Func<DateTimeOffset> now, Func<bool, Tas
 
     /// <summary>Failed reads in a row.</summary>
     public int Failures { get { lock (gate) return failures; } }
+
+    /// <summary>The read in progress, for a caller that shows its result; null when none runs.</summary>
+    public Task<UsagePoll>? Running { get { lock (gate) return running; } }
 
     /// <summary>Reads once now in the background, then ticks every <see cref="TickEvery"/> until disposed.</summary>
     public void Start()

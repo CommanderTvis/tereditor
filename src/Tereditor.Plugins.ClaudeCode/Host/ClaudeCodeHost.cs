@@ -46,7 +46,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
     private AgentWatch? watch;
     private ContextUsageRunner? contextUsage;
     private FileSystemWatcher? claudeHomeWatch;
-    private ClaudeUsagePoller? usagePoller;
+    private AgentUsagePoller? usagePoller;
     private AgentSignInFlows? signIn;
     private AgentSkillInstaller? skills;
     private Teams.AgentTeams? teams;
@@ -161,7 +161,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
         context.Method(ClaudeCodeContract.SignIn, async (p, _, _) => await signIn.HandleAsync(p));
         // The usage numbers are read in the background (at start, every 15 minutes, when the Account tab opens): a launch another
         // plugin governs has no Claude account to read, so that read is skipped.
-        usagePoller = new ClaudeUsagePoller(() => DateTimeOffset.UtcNow,
+        usagePoller = new AgentUsagePoller(() => DateTimeOffset.UtcNow,
             manual => context.AgentLaunchContributions("claude").Select(contribution => contribution.Account).OfType<AgentAccountSource>().Any()
                 ? Task.FromResult(UsagePoll.Skipped) : ClaudeAccountReader.PollAsync(Command(), manual),
             failed => context.Publish(ClaudeCodeContract.AccountUsage, new AccountUsageChanged(failed)));
