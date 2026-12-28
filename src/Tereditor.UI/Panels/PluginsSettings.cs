@@ -73,6 +73,7 @@ public sealed class PluginsSettings : StackPanel
         rows = new PluginCardList(() => new PluginCard(
             entry => _ = Run($"Couldn't retry {entry.Label}", async () => { if (this.service is not null) await this.service.RetryAsync(entry.Id); }),
             entry => _ = Toggle(entry),
+            entry => _ = Review(entry),
             async entry => this.service is null ? [] : await this.service.LogAsync(entry.Id)))
         {
             Name = "PluginRows",
@@ -233,7 +234,15 @@ public sealed class PluginsSettings : StackPanel
         error.IsVisible = problem is not null;
     }
 
-    // The switch and what it means: external plugins are the user's own code and run with their full trust.
+    /// <summary>Asks the user about the permissions a plugin added since they turned it on.</summary>
+    internal async Task Review(PluginRosterEntry entry)
+    {
+        var problem = await PluginSwitches.ReviewAsync(state, owner, entry);
+        error.Text = problem;
+        error.IsVisible = problem is not null;
+    }
+
+    // The switch and what it means: external plugins run in a sandbox, on a host that has one.
     private Control DeveloperModeEditor()
     {
         var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
@@ -245,7 +254,9 @@ public sealed class PluginsSettings : StackPanel
             Text = !state.Supports(HostProtocol.DeveloperMode)
                 ? "This host is too old to run external plugins."
                 : "Run plugins from folders on this host, such as plugins you are writing. Each runs in its own process, which you can restart. " +
-                  "They run with your full trust: they can read your files and run programs. Only add folders with code you trust.",
+                  (state.Supports(HostProtocol.PluginPermissions)
+                      ? "A plugin can use only its own folder. If it needs more, tereditor asks you when you turn it on."
+                      : "This host is older and does not limit them: they can read your files and run programs. Only add folders with code you trust."),
             Classes = { "settings-description" },
             TextWrapping = TextWrapping.Wrap
         });

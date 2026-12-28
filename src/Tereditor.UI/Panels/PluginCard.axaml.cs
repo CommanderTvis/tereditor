@@ -43,23 +43,24 @@ internal sealed class PluginCardModel(PluginRosterEntry entry, IReadOnlyList<str
 /// </summary>
 internal sealed partial class PluginCard : Border
 {
-    private readonly TextBlock label, version, originText, supportText, status, description, contributions, reason, dependents, category;
+    private readonly TextBlock label, version, originText, supportText, status, description, contributions, permissions, reason, dependents, category;
     private readonly Border support;
     private readonly ContentControl icon;
-    private readonly Button retry, restart, log;
+    private readonly Button retry, restart, review, log;
     private readonly ScrollViewer logView;
     private readonly SelectableTextBlock logText;
     private readonly Func<PluginRosterEntry, Task<IReadOnlyList<string>>> readLog;
     private readonly Switch toggle;
     private string? iconKey, drawn;
 
-    internal PluginCard(Action<PluginRosterEntry> retryPlugin, Action<PluginRosterEntry> togglePlugin, Func<PluginRosterEntry, Task<IReadOnlyList<string>>> readLog)
+    internal PluginCard(Action<PluginRosterEntry> retryPlugin, Action<PluginRosterEntry> togglePlugin, Action<PluginRosterEntry> reviewPermissions, Func<PluginRosterEntry, Task<IReadOnlyList<string>>> readLog)
     {
         this.readLog = readLog;
         AvaloniaXamlLoader.Load(this);
         T Part<T>(string name) where T : Control => this.FindControl<T>(name)!;
         label = Part<TextBlock>("PluginLabel"); version = Part<TextBlock>("PluginVersion"); originText = Part<TextBlock>("PluginOriginText");
         status = Part<TextBlock>("PluginStatus"); description = Part<TextBlock>("PluginDescription"); contributions = Part<TextBlock>("PluginContributions");
+        permissions = Part<TextBlock>("PluginPermissionList");
         reason = Part<TextBlock>("PluginReason"); dependents = Part<TextBlock>("PluginDependents");
         category = Part<TextBlock>("PluginCategory");
         support = Part<Border>("PluginSupport"); supportText = Part<TextBlock>("PluginSupportText");
@@ -70,12 +71,14 @@ internal sealed partial class PluginCard : Border
         // An external plugin runs in a process of its own: Restart starts a new one, Log shows what it wrote lately.
         restart = Ui.Button("Restart", () => { if (Model is { } model) retryPlugin(model.Entry); });
         restart.Name = "PluginRestart";
+        review = Ui.Button("Review permissions…", () => { if (Model is { } model) reviewPermissions(model.Entry); });
+        review.Name = "PluginReview";
         log = Ui.Button("Log", () => _ = ToggleLog());
         log.Name = "PluginLogToggle";
         logView = Part<ScrollViewer>("PluginLogView");
         logText = Part<SelectableTextBlock>("PluginLog");
         var buttons = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
-        buttons.Children.Add(retry); buttons.Children.Add(restart); buttons.Children.Add(log);
+        buttons.Children.Add(review); buttons.Children.Add(retry); buttons.Children.Add(restart); buttons.Children.Add(log);
         Part<ContentControl>("PluginRetrySlot").Content = buttons;
         // The switch only asks; the host's snapshot moves it.
         toggle.CheckedChange += next =>
@@ -121,10 +124,15 @@ internal sealed partial class PluginCard : Border
         status.Foreground = troubled ? Ui.Danger : Ui.Hint;
         Text(description, entry.Description);
         Text(contributions, Summary(entry));
+        Text(permissions, entry.Origin != Origin.External || entry.Status == Status.Refused && entry.Permissions.Count == 0 ? null
+            : entry.Permissions.Count == 0 ? "Asks for no permissions. It can use only its own folder."
+            : "Permissions: " + string.Join(" ", entry.Permissions.Select(PluginPermissions.Describe)));
         Text(reason, troubled ? entry.Reason ?? entry.Status.ToString().ToLowerInvariant() : entry.Status == Status.Disabled && entry.Reason is { Length: > 0 } why ? why : model.Locked);
         Text(dependents, model.Dependents.Count > 0 ? $"Also used by {string.Join(", ", model.Dependents)}. Disabling turns them off too." : null);
         retry.IsVisible = entry.Status == Status.Failed;
         restart.IsVisible = entry is { Origin: Origin.External, Status: Status.Active };
+        // A plugin that is on and asks for more than the user allowed waits for the answer; one that is off asks when it is turned on.
+        review.IsVisible = entry is { Status: Status.Refused, Ungranted.Count: > 0 } && model.SwitchedOn;
         log.IsVisible = entry.Origin == Origin.External;
         log.Content = model.LogShown ? "Hide log" : "Log";
         logView.IsVisible = model.LogShown && entry.Origin == Origin.External;
