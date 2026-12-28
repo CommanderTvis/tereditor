@@ -93,7 +93,9 @@ internal static class PackagedPlugins
         using var state = new RemoteStateAdapter(shipped.Address, ShippedHost.Token);
         using var plugins = new RemotePluginAdapter(shipped.Address, ShippedHost.Token);
         await state.GetHandshakeAsync();
-        await state.ChangeAsync([HostStateChange.PluginPaths([plugin]), HostStateChange.PluginEnabled(Id, true)]);
+        await state.ChangeAsync([HostStateChange.PluginPaths([plugin])]);
+        await Reaches(plugins, PluginStatus.Disabled);
+        await state.ChangeAsync([HostStateChange.GrantPlugin(Id, [PluginPermissions.Agents]), HostStateChange.PluginEnabled(Id, true)]);
         await Reaches(plugins, PluginStatus.Refused);
         var clock = Stopwatch.StartNew();
         await state.ChangeAsync([E2eWorkspace.DeveloperMode]);

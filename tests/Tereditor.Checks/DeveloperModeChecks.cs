@@ -127,6 +127,11 @@ internal static class DeveloperModeChecks
             Require(broken is { Status: PluginStatus.Refused } && broken.Reason!.StartsWith("invalid manifest", StringComparison.Ordinal), "A broken manifest is listed with its reason: " + broken.Reason);
             var second = (await runtime.ListAsync()).Single(entry => entry.Id == "__refused:hello-debug");
             Require(second.Reason == $"plugin {Id} is already loaded from {dev}", "A second folder with the same plugin id is refused, naming the first: " + second.Reason);
+            // Hello asks to give agents a tool: the user must agree before it runs.
+            await state.ChangeAsync([HostStateChange.Setting("developer-mode", "true")]);
+            await Until(async () => await Row(Id) is { Status: PluginStatus.Refused, Ungranted: [PluginPermissions.Agents] } row && row.Reason != PluginRuntime.DeveloperModeOff, "A plugin whose permissions the user did not allow stays off and says so.");
+            Require(runtime.RunnerPid(Id) is null && (await Row("no-host"))!.Permissions.SequenceEqual([PluginPermissions.Agents]), "Nothing of it runs, and the roster carries what it asks for.");
+            await state.ChangeAsync([HostStateChange.Setting("developer-mode", "false"), HostStateChange.GrantPlugin(Id, [PluginPermissions.Agents]), HostStateChange.GrantPlugin("no-host", [PluginPermissions.Agents])]);
             Console.WriteLine("PASS developer mode off: with the shipping seam, which finds the runner and the .NET runtime itself, a plugin in a folder the user added is listed and refused with how to turn Developer Mode on, no process starts and no plugin code loads; a broken manifest is listed with its reason, and a second folder with the same id is refused");
 
             // On: the plugin's process starts, and the plugin runs its host half there.
@@ -262,8 +267,28 @@ internal static class DeveloperModeChecks
         Require(sdk == Path.Combine(AppContext.BaseDirectory, "plugin-runner", "Tereditor.Plugin.props") && File.Exists(sdk), "Developer Mode shows where the plugin SDK is: " + sdk);
         app.Click(Page().GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "PluginSdkCopy"), freshGesture: false);
         E2eWorkspace.Until(() => window.Clipboard!.TryGetTextAsync().GetAwaiter().GetResult() == sdk);
-        var enabled = app.Workbench.State.ChangeAsync(HostStateChange.PluginEnabled(Id, true));
-        E2eWorkspace.Until(() => enabled.IsCompleted && loader.Registry.Active.Contains(Id) && loader.Registry.SideTools.Any(row => row is { PluginId: Id, Value.Tool: "hello" }));
+        // The user turns the plugin on: it asks for one permission, which they read once. Cancel leaves it off.
+        Tereditor.Plugins.UI.Kit.Switch Card() => Page().Card(Id)!.GetLogicalDescendants().OfType<Tereditor.Plugins.UI.Kit.Switch>().Single(candidate => candidate.Name == "PluginToggle");
+        string Answer(string button)
+        {
+            Tereditor.Plugins.UI.Kit.DialogWindow? Shown() => Tereditor.Plugins.UI.Kit.DialogWindow.On(window).OfType<Tereditor.Plugins.UI.Kit.DialogWindow>().FirstOrDefault();
+            E2eWorkspace.Until(() => Shown()?.Surface is Control);
+            var surface = (Control)Shown()!.Surface!;
+            var text = string.Join('\n', surface.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text));
+            surface.GetVisualDescendants().OfType<Button>().Single(candidate => candidate.Name == button || candidate.Name is null && (candidate.Content as TextBlock)?.Text == button)
+                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            E2eWorkspace.Until(() => Shown() is null);
+            return text;
+        }
+        E2eWorkspace.Until(() => Page().Card(Id) is not null);
+        Card().Request(true);
+        var asked = Answer("Cancel");
+        Require(asked.Contains("Allow Hello?", StringComparison.Ordinal) && asked.Contains(PluginPermissions.Describe(PluginPermissions.Agents), StringComparison.Ordinal), "Turning the plugin on lists what it asks for: " + asked);
+        E2eWorkspace.Settle(5);
+        Require(app.Workbench.State.Current is var refused && refused.PluginGrants.Count == 0 && Card().IsChecked != true && !loader.Registry.Active.Contains(Id), "Cancel allows nothing and leaves the plugin off.");
+        Card().Request(true);
+        Answer("PluginAllow");
+        E2eWorkspace.Until(() => loader.Registry.Active.Contains(Id) && loader.Registry.SideTools.Any(row => row is { PluginId: Id, Value.Tool: "hello" }));
         Require(AppDomain.CurrentDomain.GetAssemblies().All(assembly => assembly.GetName().Name != "Tereditor.Samples.Hello"), "No plugin code loads into the app.");
 
         // The card offers Restart and the log, which shows what the plugin's process wrote.

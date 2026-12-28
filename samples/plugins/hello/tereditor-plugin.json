@@ -10,6 +10,7 @@
   "host": "Tereditor.Samples.Hello.dll",
   "ui": "Tereditor.Samples.Hello.dll",
   "assets": "assets",
+  "permissions": ["agents"],
   "contributes": {
     "sideTools": [{ "tool": "hello", "label": "Hello", "icon": "puzzle-2-line", "defaultSide": "right" }],
     "fileViewers": []

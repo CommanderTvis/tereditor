@@ -23,6 +23,8 @@ internal static class PluginRunnerLocationChecks
             var folder = Path.Combine([root, .. parts, "plugin-runner"]);
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder, Program), "");
+            // Without its sandbox helper a Linux runner is refused, whatever its runtime is.
+            if (OperatingSystem.IsLinux()) File.WriteAllText(Path.Combine(folder, Tereditor.Plugins.Isolation.PluginSandbox.LinuxHelper), "");
             if (runtime) File.WriteAllText(Path.Combine(folder, Host), "");
             return Path.Combine(folder, Program);
         }
@@ -46,7 +48,7 @@ internal static class PluginRunnerLocationChecks
 
         var manifest = new PluginManifest("location", "Location", "puzzle-2-line", "1.0.0", 3, 1) { Host = "Location.dll" };
         var asked = 0;
-        PluginIsolation Seam(string runner, string? dotnet) => new() { Runner = runner, RequireSandbox = false, DotnetRoot = () => { asked++; return dotnet; } };
+        PluginIsolation Seam(string runner, string? dotnet) => new() { Runner = runner, DotnetRoot = () => { asked++; return dotnet; } };
         Require(Seam(flat, null).Refusal(manifest) is null && Seam(flat, "/somewhere").Runtime() is null && asked == 0, "a runner with its own runtime runs without an installed .NET, and none is looked for.");
         Require(Seam(built, "/somewhere") is var source && source.Refusal(manifest) is null && source.Runtime() == "/somewhere", "a source build's runner gets the installed .NET that was found.");
         Require(Seam(built, null).Refusal(manifest)!.Contains($".NET {Environment.Version.Major} runtime, which was not found", StringComparison.Ordinal), "a source build's runner without an installed .NET says so.");

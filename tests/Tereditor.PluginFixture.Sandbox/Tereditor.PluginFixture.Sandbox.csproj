@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The sandbox fixture: an external plugin, installed from disk by the checks, that tries to get out of its sandbox. Its build output
+    is the plugin's directory. The API is shared with the runner, so it stays out of it.
+  -->
+  <PropertyGroup><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Tereditor.Plugins.Api.Host/Tereditor.Plugins.Api.Host.csproj" Private="false" />
+    <ProjectReference Include="../../src/Tereditor.Plugins.Api/Tereditor.Plugins.Api.csproj" Private="false" />
+    <None Include="tereditor-plugin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

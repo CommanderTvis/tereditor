@@ -28,6 +28,8 @@
     <ProjectReference Include="../../src/Tereditor.Plugins.Runner/Tereditor.Plugins.Runner.csproj" ReferenceOutputAssembly="false" OutputItemType="PluginRunnerOutput" Condition="'$(RuntimeIdentifier)' == ''" />
     <!-- The outsider fixture, an external plugin the checks install from disk: plugin-fixture/outsider-ui/ of the build output only. -->
     <ProjectReference Include="../Tereditor.PluginFixture.Outsider/Tereditor.PluginFixture.Outsider.UI.csproj" ReferenceOutputAssembly="false" OutputItemType="OutsiderFixtureOutput" Condition="'$(RuntimeIdentifier)' == ''" />
+    <!-- The sandbox fixture, an external plugin that tries to get out: plugin-fixture/escape/ of the build output only. -->
+    <ProjectReference Include="../Tereditor.PluginFixture.Sandbox/Tereditor.PluginFixture.Sandbox.csproj" ReferenceOutputAssembly="false" OutputItemType="SandboxFixtureOutput" Condition="'$(RuntimeIdentifier)' == ''" />
     <!-- The sample external plugin (samples/plugins/hello), which the Developer Mode checks load from a folder: plugin-fixture/hello/ of the build output only. -->
     <ProjectReference Include="../../samples/plugins/hello/Hello.csproj" ReferenceOutputAssembly="false" OutputItemType="HelloSampleOutput" Condition="'$(RuntimeIdentifier)' == ''" />
     <!-- The stress sample (samples/plugins/stress), which the stress checks run: plugin-fixture/stress/ of the build output only. -->
@@ -70,6 +72,17 @@
     <Error Condition="'$(OutsiderFixtureDirectory)' == ''" Text="The outsider fixture reference produced no output." />
     <RemoveDir Directories="$(OutDir)plugin-fixture/outsider-ui" />
     <Copy SourceFiles="@(OutsiderFixtureFile)" DestinationFiles="@(OutsiderFixtureFile->'$(OutDir)plugin-fixture/outsider-ui/%(RecursiveDir)%(Filename)%(Extension)')" />
+  </Target>
+  <Target Name="CopySandboxFixture" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == ''">
+    <PropertyGroup>
+      <SandboxFixtureDirectory>@(SandboxFixtureOutput->'%(RootDir)%(Directory)')</SandboxFixtureDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+      <SandboxFixtureFile Include="$(SandboxFixtureDirectory)**" Exclude="$(SandboxFixtureDirectory)**/*.pdb;$(SandboxFixtureDirectory)**/*.deps.json" />
+    </ItemGroup>
+    <Error Condition="'$(SandboxFixtureDirectory)' == ''" Text="The sandbox fixture reference produced no output." />
+    <RemoveDir Directories="$(OutDir)plugin-fixture/escape" />
+    <Copy SourceFiles="@(SandboxFixtureFile)" DestinationFiles="@(SandboxFixtureFile->'$(OutDir)plugin-fixture/escape/%(RecursiveDir)%(Filename)%(Extension)')" />
   </Target>
   <Target Name="CopyHelloSample" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == ''">
     <PropertyGroup>

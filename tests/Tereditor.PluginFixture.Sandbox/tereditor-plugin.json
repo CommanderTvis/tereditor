@@ -1,0 +1,9 @@
+{
+  "id": "escape",
+  "label": "Escape",
+  "icon": "puzzle-2-line",
+  "version": "1.0.0",
+  "apiGeneration": 3,
+  "wireVersion": 1,
+  "host": "Tereditor.PluginFixture.Sandbox.dll"
+}

@@ -132,6 +132,11 @@ internal static class Program
             WebSocketFlowChecks.Run().GetAwaiter().GetResult();
             return;
         }
+        if (args.SequenceEqual(["--plugin-crossing", "--update"]))
+        {
+            PluginCrossingChecks.UpdateMembers();
+            return;
+        }
         if (args.SequenceEqual(["--rpc-codec"]) || args.SequenceEqual(["--rpc-codec", "--update"]))
         {
             RpcCodecChecks.Run(update: args.Length == 2);
@@ -140,6 +145,11 @@ internal static class Program
         if (args.SequenceEqual(["--plugin-channel"]))
         {
             PluginChannelChecks.Run().GetAwaiter().GetResult();
+            return;
+        }
+        if (args.SequenceEqual(["--plugin-sandbox"]))
+        {
+            PluginSandboxChecks.Run(root).GetAwaiter().GetResult();
             return;
         }
         if (args.SequenceEqual(["--plugin-crossing"]))
@@ -2221,6 +2231,7 @@ internal static class Program
         Gate.Case("websocket-flow", () => WebSocketFlowChecks.Run().GetAwaiter().GetResult());
         Gate.Case("rpc-codec", () => RpcCodecChecks.Run(update: false));
         Gate.Case("plugin-channel", () => PluginChannelChecks.Run().GetAwaiter().GetResult());
+        Gate.Case("plugin-sandbox", () => PluginSandboxChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("plugin-crossing", () => PluginCrossingChecks.Run().GetAwaiter().GetResult());
         Gate.Case("persisted-json", () => PersistedJsonChecks.Run(root, update: false).GetAwaiter().GetResult());
         Gate.Case("browser-transport", () => BrowserTransportChecks.Run(root).GetAwaiter().GetResult());

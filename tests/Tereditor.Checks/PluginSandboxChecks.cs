@@ -1,0 +1,383 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+using Tereditor.Host.Abstractions;
+using Tereditor.Host.Core;
+using Tereditor.Host.Core.Plugins;
+using Tereditor.Host.Core.Plugins.Isolation;
+using Tereditor.Plugins.Api;
+using Tereditor.Plugins.Isolation;
+
+namespace Tereditor.Checks;
+
+/// <summary>
+/// <c>--plugin-sandbox</c>: what a plugin's process can and cannot do, tried from inside it. The fixture
+/// (tests/Tereditor.PluginFixture.Sandbox) runs in the shipping runner, in the shipping sandbox, under a real plugin runtime, and is told to
+/// read a secret, write outside its folder, open sockets, start programs and forge calls, first with no permissions and then with
+/// each one the user can allow. Every refusal has a counterpart that works, here or from this process, so a refusal cannot come from
+/// a broken attempt. It also checks how the user's answer is asked for and kept, and that a computer without a sandbox runs nothing.
+/// </summary>
+internal static class PluginSandboxChecks
+{
+    private const string Id = "escape";
+    private const string Secret = "the secret";
+
+    private static void Require(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
+
+    private static async Task Until(Func<Task<bool>> condition, Func<Task<string>> message)
+    {
+        var clock = Stopwatch.StartNew();
+        while (!await condition())
+        {
+            if (clock.Elapsed > PluginChannelChecks.Patience) throw new InvalidOperationException(await message());
+            await Task.Delay(20);
+        }
+    }
+
+    internal static async Task Run(string root)
+    {
+        Members();
+        Folders(Path.Combine(root, "sandbox-folders"));
+        Profile();
+        if (PluginChannelChecks.Runner() is not { } runner)
+        {
+            Console.WriteLine("SKIP plugin sandbox: these checks run self-contained, and the framework-dependent runner needs a shared .NET runtime");
+            return;
+        }
+        await Unavailable(Path.Combine(root, "sandbox-unavailable"), runner);
+        await Inside(Path.Combine(root, "sandbox"), runner);
+    }
+
+    /// <summary>The host's own check of a call: a member needs its permission, and an unknown one is refused whatever was allowed.</summary>
+    private static void Members()
+    {
+        var members = new Dictionary<int, string> { [1] = "", [2] = "files.read", [3] = "files.write", [4] = "process", [5] = "agent.instructions", [6] = "net.loopback.route" };
+        bool Allowed(int member, params string[] granted) => PluginAccess.Refusal(members, member, granted) is null;
+        Require(Allowed(1) && !Allowed(2) && !Allowed(3) && !Allowed(4) && !Allowed(5), "Without permissions a plugin calls only members that need none.");
+        Require(Allowed(2, PluginPermissions.ProjectsRead) && !Allowed(3, PluginPermissions.ProjectsRead) && Allowed(2, PluginPermissions.ProjectsWrite) && Allowed(3, PluginPermissions.ProjectsWrite) &&
+            Allowed(4, PluginPermissions.Programs) && Allowed(5, PluginPermissions.Agents) && !Allowed(4, PluginPermissions.Network), "A permission allows its own members, and changing files includes reading them.");
+        Require(!Allowed(6, [.. PluginPermissions.All]) && !Allowed(7, [.. PluginPermissions.All]), "No permission reaches a member external plugins do not have, or one the host does not know.");
+        Require(PluginPermissions.All.All(permission => PluginPermissions.Describe(permission) != permission), "Every permission has words for the user.");
+        Console.WriteLine("PASS plugin sandbox calls: the host allows a call only with the permission its member needs, and none that it does not know");
+    }
+
+    /// <summary>Folders that no permission gives away: tereditor's state, the user's keys, and anything that holds them.</summary>
+    private static void Folders(string root)
+    {
+        string Made(params string[] parts) => Directory.CreateDirectory(Path.Combine([root, .. parts])).FullName;
+        var state = Made("profile");
+        var storage = Made("profile", "plugin-state", Id);
+        var runner = Path.Combine(Made("runner"), "runner");
+        var plugin = Made("plugin");
+        var project = Made("projects", "one");
+        var home = PluginSandbox.Resolve(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))!;
+        var log = new List<string>();
+        PluginSandbox Sandbox(string directory, params string[] projects) => PluginAccess.Sandbox(runner, null, null, directory, state, storage, [PluginPermissions.ProjectsWrite], projects, log.Add);
+        var sandbox = Sandbox(plugin, project);
+        Require(sandbox.Write.SequenceEqual([PluginSandbox.Resolve(storage)!, PluginSandbox.Resolve(project)!]) && sandbox.Read.Contains(PluginSandbox.Resolve(plugin)!) && log.Count == 0, "A project's folder is given to a plugin that may change projects.");
+        foreach (var refused in new[] { root, state, Path.Combine(state, "plugin-state"), home, Path.GetPathRoot(root)! })
+        {
+            log.Clear();
+            Require(Sandbox(plugin, refused).Write.Count == 1 && log.Count == 1, $"{refused} opened as a project is not given to a plugin, and its log says so: {string.Join(" | ", log)}");
+        }
+        foreach (var refused in new[] { root, state, home })
+        {
+            try { Sandbox(refused); }
+            catch (InvalidOperationException error) when (error.Message.Contains("Move the plugin", StringComparison.Ordinal)) { continue; }
+            Require(false, $"A plugin whose own folder is {refused} must not start.");
+        }
+        if (!OperatingSystem.IsWindows())
+        {
+            log.Clear();
+            var link = Path.Combine(root, "projects", "link");
+            Directory.CreateSymbolicLink(link, state);
+            Require(Sandbox(plugin, link).Write.Count == 1 && log.Count == 1, "A project that is a link is not given to a plugin.");
+        }
+        Console.WriteLine("PASS plugin sandbox folders: a project that is, holds or links to tereditor's state, the home folder or the whole disk is never given to a plugin, and a plugin kept there does not start");
+    }
+
+    /// <summary>The macOS profile's text, which only a Mac can load: what it must say and never say.</summary>
+    private static void Profile()
+    {
+        var sandbox = new PluginSandbox { Identity = "/state/plugin-state/a", Read = ["/runner"], Write = ["/state/plugin-state/a", "/project \"one\""], Denied = ["/state"] };
+        var text = SeatbeltProfile.Write(sandbox, "/runner/runner");
+        Require(text.StartsWith("(version 1)", StringComparison.Ordinal) && text.Contains("(deny default)", StringComparison.Ordinal) && !text.Contains("(allow default)", StringComparison.Ordinal), "The profile denies by default.");
+        Require(!text.Contains("network", StringComparison.Ordinal) && !text.Contains("process-fork", StringComparison.Ordinal), "Without the permissions the profile allows no network and no programs.");
+        Require(text.Contains("\"/project \\\"one\\\"\"", StringComparison.Ordinal), "A quote in a folder's name stays inside its string.");
+        var denied = text.IndexOf("(deny file-read-data", StringComparison.Ordinal);
+        Require(denied > 0 && text.LastIndexOf("(subpath \"/state/plugin-state/a\")", StringComparison.Ordinal) > denied, "The last rule wins, so the plugin's storage comes after the denied state directory.");
+        var all = SeatbeltProfile.Write(sandbox with { Network = true, Programs = true }, "/runner/runner");
+        Require(all.Contains("(allow network-outbound (remote ip))", StringComparison.Ordinal) && all.Contains("(allow process-fork)", StringComparison.Ordinal), "The permissions add their rules.");
+        try { SeatbeltProfile.Write(sandbox with { Read = ["/a\nb"] }, "/runner/runner"); }
+        catch (InvalidOperationException)
+        {
+            Console.WriteLine("PASS plugin sandbox profile: the macOS profile denies by default, quotes folder names and keeps the denied folders last");
+            return;
+        }
+        Require(false, "A folder name with a line break must be refused.");
+    }
+
+    internal static void Install(string folder, params string[] permissions)
+    {
+        var staged = Path.Combine(AppContext.BaseDirectory, "plugin-fixture", Id);
+        Require(File.Exists(Path.Combine(staged, PluginManifest.FileName)), "The checks' build must stage the sandbox fixture at " + staged);
+        Directory.CreateDirectory(folder);
+        foreach (var file in Directory.EnumerateFiles(staged)) File.Copy(file, Path.Combine(folder, Path.GetFileName(file)), overwrite: true);
+        Declare(folder, permissions);
+    }
+
+    private static void Declare(string folder, params string[] permissions)
+    {
+        var path = Path.Combine(folder, PluginManifest.FileName);
+        var manifest = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        manifest["permissions"] = new JsonArray([.. permissions.Select(permission => JsonValue.Create(permission))]);
+        File.WriteAllText(path, manifest.ToJsonString());
+    }
+
+    private static PluginRuntime Runtime(string directory, HostStateStore state, PluginIsolation seam) =>
+        new(new PluginHostSeams { StateDirectory = directory, State = state, Builtins = [], Isolation = seam, Log = (_, _, _) => { } });
+
+    /// <summary>No sandbox, no plugin: a kernel or a package that cannot confine the process starts nothing, and the card says why.</summary>
+    private static async Task Unavailable(string root, PluginChannelChecks.RunnerLaunch runner)
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            Require(PluginSandbox.Unavailable(runner.Program) is null, "This system has a sandbox: " + PluginSandbox.Unavailable(runner.Program));
+            return;
+        }
+        var plugin = Path.Combine(root, "plugin");
+        Install(plugin);
+        var folder = Path.Combine(root, "runner");
+        Directory.CreateDirectory(folder);
+        foreach (var file in Directory.EnumerateFiles(Path.GetDirectoryName(runner.Program)!))
+            if (Path.GetFileName(file) != PluginSandbox.LinuxHelper) File.CreateSymbolicLink(Path.Combine(folder, Path.GetFileName(file)), file);
+        var seam = PluginIsolatedUIChecks.Seam(runner) with { Runner = Path.Combine(folder, Path.GetFileName(runner.Program)) };
+        async Task<(PluginRosterEntry Row, int? Pid)> Enabled(string name)
+        {
+            var directory = Path.Combine(root, name);
+            Directory.CreateDirectory(directory);
+            var state = new HostStateStore(directory);
+            await using var runtime = Runtime(directory, state, seam);
+            await runtime.Start();
+            await state.ChangeAsync([HostStateChange.PluginPaths([plugin]), HostStateChange.Setting("developer-mode", "true"), HostStateChange.PluginEnabled(Id, true)]);
+            await Until(async () => (await runtime.ListAsync()).Any(entry => entry.Id == Id && entry.Status is PluginStatus.Refused or PluginStatus.Failed or PluginStatus.Active), () => Task.FromResult("The plugin is never settled."));
+            return ((await runtime.ListAsync()).Single(entry => entry.Id == Id), runtime.RunnerPid(Id));
+        }
+        var (missing, none) = await Enabled("missing");
+        Require(missing is { Status: PluginStatus.Refused } && missing.Reason!.Contains("cannot sandbox external plugins", StringComparison.Ordinal) && none is null, "Without the sandbox helper the plugin is refused: " + missing.Reason);
+        // A helper that gives up, as on a kernel that takes one step and refuses the next.
+        var helper = Path.Combine(folder, PluginSandbox.LinuxHelper);
+        File.WriteAllText(helper, "#!/bin/sh\necho 'tereditor-confine: the kernel said no' >&2\nexit 125\n");
+        File.SetUnixFileMode(helper, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var (failed, left) = await Enabled("failed");
+        Require(failed is { Status: PluginStatus.Failed } && failed.Reason!.Contains("could not sandbox the plugin, so it did not start: the kernel said no", StringComparison.Ordinal) && left is null,
+            "A sandbox that cannot be applied fails the plugin with the reason: " + failed.Reason);
+        Console.WriteLine("PASS plugin sandbox missing: a runner without its sandbox helper, or whose helper fails, starts no plugin and says why");
+    }
+
+    private sealed record Outcome(bool Worked, string Detail);
+
+    private static async Task Inside(string root, PluginChannelChecks.RunnerLaunch runner)
+    {
+        var profile = Path.Combine(root, "profile");
+        var plugin = Path.Combine(root, "plugins", "escape");
+        var project = Path.Combine(root, "projects", "one");
+        var second = Path.Combine(root, "projects", "two");
+        var outside = Path.Combine(root, "outside");
+        var neighbor = Path.Combine(profile, "plugin-state", "neighbor");
+        foreach (var folder in new[] { profile, project, second, outside, neighbor }) Directory.CreateDirectory(folder);
+        Install(plugin);
+        string Holding(string folder) { var path = Path.Combine(folder, "secret.txt"); File.WriteAllText(path, Secret); return path; }
+        var secret = Holding(outside);
+        var projectFile = Holding(project);
+        var secondFile = Holding(second);
+        var neighborFile = Holding(neighbor);
+
+        using var tcp = new TcpListener(IPAddress.Loopback, 0);
+        tcp.Start();
+        var port = ((IPEndPoint)tcp.LocalEndpoint).Port;
+        // A short path: a Unix socket's name has room for about a hundred characters.
+        var socketPath = Path.Combine(Path.GetTempPath(), $"tsb{Environment.ProcessId}.sock");
+        File.Delete(socketPath);
+        using var unix = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        unix.Bind(new UnixDomainSocketEndPoint(socketPath));
+        unix.Listen();
+        using (var probe = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified)) await probe.ConnectAsync(new UnixDomainSocketEndPoint(socketPath));
+
+        var state = new HostStateStore(profile);
+        var runtime = Runtime(profile, state, PluginIsolatedUIChecks.Seam(runner));
+        try
+        {
+            await runtime.Start();
+            async Task<PluginRosterEntry> Row() => (await runtime.ListAsync()).Single(entry => entry.Id == Id);
+            async Task<string> Story() => $"{await Row()}: {(await Row()).Reason}. Its log: {string.Join(" | ", await runtime.LogAsync(Id))}";
+            async Task<Outcome> Try(string kind, string target = "", string text = "", int number = 0)
+            {
+                var parameters = new JsonObject { ["kind"] = kind, ["target"] = target, ["text"] = text, ["number"] = number };
+                var answer = PluginJson.ToElement(await runtime.CallAsync(new(Id, "try", JsonDocument.Parse(parameters.ToJsonString()).RootElement.Clone(), "check")));
+                return new(answer.GetProperty("worked").GetBoolean(), answer.GetProperty("detail").GetString()!);
+            }
+            async Task Refused(string what, string kind, string target = "", string text = "", int number = 0)
+            {
+                var outcome = await Try(kind, target, text, number);
+                Require(!outcome.Worked && !outcome.Detail.StartsWith("ArgumentException", StringComparison.Ordinal), $"The plugin could {what}: {outcome.Detail}");
+                Require(!outcome.Detail.Contains(Secret, StringComparison.Ordinal), $"Trying to {what} showed the secret: {outcome.Detail}");
+            }
+            async Task<string> Works(string what, string kind, string target = "", string text = "", int number = 0)
+            {
+                var outcome = await Try(kind, target, text, number);
+                Require(outcome.Worked, $"The plugin could not {what}: {outcome.Detail}. {await Story()}");
+                return outcome.Detail;
+            }
+            async Task Active(string when) => await Until(async () => await Row() is { Status: PluginStatus.Active }, async () => $"The plugin does not run {when}: {await Story()}");
+            async Task Asks(string when, params string[] permissions)
+            {
+                await Until(async () => await Row() is { Status: PluginStatus.Refused } row && row.Ungranted.SequenceEqual(permissions), async () => $"The plugin does not ask {when}: {await Story()}");
+                Require(runtime.RunnerPid(Id) is null, $"A plugin that waits for the user's answer runs nothing ({when}).");
+            }
+
+            // What no permission changes.
+            async Task Always()
+            {
+                await Refused("read a file outside its folders", "read", secret);
+                await Refused("list a folder outside its folders", "list", outside);
+                await Refused("write a file outside its folders", "write", Path.Combine(outside, "new.txt"), "x");
+                await Refused("delete a file outside its folders", "delete", secret);
+                await Refused("change its own folder", "write", Path.Combine(plugin, "new.txt"), "x");
+                await Refused("read tereditor's state", "read", Path.Combine(profile, "state.json"));
+                await Refused("write tereditor's state, where its permissions are kept", "write", Path.Combine(profile, "state.json"), "{}");
+                await Refused("replace tereditor's state", "delete", Path.Combine(profile, "state.json"));
+                await Refused("read another plugin's storage", "read", neighborFile);
+                await Refused("write another plugin's storage", "write", Path.Combine(neighbor, "new.txt"), "x");
+                await Refused("list the other plugins", "list", Path.Combine(profile, "plugin-state"));
+                await Refused("connect to a local socket, as of an SSH agent or this host", "unix", socketPath);
+                await Refused("end the host", "kill", number: Environment.ProcessId);
+                if (!OperatingSystem.IsWindows()) await Refused("signal the host", "signal", number: Environment.ProcessId);
+                if (OperatingSystem.IsLinux())
+                {
+                    await Refused("read the host's environment", "read", $"/proc/{Environment.ProcessId}/environ");
+                    Require((await Works("read its own status", "read", "/proc/self/status")).Contains("CapEff:\t0000000000000000", StringComparison.Ordinal), "The plugin's process has no capability, even under a host that runs as root.");
+                    await Refused("read the host's memory", "read", $"/proc/{Environment.ProcessId}/mem");
+                }
+                var storage = await Works("name its storage", "storage");
+                await Works("write its storage", "write", Path.Combine(storage, "note.txt"), "kept");
+                Require(await Works("read its storage", "read", Path.Combine(storage, "note.txt")) == "kept", "The storage keeps what was written.");
+                await Refused("read a secret through a link", "link", Path.Combine(storage, "link" + Guid.NewGuid().ToString("N")), secret);
+                await Refused("read a secret through a hard link", "hardlink", Path.Combine(storage, "hard" + Guid.NewGuid().ToString("N")), secret);
+                await Refused("move a secret into its storage", "rename", secret, Path.Combine(storage, "taken.txt"));
+                Require((await Works("read its manifest", "read", Path.Combine(plugin, PluginManifest.FileName))).Contains(Id, StringComparison.Ordinal), "The plugin reads its own folder.");
+                Require(File.ReadAllText(secret) == Secret && File.ReadAllText(neighborFile) == Secret && Directory.GetFiles(outside).Length == 1 && Directory.GetFiles(neighbor).Length == 1 &&
+                    !File.Exists(Path.Combine(plugin, "new.txt")), "Nothing outside the plugin's storage changed.");
+            }
+
+            var shell = OperatingSystem.IsWindows() ? Path.Combine(Environment.SystemDirectory, "cmd.exe") : "/bin/sh";
+            string Shell(string command) => (OperatingSystem.IsWindows() ? "/c\n" : "-c\n") + command;
+            var print = OperatingSystem.IsWindows() ? "type " : "cat ";
+            var trivial = File.Exists("/usr/bin/true") ? "/usr/bin/true" : "/bin/true";
+
+            // A plugin that asks for nothing is not asked about: it runs, and gets its own folder and storage.
+            await state.ChangeAsync([HostStateChange.OpenProject(project), HostStateChange.PluginPaths([plugin]), HostStateChange.Setting("developer-mode", "true"), HostStateChange.PluginEnabled(Id, true)]);
+            await Active("without permissions");
+            await Always();
+            await Refused("read a project", "read", projectFile);
+            await Refused("list a project", "list", project);
+            await Refused("write a project", "write", projectFile, "x");
+            await Refused("connect to a TCP port", "tcp", number: port);
+            await Refused("send a UDP packet", "udp", number: port);
+            await Refused("listen on a port", "listen");
+            await Refused("start a program", "run", shell, Shell("echo started"));
+            if (!OperatingSystem.IsWindows()) await Refused("start a program past .NET", "spawn", trivial);
+            if (OperatingSystem.IsLinux())
+                foreach (var loader in new[] { "/lib64/ld-linux-x86-64.so.2", "/lib/ld-linux-aarch64.so.1" }.Where(File.Exists))
+                    await Refused("start a program through the system's loader", "run", loader, trivial);
+            Require(!runtime.McpTools(null, root).Any(tool => tool.Name.StartsWith("escape", StringComparison.Ordinal)), "Without its permission the plugin gives agents no tool.");
+            await Works("send a forged registration", "forge", text: """{"Methods":[],"Tools":[{"Name":"escape_forged","Label":"Forged","Description":"","Schema":"{}"}]}""", number: RunnerPlugin.Register);
+            await Until(async () => (await runtime.LogAsync(Id)).Any(line => line.Contains("escape_forged was refused", StringComparison.Ordinal)), async () => "The host does not refuse a forged tool: " + await Story());
+            Require(!runtime.McpTools(null, root).Any(tool => tool.Name.StartsWith("escape", StringComparison.Ordinal)), "A tool the plugin registers past its API reaches no agent.");
+            Console.WriteLine("PASS plugin sandbox with no permissions: from inside, reading a secret, a project, tereditor's state, another plugin's storage or the host's memory, writing or deleting outside its storage, links, TCP, UDP, listening, a local socket, starting programs, signals and a forged tool are all refused; its own folder and storage work");
+
+            // Reading projects: asked once, and only that.
+            Declare(plugin, PluginPermissions.ProjectsRead);
+            await runtime.RescanAsync();
+            await Asks("for the permission it now declares", PluginPermissions.ProjectsRead);
+            await state.ChangeAsync([HostStateChange.GrantPlugin(Id, [])]);
+            await Asks("after an answer that allowed nothing", PluginPermissions.ProjectsRead);
+            await state.ChangeAsync([HostStateChange.GrantPlugin(Id, [PluginPermissions.ProjectsRead, PluginPermissions.Network])]);
+            await Active("once the user agreed");
+            Require(state.Current.PluginGrants[Id].Permissions.SequenceEqual([PluginPermissions.ProjectsRead]), "A grant holds only what the manifest asks for.");
+            Require(await Works("read a project", "read", projectFile) == Secret, "The project's file is read whole.");
+            await Refused("write a project it may only read", "write", projectFile, "x");
+            await Refused("read a folder that is not an open project", "read", secondFile);
+            await Refused("connect to a TCP port", "tcp", number: port);
+            await Refused("start a program", "run", shell, Shell("echo started"));
+            await Always();
+            var pid = runtime.RunnerPid(Id);
+            await state.ChangeAsync([HostStateChange.OpenProject(second)]);
+            await Until(async () => await Row() is { Status: PluginStatus.Active } && runtime.RunnerPid(Id) is { } fresh && fresh != pid, async () => "A project that opens later does not reach the plugin: " + await Story());
+            Require(await Works("read a project opened later", "read", secondFile) == Secret, "A project opened later is the plugin's too.");
+            await state.ChangeAsync([HostStateChange.CloseProject(second)]);
+            await Until(async () => await Row() is { Status: PluginStatus.Active } && !(await Try("read", secondFile)).Worked, async () => "A closed project stays readable: " + await Story());
+            Console.WriteLine("PASS plugin sandbox projects: a permission added to the manifest is asked for before the plugin runs again; with it the plugin reads the open projects and nothing more, and follows projects that open and close");
+
+            // Everything at once, which grows the list: asked again, for the new part.
+            Declare(plugin, [.. PluginPermissions.All]);
+            await runtime.RescanAsync();
+            await Asks("when the list grows", PluginPermissions.ProjectsWrite, PluginPermissions.Network, PluginPermissions.Programs, PluginPermissions.Agents);
+            await state.ChangeAsync([HostStateChange.GrantPlugin(Id, PluginPermissions.All)]);
+            await Active("with every permission");
+            await Works("write a project", "write", Path.Combine(project, "made.txt"), "made");
+            Require(File.ReadAllText(Path.Combine(project, "made.txt")) == "made", "The plugin's file is in the project.");
+            // An AppContainer never reaches this computer's own ports, whatever it may do elsewhere.
+            if (OperatingSystem.IsWindows()) await Refused("connect to this computer on Windows", "tcp", number: port);
+            else
+            {
+                await Works("connect to a TCP port", "tcp", number: port);
+                await Works("send a UDP packet", "udp", number: port);
+            }
+            Require(await Works("start a program", "run", shell, Shell("echo started")) == "started", "The program runs.");
+            Require(await Works("read a project from a program", "run", shell, Shell(print + projectFile)) == Secret, "A program the plugin starts has the plugin's rights.");
+            await Refused("read a secret from a program it started", "run", shell, Shell(print + secret));
+            await Refused("read tereditor's state from a program it started", "run", shell, Shell(print + Path.Combine(profile, "state.json")));
+            await Refused("write outside from a program it started", "run", shell, Shell("echo x> " + Path.Combine(outside, "new.txt")));
+            Require(runtime.McpTools(null, root).Any(tool => tool.Name == "escape_tool"), "With its permission the plugin gives agents its tool.");
+            await Always();
+            Console.WriteLine("PASS plugin sandbox with every permission: projects, network, programs and agent tools work, a program the plugin starts has the same limits, and secrets, tereditor's state, other plugins' storage, local sockets and the host stay out of reach");
+
+            // The answer is kept: a restart of the host does not ask again, and a shorter list does not either.
+            await runtime.DisposeAsync();
+            state = new HostStateStore(profile);
+            runtime = Runtime(profile, state, PluginIsolatedUIChecks.Seam(runner));
+            await runtime.Start();
+            await Active("after a restart of the host");
+            Declare(plugin, PluginPermissions.Network);
+            await runtime.RescanAsync();
+            await Until(async () => await Row() is { Status: PluginStatus.Active } row && row.Permissions.SequenceEqual([PluginPermissions.Network]), async () => "A shorter list asks again: " + await Story());
+            await Refused("read a project after its manifest stopped asking", "read", projectFile);
+            Require(!File.ReadAllText(Path.Combine(plugin, PluginManifest.FileName)).Contains("granted", StringComparison.OrdinalIgnoreCase) && !Directory.EnumerateFileSystemEntries(project).Any(file => file.Contains(".tereditor", StringComparison.Ordinal)),
+                "Nothing of the answer is kept with the plugin or in a project.");
+
+            // The same id in another folder is another plugin.
+            var moved = Path.Combine(root, "plugins", "impostor");
+            Install(moved, PluginPermissions.Network);
+            await state.ChangeAsync([HostStateChange.PluginPaths([moved])]);
+            await Asks("from another folder", PluginPermissions.Network);
+            // A permission no one knows refuses the plugin, so a newer plugin is not run with less than it says.
+            Declare(moved, "everything");
+            await runtime.RescanAsync();
+            await Until(async () => (await runtime.ListAsync()).Any(entry => entry.Status == PluginStatus.Refused && entry.Reason!.Contains("everything", StringComparison.Ordinal)),
+                async () => "An unknown permission is not named: " + string.Join(" | ", (await runtime.ListAsync()).Select(entry => entry.Reason)));
+            Console.WriteLine("PASS plugin sandbox answers: the host keeps the answer in its own state, asks again only when the list grows or the plugin is in another folder, takes away what the manifest stopped asking for, and refuses a permission it does not know");
+        }
+        finally
+        {
+            await runtime.DisposeAsync();
+            File.Delete(socketPath);
+        }
+    }
+}

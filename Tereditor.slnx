@@ -141,6 +141,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Tereditor.Checks/Tereditor.Checks.csproj" />
     <Project Path="tests/Tereditor.PluginFixture/Tereditor.PluginFixture.Host.csproj" />
+    <Project Path="tests/Tereditor.PluginFixture.Sandbox/Tereditor.PluginFixture.Sandbox.csproj" />
     <Project Path="tests/Tereditor.PluginFixture.UI/Tereditor.PluginFixture.UI.csproj" />
     <Project Path="tests/Tereditor.ForgeFixture.UI/Tereditor.ForgeFixture.UI.csproj" />
     <Project Path="tests/Tereditor.PluginFixture.Outsider/Tereditor.PluginFixture.Outsider.UI.csproj" />

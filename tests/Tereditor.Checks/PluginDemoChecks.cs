@@ -55,8 +55,10 @@ internal static class PluginDemoChecks
         File.WriteAllText(Path.Combine(workspace, "README.md"),
             "# Plugin demo\n\nA throwaway workspace. The Stress test panel is open on the right; Hello opens there too. Press the buttons; Settings › Plugins shows each plugin's state, Restart and Log.\n");
         var state = new ProfileStore(profile).OpenState();
+        // No plugin runtime runs here to read the manifests, so the user's answer to their permissions is written as they ask.
+        state.PluginGrantSource = (id, agreed) => new(Path.Combine(plugins, id), agreed);
         var changed = state.ChangeAsync([HostStateChange.Setting("developer-mode", "true"), HostStateChange.PluginPaths([plugins]),
-            .. Samples.Select(sample => HostStateChange.PluginEnabled(sample, true))]).AsTask();
+            HostStateChange.GrantPlugin("hello", [PluginPermissions.Agents]), .. Samples.Select(sample => HostStateChange.PluginEnabled(sample, true))]).AsTask();
         changed.GetAwaiter().GetResult();
         // The Stress test panel is open on the right side from the first start, so its Misbehave buttons show at once. Not on
         // the left: a unified-chrome window (macOS, Windows) keeps Projects alone there and moves any other tool to the end of

@@ -216,6 +216,7 @@ internal static partial class CiCoverageChecks
         ["--pi"] = Cases("pi", "pi-pane", "agent-effort-pickers"),
         ["--developer-mode"] = Cases("developer-mode"),
         ["--plugin-channel"] = Cases("plugin-channel"),
+        ["--plugin-sandbox"] = Cases("plugin-sandbox"),
         ["--plugin-crossing"] = Cases("plugin-crossing"),
         ["--plugin-isolated-ui"] = Cases("plugin-isolated-ui"),
         ["--plugin-shared-frames"] = Cases("plugin-shared-frames"),

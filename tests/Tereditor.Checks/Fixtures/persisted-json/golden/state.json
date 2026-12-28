@@ -162,6 +162,7 @@
   "PluginPaths": [
     "$ROOT/plugins"
   ],
+  "PluginGrants": {},
   "TerminalAgents": [
     {
       "Terminal": {

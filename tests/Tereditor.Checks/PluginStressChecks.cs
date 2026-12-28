@@ -86,7 +86,7 @@ internal static class PluginStressChecks
         var loader = app.Workbench.PluginLoader;
         Change(app, HostStateChange.PluginPaths([dev]));
         E2eWorkspace.Until(() => loader.Registry.Roster.Any(entry => entry.Id == Stress) && loader.Registry.Roster.Any(entry => entry.Id == Hello));
-        Change(app, E2eWorkspace.DeveloperMode, HostStateChange.PluginEnabled(Stress, true), HostStateChange.PluginEnabled(Hello, true));
+        Change(app, E2eWorkspace.DeveloperMode, HostStateChange.GrantPlugin(Hello, [PluginPermissions.Agents]), HostStateChange.PluginEnabled(Stress, true), HostStateChange.PluginEnabled(Hello, true));
         E2eWorkspace.Until(() => loader.Registry.Active.Contains(Stress) && loader.Registry.Active.Contains(Hello));
         window.Layout.RestoreTool("plugin:" + Hello + ":hello");
         window.Layout.RestoreTool("plugin:" + Stress + ":stress");
