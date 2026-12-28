@@ -208,7 +208,7 @@ public sealed record OmpSettings
 public static class OmpContract
 {
     /// <summary>The wire version; 4 added the shared chat contract's session list, which the launcher's Resume reads.</summary>
-    public const int WireVersion = 6;
+    public const int WireVersion = 7;
 
     public static readonly PluginMethod<OmpNoParams, OmpStatus> Status = new("status");
     public static readonly PluginMethod<OmpWorkspaceParams, OmpContextSnapshot> Context = new("context");
@@ -236,8 +236,8 @@ public static class OmpContract
 
     public static readonly PluginContract Contract = PluginContract.Create<OmpSettings>(OmpManifest.Id, WireVersion,
         [Status, Context, CreateContextFile, ImportSignIn, Install, CancelInstall, Remove, Extensions, ChangeExtension, CancelExtensionChange,
-            AgentIdeContract.Reply, AgentIdeContract.Context, ChatContract.Sessions, AgentToolsContract.Tools],
-        [AgentIdeContract.Request, AgentIdeContract.Changed, AgentToolsContract.Changed], OmpJson.Default, ChatContract.Json, AgentToolsContract.Json, AgentIdeContract.Json);
+            AgentIdeContract.Reply, AgentIdeContract.Context, ChatContract.Sessions, AgentToolsContract.Tools, .. AgentSkillsContract.Methods],
+        [AgentIdeContract.Request, AgentIdeContract.Changed, AgentToolsContract.Changed, AgentSkillsContract.Progress], OmpJson.Default, ChatContract.Json, AgentToolsContract.Json, AgentSkillsContract.Json, AgentIdeContract.Json);
 }
 
 [JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<OmpContextScope>), typeof(PluginJson.EnumConverter<OmpContextTarget>)])]

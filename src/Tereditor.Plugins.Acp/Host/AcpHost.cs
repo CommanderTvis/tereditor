@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization.Metadata;
 
+using Tereditor.Plugins.Agent.Host.Skills;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 
@@ -31,12 +32,18 @@ public sealed class AcpHost : PluginHostModule
             ? new AcpChatHost(context, Connect) { DataDirectory = directory, EnvironmentVariable = EnvironmentVariable, Home = Home, SystemPrograms = SystemPrograms }
             : new AcpChatHost(context, Connect) { EnvironmentVariable = EnvironmentVariable, Home = Home, SystemPrograms = SystemPrograms };
         chats.Register();
+        // The skill folders themselves are registered by the child plugins, which know the agent.
+        var skills = AgentSkillInstaller.Serve(context);
         // Turning ACP off deletes what it downloaded; quitting does not. The disposer has already ended the chats, so no agent runs from these folders.
         context.OnUserDisabled(() =>
         {
             PluginDownloads.Purge(chats.Downloads);
             return ValueTask.CompletedTask;
         });
-        return ValueTask.FromResult<PluginDisposer?>(() => new ValueTask(chats.DisposeAsync()));
+        return ValueTask.FromResult<PluginDisposer?>(() =>
+        {
+            skills.Dispose();
+            return new ValueTask(chats.DisposeAsync());
+        });
     }
 }

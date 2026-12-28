@@ -228,8 +228,8 @@ public static class AcpContract
 
     /// <summary>The chat contract is shared with the other chat plugins: ACP serves its methods and its updates channel.</summary>
     public static readonly PluginContract Contract = PluginContract.Create<AcpSettings>(AcpManifest.Id, WireVersion,
-        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, AgentToolsContract.Tools, McpServers, SaveMcpServer, RemoveMcpServer, StartMcpSignIn, CancelMcpSignIn, SignOutMcp, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply, ChildRegister, ChildWithdraw, ChildAnswer, Child, ChildCreate, ChildUsage], [ChatContract.Updates, ChatContract.Activity, Buffer, ChildAsk, ChildrenChanged, McpSignInsChanged, AgentToolsContract.Changed],
-        AcpJson.Default, ChatContract.Json, AgentToolsContract.Json);
+        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, AgentToolsContract.Tools, .. AgentSkillsContract.Methods, McpServers, SaveMcpServer, RemoveMcpServer, StartMcpSignIn, CancelMcpSignIn, SignOutMcp, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply, ChildRegister, ChildWithdraw, ChildAnswer, Child, ChildCreate, ChildUsage], [ChatContract.Updates, ChatContract.Activity, Buffer, ChildAsk, ChildrenChanged, McpSignInsChanged, AgentToolsContract.Changed, AgentSkillsContract.Progress],
+        AcpJson.Default, ChatContract.Json, AgentToolsContract.Json, AgentSkillsContract.Json);
 }
 
 [JsonSerializable(typeof(AcpSettings))]

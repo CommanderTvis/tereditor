@@ -1,3 +1,5 @@
+using Tereditor.Plugins.Agent.Host.Skills;
+
 namespace Tereditor.Plugins.ClaudeCode.Host.ClaudeConfig;
 
 /// <summary>
@@ -62,6 +64,12 @@ internal static class ClaudeEntryDelete
         if (plan.Problem is { } problem) throw new InvalidOperationException(problem);
         if (plan.Link || kind != ClaudeEntryKind.Skill) RemoveEntry(new FileInfo(plan.Path).LinkTarget is not null || File.Exists(plan.Path) ? new FileInfo(plan.Path) : new DirectoryInfo(plan.Path));
         else RemoveTree(new DirectoryInfo(plan.Path));
+        if (kind == ClaudeEntryKind.Skill)
+        {
+            // The skill is gone either way; a record that stays only matters to another skill of the same name here.
+            try { SkillSources.Forget(plan.Path); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
         return plan;
     }
 

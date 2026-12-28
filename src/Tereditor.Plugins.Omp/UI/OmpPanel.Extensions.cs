@@ -27,6 +27,7 @@ internal sealed partial class OmpPanel
     private OmpExtensionsSnapshot? extensions;
     private string? extensionsKey;
     private bool changing;
+    private AgentSkillsSection skills = null!;
 
     /// <summary>The sentence that names the profile every change acts on.</summary>
     public static string ProfileLine(string profile) => profile.Length > 0
@@ -45,7 +46,11 @@ internal sealed partial class OmpPanel
         filesNote = frame.FindControl<TextBlock>("OmpFilesNote")!;
         extensionSections = frame.FindControl<StackPanel>("OmpExtensionSections")!;
         frame.FindControl<ContentControl>("OmpExtensionHeaderHost")!.Content = AgentCapabilities.Header("omp", ExtensionPrefix,
-            new AgentAddItem("plugin", "Plugin…", () => _ = InstallAsync(), () => !changing && extensions is { Blocked.Length: 0 }));
+            new AgentAddItem("plugin", "Plugin…", () => _ = InstallAsync(), () => !changing && extensions is { Blocked.Length: 0 }), AgentSkillDialog.AddItem(() => _ = AddSkillAsync()));
+        skills = new AgentSkillsSection(context, () => WorkspaceId, OmpManifest.Id, "OmpSkill", (_, path) => OpenFile(context, path));
+        // "Nothing is configured" is not true once there are skills.
+        skills.ListRead += HideNothing;
+        frame.FindControl<ContentControl>("OmpSkillsHost")!.Content = skills;
         extensionStatus = new AgentChangeStatus(ExtensionPrefix, () => _ = Task.Run(async () =>
         {
             try { await context.RequestAsync(OmpContract.CancelExtensionChange, new OmpNoParams()); }
@@ -97,8 +102,21 @@ internal sealed partial class OmpPanel
             AgentCapabilities.Fill(extensionSections, ExtensionPrefix,
                 Section("Plugins", snapshot.Items.Where(item => item.Kind is OmpExtensionKinds.Plugin or OmpExtensionKinds.Marketplace)),
                 Section("Extension files", snapshot.Items.Where(item => item.Kind is OmpExtensionKinds.File or OmpExtensionKinds.Setting)));
+            HideNothing();
         }
         extensionStatus.SetChanging(changing);
+    }
+
+    private void HideNothing()
+    {
+        foreach (var line in extensionSections.Children.Where(child => child.Name == ExtensionPrefix + "Nothing")) line.IsVisible = !skills.Any;
+    }
+
+    private async Task AddSkillAsync()
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        var workspace = WorkspaceId;
+        if (await AgentSkillDialog.ShowAsync(context, owner, workspace, OmpManifest.Id) && workspace == WorkspaceId) skills.Refresh();
     }
 
     private StackPanel? Section(string title, IEnumerable<OmpExtensionItem> items) => AgentCapabilities.Section(title, items.Select(Capability), ExtensionPrefix);

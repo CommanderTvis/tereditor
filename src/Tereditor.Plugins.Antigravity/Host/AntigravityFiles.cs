@@ -9,7 +9,7 @@ namespace Tereditor.Plugins.Antigravity.Host;
 internal sealed record AntigravityPlace(string Home, string Folder)
 {
     public static AntigravityPlace From(AcpChildAsk ask, string userHome) =>
-        new(ask.Variables.TryGetValue(AntigravityProfile.HomeVariable, out var home) && home.Length > 0 ? Path.GetFullPath(Expand(home, userHome)) : Path.Combine(userHome, ".gemini"),
+        new(HomeOf(ask.Variables.GetValueOrDefault(AntigravityProfile.HomeVariable), userHome),
             Path.GetFullPath(ask.Folder))
         {
             TrustOff = ask.Variables.TryGetValue(AntigravityProfile.TrustOffVariable, out var off) && off.Trim().ToLowerInvariant() is "1" or "true" or "yes"
@@ -17,6 +17,10 @@ internal sealed record AntigravityPlace(string Home, string Folder)
 
     /// <summary>Whether the agent's environment turns workspace trust off (<c>AGY_ACP_DISABLE_WORKSPACE_TRUST</c>), so it treats every workspace as trusted.</summary>
     public bool TrustOff { get; init; }
+
+    /// <summary>The agent's home folder: what its variable says, else <c>~/.gemini</c>.</summary>
+    public static string HomeOf(string? variable, string userHome) =>
+        variable is { Length: > 0 } ? Path.GetFullPath(Expand(variable, userHome)) : Path.Combine(userHome, ".gemini");
 
     // A leading ~ is the user's home, as the agent expands it.
     private static string Expand(string path, string userHome) =>

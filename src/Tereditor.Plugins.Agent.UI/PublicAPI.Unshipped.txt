@@ -626,3 +626,14 @@ Tereditor.Plugins.Agent.UI.RefreshSlot.RefreshSlot(Avalonia.Controls.Control! co
 static Tereditor.Plugins.Agent.UI.RefreshSlot.Claim(Avalonia.Controls.Panel! section) -> void
 static Tereditor.Plugins.Agent.UI.RefreshSlot.Title(Avalonia.Controls.Control! title) -> Tereditor.Plugins.Agent.UI.RefreshSlot!
 static Tereditor.Plugins.Agent.UI.RefreshSlot.ClaimToolbar(Avalonia.Controls.Control! toolbar) -> void
+Tereditor.Plugins.Agent.UI.AgentSkillDialog
+Tereditor.Plugins.Agent.UI.AgentSkillsSection
+Tereditor.Plugins.Agent.UI.AgentSkillsSection.AgentSkillsSection(Tereditor.Plugins.Api.UI.IPluginUIContext! context, System.Func<string?>! workspaceId, string! agentId, string! prefix, System.Action<string!, string!>! open) -> void
+Tereditor.Plugins.Agent.UI.AgentSkillsSection.Any.get -> bool
+Tereditor.Plugins.Agent.UI.AgentSkillsSection.ListRead -> System.Action?
+Tereditor.Plugins.Agent.UI.AgentSkillsSection.Refresh() -> void
+const Tereditor.Plugins.Agent.UI.AgentSkillDialog.MenuLabel = "Add a skill…" -> string!
+const Tereditor.Plugins.Agent.UI.AgentSkillDialog.Tag = "AgentSkillDialog" -> string!
+static Tereditor.Plugins.Agent.UI.AgentSkillDialog.AddItem(System.Action! run) -> Tereditor.Plugins.Agent.UI.AgentAddItem!
+static Tereditor.Plugins.Agent.UI.AgentSkillDialog.ShowAsync(Tereditor.Plugins.Api.UI.IPluginUIContext! context, Avalonia.Controls.Window! owner, string! workspaceId, string! agentId) -> System.Threading.Tasks.Task<bool>!
+static Tereditor.Plugins.Agent.UI.AgentSkillsSection.ReadAsync(Tereditor.Plugins.Api.UI.IPluginUIContext! context, string! workspaceId, string! agentId) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillInstalled!>!>!

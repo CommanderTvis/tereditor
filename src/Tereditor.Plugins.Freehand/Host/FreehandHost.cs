@@ -45,6 +45,16 @@ public sealed class FreehandHost : PluginHostModule
         var managed = new FreehandManaged(FreehandLaunch.ManagedPath(state), (folder, token) => FreehandManaged.ResolveUvAsync(context, folder, token), context.TrackRuntimeProcess);
         var listed = new ConcurrentDictionary<string, IReadOnlyList<string>>();
         context.ExternalFiles(workspaceId => listed.GetValueOrDefault(workspaceId, []));
+        if (!windows)
+            context.AgentSkillFolders(root =>
+            {
+                AgentSkillFolder At(string scope, bool own, params string[] path) => new(FreehandManifest.Id, "Freehand", scope, Path.Combine(path)) { Own = own };
+                return
+                [
+                    At(AgentSkillFolder.User, true, home.Home, "skills"),
+                    .. root.Length > 0 ? [At(AgentSkillFolder.Project, true, root, ".freehand", "skills"), At(AgentSkillFolder.Project, false, root, ".agents", "skills")] : Array.Empty<AgentSkillFolder>()
+                ];
+            });
         // tereditor rewrites its instruction file, so it opens for reading only.
         context.ReadOnlyExternalFiles(_ => [home.Instructions]);
         var prepare = new SemaphoreSlim(1, 1);

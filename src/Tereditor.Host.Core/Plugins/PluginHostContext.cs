@@ -127,6 +127,10 @@ internal sealed partial class PluginHostContext(PluginRuntime runtime, PluginEnt
 
     public IReadOnlyList<AgentSession> ListAgentSessions() => runtime.AgentSessions();
 
+    public void AgentSkillFolders(Func<string, IReadOnlyList<AgentSkillFolder>> source) => Register(table => table.AgentSkillFolderSources = table.AgentSkillFolderSources.Add(source));
+
+    public IReadOnlyList<AgentSkillFolder> ListAgentSkillFolders(string workspaceRoot) => runtime.AgentSkillFolders(workspaceRoot);
+
     public void OnTerminal(Action<TerminalEvent> handler) => Register(table => table.TerminalObservers = table.TerminalObservers.Add(handler));
 
     public IReadOnlyList<TerminalProcess> Terminals() => runtime.Seams.Terminals?.List() ?? [];

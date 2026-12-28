@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Serialization.Metadata;
 
 using Tereditor.Plugins.Agent.Host;
+using Tereditor.Plugins.Agent.Host.Skills;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.ClaudeCode.Host.ClaudeConfig;
@@ -47,6 +48,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
     private FileSystemWatcher? claudeHomeWatch;
     private ClaudeUsagePoller? usagePoller;
     private AgentSignInFlows? signIn;
+    private AgentSkillInstaller? skills;
     private Teams.AgentTeams? teams;
     private string? tmuxShimDirectory;
 
@@ -342,6 +344,12 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
         teams = new Teams.AgentTeams(context);
         context.Method(ClaudeCodeContract.TeammatesSnapshot, (p, _, _) => Done(teams.Snapshot(p.WorkspaceId)));
         AgentToolsReader.Serve(context);
+        context.AgentSkillFolders(root =>
+        [
+            new(ClaudeCodeContract.Id, "Claude Code", AgentSkillFolder.User, Path.Combine(ClaudeEnvironment.ClaudeHome(), "skills")),
+            .. root.Length > 0 ? [new AgentSkillFolder(ClaudeCodeContract.Id, "Claude Code", AgentSkillFolder.Project, Path.Combine(root, ".claude", "skills"))] : Array.Empty<AgentSkillFolder>()
+        ]);
+        skills = AgentSkillInstaller.Serve(context);
         context.Method(ClaudeCodeContract.AgentTeamsGet, async (_, _, _) => await Task.Run(() => Teams.AgentTeamsLaunch.Probe(tmuxShimDirectory)));
         // The shim tereditor puts first on PATH for a launch with teammates as terminals; written once per activation, off the caller.
         tmuxShimDirectory = await Task.Run(() =>
@@ -654,6 +662,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
         contextUsage?.Dispose();
         usagePoller?.Dispose();
         signIn?.Dispose();
+        skills?.Dispose();
         interrupts.StopAll();
         bridge?.Stop();
         clientForWorkspace.Clear();

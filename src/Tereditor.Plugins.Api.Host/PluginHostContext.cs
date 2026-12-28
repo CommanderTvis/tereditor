@@ -173,6 +173,19 @@ public interface IPluginHostContext
     [PluginPermission("agent.records"), PluginCrossing(PluginCrossing.Mirrored)]
     IReadOnlyList<AgentSession> ListAgentSessions() => [];
 
+    /// <summary>Registers the folders this plugin's agent loads skills from, so the pane of any agent can add a skill for it.</summary>
+    /// <param name="source">Called with a workspace's root folder, or an empty string when there is none; returns the folders. It reads settings and variables only, never the disk.</param>
+    [PluginPermission("agent.records")]
+    void AgentSkillFolders([PluginCrossing(PluginCrossing.Live)] Func<string, IReadOnlyList<AgentSkillFolder>> source)
+    {
+    }
+
+    /// <summary>Lists the skill folders every enabled agent plugin registered.</summary>
+    /// <param name="workspaceRoot">The workspace's root folder, or an empty string for the user's folders only.</param>
+    /// <returns>The folders.</returns>
+    [PluginPermission("agent.records"), PluginCrossing(PluginCrossing.Mirrored)]
+    IReadOnlyList<AgentSkillFolder> ListAgentSkillFolders(string workspaceRoot) => [];
+
     /// <summary>Observes terminal lifecycle events: spawned, exited, closed, agent changed (H8).</summary>
     /// <param name="handler">Called with each event.</param>
     [PluginPermission("terminal.read")]

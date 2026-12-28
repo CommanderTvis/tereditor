@@ -89,7 +89,7 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
         return groups;
     }
 
-    private static readonly (string Kind, string Label)[] Addable = [("mcp", "MCP server"), ("skill", "Skill"), ("hook", "Hook"), ("plugin", "Plugin"), ("marketplace", "Marketplace")];
+    private static readonly (string Kind, string Label)[] Addable = [("mcp", "MCP server"), ("skill", "Create a skill"), ("addSkill", "Add a skill"), ("hook", "Hook"), ("plugin", "Plugin"), ("marketplace", "Marketplace")];
 
     /// <summary>The edit a row's switch proposes, or null for a capability Claude Code gives no switch.</summary>
     private static PendingEdit? ToggleFor(ClaudeCapability item) => item.Kind switch

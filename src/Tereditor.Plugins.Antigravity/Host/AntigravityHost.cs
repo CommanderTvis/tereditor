@@ -31,6 +31,17 @@ public sealed class AntigravityHost : PluginHostModule
         // the workspace. Credentials are never listed.
         var listed = new ConcurrentDictionary<string, IReadOnlyList<string>>();
         context.ExternalFiles(workspaceId => listed.GetValueOrDefault(workspaceId, []));
+        // The folders AntigravityCapabilities.Skills lists. A home set only in the agent's own ACP entry is not known here.
+        context.AgentSkillFolders(root =>
+        {
+            var place = AntigravityPlace.HomeOf(Environment.GetEnvironmentVariable(AntigravityProfile.HomeVariable), home);
+            AgentSkillFolder At(string scope, bool own, params string[] path) => new(AntigravityManifest.Id, AntigravityManifest.Name, scope, Path.Combine(path)) { Own = own };
+            return
+            [
+                At(AgentSkillFolder.User, true, place, "config", "skills"), At(AgentSkillFolder.User, false, place, "antigravity-cli", "skills"),
+                .. root.Length > 0 ? [At(AgentSkillFolder.Project, true, root, ".agents", "skills"), At(AgentSkillFolder.Project, false, root, ".gemini", "skills")] : Array.Empty<AgentSkillFolder>()
+            ];
+        });
         // ACP publishes on its own thread: hop off it before reading any file.
         acp.Subscribe(AcpContract.ChildAsk, ask =>
         {

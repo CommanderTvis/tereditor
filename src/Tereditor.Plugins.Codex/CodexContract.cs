@@ -189,7 +189,7 @@ public static class CodexContract
     /// Raise it for any change to the methods, channels or settings: halves that differ then stay dormant, while an older half would
     /// reject a new settings field and fall back to the defaults without saying so.
     /// </summary>
-    public const int WireVersion = 9;
+    public const int WireVersion = 10;
 
     public static readonly PluginMethod<CodexIdeReply, bool> IdeReply = new("ideReply");
     public static readonly PluginMethod<CodexNoParams, CodexAccount> Account = new("account");
@@ -219,8 +219,8 @@ public static class CodexContract
     public static readonly PluginChannel<InstructionSectionsChanged> InstructionsChanged = PluginChannel<InstructionSectionsChanged>.Event("instructionsChanged");
 
     public static readonly PluginContract Contract = PluginContract.Create<CodexSettings>(CodexManifest.Id, WireVersion,
-        [IdeReply, Account, Models, Daemon, WritableRoots, ConfigGet, SetValue, CreateInstructions, InstallHooks, StatusSnapshot, SystemPromptGet, Installed, InstructionsList, InstructionsSet, AgentToolsContract.Tools, AgentSignInContract.SignIn], [IdeRequest, Status, InstructionsChanged, AgentToolsContract.Changed],
-        CodexJson.Default, AgentToolsContract.Json, AgentSignInContract.Json);
+        [IdeReply, Account, Models, Daemon, WritableRoots, ConfigGet, SetValue, CreateInstructions, InstallHooks, StatusSnapshot, SystemPromptGet, Installed, InstructionsList, InstructionsSet, AgentToolsContract.Tools, .. AgentSkillsContract.Methods, AgentSignInContract.SignIn], [IdeRequest, Status, InstructionsChanged, AgentToolsContract.Changed, AgentSkillsContract.Progress],
+        CodexJson.Default, AgentToolsContract.Json, AgentSkillsContract.Json, AgentSignInContract.Json);
 }
 
 [JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<CodexDaemonMode>), typeof(PluginJson.EnumConverter<CodexValueShape>), typeof(PluginJson.EnumConverter<CodexInstructionsTarget>), typeof(PluginJson.EnumConverter<CodexStatus>), typeof(PluginJson.EnumConverter<CodexPlanStatus>), typeof(PluginJson.EnumConverter<CodexScope>), typeof(PluginJson.EnumConverter<CodexWritableScope>), typeof(PluginJson.EnumConverter<CodexInstructionsScope>)])]

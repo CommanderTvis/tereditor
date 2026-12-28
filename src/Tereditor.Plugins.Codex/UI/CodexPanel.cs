@@ -295,8 +295,9 @@ public static class CodexPanel
         Control CapabilitiesSurface(CodexConfigSnapshot current)
         {
             var frame = new StackPanel { Name = "CodexCapabilities" };
-            // Codex takes servers and hooks from its own files, so there is nothing to add from here.
-            var title = (Border)AgentCapabilities.Header("Codex", "CodexCapability");
+            // Codex takes servers and hooks from its own files, so only a skill can be added from here.
+            var skills = new AgentSkillsSection(context, () => workspaceId, CodexManifest.Id, "CodexSkill", (_, path) => Open(path));
+            var title = (Border)AgentCapabilities.Header("Codex", "CodexCapability", AgentSkillDialog.AddItem(() => _ = AddSkillAsync(skills)));
             var slot = new RefreshSlot();
             DockPanel.SetDock(slot, Dock.Right);
             ((DockPanel)title.Child!).Children.Insert(0, slot);
@@ -329,7 +330,15 @@ public static class CodexPanel
             AgentCapabilities.Fill(sections, "CodexCapabilities", AgentCapabilities.Section("MCP servers", servers, "CodexCapability"),
                 AgentCapabilities.Section("Hooks", [hooks], "CodexCapability"));
             frame.Children.Add(sections);
+            frame.Children.Add(skills);
             return frame;
+        }
+
+        async Task AddSkillAsync(AgentSkillsSection skills)
+        {
+            if (TopLevel.GetTopLevel(root) is not Window owner) return;
+            // A tab drawn again meanwhile has a new list, which reads by itself.
+            if (await AgentSkillDialog.ShowAsync(context, owner, workspaceId, CodexManifest.Id)) skills.Refresh();
         }
 
         // The pane describes the first shown Codex terminal; another tab or a relaunch rereads its configuration.

@@ -27,18 +27,28 @@ internal sealed class AcpCapabilitiesView : AcpTab
     private IDisposable? languageWatch;
     private int toolsRead;
     private readonly bool terminal;
+    private readonly string? childPlugin;
+    private bool takesSkills;
+    // Where each skill tereditor added came from, by its SKILL.md.
+    private IReadOnlyDictionary<string, string> origins = new Dictionary<string, string>();
 
     private static string Support(AcpAgentEntry entry) => entry.Origin != "terminal" ? AcpEntryText.SupportLine(entry.TereditorSupport)
         : entry.TereditorSupport == "both" ? "Sessions that tereditor starts get its tools and instructions."
         : $"Sessions get neither tereditor's tools nor its instructions. {entry.Name}'s settings say why.";
 
-    public AcpCapabilitiesView(IPluginUIContext context, AcpAgentEntry entry, string workspaceId, string? childLabel) : base(context, entry, workspaceId, childLabel)
+    public AcpCapabilitiesView(IPluginUIContext context, AcpAgentEntry entry, string workspaceId, string? childLabel, string? childPlugin = null) : base(context, entry, workspaceId, childLabel)
     {
         Name = "AcpCapabilities";
         servers = new AcpMcpServers(context, entry, this, () => Retired, Sections);
         // The servers added here travel in a chat's session/new, so a terminal session gets none of them and nothing can be added.
         terminal = entry.Origin == "terminal";
-        Children.Add(terminal ? AgentCapabilities.Header(entry.Name, "Acp") : AgentCapabilities.Header(entry.Name, "Acp", new AgentAddItem("mcp", "MCP server…", servers.Add, () => servers.Ready)));
+        this.childPlugin = childPlugin;
+        Children.Add(AgentCapabilities.Header(entry.Name, "Acp",
+        [
+            .. terminal ? Array.Empty<AgentAddItem>() : [new AgentAddItem("mcp", "MCP server…", servers.Add, () => servers.Ready)],
+            // Only a child plugin knows where its agent's skills are; one that names no folder leaves the entry off.
+            .. childPlugin is null ? Array.Empty<AgentAddItem>() : [AgentSkillDialog.AddItem(() => _ = AddSkillAsync()) with { Enabled = () => takesSkills }]
+        ]));
         Children.Add(list);
         Children.Add(sections);
         support = AgentCapabilities.Hint(Support(entry), "AcpAgentSupport");
@@ -60,6 +70,7 @@ internal sealed class AcpCapabilitiesView : AcpTab
         DetachedFromVisualTree += (_, _) => { servers.Unwatch(); languageWatch?.Dispose(); languageWatch = null; changes?.Dispose(); changes = null; away = true; };
         if (!terminal) servers.Read();
         ReadChild();
+        ReadSkills();
         // An agent that takes neither server form gets no tools from tereditor: no request, only the plain note.
         if (entry.TereditorSupport is "instructions" or "none")
         {
@@ -68,6 +79,32 @@ internal sealed class AcpCapabilitiesView : AcpTab
         }
         list.Content = TereditorToolsRow.Create(TereditorToolsState.Unconfirmed, [], "Reading the tools…");
         ReadTools();
+    }
+
+    private void ReadSkills()
+    {
+        if (Retired || childPlugin is null) return;
+        _ = Task.Run(async () =>
+        {
+            var takes = false;
+            try { takes = (await context.RequestAsync(AgentSkillsContract.Folders, new AgentSkillQuery(workspaceId, childPlugin)))?.Folders.Any(folder => folder.Own) == true; }
+            catch (Exception error) when (error is not OperationCanceledException) { }
+            var from = (takes ? await AgentSkillsSection.ReadAsync(context, workspaceId, childPlugin) : []).Where(skill => skill.From.Length > 0).DistinctBy(skill => skill.Path).ToDictionary(skill => skill.Path, skill => skill.From);
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (Retired) return;
+                (takesSkills, origins) = (takes, from);
+                if (from.Count > 0) Sections();
+            });
+        });
+    }
+
+    private async Task AddSkillAsync()
+    {
+        if (childPlugin is null || TopLevel.GetTopLevel(this) is not Window owner) return;
+        if (!await AgentSkillDialog.ShowAsync(context, owner, workspaceId, childPlugin) || Retired) return;
+        ReadChild();
+        ReadSkills();
     }
 
     private void ReadTools()
@@ -136,7 +173,7 @@ internal sealed class AcpCapabilitiesView : AcpTab
     // What the agent's own files hold, each row opening the file it comes from. Marks other than "off" are chips.
     private IEnumerable<Control> Own(string kind) => (child?.Answer?.Items ?? []).Where(item => item.Kind == kind).Select(item =>
     {
-        var words = string.Join("\n", item.Detail);
+        var words = string.Join("\n", kind == "skill" && origins.TryGetValue(item.Path, out var from) ? [.. item.Detail, from] : item.Detail);
         var prose = kind is "skill" or "plugin";
         return AgentCapabilities.Row(new AgentCapabilityItem
         {

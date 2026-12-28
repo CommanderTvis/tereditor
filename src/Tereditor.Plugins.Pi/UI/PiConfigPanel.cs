@@ -138,6 +138,13 @@ internal sealed class PiConfigPanel : AgentConfigPane
         if (confirmed && workspace == WorkspaceId) Change(install: true, source, local, $"Installing {source}…");
     }
 
+    private async Task AddSkillAsync()
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        var workspace = WorkspaceId;
+        if (await AgentSkillDialog.ShowAsync(context, owner, workspace, PiManifest.Id) && workspace == WorkspaceId) Load(readVersion: false);
+    }
+
     private async Task RemoveAsync(PiConfigItem item)
     {
         if (changing || snapshot is not { } shown || TopLevel.GetTopLevel(this) is not Window owner) return;
@@ -238,7 +245,7 @@ internal sealed class PiConfigPanel : AgentConfigPane
     internal Control CapabilitiesSurface(PiConfigSnapshot current)
     {
         var list = new StackPanel { Name = "PiCapabilities" };
-        list.Children.Add(AgentCapabilities.Header("Pi", PackagePrefix, new AgentAddItem("package", "Package…", () => _ = InstallAsync(), () => !changing && Blocked().Length == 0)));
+        list.Children.Add(AgentCapabilities.Header("Pi", PackagePrefix, new AgentAddItem("package", "Package…", () => _ = InstallAsync(), () => !changing && Blocked().Length == 0), AgentSkillDialog.AddItem(() => _ = AddSkillAsync())));
         list.Children.Add(new TereditorToolsView(context, () => WorkspaceId, TereditorToolsState.Provided, agentName: "Pi"));
         (packageStatus.Parent as Panel)?.Children.Remove(packageStatus);
         list.Children.Add(packageStatus);

@@ -1198,6 +1198,11 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
 #pragma warning restore TDT001
     {
         if (ClaudeParts.Owner(this) is not { } owner) return;
+        if (kind == "addSkill")
+        {
+            if (await AgentSkillDialog.ShowAsync(context, owner, workspaceId, ClaudeCodeContract.Id)) Load();
+            return;
+        }
         var pending = kind switch
         {
             "mcp" => await ComposeDialogs.McpServerAsync(owner),

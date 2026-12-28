@@ -135,7 +135,7 @@ internal sealed class AcpAgentPane : DockPanel
         {
             AgentPaneTab.Context => new AcpContextTab(context, entry, workspaceId, childLabel),
             AgentPaneTab.Settings => new AcpSettingsTab(context, entry, workspaceId, childLabel, agents.PluginOf(entry.Id)),
-            AgentPaneTab.Capabilities => new AcpCapabilitiesView(context, entry, workspaceId, childLabel),
+            AgentPaneTab.Capabilities => new AcpCapabilitiesView(context, entry, workspaceId, childLabel, agents.PluginOf(entry.Id)),
             _ => new AcpAccountTab(context, entry, workspaceId, childLabel)
         };
     }

@@ -890,3 +890,328 @@ static Tereditor.Plugins.Api.AgentSignInContract.Json.get -> System.Text.Json.Se
 static Tereditor.Plugins.Api.AgentSignInParams.operator !=(Tereditor.Plugins.Api.AgentSignInParams? left, Tereditor.Plugins.Api.AgentSignInParams? right) -> bool
 static Tereditor.Plugins.Api.AgentSignInParams.operator ==(Tereditor.Plugins.Api.AgentSignInParams? left, Tereditor.Plugins.Api.AgentSignInParams? right) -> bool
 static readonly Tereditor.Plugins.Api.AgentSignInContract.SignIn -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentSignInParams!, Tereditor.Plugins.Api.AgentSignIn!>!
+Tereditor.Plugins.Api.AgentSkillApplied
+Tereditor.Plugins.Api.AgentSkillApplied.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillApplied!
+Tereditor.Plugins.Api.AgentSkillApplied.AgentSkillApplied(System.Collections.Generic.IReadOnlyList<string!>! Folders) -> void
+Tereditor.Plugins.Api.AgentSkillApplied.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! Folders) -> void
+Tereditor.Plugins.Api.AgentSkillApplied.Equals(Tereditor.Plugins.Api.AgentSkillApplied? other) -> bool
+Tereditor.Plugins.Api.AgentSkillApplied.Folders.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Plugins.Api.AgentSkillApplied.Folders.init -> void
+Tereditor.Plugins.Api.AgentSkillApply
+Tereditor.Plugins.Api.AgentSkillApply.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillApply!
+Tereditor.Plugins.Api.AgentSkillApply.AgentSkillApply(Tereditor.Plugins.Api.AgentSkillChoice! Choice, string! Hash, bool Replace) -> void
+Tereditor.Plugins.Api.AgentSkillApply.Choice.get -> Tereditor.Plugins.Api.AgentSkillChoice!
+Tereditor.Plugins.Api.AgentSkillApply.Choice.init -> void
+Tereditor.Plugins.Api.AgentSkillApply.Deconstruct(out Tereditor.Plugins.Api.AgentSkillChoice! Choice, out string! Hash, out bool Replace) -> void
+Tereditor.Plugins.Api.AgentSkillApply.Equals(Tereditor.Plugins.Api.AgentSkillApply? other) -> bool
+Tereditor.Plugins.Api.AgentSkillApply.Hash.get -> string!
+Tereditor.Plugins.Api.AgentSkillApply.Hash.init -> void
+Tereditor.Plugins.Api.AgentSkillApply.Replace.get -> bool
+Tereditor.Plugins.Api.AgentSkillApply.Replace.init -> void
+Tereditor.Plugins.Api.AgentSkillChoice
+Tereditor.Plugins.Api.AgentSkillChoice.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillChoice!
+Tereditor.Plugins.Api.AgentSkillChoice.AgentSkillChoice(string! WorkspaceId, string! Id, System.Collections.Generic.IReadOnlyList<string!>! Skills, System.Collections.Generic.IReadOnlyList<string!>! Agents, string! Scope) -> void
+Tereditor.Plugins.Api.AgentSkillChoice.Agents.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Plugins.Api.AgentSkillChoice.Agents.init -> void
+Tereditor.Plugins.Api.AgentSkillChoice.Deconstruct(out string! WorkspaceId, out string! Id, out System.Collections.Generic.IReadOnlyList<string!>! Skills, out System.Collections.Generic.IReadOnlyList<string!>! Agents, out string! Scope) -> void
+Tereditor.Plugins.Api.AgentSkillChoice.Equals(Tereditor.Plugins.Api.AgentSkillChoice? other) -> bool
+Tereditor.Plugins.Api.AgentSkillChoice.Id.get -> string!
+Tereditor.Plugins.Api.AgentSkillChoice.Id.init -> void
+Tereditor.Plugins.Api.AgentSkillChoice.Scope.get -> string!
+Tereditor.Plugins.Api.AgentSkillChoice.Scope.init -> void
+Tereditor.Plugins.Api.AgentSkillChoice.Skills.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Plugins.Api.AgentSkillChoice.Skills.init -> void
+Tereditor.Plugins.Api.AgentSkillChoice.WorkspaceId.get -> string!
+Tereditor.Plugins.Api.AgentSkillChoice.WorkspaceId.init -> void
+Tereditor.Plugins.Api.AgentSkillDiscard
+Tereditor.Plugins.Api.AgentSkillDiscard.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillDiscard!
+Tereditor.Plugins.Api.AgentSkillDiscard.AgentSkillDiscard(string! Id) -> void
+Tereditor.Plugins.Api.AgentSkillDiscard.Deconstruct(out string! Id) -> void
+Tereditor.Plugins.Api.AgentSkillDiscard.Equals(Tereditor.Plugins.Api.AgentSkillDiscard? other) -> bool
+Tereditor.Plugins.Api.AgentSkillDiscard.Id.get -> string!
+Tereditor.Plugins.Api.AgentSkillDiscard.Id.init -> void
+Tereditor.Plugins.Api.AgentSkillFetch
+Tereditor.Plugins.Api.AgentSkillFetch.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillFetch!
+Tereditor.Plugins.Api.AgentSkillFetch.AgentSkillFetch(string! WorkspaceId, string! Id, string! Source) -> void
+Tereditor.Plugins.Api.AgentSkillFetch.Deconstruct(out string! WorkspaceId, out string! Id, out string! Source) -> void
+Tereditor.Plugins.Api.AgentSkillFetch.Equals(Tereditor.Plugins.Api.AgentSkillFetch? other) -> bool
+Tereditor.Plugins.Api.AgentSkillFetch.Id.get -> string!
+Tereditor.Plugins.Api.AgentSkillFetch.Id.init -> void
+Tereditor.Plugins.Api.AgentSkillFetch.Source.get -> string!
+Tereditor.Plugins.Api.AgentSkillFetch.Source.init -> void
+Tereditor.Plugins.Api.AgentSkillFetch.WorkspaceId.get -> string!
+Tereditor.Plugins.Api.AgentSkillFetch.WorkspaceId.init -> void
+Tereditor.Plugins.Api.AgentSkillFetched
+Tereditor.Plugins.Api.AgentSkillFetched.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillFetched!
+Tereditor.Plugins.Api.AgentSkillFetched.AgentSkillFetched(string! Source, string! Commit, System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillFound!>! Skills, System.Collections.Generic.IReadOnlyList<string!>! Notes) -> void
+Tereditor.Plugins.Api.AgentSkillFetched.Commit.get -> string!
+Tereditor.Plugins.Api.AgentSkillFetched.Commit.init -> void
+Tereditor.Plugins.Api.AgentSkillFetched.Deconstruct(out string! Source, out string! Commit, out System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillFound!>! Skills, out System.Collections.Generic.IReadOnlyList<string!>! Notes) -> void
+Tereditor.Plugins.Api.AgentSkillFetched.Equals(Tereditor.Plugins.Api.AgentSkillFetched? other) -> bool
+Tereditor.Plugins.Api.AgentSkillFetched.Notes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Plugins.Api.AgentSkillFetched.Notes.init -> void
+Tereditor.Plugins.Api.AgentSkillFetched.Skills.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillFound!>!
+Tereditor.Plugins.Api.AgentSkillFetched.Skills.init -> void
+Tereditor.Plugins.Api.AgentSkillFetched.Source.get -> string!
+Tereditor.Plugins.Api.AgentSkillFetched.Source.init -> void
+Tereditor.Plugins.Api.AgentSkillFileChange
+Tereditor.Plugins.Api.AgentSkillFileChange.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillFileChange!
+Tereditor.Plugins.Api.AgentSkillFileChange.AgentSkillFileChange(string! Path, string! Change, long Bytes, bool Program) -> void
+Tereditor.Plugins.Api.AgentSkillFileChange.Bytes.get -> long
+Tereditor.Plugins.Api.AgentSkillFileChange.Bytes.init -> void
+Tereditor.Plugins.Api.AgentSkillFileChange.Change.get -> string!
+Tereditor.Plugins.Api.AgentSkillFileChange.Change.init -> void
+Tereditor.Plugins.Api.AgentSkillFileChange.Deconstruct(out string! Path, out string! Change, out long Bytes, out bool Program) -> void
+Tereditor.Plugins.Api.AgentSkillFileChange.Equals(Tereditor.Plugins.Api.AgentSkillFileChange? other) -> bool
+Tereditor.Plugins.Api.AgentSkillFileChange.Path.get -> string!
+Tereditor.Plugins.Api.AgentSkillFileChange.Path.init -> void
+Tereditor.Plugins.Api.AgentSkillFileChange.Program.get -> bool
+Tereditor.Plugins.Api.AgentSkillFileChange.Program.init -> void
+Tereditor.Plugins.Api.AgentSkillFileQuery
+Tereditor.Plugins.Api.AgentSkillFileQuery.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillFileQuery!
+Tereditor.Plugins.Api.AgentSkillFileQuery.AgentSkillFileQuery(string! Id, string! Hash, string! Target, string! Path) -> void
+Tereditor.Plugins.Api.AgentSkillFileQuery.Deconstruct(out string! Id, out string! Hash, out string! Target, out string! Path) -> void
+Tereditor.Plugins.Api.AgentSkillFileQuery.Equals(Tereditor.Plugins.Api.AgentSkillFileQuery? other) -> bool
+Tereditor.Plugins.Api.AgentSkillFileQuery.Hash.get -> string!
+Tereditor.Plugins.Api.AgentSkillFileQuery.Hash.init -> void
+Tereditor.Plugins.Api.AgentSkillFileQuery.Id.get -> string!
+Tereditor.Plugins.Api.AgentSkillFileQuery.Id.init -> void
+Tereditor.Plugins.Api.AgentSkillFileQuery.Path.get -> string!
+Tereditor.Plugins.Api.AgentSkillFileQuery.Path.init -> void
+Tereditor.Plugins.Api.AgentSkillFileQuery.Target.get -> string!
+Tereditor.Plugins.Api.AgentSkillFileQuery.Target.init -> void
+Tereditor.Plugins.Api.AgentSkillFileText
+Tereditor.Plugins.Api.AgentSkillFileText.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillFileText!
+Tereditor.Plugins.Api.AgentSkillFileText.AgentSkillFileText(System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillLine!>! Lines, string! Note = "") -> void
+Tereditor.Plugins.Api.AgentSkillFileText.Deconstruct(out System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillLine!>! Lines, out string! Note) -> void
+Tereditor.Plugins.Api.AgentSkillFileText.Equals(Tereditor.Plugins.Api.AgentSkillFileText? other) -> bool
+Tereditor.Plugins.Api.AgentSkillFileText.Lines.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillLine!>!
+Tereditor.Plugins.Api.AgentSkillFileText.Lines.init -> void
+Tereditor.Plugins.Api.AgentSkillFileText.Note.get -> string!
+Tereditor.Plugins.Api.AgentSkillFileText.Note.init -> void
+Tereditor.Plugins.Api.AgentSkillFolder
+Tereditor.Plugins.Api.AgentSkillFolder.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillFolder!
+Tereditor.Plugins.Api.AgentSkillFolder.Agent.get -> string!
+Tereditor.Plugins.Api.AgentSkillFolder.Agent.init -> void
+Tereditor.Plugins.Api.AgentSkillFolder.AgentId.get -> string!
+Tereditor.Plugins.Api.AgentSkillFolder.AgentId.init -> void
+Tereditor.Plugins.Api.AgentSkillFolder.AgentSkillFolder(string! AgentId, string! Agent, string! Scope, string! Path) -> void
+Tereditor.Plugins.Api.AgentSkillFolder.Deconstruct(out string! AgentId, out string! Agent, out string! Scope, out string! Path) -> void
+Tereditor.Plugins.Api.AgentSkillFolder.Equals(Tereditor.Plugins.Api.AgentSkillFolder? other) -> bool
+Tereditor.Plugins.Api.AgentSkillFolder.Own.get -> bool
+Tereditor.Plugins.Api.AgentSkillFolder.Own.init -> void
+Tereditor.Plugins.Api.AgentSkillFolder.Path.get -> string!
+Tereditor.Plugins.Api.AgentSkillFolder.Path.init -> void
+Tereditor.Plugins.Api.AgentSkillFolder.Scope.get -> string!
+Tereditor.Plugins.Api.AgentSkillFolder.Scope.init -> void
+Tereditor.Plugins.Api.AgentSkillFolderList
+Tereditor.Plugins.Api.AgentSkillFolderList.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillFolderList!
+Tereditor.Plugins.Api.AgentSkillFolderList.AgentSkillFolderList(System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillFolder!>! Folders) -> void
+Tereditor.Plugins.Api.AgentSkillFolderList.Deconstruct(out System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillFolder!>! Folders) -> void
+Tereditor.Plugins.Api.AgentSkillFolderList.Equals(Tereditor.Plugins.Api.AgentSkillFolderList? other) -> bool
+Tereditor.Plugins.Api.AgentSkillFolderList.Folders.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillFolder!>!
+Tereditor.Plugins.Api.AgentSkillFolderList.Folders.init -> void
+Tereditor.Plugins.Api.AgentSkillFound
+Tereditor.Plugins.Api.AgentSkillFound.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillFound!
+Tereditor.Plugins.Api.AgentSkillFound.AgentSkillFound(string! Folder, string! Name, string! Description, int Files, long Bytes, string! Problem = "") -> void
+Tereditor.Plugins.Api.AgentSkillFound.Bytes.get -> long
+Tereditor.Plugins.Api.AgentSkillFound.Bytes.init -> void
+Tereditor.Plugins.Api.AgentSkillFound.Deconstruct(out string! Folder, out string! Name, out string! Description, out int Files, out long Bytes, out string! Problem) -> void
+Tereditor.Plugins.Api.AgentSkillFound.Description.get -> string!
+Tereditor.Plugins.Api.AgentSkillFound.Description.init -> void
+Tereditor.Plugins.Api.AgentSkillFound.Equals(Tereditor.Plugins.Api.AgentSkillFound? other) -> bool
+Tereditor.Plugins.Api.AgentSkillFound.Files.get -> int
+Tereditor.Plugins.Api.AgentSkillFound.Files.init -> void
+Tereditor.Plugins.Api.AgentSkillFound.Folder.get -> string!
+Tereditor.Plugins.Api.AgentSkillFound.Folder.init -> void
+Tereditor.Plugins.Api.AgentSkillFound.Name.get -> string!
+Tereditor.Plugins.Api.AgentSkillFound.Name.init -> void
+Tereditor.Plugins.Api.AgentSkillFound.Problem.get -> string!
+Tereditor.Plugins.Api.AgentSkillFound.Problem.init -> void
+Tereditor.Plugins.Api.AgentSkillInstalled
+Tereditor.Plugins.Api.AgentSkillInstalled.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillInstalled!
+Tereditor.Plugins.Api.AgentSkillInstalled.AgentSkillInstalled(string! Name, string! Description, string! Path, string! Scope, string! From) -> void
+Tereditor.Plugins.Api.AgentSkillInstalled.Deconstruct(out string! Name, out string! Description, out string! Path, out string! Scope, out string! From) -> void
+Tereditor.Plugins.Api.AgentSkillInstalled.Description.get -> string!
+Tereditor.Plugins.Api.AgentSkillInstalled.Description.init -> void
+Tereditor.Plugins.Api.AgentSkillInstalled.Equals(Tereditor.Plugins.Api.AgentSkillInstalled? other) -> bool
+Tereditor.Plugins.Api.AgentSkillInstalled.From.get -> string!
+Tereditor.Plugins.Api.AgentSkillInstalled.From.init -> void
+Tereditor.Plugins.Api.AgentSkillInstalled.Name.get -> string!
+Tereditor.Plugins.Api.AgentSkillInstalled.Name.init -> void
+Tereditor.Plugins.Api.AgentSkillInstalled.Path.get -> string!
+Tereditor.Plugins.Api.AgentSkillInstalled.Path.init -> void
+Tereditor.Plugins.Api.AgentSkillInstalled.Scope.get -> string!
+Tereditor.Plugins.Api.AgentSkillInstalled.Scope.init -> void
+Tereditor.Plugins.Api.AgentSkillInstalledList
+Tereditor.Plugins.Api.AgentSkillInstalledList.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillInstalledList!
+Tereditor.Plugins.Api.AgentSkillInstalledList.AgentSkillInstalledList(System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillInstalled!>! Skills) -> void
+Tereditor.Plugins.Api.AgentSkillInstalledList.Deconstruct(out System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillInstalled!>! Skills) -> void
+Tereditor.Plugins.Api.AgentSkillInstalledList.Equals(Tereditor.Plugins.Api.AgentSkillInstalledList? other) -> bool
+Tereditor.Plugins.Api.AgentSkillInstalledList.Skills.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillInstalled!>!
+Tereditor.Plugins.Api.AgentSkillInstalledList.Skills.init -> void
+Tereditor.Plugins.Api.AgentSkillLine
+Tereditor.Plugins.Api.AgentSkillLine.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillLine!
+Tereditor.Plugins.Api.AgentSkillLine.AgentSkillLine(string! Kind, string! Text) -> void
+Tereditor.Plugins.Api.AgentSkillLine.Deconstruct(out string! Kind, out string! Text) -> void
+Tereditor.Plugins.Api.AgentSkillLine.Equals(Tereditor.Plugins.Api.AgentSkillLine? other) -> bool
+Tereditor.Plugins.Api.AgentSkillLine.Kind.get -> string!
+Tereditor.Plugins.Api.AgentSkillLine.Kind.init -> void
+Tereditor.Plugins.Api.AgentSkillLine.Text.get -> string!
+Tereditor.Plugins.Api.AgentSkillLine.Text.init -> void
+Tereditor.Plugins.Api.AgentSkillPlan
+Tereditor.Plugins.Api.AgentSkillPlan.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillPlan!
+Tereditor.Plugins.Api.AgentSkillPlan.AgentSkillPlan(string! Hash, System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillTarget!>! Targets) -> void
+Tereditor.Plugins.Api.AgentSkillPlan.Deconstruct(out string! Hash, out System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillTarget!>! Targets) -> void
+Tereditor.Plugins.Api.AgentSkillPlan.Equals(Tereditor.Plugins.Api.AgentSkillPlan? other) -> bool
+Tereditor.Plugins.Api.AgentSkillPlan.Hash.get -> string!
+Tereditor.Plugins.Api.AgentSkillPlan.Hash.init -> void
+Tereditor.Plugins.Api.AgentSkillPlan.Targets.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillTarget!>!
+Tereditor.Plugins.Api.AgentSkillPlan.Targets.init -> void
+Tereditor.Plugins.Api.AgentSkillProgress
+Tereditor.Plugins.Api.AgentSkillProgress.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillProgress!
+Tereditor.Plugins.Api.AgentSkillProgress.AgentSkillProgress(string! Id, string! Text) -> void
+Tereditor.Plugins.Api.AgentSkillProgress.Deconstruct(out string! Id, out string! Text) -> void
+Tereditor.Plugins.Api.AgentSkillProgress.Equals(Tereditor.Plugins.Api.AgentSkillProgress? other) -> bool
+Tereditor.Plugins.Api.AgentSkillProgress.Id.get -> string!
+Tereditor.Plugins.Api.AgentSkillProgress.Id.init -> void
+Tereditor.Plugins.Api.AgentSkillProgress.Text.get -> string!
+Tereditor.Plugins.Api.AgentSkillProgress.Text.init -> void
+Tereditor.Plugins.Api.AgentSkillQuery
+Tereditor.Plugins.Api.AgentSkillQuery.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillQuery!
+Tereditor.Plugins.Api.AgentSkillQuery.AgentId.get -> string!
+Tereditor.Plugins.Api.AgentSkillQuery.AgentId.init -> void
+Tereditor.Plugins.Api.AgentSkillQuery.AgentSkillQuery(string! WorkspaceId, string! AgentId = "") -> void
+Tereditor.Plugins.Api.AgentSkillQuery.Deconstruct(out string! WorkspaceId, out string! AgentId) -> void
+Tereditor.Plugins.Api.AgentSkillQuery.Equals(Tereditor.Plugins.Api.AgentSkillQuery? other) -> bool
+Tereditor.Plugins.Api.AgentSkillQuery.WorkspaceId.get -> string!
+Tereditor.Plugins.Api.AgentSkillQuery.WorkspaceId.init -> void
+Tereditor.Plugins.Api.AgentSkillTarget
+Tereditor.Plugins.Api.AgentSkillTarget.<Clone>$() -> Tereditor.Plugins.Api.AgentSkillTarget!
+Tereditor.Plugins.Api.AgentSkillTarget.AgentSkillTarget(string! Skill, string! Path, System.Collections.Generic.IReadOnlyList<string!>! Agents, bool Exists, System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillFileChange!>! Files, System.Collections.Generic.IReadOnlyList<string!>! Warnings) -> void
+Tereditor.Plugins.Api.AgentSkillTarget.Agents.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Plugins.Api.AgentSkillTarget.Agents.init -> void
+Tereditor.Plugins.Api.AgentSkillTarget.Deconstruct(out string! Skill, out string! Path, out System.Collections.Generic.IReadOnlyList<string!>! Agents, out bool Exists, out System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillFileChange!>! Files, out System.Collections.Generic.IReadOnlyList<string!>! Warnings) -> void
+Tereditor.Plugins.Api.AgentSkillTarget.Equals(Tereditor.Plugins.Api.AgentSkillTarget? other) -> bool
+Tereditor.Plugins.Api.AgentSkillTarget.Exists.get -> bool
+Tereditor.Plugins.Api.AgentSkillTarget.Exists.init -> void
+Tereditor.Plugins.Api.AgentSkillTarget.Files.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.AgentSkillFileChange!>!
+Tereditor.Plugins.Api.AgentSkillTarget.Files.init -> void
+Tereditor.Plugins.Api.AgentSkillTarget.Path.get -> string!
+Tereditor.Plugins.Api.AgentSkillTarget.Path.init -> void
+Tereditor.Plugins.Api.AgentSkillTarget.Skill.get -> string!
+Tereditor.Plugins.Api.AgentSkillTarget.Skill.init -> void
+Tereditor.Plugins.Api.AgentSkillTarget.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Plugins.Api.AgentSkillTarget.Warnings.init -> void
+Tereditor.Plugins.Api.AgentSkillsContract
+const Tereditor.Plugins.Api.AgentSkillFileChange.Added = "added" -> string!
+const Tereditor.Plugins.Api.AgentSkillFileChange.Changed = "changed" -> string!
+const Tereditor.Plugins.Api.AgentSkillFileChange.Removed = "removed" -> string!
+const Tereditor.Plugins.Api.AgentSkillFileChange.Same = "same" -> string!
+const Tereditor.Plugins.Api.AgentSkillFolder.Project = "project" -> string!
+const Tereditor.Plugins.Api.AgentSkillFolder.User = "user" -> string!
+override Tereditor.Plugins.Api.AgentSkillApplied.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillApplied.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillApplied.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillApply.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillApply.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillApply.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillChoice.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillChoice.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillChoice.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillDiscard.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillDiscard.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillDiscard.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillFetch.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillFetch.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillFetch.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillFetched.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillFetched.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillFetched.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillFileChange.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillFileChange.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillFileChange.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillFileQuery.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillFileQuery.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillFileQuery.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillFileText.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillFileText.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillFileText.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillFolder.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillFolder.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillFolder.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillFolderList.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillFolderList.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillFolderList.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillFound.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillFound.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillFound.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillInstalled.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillInstalled.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillInstalled.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillInstalledList.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillInstalledList.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillInstalledList.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillLine.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillLine.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillLine.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillPlan.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillPlan.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillPlan.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillProgress.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillProgress.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillProgress.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillQuery.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillQuery.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillQuery.ToString() -> string!
+override Tereditor.Plugins.Api.AgentSkillTarget.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentSkillTarget.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentSkillTarget.ToString() -> string!
+static Tereditor.Plugins.Api.AgentSkillApplied.operator !=(Tereditor.Plugins.Api.AgentSkillApplied? left, Tereditor.Plugins.Api.AgentSkillApplied? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillApplied.operator ==(Tereditor.Plugins.Api.AgentSkillApplied? left, Tereditor.Plugins.Api.AgentSkillApplied? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillApply.operator !=(Tereditor.Plugins.Api.AgentSkillApply? left, Tereditor.Plugins.Api.AgentSkillApply? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillApply.operator ==(Tereditor.Plugins.Api.AgentSkillApply? left, Tereditor.Plugins.Api.AgentSkillApply? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillChoice.operator !=(Tereditor.Plugins.Api.AgentSkillChoice? left, Tereditor.Plugins.Api.AgentSkillChoice? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillChoice.operator ==(Tereditor.Plugins.Api.AgentSkillChoice? left, Tereditor.Plugins.Api.AgentSkillChoice? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillDiscard.operator !=(Tereditor.Plugins.Api.AgentSkillDiscard? left, Tereditor.Plugins.Api.AgentSkillDiscard? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillDiscard.operator ==(Tereditor.Plugins.Api.AgentSkillDiscard? left, Tereditor.Plugins.Api.AgentSkillDiscard? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFetch.operator !=(Tereditor.Plugins.Api.AgentSkillFetch? left, Tereditor.Plugins.Api.AgentSkillFetch? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFetch.operator ==(Tereditor.Plugins.Api.AgentSkillFetch? left, Tereditor.Plugins.Api.AgentSkillFetch? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFetched.operator !=(Tereditor.Plugins.Api.AgentSkillFetched? left, Tereditor.Plugins.Api.AgentSkillFetched? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFetched.operator ==(Tereditor.Plugins.Api.AgentSkillFetched? left, Tereditor.Plugins.Api.AgentSkillFetched? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFileChange.operator !=(Tereditor.Plugins.Api.AgentSkillFileChange? left, Tereditor.Plugins.Api.AgentSkillFileChange? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFileChange.operator ==(Tereditor.Plugins.Api.AgentSkillFileChange? left, Tereditor.Plugins.Api.AgentSkillFileChange? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFileQuery.operator !=(Tereditor.Plugins.Api.AgentSkillFileQuery? left, Tereditor.Plugins.Api.AgentSkillFileQuery? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFileQuery.operator ==(Tereditor.Plugins.Api.AgentSkillFileQuery? left, Tereditor.Plugins.Api.AgentSkillFileQuery? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFileText.operator !=(Tereditor.Plugins.Api.AgentSkillFileText? left, Tereditor.Plugins.Api.AgentSkillFileText? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFileText.operator ==(Tereditor.Plugins.Api.AgentSkillFileText? left, Tereditor.Plugins.Api.AgentSkillFileText? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFolder.operator !=(Tereditor.Plugins.Api.AgentSkillFolder? left, Tereditor.Plugins.Api.AgentSkillFolder? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFolder.operator ==(Tereditor.Plugins.Api.AgentSkillFolder? left, Tereditor.Plugins.Api.AgentSkillFolder? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFolderList.operator !=(Tereditor.Plugins.Api.AgentSkillFolderList? left, Tereditor.Plugins.Api.AgentSkillFolderList? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFolderList.operator ==(Tereditor.Plugins.Api.AgentSkillFolderList? left, Tereditor.Plugins.Api.AgentSkillFolderList? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFound.operator !=(Tereditor.Plugins.Api.AgentSkillFound? left, Tereditor.Plugins.Api.AgentSkillFound? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillFound.operator ==(Tereditor.Plugins.Api.AgentSkillFound? left, Tereditor.Plugins.Api.AgentSkillFound? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillInstalled.operator !=(Tereditor.Plugins.Api.AgentSkillInstalled? left, Tereditor.Plugins.Api.AgentSkillInstalled? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillInstalled.operator ==(Tereditor.Plugins.Api.AgentSkillInstalled? left, Tereditor.Plugins.Api.AgentSkillInstalled? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillInstalledList.operator !=(Tereditor.Plugins.Api.AgentSkillInstalledList? left, Tereditor.Plugins.Api.AgentSkillInstalledList? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillInstalledList.operator ==(Tereditor.Plugins.Api.AgentSkillInstalledList? left, Tereditor.Plugins.Api.AgentSkillInstalledList? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillLine.operator !=(Tereditor.Plugins.Api.AgentSkillLine? left, Tereditor.Plugins.Api.AgentSkillLine? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillLine.operator ==(Tereditor.Plugins.Api.AgentSkillLine? left, Tereditor.Plugins.Api.AgentSkillLine? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillPlan.operator !=(Tereditor.Plugins.Api.AgentSkillPlan? left, Tereditor.Plugins.Api.AgentSkillPlan? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillPlan.operator ==(Tereditor.Plugins.Api.AgentSkillPlan? left, Tereditor.Plugins.Api.AgentSkillPlan? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillProgress.operator !=(Tereditor.Plugins.Api.AgentSkillProgress? left, Tereditor.Plugins.Api.AgentSkillProgress? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillProgress.operator ==(Tereditor.Plugins.Api.AgentSkillProgress? left, Tereditor.Plugins.Api.AgentSkillProgress? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillQuery.operator !=(Tereditor.Plugins.Api.AgentSkillQuery? left, Tereditor.Plugins.Api.AgentSkillQuery? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillQuery.operator ==(Tereditor.Plugins.Api.AgentSkillQuery? left, Tereditor.Plugins.Api.AgentSkillQuery? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillTarget.operator !=(Tereditor.Plugins.Api.AgentSkillTarget? left, Tereditor.Plugins.Api.AgentSkillTarget? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillTarget.operator ==(Tereditor.Plugins.Api.AgentSkillTarget? left, Tereditor.Plugins.Api.AgentSkillTarget? right) -> bool
+static Tereditor.Plugins.Api.AgentSkillsContract.Json.get -> System.Text.Json.Serialization.Metadata.IJsonTypeInfoResolver!
+static readonly Tereditor.Plugins.Api.AgentSkillsContract.Apply -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentSkillApply!, Tereditor.Plugins.Api.AgentSkillApplied!>!
+static readonly Tereditor.Plugins.Api.AgentSkillsContract.Discard -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentSkillDiscard!, Tereditor.Plugins.Api.AgentSkillDiscard!>!
+static readonly Tereditor.Plugins.Api.AgentSkillsContract.Fetch -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentSkillFetch!, Tereditor.Plugins.Api.AgentSkillFetched!>!
+static readonly Tereditor.Plugins.Api.AgentSkillsContract.File -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentSkillFileQuery!, Tereditor.Plugins.Api.AgentSkillFileText!>!
+static readonly Tereditor.Plugins.Api.AgentSkillsContract.Folders -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentSkillQuery!, Tereditor.Plugins.Api.AgentSkillFolderList!>!
+static readonly Tereditor.Plugins.Api.AgentSkillsContract.Installed -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentSkillQuery!, Tereditor.Plugins.Api.AgentSkillInstalledList!>!
+static readonly Tereditor.Plugins.Api.AgentSkillsContract.Plan -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentSkillChoice!, Tereditor.Plugins.Api.AgentSkillPlan!>!
+static readonly Tereditor.Plugins.Api.AgentSkillsContract.Progress -> Tereditor.Plugins.Api.PluginChannel<Tereditor.Plugins.Api.AgentSkillProgress!>!
+static readonly Tereditor.Plugins.Api.AgentSkillsContract.Methods -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.PluginMethodSpec!>!

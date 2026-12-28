@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization.Metadata;
 
 using Tereditor.Plugins.Agent.Host;
+using Tereditor.Plugins.Agent.Host.Skills;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 
@@ -103,6 +104,16 @@ public sealed class PiHost : PluginHostModule
         }
         var terminals = PiTerminals.Register(context, managed, extensions);
         AgentToolsReader.Serve(context);
+        // Pi also reads the Agent Skills folders, and warns when it finds one skill twice.
+        context.AgentSkillFolders(root =>
+        [
+            new(PiManifest.Id, "Pi", AgentSkillFolder.User, Path.Combine(PiConfigReader.AgentDir(PiChatHost.ContributedEnvironment(context), Environment.GetEnvironmentVariable("PI_CODING_AGENT_DIR"), HomeDirectory()), "skills")),
+            new(PiManifest.Id, "Pi", AgentSkillFolder.User, Path.Combine(HomeDirectory(), ".agents", "skills")) { Own = false },
+            .. root.Length > 0
+                ? [new AgentSkillFolder(PiManifest.Id, "Pi", AgentSkillFolder.Project, Path.Combine(root, ".pi", "skills")), new AgentSkillFolder(PiManifest.Id, "Pi", AgentSkillFolder.Project, Path.Combine(root, ".agents", "skills")) { Own = false }]
+                : Array.Empty<AgentSkillFolder>()
+        ]);
+        var skills = AgentSkillInstaller.Serve(context);
         context.Method(PiContract.Status, async (_, _, _) => await Task.Run(() => StatusAsync()));
         context.Method(PiContract.Config, (request, _, token) => ConfigAsync(context, chats, request.WorkspaceId, token));
         var changes = new AgentChanges();
@@ -118,6 +129,7 @@ public sealed class PiHost : PluginHostModule
         return ValueTask.FromResult<PluginDisposer?>(() =>
         {
             terminals.Dispose();
+            skills.Dispose();
             return new ValueTask(chats.DisposeAsync());
         });
     }

@@ -1322,6 +1322,14 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
         return result;
     }
 
+    internal IReadOnlyList<AgentSkillFolder> AgentSkillFolders(string workspaceRoot)
+    {
+        var result = new List<AgentSkillFolder>();
+        foreach (var (entry, tables) in Active())
+            foreach (var source in tables.AgentSkillFolderSources) Guard(entry.Id, () => result.AddRange(source(workspaceRoot)));
+        return result;
+    }
+
     private void OnTerminal(TerminalEvent change)
     {
         foreach (var (entry, tables) in Active())

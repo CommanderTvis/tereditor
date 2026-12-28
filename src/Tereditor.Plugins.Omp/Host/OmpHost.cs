@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 using Tereditor.Plugins.Agent.Host;
+using Tereditor.Plugins.Agent.Host.Skills;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Chat;
@@ -331,6 +332,12 @@ public sealed partial class OmpHost : PluginHostModule
         // The Capabilities tab: read from files on the host; changes run omp with the profile launches use, one at a time.
         var changes = new OmpExtensionChanges();
         string ExtensionProfile() => OmpExtensions.Profile(UsesProfile(), Environment.GetEnvironmentVariables());
+        context.AgentSkillFolders(root =>
+        [
+            new(OmpManifest.Id, "omp", AgentSkillFolder.User, Path.Combine(OmpExtensions.Paths(HomeDirectory, ExtensionProfile(), Environment.GetEnvironmentVariables()).AgentDirectory, "skills")),
+            .. root.Length > 0 ? [new AgentSkillFolder(OmpManifest.Id, "omp", AgentSkillFolder.Project, Path.Combine(root, ".omp", "skills"))] : Array.Empty<AgentSkillFolder>()
+        ]);
+        var skills = AgentSkillInstaller.Serve(context);
         async Task<string> BlockedAsync(CancellationToken cancellationToken)
         {
             await RefreshAsync(cancellationToken);
@@ -452,6 +459,7 @@ public sealed partial class OmpHost : PluginHostModule
         return () =>
         {
             watch.Dispose();
+            skills.Dispose();
             return ValueTask.CompletedTask;
         };
     }

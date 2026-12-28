@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using Tereditor.Plugins.Agent.Host.Skills;
+
 namespace Tereditor.Plugins.Pi.Host;
 
 /// <summary>Where Pi's configuration is read from: the agent directory, the home directory and the working directory.</summary>
@@ -61,8 +63,15 @@ internal static class PiConfigReader
         skillRoots.AddRange(Ancestors(cwd).Where(dir => IsWithin(dir, repo)).Select(dir => (Path.Combine(dir, ".agents", "skills"), PiScopes.Project, trusted)));
         var seenSkills = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (dir, scope, loaded) in skillRoots)
-            foreach (var file in SkillFiles(dir).Where(file => seenSkills.Add(file)))
-                items.Add(new(PiConfigKinds.Skill, scope, Path.GetFileName(Path.GetDirectoryName(file)) ?? "", file, loaded, loaded ? "" : NotLoaded(trust)));
+        {
+            string[] files = [.. SkillFiles(dir).Where(seenSkills.Add)];
+            var origins = SkillSources.From(files.Select(file => Path.GetDirectoryName(file)!));
+            foreach (var file in files)
+            {
+                var from = origins.GetValueOrDefault(Path.GetDirectoryName(file)!, "");
+                items.Add(new(PiConfigKinds.Skill, scope, Path.GetFileName(Path.GetDirectoryName(file)) ?? "", file, loaded, loaded ? from : from.Length > 0 ? NotLoaded(trust) + "\n" + from : NotLoaded(trust)));
+            }
+        }
 
         // Packages and settings: user settings always apply; project settings only after trust.
         var settings = new List<PiConfigSetting>();

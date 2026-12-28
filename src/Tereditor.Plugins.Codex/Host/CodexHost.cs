@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 
 using Tereditor.Plugins.Agent.Host;
+using Tereditor.Plugins.Agent.Host.Skills;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 
@@ -101,6 +102,12 @@ public sealed class CodexHost : PluginHostModule
             });
         context.Method(AgentSignInContract.SignIn, async (p, _, _) => await signIn.HandleAsync(p));
         AgentToolsReader.Serve(context);
+        context.AgentSkillFolders(root =>
+        [
+            new(CodexManifest.Id, "Codex", AgentSkillFolder.User, CodexSkills.Root()),
+            .. root.Length > 0 ? [new AgentSkillFolder(CodexManifest.Id, "Codex", AgentSkillFolder.Project, Path.Combine(root, ".agents", "skills"))] : Array.Empty<AgentSkillFolder>()
+        ]);
+        var skills = AgentSkillInstaller.Serve(context);
         context.Method(CodexContract.Installed, async (_, _, token) =>
         {
             await Tereditor.Plugins.Api.Host.ExecutableSearch.WhenResolvedAsync(token);
@@ -331,6 +338,7 @@ public sealed class CodexHost : PluginHostModule
         {
             ide.Dispose();
             signIn.Dispose();
+            skills.Dispose();
             watch.Dispose();
             try { CodexSkills.Remove(); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { context.Log.Warn("Codex skills were not removed: " + error.Message); }

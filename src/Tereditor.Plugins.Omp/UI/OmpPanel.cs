@@ -182,6 +182,7 @@ internal sealed partial class OmpPanel : AgentConfigPane
                 : new TereditorToolsView(context, () => WorkspaceId, TereditorToolsState.Off, "Off for new sessions. Turn on Give sessions tereditor's tools in Settings › omp.", "omp");
         }
         (tools.Content as TereditorToolsView)?.Refresh();
+        skills.Refresh();
         signIn.IsVisible = installed && settings.Mcp;
         nothing.IsVisible = !signIn.IsVisible;
     }

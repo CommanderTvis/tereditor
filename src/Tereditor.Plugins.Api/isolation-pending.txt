@@ -9,6 +9,7 @@ M:Tereditor.Plugins.Api.Host.IPluginHostContext.AgentLaunch(System.Func{System.S
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.AgentLaunchContributions(System.String)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.AgentRecord(Tereditor.Plugins.Api.TerminalRef)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.AgentSessions(System.Func{System.Collections.Generic.IReadOnlyList{Tereditor.Plugins.Api.Host.AgentSession}})
+M:Tereditor.Plugins.Api.Host.IPluginHostContext.AgentSkillFolders(System.Func{System.String,System.Collections.Generic.IReadOnlyList{Tereditor.Plugins.Api.AgentSkillFolder}})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.BunPathAsync(System.String,System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.CommitChecksAsync(System.String,System.Collections.Generic.IReadOnlyList{System.String},System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.RepoHostRemotesAsync(System.String,System.Threading.CancellationToken)
@@ -24,6 +25,7 @@ M:Tereditor.Plugins.Api.Host.IPluginHostContext.LanguageServer(Tereditor.Plugins
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.LanguageSettingsAsync(System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.LanguageTermsAsync(System.String,System.String,System.Boolean,System.String,System.String,System.Collections.Generic.IReadOnlyDictionary{System.String,System.String},System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.ListAgentSessions
+M:Tereditor.Plugins.Api.Host.IPluginHostContext.ListAgentSkillFolders(System.String)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnBranchStatus(System.Action{Tereditor.Plugins.Api.Host.BranchStatusEvent})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnFilesChanged(System.Action{Tereditor.Plugins.Api.Host.WorkspaceFilesChanged})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnInstructionSectionsChanged(System.Action{System.String})

@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
+using Tereditor.Plugins.Agent.Host.Skills;
 using Tereditor.Plugins.Api.Host;
 
 namespace Tereditor.Plugins.ClaudeCode.Host.ClaudeConfig;
@@ -218,11 +219,13 @@ internal static partial class ClaudeResolver
             {
                 var isSkill = directory.Path.EndsWith("skills", StringComparison.Ordinal);
                 var names = isSkill ? ListDirectories(directory.Path) : ListFiles(directory.Path, ".md").Select(path => Path.GetFileName(path)).ToArray();
+                var origins = isSkill ? SkillSources.From(names.Select(name => Path.Combine(directory.Path, name))) : new Dictionary<string, string>();
                 foreach (var name in names)
                 {
                     var label = name.EndsWith(".md", StringComparison.Ordinal) ? name[..^3] : name;
                     capabilities.Add(WithState(new(isSkill ? ClaudeCapabilityKind.Skill : ClaudeCapabilityKind.Agent, label,
-                        new(directory.Scope, Path.Combine(directory.Path, name)), true), isSkill ? SkillOverride(documents, label) : null));
+                        new(directory.Scope, Path.Combine(directory.Path, name)), true)
+                    { Detail = origins.GetValueOrDefault(Path.Combine(directory.Path, name)) }, isSkill ? SkillOverride(documents, label) : null));
                 }
             }
         return capabilities;
