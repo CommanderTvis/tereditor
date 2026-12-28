@@ -63,6 +63,12 @@
       <fact>A secret you type into the form is written to a configuration file. Better let the server read it from an environment variable.</fact>
       <fact>A row's menu can turn it off, remove it, uninstall a plugin, or move a plugin or skill between you and the project. When this needs Claude Code itself, you see the exact command, and it runs only when you press Run it, or Run both for a move.</fact>
     </topic>
+    <topic id="context-add-skill">
+      <say>To use a skill someone else made, press + and choose Add a skill…. You see every file before it is copied.</say>
+      <fact>Type <c>owner/repo</c> for GitHub, the https or ssh address of a repository, the web address of a folder in one, or a local folder. Then choose the skills, the agents that get them, and this project or all your projects.</fact>
+      <fact>Read the files before you add them: an agent follows a skill's instructions and can run its programs. Tereditor itself runs nothing from the repository, leaves out links and submodules, and replaces a skill only when you say so.</fact>
+      <fact>The skill's row then shows the repository and the commit it came from. This works for Claude Code, Codex, Pi, omp, Antigravity and Freehand. With a host on another computer, the files are downloaded and written there.</fact>
+    </topic>
     <topic id="context-mcp">
       <say>An MCP server's row says when it needs a sign-in. Choose Sign in… to open your browser.</say>
       <fact id="context-mcp-waiting">Tereditor waits up to 10 minutes for you, and Cancel sign-in stops it. Then the server connects, and Claude Code keeps the sign-in. The menu now offers Reconnect and Turn off.</fact>
