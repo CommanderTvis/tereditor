@@ -9,6 +9,15 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into the code, `website/docs` or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-28 — Add a skill from a repository
+
+Every agent with a skills folder (Claude Code, Codex, Pi, omp, Antigravity, Freehand) has "Add a skill…" in its Capabilities tab. One host
+implementation (`src/Tereditor.Plugins.Agent.Host/Skills`) downloads with git without a checkout, plans, and writes after a review of every file;
+one dialog (`AgentSkillDialog`). Agent plugins name their folders with `context.AgentSkillFolders`. The source is kept in the state directory's
+`skill-sources.json` and shown on the row. Not built: updating installed skills, skills.sh catalogs and archives. omp's project folder
+(`.omp/skills`) was not checked against omp. Checked in the cloud with fixture repositories (`--agent-skills`), never with a real download,
+on macOS or on Windows.
+
 ## 2026-12-28 — Antigravity usage in every mode
 
 Check usage asks the ACP entry's program when it serves ACP as `acp`, else the terminal's program, `agy` or `antigravity` (PATH, `~/.local/bin`,
