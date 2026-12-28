@@ -128,9 +128,13 @@ internal static class ClaudeContextChecks
         ToolPolicy();
 
         // The fake CLI is a POSIX shell script.
-        if (!OperatingSystem.IsWindows()) await Runner(directory, json);
+        if (!OperatingSystem.IsWindows())
+        {
+            await Runner(directory, json);
+            await SelfChangingInputs(directory, json);
+        }
         LiveUsage(directory);
-        Console.WriteLine("PASS Claude Code context: /context parsing, background runner, appended prompt difference, debounced triggers and live usage");
+        Console.WriteLine("PASS Claude Code context: /context parsing, background runner, appended prompt difference, debounced triggers, no run that makes itself stale and live usage");
     }
 
     // Every launch path asks the one policy: terminal lines (plain, resume, fork, continue, wrapped by a provider's settings), merged with the user's own flags.
@@ -169,7 +173,7 @@ internal static class ClaudeContextChecks
         File.WriteAllText(input, "one\n");
         var finished = 0;
         using var runner = new ContextUsageRunner((spec, timeout, token) => Bounded.RunAsync(spec.Argv, timeout, spec.Cwd, spec.Environment, token),
-            TimeSpan.FromSeconds(3), TimeSpan.FromMilliseconds(300), _ => Interlocked.Increment(ref finished));
+            TimeSpan.FromSeconds(3), TimeSpan.FromMilliseconds(300), TimeSpan.Zero, _ => Interlocked.Increment(ref finished));
         ContextRunSpec Spec(string? sleep = null) => new("workspace", bin, cwd, ["--model", "opus"],
             new Dictionary<string, string> { ["FAKE_MARK"] = "env", ["FAKE_SLEEP"] = sleep ?? "" }, [input]);
 
@@ -255,6 +259,101 @@ internal static class ClaudeContextChecks
         await runner.IdleAsync().WaitAsync(TimeSpan.FromSeconds(5));
         Require(DateTime.UtcNow - started < TimeSpan.FromSeconds(3), "Disposing the runner cancels a run under way.");
 
+    }
+
+    // Claude Code writes ~/.claude.json on nearly every start, /context runs included, and the pane reads the baseline again after
+    // each one. That must end after one measurement, and a file that really does change with every run must not run without end.
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static async Task SelfChangingInputs(string directory, string json)
+    {
+        var home = Directory.CreateDirectory(Path.Combine(directory, "self-changing")).FullName;
+        var state = Path.Combine(home, ".claude.json");
+        var counter = Path.Combine(home, "runs");
+        var answer = Path.Combine(home, "answer.json");
+        var bin = Path.Combine(home, "fake-claude");
+        File.WriteAllText(answer, json);
+        // What 2.1.358 does with --plugin-dir: the plugin's use is counted in the state file, the servers stay as they were.
+        File.WriteAllText(bin, $$"""
+            #!/bin/sh
+            echo run >> '{{counter}}'
+            runs=$(($(wc -l < '{{counter}}')))
+            sed "s/\"usageCount\":[0-9]*/\"usageCount\":$runs/" '{{state}}' > '{{state}}.new' && mv '{{state}}.new' '{{state}}'
+            cat '{{answer}}'
+
+            """);
+        File.SetUnixFileMode(bin, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        static string State(string servers, string rest = "") =>
+            "{\"pluginUsage\":{\"tereditor@inline\":{\"usageCount\":0}},\"mcpServers\":{" + servers + "},\"projects\":{\"/p\":{\"lastCost\":1,\"mcpServers\":{}" + rest + "}}}";
+        const string One = "\"one\":{\"type\":\"http\",\"url\":\"https://one.test\"}", Two = One + ",\"two\":{\"command\":\"two\"}";
+        var previous = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
+        Environment.SetEnvironmentVariable("CLAUDE_CONFIG_DIR", home);
+        try
+        {
+            ContextRunSpec Spec(params string[] inputs) => new("workspace", bin, home, [], new Dictionary<string, string>(), inputs);
+            // The pane's part: every finished run is announced, and the pane reads the baseline again.
+            ContextUsageRunner Pane(ContextRunSpec spec, TimeSpan interval)
+            {
+                ContextUsageRunner? runner = null;
+                return runner = new((ran, timeout, token) => Bounded.RunAsync(ran.Argv, timeout, ran.Cwd, ran.Environment, token),
+                    TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(50), interval, _ => runner!.Get(spec, refresh: false));
+            }
+            async Task<int> Settled(ContextUsageRunner runner, ContextRunSpec spec)
+            {
+                runner.Get(spec, refresh: false);
+                // Far longer than a run of the fake, so a loop shows as many runs.
+                await Task.Delay(500);
+                return runner.Runs;
+            }
+
+            File.WriteAllText(state, State(One));
+            var reading = Spec(state);
+            using (var runner = Pane(reading, TimeSpan.Zero))
+            {
+                var runs = await Settled(runner, reading);
+                Require(runs == 1 && File.ReadAllText(state).Contains("\"usageCount\":1", StringComparison.Ordinal),
+                    $"A run that only updates Claude Code's own counters in ~/.claude.json is not stale afterwards. Got {runs} runs.");
+                foreach (var (text, change) in new[]
+                {
+                    (State(Two), "Adding a user MCP server"),
+                    (State(One), "Removing a user MCP server"),
+                    (State(One, ",\"disabledMcpServers\":[\"one\"]"), "Turning a server off for a project"),
+                    (State(One).Replace("\"lastCost\":1,\"mcpServers\":{}", "\"mcpServers\":{" + One + "}", StringComparison.Ordinal), "Adding a local MCP server"),
+                    ("{\"autoCompactEnabled\":false," + State(One)[1..], "Turning automatic compaction off")
+                })
+                {
+                    File.WriteAllText(state, text);
+                    var after = await Settled(runner, reading);
+                    Require(after == ++runs, $"{change} in ~/.claude.json measures again, once. Got {after} runs, expected {runs}.");
+                }
+                File.WriteAllText(state, File.ReadAllText(state).Replace("\"projects\":{", "\"projects\":{\"/new\":{\"lastCost\":2,\"hasTrustDialogAccepted\":false,\"disabledMcpServers\":[]},", StringComparison.Ordinal));
+                Require(await Settled(runner, reading) == runs, "Another project's defaults in ~/.claude.json do not make the baseline stale.");
+            }
+
+            // Any other input that every run changes: here the run counter itself.
+            var looping = Spec(counter);
+            using (var runner = Pane(looping, TimeSpan.FromMinutes(5)))
+            {
+                Require(await Settled(runner, looping) == 1, "Automatic runs of one entry keep the interval, whatever changed.");
+                runner.Get(looping, refresh: true);
+                await runner.IdleAsync();
+                Require(runner.Runs == 2, "A manual refresh does not wait for the interval.");
+                runner.Edited("other");
+                Require(await Settled(runner, looping) == 2, "An edit in another workspace changes nothing here.");
+                runner.Edited("workspace");
+                Require(await Settled(runner, looping) == 3, "An edit the user makes through the host is measured at once, and only once.");
+            }
+            using (var runner = Pane(looping, TimeSpan.FromSeconds(2)))
+            {
+                runner.Get(looping, refresh: false);
+                await runner.IdleAsync();
+                File.AppendAllText(counter, "changed\n");
+                Require(!runner.Get(looping, refresh: false).Running && runner.Runs == 1, "Inside the interval the last answer is served.");
+                var waited = System.Diagnostics.Stopwatch.StartNew();
+                while (runner.Runs == 1 && waited.Elapsed < TimeSpan.FromSeconds(20)) await Task.Delay(50);
+                Require(runner.Runs == 2, "A change inside the interval is not lost: it is measured when the interval ends.");
+            }
+        }
+        finally { Environment.SetEnvironmentVariable("CLAUDE_CONFIG_DIR", previous); }
     }
 
     private static void LiveUsage(string directory)

@@ -1,7 +1,11 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+
+using Tereditor.Plugins.ClaudeCode.Host.ClaudeConfig;
 
 namespace Tereditor.Plugins.ClaudeCode.Host;
 
@@ -135,6 +139,50 @@ internal sealed record ContextRunSpec(string WorkspaceId, string Binary, string 
     }
 }
 
+/// <summary>
+/// What a session's context depends on in <c>~/.claude.json</c>. Claude Code keeps its own bookkeeping in the same file and
+/// writes it on nearly every start: a run with <c>--plugin-dir</c> counts the plugin's use (<c>pluginUsage</c>), and the feature
+/// flag caches come and go. So the file's size and time say nothing about the context, and a measurement would make itself stale.
+/// </summary>
+internal static class ContextState
+{
+    private static readonly string[] GlobalKeys = ["mcpServers", "autoCompactEnabled", "claudeInChromeDefaultEnabled"];
+    private static readonly string[] ProjectKeys = ["mcpServers", "disabledMcpServers", "enabledMcpServers", "enabledMcpjsonServers", "disabledMcpjsonServers",
+        "mcpContextUris", "hasTrustDialogAccepted", "hasClaudeMdExternalIncludesApproved"];
+
+    /// <summary>
+    /// The values that shape the context, as text to compare. Every project's entry counts, not only this directory's: Claude
+    /// Code files a worktree or a subfolder under its main checkout, and these keys change only when someone changes them.
+    /// </summary>
+    public static string Print(string path)
+    {
+        // The first run creates the file, which by itself changes nothing.
+        if (!File.Exists(path)) return "{}";
+        if (Json.ReadObject(path) is not { } state) return "?";
+        var kept = new JsonObject();
+        Keep(state, GlobalKeys, kept);
+        // The account decides the connectors and the models; the rest of its block is refreshed by itself.
+        if (state["oauthAccount"] is JsonObject account) Keep(account, ["accountUuid", "organizationUuid"], kept);
+        if (state["projects"] is JsonObject projects)
+            foreach (var (name, entry) in projects.OrderBy(project => project.Key, StringComparer.Ordinal))
+            {
+                var project = new JsonObject();
+                if (entry is JsonObject values) Keep(values, ProjectKeys, project);
+                if (project.Count > 0) kept["project " + name] = project;
+            }
+        return kept.ToJsonString();
+    }
+
+    // An empty list, an empty object and false read like an absent key: Claude Code writes such defaults for every new project.
+    private static void Keep(JsonObject from, string[] keys, JsonObject to)
+    {
+        foreach (var key in keys)
+            if (from[key] is { } value and not JsonArray { Count: 0 } and not JsonObject { Count: 0 } &&
+                (key == "autoCompactEnabled" || value.GetValueKind() != JsonValueKind.False))
+                to[key] = value.DeepClone();
+    }
+}
+
 /// <summary>The launch flags of a running session that change what it starts with, read off its process command line.</summary>
 internal static class ContextLaunch
 {
@@ -169,10 +217,11 @@ internal static class ContextLaunch
 /// <summary>
 /// The host's baseline cache: one entry per (directory, launch flags), measured by running the CLI in the background,
 /// at most one run per entry at a time, each with a deadline and cancelled with the activation. An entry goes stale
-/// when a file it reads changes; a burst of changes is debounced into one run.
+/// when a file it reads changes; a burst of changes is debounced into one run. A run nobody asked for starts no sooner than
+/// <paramref name="interval"/> after the entry's last one, so a file that Claude Code itself rewrites cannot keep it running.
 /// </summary>
 internal sealed class ContextUsageRunner(Func<ContextRunSpec, TimeSpan, CancellationToken, Task<BoundedRun>> run, TimeSpan timeout, TimeSpan debounce,
-    Action<string> finished) : IDisposable
+    TimeSpan interval, Action<string> finished) : IDisposable
 {
     private sealed class Entry(ContextRunSpec spec)
     {
@@ -186,6 +235,8 @@ internal sealed class ContextUsageRunner(Func<ContextRunSpec, TimeSpan, Cancella
         public string? BareFingerprint;
         public Task? Running;
         public Timer? Pending;
+        // When the last run started (Stopwatch time); null lets the next automatic run start at once.
+        public long? StartedAt;
         // Every skill and MCP tool a run of this entry listed, by name, as last listed.
         public readonly Dictionary<string, ClaudeContextItem> SeenSkills = new(StringComparer.Ordinal), SeenMcpTools = new(StringComparer.Ordinal);
     }
@@ -209,25 +260,38 @@ internal sealed class ContextUsageRunner(Func<ContextRunSpec, TimeSpan, Cancella
     /// <summary>Runs started so far, for the checks.</summary>
     public int Runs { get; private set; }
 
-    /// <summary>Size and modification time of every input; a missing file is part of the print, so creating one counts.</summary>
+    /// <summary>
+    /// Size and modification time of every input, and for <c>~/.claude.json</c> what the context depends on; a missing file is
+    /// part of the print, so creating one counts.
+    /// </summary>
     public static string Fingerprint(IEnumerable<string> paths)
     {
         var builder = new StringBuilder();
+        var state = ClaudePaths.ClaudeStatePath();
         foreach (var path in paths.Order(StringComparer.Ordinal))
         {
             try
             {
+                if (path == state)
+                {
+                    builder.Append(path).Append('|').Append(ContextState.Print(path)).Append('\n');
+                    continue;
+                }
                 var file = new FileInfo(path);
                 if (file.Exists) builder.Append(path).Append('|').Append(file.Length).Append('|').Append(file.LastWriteTimeUtc.Ticks).Append('\n');
                 else if (Directory.Exists(path)) builder.Append(path).Append("|d|").Append(Directory.GetLastWriteTimeUtc(path).Ticks).Append('\n');
                 else builder.Append(path).Append("|-\n");
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { builder.Append(path).Append("|?\n"); }
+            // ArgumentException: a hand-edited ~/.claude.json that names one key twice.
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { builder.Append(path).Append("|?\n"); }
         }
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())))[..16];
     }
 
-    /// <summary>The cached answer for this spec; starts a background run when there is none, it is stale, or a refresh is asked for.</summary>
+    /// <summary>
+    /// The cached answer for this spec; starts a background run when there is none, it is stale, or a refresh is asked for.
+    /// A stale one inside the interval is measured when the interval ends; a refresh never waits.
+    /// </summary>
     public ClaudeContextUsage Get(ContextRunSpec spec, bool refresh)
     {
         var fingerprint = Fingerprint(spec.Inputs);
@@ -235,7 +299,12 @@ internal sealed class ContextUsageRunner(Func<ContextRunSpec, TimeSpan, Cancella
         {
             if (!entries.TryGetValue(spec.Key, out var entry)) entries[spec.Key] = entry = new(spec);
             entry.Spec = spec;
-            if (entry.Running is null && (refresh || entry.Fingerprint != fingerprint)) Start(entry, fingerprint);
+            if (entry.Running is null && (refresh || entry.Fingerprint != fingerprint))
+            {
+                var wait = Held(entry);
+                if (refresh || wait <= TimeSpan.Zero) Start(entry, fingerprint);
+                else if (entry.Pending is null) Schedule(entry, wait);
+            }
             return Snapshot(entry);
         }
     }
@@ -243,11 +312,37 @@ internal sealed class ContextUsageRunner(Func<ContextRunSpec, TimeSpan, Cancella
     private static ClaudeContextUsage Snapshot(Entry entry) =>
         new(entry.Running is not null) { Breakdown = entry.Breakdown, Error = entry.Error, MeasuredAt = entry.MeasuredAt };
 
+    // How long an automatic run of this entry still has to wait.
+    private TimeSpan Held(Entry entry) => entry.StartedAt is { } started ? interval - Stopwatch.GetElapsedTime(started) : TimeSpan.Zero;
+
+    // Called under the gate. Measures the entry after the delay if its inputs really differ by then.
+    private void Schedule(Entry entry, TimeSpan delay)
+    {
+        if (lifetime.IsCancellationRequested) return;
+        entry.Pending?.Dispose();
+        Timer? mine = null;
+        entry.Pending = mine = new Timer(_ =>
+        {
+            var fingerprint = Fingerprint(entry.Spec.Inputs);
+            lock (gate)
+            {
+                // A later change replaced this timer while it was on its way here.
+                if (entry.Pending != mine) return;
+                entry.Pending?.Dispose();
+                entry.Pending = null;
+                if (entry.Running is not null || entry.Fingerprint == fingerprint) return;
+                if (Held(entry) is var wait && wait > TimeSpan.Zero) Schedule(entry, wait);
+                else Start(entry, fingerprint);
+            }
+        }, null, delay, Timeout.InfiniteTimeSpan);
+    }
+
     // Called under the gate.
     private void Start(Entry entry, string fingerprint)
     {
         if (lifetime.IsCancellationRequested) return;
         Runs++;
+        entry.StartedAt = Stopwatch.GetTimestamp();
         var spec = entry.Spec;
         entry.Running = Task.Run(async () =>
         {
@@ -325,18 +420,22 @@ internal sealed class ContextUsageRunner(Func<ContextRunSpec, TimeSpan, Cancella
                 var reads = all ? entry.Spec.WorkspaceId == workspaceId : paths.Any(path => entry.Spec.Inputs.Any(input =>
                     path == input || path.StartsWith(input.TrimEnd('/', '\\') + Path.DirectorySeparatorChar, StringComparison.Ordinal)));
                 if (!reads) continue;
-                var target = entry;
-                target.Pending?.Dispose();
-                target.Pending = new Timer(_ =>
-                {
-                    var fingerprint = Fingerprint(target.Spec.Inputs);
-                    lock (gate)
-                    {
-                        target.Pending?.Dispose();
-                        target.Pending = null;
-                        if (target.Running is null && target.Fingerprint != fingerprint) Start(target, fingerprint);
-                    }
-                }, null, debounce, Timeout.InfiniteTimeSpan);
+                Schedule(entry, debounce);
+            }
+    }
+
+    /// <summary>
+    /// The user changed the configuration through the host, in one workspace or (null) for all: what that changed is measured
+    /// without waiting for the interval.
+    /// </summary>
+    public void Edited(string? workspaceId)
+    {
+        lock (gate)
+            foreach (var entry in entries.Values)
+            {
+                if (workspaceId is not null && entry.Spec.WorkspaceId != workspaceId) continue;
+                entry.StartedAt = null;
+                Schedule(entry, debounce);
             }
     }
 

@@ -86,7 +86,9 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
     // A write the host made: every open pane reads its snapshot again, all of them when a user-level file changed.
     private T Changed<T>(string workspaceId, ClaudeWritableScope? scope, T result)
     {
-        context.Publish(ClaudeCodeContract.ConfigChange, new ConfigChanged(scope == ClaudeWritableScope.User ? null : workspaceId));
+        var changed = scope == ClaudeWritableScope.User ? null : workspaceId;
+        context.Publish(ClaudeCodeContract.ConfigChange, new ConfigChanged(changed));
+        contextUsage?.Edited(changed);
         return result;
     }
 
@@ -245,7 +247,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
         });
         contextUsage = new ContextUsageRunner(
             (spec, timeout, cancellationToken) => Bounded.RunAsync(spec.Argv, timeout, spec.Cwd, spec.Environment, cancellationToken),
-            TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(2),
+            TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(2), TimeSpan.FromMinutes(5),
             workspaceId => context.Publish(ClaudeCodeContract.ContextUsage, new ContextUsageChanged(workspaceId)));
         context.Method(ClaudeCodeContract.ContextUsageSnapshot, (p, _, _) => Done<IReadOnlyList<ContextUsageChanged>>([new(p.WorkspaceId)]));
         context.Method(ClaudeCodeContract.ContextUsageGet, async (p, call, ct) =>
@@ -417,7 +419,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
             (workspaceId, root, ct) => ClaudeMcpProcess.StartAsync(chat.ControlLaunch(workspaceId, root, McpListProbeTabKey), ct),
             states => context.Publish(ClaudeCodeContract.McpStates, states),
             // Claude Code wrote the switch to its own file, so every open pane reads its lists again.
-            workspaceId => context.Publish(ClaudeCodeContract.ConfigChange, new ConfigChanged(workspaceId)),
+            workspaceId => Changed(workspaceId, null, true),
             message => context.Log.Warn(message)));
         context.Method(ClaudeCodeContract.McpAct, async (p, _, ct) =>
         {
@@ -567,7 +569,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
         string[] flagFiles = ["--append-system-prompt-file", "--system-prompt-file", "--settings", "--mcp-config", "--plugin-dir"];
         for (var index = 0; index + 1 < flags.Count; index++)
             if (flagFiles.Contains(flags[index])) inputs.Add(Path.GetFullPath(flags[index + 1], scope.Root));
-        inputs.AddRange([Path.Combine(home, "settings.json"), Path.Combine(home, "settings.local.json"), Path.Combine(home, "CLAUDE.md"),
+        inputs.AddRange([ClaudeEnvironment.ClaudeStatePath(), Path.Combine(home, "settings.json"), Path.Combine(home, "settings.local.json"), Path.Combine(home, "CLAUDE.md"),
             Path.Combine(scope.Root, ".mcp.json"), Path.Combine(scope.Root, ".claude", "settings.json"), Path.Combine(scope.Root, ".claude", "settings.local.json")]);
         return new(workspaceId, ClaudeCommands.ClaudeBinary(Command()), scope.Root, flags, environment, [.. inputs.Distinct()]);
     }
