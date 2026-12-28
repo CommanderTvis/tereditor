@@ -79,7 +79,8 @@ internal sealed class AcpSignInSection : StackPanel
             plan.Name = "AcpSignInPlan";
             Children.Add(plan);
         }
-        var actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
+        // Wraps: a narrow side pane does not hold the agent's sign-in buttons on one line.
+        var actions = new WrapPanel { ItemSpacing = 8, LineSpacing = 4 };
         if (info.Terminal is { } terminal)
         {
             var run = Ui.Button(terminal.Label is { Length: > 0 } label ? "Run in terminal: " + label : "Run in terminal", () => _ = RunAsync(terminal.CommandLine!));
