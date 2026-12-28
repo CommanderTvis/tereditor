@@ -49,6 +49,10 @@ return Guard(() =>
         Touch(Path.Combine(cache, view), Path.Combine(cache, vt));
         return 0;
     }
+    // Zig's caches remember the SDK's absolute path, which an Xcode update removes, so each SDK version has its own.
+    var sdk = SdkVersion();
+    var viewCache = Path.Combine(work, "view-cache-" + sdk);
+    var vtCache = Path.Combine(work, "vt-cache-" + sdk);
     // MSBuild may invoke this from multiple referencing projects, and other checkouts share the cache.
     using var buildLock = AcquireLock(Path.Combine(work, "build.lock"));
 
@@ -79,9 +83,9 @@ return Guard(() =>
         AppendFiles(Path.Combine(source, "src", "apprt", "embedded.zig"), InNative("keyboard-mode.zig", "file-links.zig", "prompts.zig", "reclaim.zig"));
         var zig = ZigExe(zigVersion);
         RestoreZigDeps(zig);
-        Check(zig, ["test", "--cache-dir", Path.Combine(work, "view-cache"), Path.Combine(native, "line-links.zig")]);
-        Check(zig, ["test", "--cache-dir", Path.Combine(work, "view-cache"), Path.Combine(native, "gpu-bytes.zig")]);
-        Check(zig, ["build", "--cache-dir", Path.Combine(work, "view-cache"), "-Doptimize=ReleaseFast", "-Drenderer=metal", "-Dapp-runtime=none",
+        Check(zig, ["test", "--cache-dir", viewCache, Path.Combine(native, "line-links.zig")]);
+        Check(zig, ["test", "--cache-dir", viewCache, Path.Combine(native, "gpu-bytes.zig")]);
+        Check(zig, ["build", "--cache-dir", viewCache, "-Doptimize=ReleaseFast", "-Drenderer=metal", "-Dapp-runtime=none",
             "-Demit-macos-app=false", "-Demit-docs=false", "-Demit-themes=false", "-Di18n=false", "-Dxcframework-target=native"], source);
         Check("clang", ["-dynamiclib", "-fobjc-arc", "-mmacosx-version-min=13.0", "-O2", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter",
             "-I", Path.Combine(source, "include"), Path.Combine(native, "GhosttyView.m"), Path.Combine(native, "GhosttyTexture.m"),
@@ -107,7 +111,7 @@ return Guard(() =>
         var source = GhosttySource(work, "vt-source", vtCommit);
         var zig = ZigExe(zigVersion);
         RestoreZigDeps(zig);
-        Check(zig, ["build", "--cache-dir", Path.Combine(work, "vt-cache"), "--prefix", Path.Combine(work, "vt-out"), "-Demit-lib-vt", "-Doptimize=ReleaseFast"], source);
+        Check(zig, ["build", "--cache-dir", vtCache, "--prefix", Path.Combine(work, "vt-out"), "-Demit-lib-vt", "-Doptimize=ReleaseFast"], source);
         Check("clang", ["-dynamiclib", "-fobjc-arc", "-mmacosx-version-min=13.0", "-O2", "-Wall", "-Wextra", "-Werror", "-DGHOSTTY_STATIC",
             "-I", Path.Combine(work, "vt-out", "include"), Path.Combine(native, "GhosttyVt.c"), Path.Combine(native, "GhosttyClipboard.m"),
             Path.Combine(work, "vt-out", "lib", "libghostty-vt.a"), "-framework", "AppKit",
@@ -123,3 +127,11 @@ return Guard(() =>
     Touch(Path.Combine(cache, view), Path.Combine(cache, vt));
     return 0;
 });
+
+static string SdkVersion()
+{
+    using var xcrun = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("xcrun", ["--sdk", "macosx", "--show-sdk-version"]) { RedirectStandardOutput = true })!;
+    var version = xcrun.StandardOutput.ReadToEnd().Trim();
+    xcrun.WaitForExit();
+    return xcrun.ExitCode == 0 && version.Length > 0 ? version : throw new TaskFailure("xcrun could not tell the macOS SDK version.");
+}
