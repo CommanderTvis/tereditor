@@ -11,6 +11,10 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — Antigravity and ACP child plugins configure on their own settings pages
+
+While an ACP child plugin (Google Antigravity, Freehand) is on, its ACP chat settings move onto that plugin's own Settings page via `AgentChats.CreateSettings` and shared `AcpAgentEditor` / `AcpChildSettingsView` controls (without duplicating Freehand's managed launch command/args or hiding its owned env vars). `Settings › ACP` collapses each active child plugin (installed entries and uninstalled registry ids via `AcpAgentList.ChildRegistrations`) to at most one handoff row linking to that plugin's Settings page; turning the plugin off returns it to generic ACP settings immediately. Agent pane links (`AcpAgentPane.SettingsLink`, `AcpSettingsTab`) and the New ACP chat menu (`AcpLaunchMenu`) link to each active child's own Settings page, and `website/docs/content/use/agents.xml` is updated. Checked headless on Linux (`--acp`, `--antigravity`, `--freehand`, `--agent-consistency`, `--agent-pane`, and the full argument-free suite); not verified on macOS, Windows, Android, Browser, or live CLIs.
+
 ## 2026-12-29 — Forge: Open in browser works on plain http
 
 `ForgeSite.Allows` takes http when the site's own root is http (same host, port and path, no user info); an https root still refuses it.

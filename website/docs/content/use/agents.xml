@@ -96,22 +96,22 @@
     <fact>The Antigravity plugin itself is on at first. Antigravity also picks its models itself.</fact>
     <steps>
       <fact>In Settings › Plugins, turn on ACP.</fact>
-      <fact>For chats, open Settings › ACP and install the Google Antigravity agent.</fact>
+      <fact>For chats, open Settings › Google Antigravity and install Google Antigravity under Chat.</fact>
       <fact>For its own screen, install <a href="https://antigravity.google/docs/install">agy</a> and choose Terminal under Presentation in Settings › Google Antigravity.</fact>
       <fact>Press the Antigravity button in a workspace.</fact>
     </steps>
     <topic id="agents-antigravity-terminal">
       <say>An Antigravity terminal can use tereditor's tools and your editor selection, with <c>agy</c> 1.6.0 or later, not yet on Windows.</say>
-      <fact>Settings › Google Antigravity sets the program, model, reasoning effort and default permission mode for new terminals. It also turns the tools on or off.</fact>
+      <fact>Settings › Google Antigravity configures both chats and terminals while the plugin is on: Chat holds the ACP agent, mode for new chats, launch command, environment, working folder and sign-in; Terminal holds the <c>agy</c> command, model, reasoning effort, default permission mode and tools.</fact>
       <fact>The row under the terminal shows the usage, the IDE context switch and the attach button. It has no model chip, because Antigravity's own screen shows the model.</fact>
       <fact>Tereditor adds the tools through a folder of its own. Your Antigravity files and project stay as they are. Antigravity may ask you to trust that folder.</fact>
       <fact>Right-click the button to continue the last session or pick one that ran in tereditor. Its Permission mode menu starts one session in Accept edits, Auto, Plan or Bypass permissions.</fact>
-      <fact>Tereditor does not download <c>agy</c>. You can type its full path in Launch command.</fact>
+      <fact>Tereditor does not download <c>agy</c>. You can type its full path in Launch command under Terminal.</fact>
     </topic>
     <fact>Bypass permissions runs Antigravity without permission questions. It is off until you pick it. Use it only in a sandbox with no internet access.</fact>
     <steps>
+      <fact>For new chats, pick it under Mode for new chats in Settings › Google Antigravity.</fact>
       <fact>For new terminals, pick it under Default permission mode in Settings › Google Antigravity.</fact>
-      <fact>For new chats, pick it under Mode for new chats in Settings › ACP.</fact>
       <fact>For one terminal or chat, right-click the Antigravity button and pick it under Permission mode.</fact>
     </steps>
     <fact>A chat that started this way can switch it off and on with the mode chip. Antigravity then starts again and keeps the conversation. It needs an agent that serves ACP as <c>antigravity acp</c>.</fact>
@@ -126,6 +126,7 @@
       <fact>Choose a Model source on that page, or sign in: run <c>~/.tereditor/plugin-state/freehand/files/freehand/bin/freehand login</c> in a terminal.</fact>
       <fact>Choose Freehand when you start work, or start a chat with the New ACP chat button.</fact>
     </steps>
+    <fact>While the Freehand plugin is on, its chat settings (environment, working folder, sign-in and whether it is the default ACP agent) also live under Chat in Settings › Freehand.</fact>
     <fact>Skills, hooks and <c>AGENTS.md</c> from your own <c>~/.freehand</c> folder do not load, because tereditor keeps a separate one. A project's own <c>AGENTS.md</c> and skills load only in a folder you trust. Freehand asks only in a terminal, so start it there once before you chat. On Windows, run it inside WSL.</fact>
   </topic>
   <topic id="agents-acp">
@@ -158,7 +159,7 @@
       <fact>When a chat fails because of a sign-in, it shows the same buttons.</fact>
       <fact>Tereditor keeps an MCP sign-in on your computer and gives the agent the token when a chat starts. Sign out deletes it. If the server has an Authorization header that you set, tereditor uses it and offers no sign-in.</fact>
     </topic>
-    <fact>You cannot remove an agent that a plugin uses, such as Freehand's. Turn that plugin off first.</fact>
+    <fact>An agent with a plugin of its own, such as Google Antigravity or Freehand, is configured on that plugin's own Settings page while the plugin is on. Settings › ACP shows one row that links there. Turn the plugin off to configure or remove it in Settings › ACP.</fact>
     <fact>Installed agents are at the top of Settings › ACP, where you can update, reinstall or remove them and change how they start. A red mark on an agent means its program is missing or its last start failed.</fact>
   </topic>
   <topic id="agents-models">
