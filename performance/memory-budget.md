@@ -228,13 +228,16 @@ was compiled. On the Mac:
 
 ## The next Mac measurement
 
+The app now draws every terminal with Skia, so the Metal numbers above describe the renderer it no longer starts, and the
+`ghostty-*` counters are gone. `terminal-surfaces` and `terminal-surface-count` report the Skia framebuffers instead.
+
 1. `scripts/mise run instrumented-native` with the same profile and two agent terminals, one streaming.
 2. From launch, record the counters (scripts/README.md): `~/.tereditor/diag-tools/dotnet-counters collect --process-id <pid> --refresh-interval 5 --duration 00:08:00 --format json -o memory.json --counters System.Runtime,Tereditor-Memory`.
 3. Use the app for 4 minutes, then stop typing and clicking. At 7 minutes (3 minutes without input, so the busy trim has run
    once) run `footprint <pid>` and `vmmap -summary <pid>`.
 4. Compare `graphics` with footprint's "Owned physical footprint (unmapped) (graphics)" line (confirms the counter), and
-   `skia-gpu-owned` and `ghostty-targets` with it (splits the 211 MB).
+   `skia-gpu-owned` and `terminal-surfaces` with it.
    With `scripts/mise run memory-footprint`, a baseline run and one run per switch give this as one table.
-5. A/B the same point with Settings › terminal renderer Skia instead of Metal, and with the streaming terminal's tab closed.
+5. A/B the same point with the streaming terminal's tab closed.
 6. The gen0 budget follows the CPU cache size, so a Linux run says nothing about it: an A/B with `DOTNET_GCgen0size` set
    (hex bytes) is the test, after confirming that NativeAOT honors the variable (not checked).

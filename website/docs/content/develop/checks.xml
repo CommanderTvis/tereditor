@@ -177,7 +177,7 @@
         <row><cell>Mode</cell><cell>Covers</cell></row>
         <row><cell><c>--terminals</c></cell><cell>Host terminals, terminal translations, Skia renderer, secure keyboard entry.</cell></row>
         <row><cell><c>--secure-input</c></cell><cell>Secure keyboard entry against a counting fake of the Carbon call: coordinator balance, focused password prompts in two terminals, focus/activation/setting/exit/close, both toggles, a remote host's flag.</cell></row>
-        <row><cell><c>--ghostty-skia</c></cell><cell>Skia input, pixel, PTY and renderer Settings.</cell></row>
+        <row><cell><c>--ghostty-skia</c></cell><cell>Skia input, pixels and PTY, and that the app offers no other terminal renderer.</cell></row>
         <row><cell><c>--shared-terminals</c></cell><cell>Two-client terminal sharing, watching, take-over.</cell></row>
         <row><cell><c>--notifications</c></cell><cell>Away notifications with a recording notifier; none posts a real one.</cell></row>
         <row><cell><c>--terminal-replay</c></cell><cell>Filtering of terminal queries in recorded screens.</cell></row>
@@ -197,7 +197,7 @@
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
         <row><cell><c>--windows</c></cell><cell>Windows host, desktop and native renderer checks (Windows only). Under <c>check:packaged</c> it starts with the <c>--packaged</c> checks.</cell></row>
-        <row><cell><c>--native-texture</c></cell><cell>GPU texture composition, input and local/remote renderer switching in a real macOS window.</cell></row>
+        <row><cell><c>--native-texture</c></cell><cell>Metal texture composition, input and local/remote switching between Metal and Skia in a real macOS window.</cell></row>
         <row><cell><c>--native-frame-pump</c></cell><cell>Benchmark: Metal frame-notification cost with two streaming terminals, one hidden, in-process and through an embedded host (<c>TEREDITOR_FRAME_PUMP_SECONDS</c>, default 20).</cell></row>
         <row><cell><c>--native-surface-memory</c></cell><cell>Measurement: this process's IOSurface, graphics and footprint MB with 8 Metal terminals visible, 7 hidden, 7 detached and 7 disposed, at two window sizes; prints a table and asserts only that it could measure.</cell></row>
         <row><cell><c>--mac-app-menu</c></cell><cell>macOS only (the macOS CI job): builds a native application menu through the Objective-C runtime, runs <c>MacAppMenu.Apply</c> for macOS 15 and 26 and reads AppKit's state back: on 26 Settings… holds a template <c>gearshape</c> symbol image (no bitmap representation, the size and TIFF rendering of a fresh <c>imageWithSystemSymbolName:</c>), nothing on 15, no other item gets an image, ⌘, stays. Does not read the real exported menu bar.</cell></row>

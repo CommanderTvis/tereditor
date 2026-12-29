@@ -155,8 +155,8 @@ PLAYWRIGHT_BROWSERS_PATH = "{{ env.TEREDITOR_CACHE_DIR }}/playwright"
 # ARTIFACT MATRIX (printed by `scripts/mise run targets`; the one place that says what ships where)
 #
 # target         built on          native libraries (MSBuild targets in the owning project)                   terminal                    publish task                 package
-# macos-arm64    macOS arm64       libGhosttyAvaloniaView, libGhosttyAvaloniaVt,                               Ghostty Metal texture       package:macos osx-arm64      artifacts/tereditor.app, dmg task -> .dmg
-#                                  libTereditorMermaid (release SDK), libTereditorNotifications                (Skia fallback)
+# macos-arm64    macOS arm64       libGhosttyAvaloniaView, libGhosttyAvaloniaVt,                               libghostty-vt on Skia       package:macos osx-arm64      artifacts/tereditor.app, dmg task -> .dmg
+#                                  libTereditorMermaid (release SDK), libTereditorNotifications                (Metal library ships unused)
 # macos-x64      macOS x64         as macos-arm64 for x86_64                                                   as macos-arm64              package:macos osx-x64        artifacts/tereditor.app
 # linux-x64      Linux x64         libGhosttyAvaloniaVt.so (Zig, glibc 2.31),                                 libghostty-vt on Skia       package:linux                artifacts/tereditor-linux-x64.AppImage
 #                                  libTereditorMermaid.so (release SDK, glibc 2.35)

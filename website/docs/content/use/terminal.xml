@@ -106,7 +106,6 @@
   <topic id="terminal-look" name="Text size">
     <say>A pinch, or <key mac="⌘">Ctrl</key> with the wheel, changes one terminal's text size until tereditor restarts.</say>
     <fact>Pinching works on a trackpad and on an Android screen. The font is JetBrains Mono and the colors follow your app theme. You cannot change the terminal font.</fact>
-    <fact id="terminal-renderer">On macOS, terminals draw with Metal. Pick Skia in Settings › Terminal › Terminal renderer if Metal fails you. Open shells keep running when you change it. If Metal fails, tereditor switches to Skia on its own. Windows, Linux and Android always use Skia.</fact>
   </topic>
   <topic id="terminal-chips" name="Chips">
     <say>Small labels below a terminal show its tools, such as <c>mise</c>, and for agents the folder, model and token usage.</say>

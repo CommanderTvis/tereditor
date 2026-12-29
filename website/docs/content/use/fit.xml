@@ -490,6 +490,6 @@
 <fact>If the frame looks wrong, start with <c>TEREDITOR_WINDOW_DECORATIONS=system</c>. It overrides the setting.</fact>
 </topic>
 </topic>
-<fact id="fit-mac-only">The Metal terminal renderer, Option key acts as Alt and secure keyboard entry at password prompts exist only on macOS.</fact>
+<fact id="fit-mac-only">Option key acts as Alt and secure keyboard entry at password prompts exist only on macOS.</fact>
 </topic>
 </topic>

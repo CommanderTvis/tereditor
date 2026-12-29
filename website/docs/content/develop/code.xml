@@ -182,20 +182,20 @@
     <topic id="develop-code-state" name="State files">
       <say>The host keeps settings and projects in <c>state.json</c>, and the app keeps window preferences in <c>profile.json</c>.</say>
       <fact>Host state (<c>IHostStateService</c>) holds settings, keymap presets, workspace labels, project list, recents and workspace lifecycle. Local state is <c>~/.tereditor/state.json</c>. A remote host keeps its own in <c>TEREDITOR_STATE_DIR</c>.</fact>
-      <fact><c>ProfileStore</c> owns <c>~/.tereditor/profile.json</c>: app preferences (interface size, page zoom, hidden files, terminal renderer), one <c>Windows</c> entry per window, rail expansion, plugin UI preferences per endpoint and Git selections per workspace.</fact>
+      <fact><c>ProfileStore</c> owns <c>~/.tereditor/profile.json</c>: app preferences (interface size, page zoom, hidden files), one <c>Windows</c> entry per window, rail expansion, plugin UI preferences per endpoint and Git selections per workspace.</fact>
       <fact>The diff comparison target is host state (<c>HostState.DiffBase</c>). Persist target, scope and selected commit, and reload commit catalogs from Git. Commit listing is its own host operation: never fetch a full working-tree snapshot to fill it.</fact>
       <fact>External plugins install under <c>&lt;stateDir&gt;/plugins/&lt;id&gt;/</c> with a <c>tereditor-plugin.json</c> manifest. Checks use isolated profile folders.</fact>
     </topic>
     <topic id="develop-code-terminals" name="Terminals">
       <say>The host owns each shell, so it outlives windows, and terminal views only attach to it.</say>
-      <fact>Settings selects the Metal texture renderer (default on macOS) or Skia as the fallback. Local Metal tabs call the app-owned PTY service directly, with no relay, socket or RPC in the data path. Remote Metal tabs run the <c>--terminal-relay</c> child.</fact>
+      <fact>The app draws every terminal with Skia. The Metal texture renderer stays in the code for checks and benchmarks: <c>MetalTerminals</c> builds it, and the app never calls it, because it uses more RAM. Its local tabs call the app-owned PTY service directly. Its remote tabs run the <c>--terminal-relay</c> child.</fact>
       <fact>Skia tabs attach to the host service and draw through <c>GhosttySkiaView</c>. Read-only views apply the holder grid before the first replay. Android watched fonts fit 10 to 13 DIP without resizing or owning the terminal.</fact>
-      <fact>Windows and Android use libghostty-vt with Skia. The browser uses Restty. Windows natives come from <c>scripts/build-ghostty-windows.cs</c>.</fact>
+      <fact>The desktop app and Android use libghostty-vt with Skia. The browser uses Restty. Windows natives come from <c>scripts/build-ghostty-windows.cs</c>.</fact>
       <fact>Closing a terminal tab ends its session. Recorded screens are under the profile <c>terminals</c> folder and clipboard images under <c>clipboard</c>. Headless checks pass a factory that runs plain-text PTY sessions. Disposing a renderer detaches its client.</fact>
     </topic>
     <topic id="develop-code-drawing" name="Drawing">
       <say>Skia draws the workbench and the Scintilla editor, and Merman draws Mermaid diagrams without JavaScript.</say>
-      <fact>On macOS, Ghostty Metal textures are composed into the Skia view without copying frames to the CPU. Text files open in Scintilla, and Markdown source shares its dirty, save and conflict lifecycle.</fact>
+      <fact>Text files open in Scintilla, and Markdown source shares its dirty, save and conflict lifecycle.</fact>
       <fact>Merman is a native Rust renderer that shows vector SVGs.</fact>
       <fact>Theme manifests are in <c>src/Tereditor.UI/Assets/Themes</c>. <c>Rendering/Themes.cs</c> owns them. <c>Ui.Apply</c> writes shared brushes and then raises <c>Ui.ThemeChanged</c> for surfaces that bake colors (Mermaid, Scintilla, Ghostty).</fact>
       <fact>A <c>syntax</c> role in a theme manifest is a color string, or an object with a <c>color</c> and any of <c>bold</c>, <c>italic</c>, <c>underline</c> and <c>strikethrough</c>. The roles <c>markupHeading</c>, <c>markupBold</c>, <c>markupItalic</c> and <c>link</c> may be left out. They then take the plain color of <c>keyword</c>, <c>type</c>, <c>string</c> and <c>string</c>. <c>Assets/theme.schema.json</c> describes the format. Editors and diffs apply the font styles. Chat code blocks and result previews use the colors only.</fact>
