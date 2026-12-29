@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Net;
+using System.Text;
 
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -96,8 +98,76 @@ internal static class WatchChecks
         Console.WriteLine("PASS synchronous watcher errors: bounded deferred backoff, recovery, preserved subscription and cancellation");
     }
 
+    /// <summary>Collects what the watchers log about one folder; everything else still reaches the console.</summary>
+    private sealed class ErrorLines(TextWriter console, string folder) : TextWriter
+    {
+        private readonly ConcurrentQueue<string> lines = new();
+        public IReadOnlyCollection<string> Lines => lines;
+        public override Encoding Encoding => console.Encoding;
+        public override void WriteLine(string? value)
+        {
+            if (value?.Contains(folder, StringComparison.Ordinal) == true) lines.Enqueue(value);
+            console.WriteLine(value);
+        }
+    }
+
+    /// <summary>A linked worktree removed under its subscribers is noticed once: one log line, nothing left to retry, and the next visit watches it again.</summary>
+    private static async Task GoneFolder(string root)
+    {
+        var repository = E2E.IsolatedGit.Repository(Path.Combine(root, "watch-gone", "repo"));
+        var path = Path.Combine(root, "watch-gone", "workspace-3");
+        E2E.IsolatedGit.Run(repository, "worktree", "add", "-b", "workspace-3", path);
+        var worktree = Posix.RealPath(path) ?? path;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var end = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+        var console = Console.Error;
+        var log = new ErrorLines(console, worktree);
+        Console.SetError(log);
+        try
+        {
+            var stream = new ProjectServices(worktree).WatchFilesAsync(end.Token).GetAsyncEnumerator();
+            await Next(stream, change => change.Rescan);
+            var returned = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            // A plugin's lease outlives the client's stream.
+            using var lease = WorkspaceWatches.Subscribe(worktree, changed => { if (changed == "returned.txt") returned.TrySetResult(); }, owner: "plugin:gone");
+            WorkspaceWatches.WatchState State() => WorkspaceWatches.Accounting().Roots.Single(entry => entry.Root == worktree);
+
+            E2E.IsolatedGit.Run(repository, "worktree", "remove", "--force", worktree);
+            // The rescan says the watchers dealt with the removal.
+            await Next(stream, change => change.Rescan);
+            var gone = State();
+            Require(gone is { RetryPending: false, Failed: false, AllocatedPaths.Count: 0 },
+                $"A removed folder must be dropped, not retried: {gone}\n{string.Join('\n', log.Lines)}");
+            // Visits and new subscribers of a folder that is still gone start nothing and say nothing more.
+            WorkspaceWatches.Prewarm(worktree);
+            using (WorkspaceWatches.Subscribe(worktree, _ => { }, owner: "plugin:late")) { }
+            Require(State() is { RetryPending: false, EnabledWatchers: 0 } && State().Generation == gone.Generation,
+                "A visit to a folder that is still gone must not start its watchers.");
+            Require(log.Lines.Count == 1, "A removed folder is logged once:\n" + string.Join('\n', log.Lines));
+
+            E2E.IsolatedGit.Run(repository, "worktree", "add", worktree, "workspace-3");
+            Require(State() is { RetryPending: false, EnabledWatchers: 0 }, "Nothing looks for a removed folder before a visit.");
+            WorkspaceWatches.Prewarm(worktree);
+            Require(State() is { Failed: false, EnabledWatchers: > 0 } && State().Generation == gone.Generation + 1,
+                "A visit must watch a returned folder again: " + State());
+            File.WriteAllText(Path.Combine(worktree, "returned.txt"), "back");
+            await returned.Task.WaitAsync(timeout.Token);
+            await Next(stream, change => change.Paths.Contains("returned.txt"));
+            Require(log.Lines.Count == 1, "Watching a returned folder again logs nothing:\n" + string.Join('\n', log.Lines));
+
+            end.Cancel();
+            try { while (await stream.MoveNextAsync()) { } }
+            catch (OperationCanceledException) { }
+            await stream.DisposeAsync();
+        }
+        finally { Console.SetError(console); }
+        Require(WorkspaceWatches.Inspect(worktree) is null, "The last subscriber leaving must release a returned folder.");
+        Console.WriteLine("PASS removed folder: logged once, no retry, watched again on the next visit");
+    }
+
     internal static async Task Run(string root)
     {
+        await GoneFolder(root);
         await StartupFailures(root);
         var workspace = Path.Combine(root, "watch-shared");
         Directory.CreateDirectory(workspace);
@@ -124,18 +194,18 @@ internal static class WatchChecks
         File.WriteAllText(Path.Combine(workspace, "healed.txt"), "two");
         await Next(first, change => change.Rescan || change.Paths.Contains("healed.txt")); await Next(third, change => change.Rescan || change.Paths.Contains("healed.txt"));
 
-        // The folder goes and comes back later, with no new subscriber: the watchers find it again.
+        // The folder goes and comes back later, with no new subscriber: the next visit finds it again.
         var real = WorkspaceWatches.Accounting().Roots.Single(entry => entry.Root.EndsWith("watch-shared", StringComparison.Ordinal)).Root;
         WorkspaceWatches.WatchState State() => WorkspaceWatches.Accounting().Roots.Single(entry => entry.Root == real);
         async Task Until(Func<bool> condition)
         {
             while (!condition()) await Task.Delay(20, timeout.Token);
         }
-        var generation = State().Generation;
         Directory.Delete(workspace, recursive: true);
-        await Until(() => State() is { RetryPending: true } state && state.Generation > generation);
+        await Until(() => State() is { RetryPending: false, EnabledWatchers: 0 });
         Directory.CreateDirectory(workspace);
-        await Until(() => State() is { Failed: false, EnabledWatchers: 1 });
+        await new ProjectServices(root).PrewarmWorkspaceAsync(workspace);
+        Require(State() is { Failed: false, EnabledWatchers: 1 }, "A visit must watch a returned folder again: " + State());
         File.WriteAllText(Path.Combine(workspace, "returned.txt"), "three");
         await Next(first, change => change.Paths.Contains("returned.txt")); await Next(third, change => change.Paths.Contains("returned.txt"));
         var settled = State().Generation;

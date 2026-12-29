@@ -154,7 +154,7 @@
         <row><cell><c>--files-modes</c></cell><cell>Files All | Changed: Git marks, ignored dimming, remembered expanded folders across switches and reloads (local Git fixture).</cell></row>
         <row><cell><c>--files</c></cell><cell>Project host parity, the shared workspace watchers, the Files tree E2E cases and live refresh.</cell></row>
         <row><cell><c>--project-host</c></cell><cell>Project, file and Git host parity locally and over WebSocket RPC: traversal, cancellation, filesystem notifications, staging, diffs, worktrees, commit catalogs and ranges.</cell></row>
-        <row><cell><c>--watchers</c></cell><cell>The host's shared workspace watchers: one set per root, healed when the root is replaced, a bounded pre-warm pool.</cell></row>
+        <row><cell><c>--watchers</c></cell><cell>The host's shared workspace watchers: one set per root, healed when the root is replaced, stopped with one log line when it is removed until the next visit, a bounded pre-warm pool.</cell></row>
         <row><cell><c>--file-watch</c></cell><cell>Workspace file streams locally and over RPC: nested writes, renames, <c>.tereditor</c> config, Git metadata, root capture, cancellation and host shutdown.</cell></row>
         <row><cell><c>--watcher-hygiene</c></cell><cell>Watchers return to their baseline after repeated reads through two plugins, client sharing, disable, project close and reopen, and runtime teardown.</cell></row>
         <row><cell><c>--file-transfer-actions</c></cell><cell>Files tree Move and Copy: files, folders, contents, cancellation, paths into themselves and collisions that never overwrite.</cell></row>

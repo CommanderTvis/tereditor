@@ -2,8 +2,8 @@ namespace Tereditor.Host.Core;
 
 /// <summary>
 /// The host's filesystem watchers, one set per workspace root however many subscriptions listen. A set is
-/// rebuilt when its root was replaced by another directory or its watcher failed, released with its last
-/// subscriber, and may be started ahead of the first subscriber from a bounded pre-warm pool. Whatever in the host needs
+/// rebuilt when its root was replaced by another directory or its watcher failed, stopped when its root is gone
+/// until the next visit, released with its last subscriber, and may be started ahead of the first subscriber from a bounded pre-warm pool. Whatever in the host needs
 /// to watch a whole workspace, plugins included, subscribes here instead of creating a recursive watcher of its own.
 /// </summary>
 internal static partial class WorkspaceWatches
@@ -17,7 +17,9 @@ internal static partial class WorkspaceWatches
         public Timer? Retry { get; set; }
         public int Failures { get; set; }
         public bool Failed { get; set; }
-        public bool Gone { get; set; }
+        public bool Replaced { get; set; }
+        // Whether the set last started on a directory that was there, so its going away is logged once.
+        public bool Present { get; set; }
         public long StartedAt { get; set; }
         public Dictionary<long, (string Owner, Action<string?> Changed, Action? Git)> Subscribers { get; } = [];
         public List<FileSystemWatcher> Watchers { get; set; } = [];
@@ -138,8 +140,8 @@ internal static partial class WorkspaceWatches
         if (Entries.TryGetValue(root, out var entry))
         {
             // The same path can become another directory (a worktree removed and created again); its watchers follow the old one.
-            // One that already reported the old directory gone does not wait for its retry once a directory is there again.
-            if (entry.Gone ? Directory.Exists(root) : entry.Retry is null && entry.Identity != Identity(root)) Restart(entry);
+            // One that already reported the old directory lost does not wait for its retry once a directory is there again.
+            if (entry.Replaced ? Directory.Exists(root) : entry.Retry is null && entry.Identity != Identity(root)) Restart(entry);
             return entry;
         }
         entry = new(root, startWatcher);
@@ -200,8 +202,14 @@ internal static partial class WorkspaceWatches
         // A set that ran for 30 seconds starts the backoff over.
         if (Environment.TickCount64 - entry.StartedAt >= 30_000) entry.Failures = 0;
         // A watched root that was deleted or moved is an error that stops its watcher (.NET 11).
-        entry.Gone = entry.Identity != Identity(entry.Root);
+        entry.Replaced = entry.Identity != Identity(entry.Root);
         entry.Identity = default;
+        // A folder that is gone is no failure to retry: the set restarts once, off the watcher's callback, and Start stops there.
+        if (!Directory.Exists(entry.Root))
+        {
+            Schedule(entry, TimeSpan.Zero);
+            return;
+        }
         Console.Error.WriteLine($"Workspace watcher error for {entry.Root}: {error.Message}");
         var delay = TimeSpan.FromMilliseconds(Math.Min(30_000, 250 * Math.Pow(2, Math.Min(entry.Failures++, 7))));
         Schedule(entry, delay);
@@ -229,19 +237,7 @@ internal static partial class WorkspaceWatches
                 if (Entries.GetValueOrDefault(entry.Root) != entry) return;
                 entry.Retry?.Dispose();
                 entry.Retry = null;
-                var gone = entry.Gone;
-                try
-                {
-                    Start(entry);
-                    // Nothing watches a root that is still gone, so it is looked for again: its subscribers must hear
-                    // from the directory that takes its place. They were already told to rescan the first time.
-                    if (gone && !Directory.Exists(entry.Root))
-                    {
-                        Failed(entry, new DirectoryNotFoundException("The folder is gone."));
-                        entry.Gone = true;
-                        if (entry.Failures > 2) return;
-                    }
-                }
+                try { Start(entry); }
                 catch (Exception retryError) when (retryError is IOException or UnauthorizedAccessException or ArgumentException)
                 {
                     Failed(entry, retryError);
@@ -259,10 +255,15 @@ internal static partial class WorkspaceWatches
         entry.Retry?.Dispose();
         entry.Retry = null;
         entry.Failed = false;
-        entry.Gone = false;
+        entry.Replaced = false;
         entry.StartedAt = Environment.TickCount64;
         var root = entry.Root;
         entry.Identity = Identity(root);
+        // Nothing watches or looks for a folder that is gone: the next visit (Ensure) sees another directory there and starts again.
+        var present = Directory.Exists(root);
+        if (entry.Present && !present) Console.Error.WriteLine($"Stopped watching {root}: the folder is gone.");
+        entry.Present = present;
+        if (!present) return;
         entry.Generation++;
         void Watch(string path, bool recursive, Func<string, bool> relevant, bool workspace, bool appears = false, bool optional = false)
         {
