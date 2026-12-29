@@ -55,7 +55,7 @@ internal static class GhosttySkiaChecks
         // Settings › Terminal needs no terminal renderer, so it runs wherever the checks do.
         TerminalHostChecks.ReplaySetting(root);
         CheckOnlyRenderer(root);
-        if (!OperatingSystem.IsMacOS()) { Console.WriteLine("SKIP Skia terminal renderer (libghostty-vt is built on macOS)"); return; }
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux()) { Console.WriteLine("SKIP Skia terminal renderer"); return; }
         CheckClusters();
         CheckPlaceholderCells();
         CheckUrls();
@@ -68,7 +68,7 @@ internal static class GhosttySkiaChecks
         CheckPointerShapes();
         CheckZoomedDensity();
         CheckEvenGlyphInk();
-        Osc52Checks.RunSkia();
+        if (OperatingSystem.IsMacOS()) Osc52Checks.RunSkia();
         CheckView();
         CheckSelectionAutoscroll();
         CheckResizeSettles();
@@ -140,12 +140,13 @@ internal static class GhosttySkiaChecks
             window.MouseMove(point); Pump();
             using var plain = window.CaptureRenderedFrame()!;
             var before = view.RowsRecorded;
-            window.KeyPress(Key.LWin, RawInputModifiers.Meta, PhysicalKey.MetaLeft, null); Pump();
+            var link = LinkModifier();
+            window.KeyPress(link.Key, link.Raw, link.Physical, null); Pump();
             Require(view.Cursor?.ToString() == "Hand", "wrapped continuation did not show the link cursor.");
             Require(view.RowsRecorded >= before + 2, "hover did not repaint all wrapped URL rows.");
             using var underlined = window.CaptureRenderedFrame()!;
             Require(!Pixels(plain).SequenceEqual(Pixels(underlined)), "hover did not visibly underline the URL.");
-            window.KeyRelease(Key.LWin, RawInputModifiers.None, PhysicalKey.MetaLeft, null); Pump();
+            window.KeyRelease(link.Key, RawInputModifiers.None, link.Physical, null); Pump();
             using var cleared = window.CaptureRenderedFrame()!;
             Require(Pixels(plain).SequenceEqual(Pixels(cleared)), "removing the modifier left stale underlines.");
         }
@@ -800,15 +801,21 @@ internal static class GhosttySkiaChecks
             Press(window, Key.Tab, PhysicalKey.Tab, "\t");
             Require(Sent() == "\t" && view.IsKeyboardFocusWithin, "Tab moved focus instead of reaching the program.");
             bubbled.Clear();
-            Press(window, Key.J, PhysicalKey.J, "j", RawInputModifiers.Meta | RawInputModifiers.Shift);
-            Require(Sent() == "" && bubbled.Contains(Key.J), "Command shortcuts did not reach the application.");
+            var mac = LinkModifier().Raw == RawInputModifiers.Meta;
+            // The clipboard shortcuts are Command-C/V on macOS and Control-Shift-C/V elsewhere.
+            var clipboardKeys = mac ? RawInputModifiers.Meta : RawInputModifiers.Control | RawInputModifiers.Shift;
+            if (mac)
+            {
+                Press(window, Key.J, PhysicalKey.J, "j", RawInputModifiers.Meta | RawInputModifiers.Shift);
+                Require(Sent() == "" && bubbled.Contains(Key.J), "Command shortcuts did not reach the application.");
+            }
             view.Write("\e[6n"u8);
             Require(Sent().EndsWith('R'), "the cursor position report was not answered.");
 
             view.Write("\e[?2004h"u8);
             var set = window.Clipboard!.SetTextAsync("one\ntwo");
             while (!set.IsCompleted) Pump();
-            Press(window, Key.V, PhysicalKey.V, "v", RawInputModifiers.Meta);
+            Press(window, Key.V, PhysicalKey.V, "v", clipboardKeys);
             Until(() => input.Count > 0, "bracketed paste");
             var pasted = Sent();
             Require(pasted.StartsWith("\e[200~", StringComparison.Ordinal) && pasted.EndsWith("\e[201~", StringComparison.Ordinal) && pasted.Contains("two"), "paste was not bracketed: " + pasted);
@@ -819,7 +826,7 @@ internal static class GhosttySkiaChecks
             window.MouseMove(new Point(view.Padding.Left + cell * 2.8, 12));
             window.MouseUp(new Point(view.Padding.Left + cell * 2.8, 12), MouseButton.Left); Pump();
             Require(view.SelectedText == "red", $"dragging selected '{view.SelectedText}'.");
-            Press(window, Key.C, PhysicalKey.C, "c", RawInputModifiers.Meta);
+            Press(window, Key.C, PhysicalKey.C, "c", clipboardKeys);
             var copied = window.Clipboard!.TryGetTextAsync();
             while (!copied.IsCompleted) Pump();
             Require(copied.Result == "red", "Command-C did not copy the selection.");
