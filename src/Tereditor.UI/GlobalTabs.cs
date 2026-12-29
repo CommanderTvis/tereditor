@@ -385,7 +385,7 @@ public sealed partial class WorkbenchWindow
 
     private ContextMenu GlobalTabMenu(DockTab tab)
     {
-        var menu = new ContextMenu();
+        var menu = new ContextMenu { Placement = PlacementMode.Pointer };
         DockTab Current() => globalTabs.FirstOrDefault(open => open.Id == tab.Id) ?? tab;
         if (tab.Kind == "terminal") menu.Items.Add(Ui.Menu("Rename…", () => { if (GlobalHome is { } home) RenameTerminal(home, Current()); }));
         else menu.Items.Add(Ui.Menu("Rename…", () => { if (GlobalHome is { } home) RenamePluginDocument(home, Current()); }));
