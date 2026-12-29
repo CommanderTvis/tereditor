@@ -408,6 +408,13 @@ internal static class Program
             DiffLanguageChecks.Run(root);
             return;
         }
+        if (args.SequenceEqual(["--lsp-hover"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            LanguageHoverChecks.Run();
+            return;
+        }
         if (args.SequenceEqual(["--lsp-dependencies"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2550,6 +2557,7 @@ internal static class Program
         Gate.Case("global-tabs-ui", () => GlobalTabsChecks.RunUi(Path.Combine(root, "global-tabs-ui")));
         Gate.Case("memory-log", () => MemoryLogChecks.Run(root));
         Gate.Case("chat-start", () => ChatStartChecks.RunUi(Path.Combine(root, "chat-start")));
+        Gate.Case("lsp-hover", LanguageHoverChecks.Run);
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

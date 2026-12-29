@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Media;
 using Avalonia.Threading;
 
 namespace Tereditor.Scintilla;
@@ -25,9 +24,10 @@ public sealed partial class ScintillaEditor
 
     /// <summary>
     /// Asked off the pointer's rest over text for what to show there, such as a language server's hover; null shows
-    /// nothing. Called on the UI thread; the token is canceled as soon as the pointer moves on.
+    /// nothing. Called on the UI thread; the token is canceled as soon as the pointer moves on. The answer builds the
+    /// tooltip's content, on the UI thread and only if it is still wanted.
     /// </summary>
-    public Func<ScintillaPoint, CancellationToken, Task<string?>>? HoverText { get; set; }
+    public Func<ScintillaPoint, CancellationToken, Task<Func<Control>?>>? HoverContent { get; set; }
 
     /// <summary>The document point under <paramref name="point"/> in this control, or null off the text.</summary>
     public ScintillaPoint? PointAt(Point point)
@@ -60,10 +60,10 @@ public sealed partial class ScintillaEditor
         ToolTip.SetTip(this, null);
     }
 
-    // The diagnostic under the pointer wins; otherwise the pointer resting over text asks HoverText.
+    // The diagnostic under the pointer wins; otherwise the pointer resting over text asks HoverContent.
     private void RestLanguageHover(Point point)
     {
-        if (HoverText is null || diagnosticHoverMessage.Length > 0) { HideLanguageHover(); return; }
+        if (HoverContent is null || diagnosticHoverMessage.Length > 0) { HideLanguageHover(); return; }
         if (languageHoverShown && Math.Abs(point.X - languageHoverPoint.X) < 4 && Math.Abs(point.Y - languageHoverPoint.Y) < 4) return;
         HideLanguageHover();
         languageHoverPoint = point;
@@ -73,14 +73,14 @@ public sealed partial class ScintillaEditor
     private async void ShowLanguageHover(object? sender, EventArgs e)
     {
         languageHoverTimer.Stop();
-        if (disposed || !IsEffectivelyVisible || HoverText is not { } ask || diagnosticHoverMessage.Length > 0 || PointAt(languageHoverPoint) is not { } at) return;
+        if (disposed || !IsEffectivelyVisible || HoverContent is not { } ask || diagnosticHoverMessage.Length > 0 || PointAt(languageHoverPoint) is not { } at) return;
         var cancellation = languageHover = new CancellationTokenSource();
-        string? text;
-        try { text = await ask(at, cancellation.Token); }
+        Func<Control>? content;
+        try { content = await ask(at, cancellation.Token); }
         catch (OperationCanceledException) { return; }
         catch (Exception) { return; }
-        if (disposed || cancellation.IsCancellationRequested || !ReferenceEquals(languageHover, cancellation) || string.IsNullOrWhiteSpace(text) || diagnosticHoverMessage.Length > 0) return;
-        ToolTip.SetTip(this, new TextBlock { Name = "LanguageHover", Text = text.Trim(), TextWrapping = TextWrapping.Wrap, MaxWidth = 560 });
+        if (disposed || cancellation.IsCancellationRequested || !ReferenceEquals(languageHover, cancellation) || content is null || diagnosticHoverMessage.Length > 0) return;
+        ToolTip.SetTip(this, content());
         ToolTip.SetPlacement(this, PlacementMode.Pointer);
         languageHoverShown = true;
         ToolTip.SetIsOpen(this, true);

@@ -74,12 +74,12 @@ internal sealed partial class DiffView
         editor.ContextMenu = menu;
         editor.CommandClicked += (_, _) => { if (ServesLanguage) Run("definition"); };
         // Hover never starts a server: it asks only once a request from here, or the file's editor, found it running.
-        editor.HoverText = async (point, token) =>
+        editor.HoverContent = async (point, token) =>
         {
             if (!ServesLanguage || disposed || !(languageRunning || language.Editor()?.LanguageAvailable == true)) return null;
             var resolved = await ResolveAsync(rows, point.Line, point.Column, "hover", token);
             if (resolved.Request is not { } request) return null;
-            return LanguageResultsPopup.HoverText(await Task.Run(async () => await language.Host.LanguageAsync(request, token), token));
+            return await Task.Run(async () => LanguageResultsPopup.Hover(await language.Host.LanguageAsync(request, token), request.Path, token), token);
         };
     }
 

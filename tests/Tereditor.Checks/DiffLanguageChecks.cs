@@ -87,6 +87,9 @@ internal static class DiffLanguageChecks
         };
     };
 
+    private static string HoverShown(Func<Control>? content) => content is null ? "" : string.Join("\n",
+        ((StackPanel)((ToolTip)content()).Content!).Children.OfType<TextBlock>().Select(block => string.Concat(block.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text))));
+
     // A proposed change is not on disk: its unchanged lines resolve against the file, its own lines are refused, and an
     // editor's unsaved buffer is what positions follow.
     private static void ProposedDiff(string root)
@@ -183,14 +186,14 @@ internal static class DiffLanguageChecks
         inline = Editor(view, "DiffInlineText");
         Console.WriteLine("PASS Command-click in a diff goes to the declaration under the pointer");
 
-        // Hover asks the server once a request found it running, and shows plain text.
+        // Hover asks the server once a request found it running, and shows the answer.
         Caret(inline, 0, 0);
-        var hover = inline.HoverText!(new(Row(inline, " const alpha = 1;"), 8), CancellationToken.None);
+        var hover = inline.HoverContent!(new(Row(inline, " const alpha = 1;"), 8), CancellationToken.None);
         E2E.E2eWorkspace.Until(() => hover.IsCompleted);
-        Require(hover.GetAwaiter().GetResult() == "const alpha: 1", "Hover must show the server's answer without its code fence: " + hover.Result);
+        Require(HoverShown(hover.GetAwaiter().GetResult()) == "const alpha: 1", "Hover must show the server's answer without its code fence: " + HoverShown(hover.Result));
         requests.TryDequeue(out var hovered);
         Require(hovered is { Operation: "hover", Line: 0, Column: 7 }, $"Hover must ask about the mapped position: {hovered}");
-        Console.WriteLine("PASS hover in a diff asks the running server about the mapped position and shows plain text");
+        Console.WriteLine("PASS hover in a diff asks the running server about the mapped position and shows its code");
 
         // An editor with lines inserted above: the request carries its buffer and the shifted line.
         var file = app.Window.OpenDocumentAsync("Example.ts", true);
@@ -212,9 +215,9 @@ internal static class DiffLanguageChecks
         // The file editor hovers the same way, over its own buffer, once its server runs.
         while (requests.TryDequeue(out _)) { }
         E2E.E2eWorkspace.Until(() => code.LanguageAvailable);
-        var editorHover = code.Editor.HoverText!(new(2, 7), CancellationToken.None);
+        var editorHover = code.Editor.HoverContent!(new(2, 7), CancellationToken.None);
         E2E.E2eWorkspace.Until(() => editorHover.IsCompleted);
-        Require(editorHover.GetAwaiter().GetResult() == "const alpha: 1" && requests.TryDequeue(out var fromEditor) && fromEditor is { Operation: "hover", Line: 2, Column: 7 } && fromEditor.Text == code.Editor.Text,
+        Require(HoverShown(editorHover.GetAwaiter().GetResult()) == "const alpha: 1" && requests.TryDequeue(out var fromEditor) && fromEditor is { Operation: "hover", Line: 2, Column: 7 } && fromEditor.Text == code.Editor.Text,
             "The editor's hover must ask about its buffer at the pointer.");
         Console.WriteLine("PASS the file editor's hover asks about its buffer once its server runs");
 

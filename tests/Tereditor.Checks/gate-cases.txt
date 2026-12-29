@@ -367,3 +367,4 @@ global-tabs
 global-tabs-ui
 memory-log
 chat-start
+lsp-hover

@@ -95,6 +95,22 @@ internal sealed class TextMateHighlighter
     }
 
     /// <summary>
+    /// The grammar for a Markdown code fence's language name, such as "csharp" or "shellscript"; <see cref="PlainText"/>
+    /// for a text fence, and null for a name no grammar answers to.
+    /// </summary>
+    internal static string? FenceScope(string language)
+    {
+        language = language.ToLowerInvariant();
+        if (language is "text" or "txt" or "plaintext" or PlainText) return PlainText;
+        if (language is "kotlin" or "scala" or "toml" or "fish") return "source." + language;
+        if (language is "shellscript" or "shell" or "sh" or "bash" or "zsh") return "source.shell";
+        var bundled = Catalog.Value.Bundled;
+        var named = bundled.GetAvailableLanguages().FirstOrDefault(candidate => candidate.Id == language ||
+            candidate.Aliases?.Contains(language, StringComparer.OrdinalIgnoreCase) == true);
+        return (named is null ? null : bundled.GetScopeByLanguageId(named.Id)) ?? Detect("fence." + language);
+    }
+
+    /// <summary>
     /// The grammar for a file: the user's choice first, then custom grammars, then names and extensions, then the start of the text.
     /// <paramref name="text"/> is null where the text is not the file's own (diff rows), which skips sniffing.
     /// </summary>

@@ -167,6 +167,7 @@ internal static partial class CiCoverageChecks
         ["--lsp-real"] = new Exempt("Installs and starts real language servers into the shared cache (needs network and tools); no CI job provides them"),
         ["--lsp-real-csharp"] = new Exempt("Starts the real C# language server and restores a real solution (needs network and the installed server); no CI job provides them"),
         ["--lsp-refactoring"] = Cases("language-refactoring"),
+        ["--lsp-hover"] = Cases("lsp-hover"),
         ["--lsp-settings"] = Cases("lsp-settings"),
         ["--lsp-ui"] = Cases("language-editor"),
         ["--managed-artifacts"] = Cases("managed-language-servers"),
