@@ -177,7 +177,7 @@ public sealed class AntigravityUI : PluginUIModule
             await context.OpenTerminalAsync(workspace, new() { Command = LaunchLine(context, new(), ready, preset, mode), GroupId = group });
         }
 
-        context.SettingsSection(new(AntigravityManifest.Name, "code",
+        context.SettingsSection(new(AntigravityManifest.Name, AntigravityManifest.Icon,
             () => new AntigravitySettingsView(context, () => status, listener => statusChanged += listener, listener => statusChanged -= listener, () => _ = Probe())));
         var settingsWatch = context.OnSettings<AntigravitySettings>(changed => _ = Probe());
         context.Launcher(new AgentLauncher(AntigravityManifest.Id, AntigravityManifest.ShortName, "code", options => LaunchLine(context, options, status), () => Availability(context, status))
@@ -226,7 +226,7 @@ public sealed class AntigravityUI : PluginUIModule
             store.Ensure(terminal.WorkspaceId);
             return new TabDecoration
             {
-                Icon = "code",
+                Icon = AntigravityManifest.Icon,
                 IconSvg = AgentChats.Find(AntigravityManifest.Id)?.IconOf(AntigravityManifest.Id),
                 Adornment = () => new AgentStatusBadge("TerminalAntigravityStatus", AntigravityManifest.ShortName, () => store.TabStatus(terminal.WorkspaceId, terminal.TabKey),
                     listener => store.Changed += listener, listener => store.Changed -= listener),
