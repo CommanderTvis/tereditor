@@ -717,6 +717,35 @@ internal static class A2uiRenderChecks
         Dispatcher.UIThread.RunJobs();
         Require(host.Sent.Count == 1, $"The button still acts, sent {host.Sent.Count}.");
         window.Close();
+
+        // A drag starting inside the first character's left sidebearing (left of the glyph's ink, as FreeType hits on Linux
+        // headings) still starts on the text block and selects across blocks.
+        var narrow = new A2uiSession();
+        narrow.Process([Create("sb"), Components("sb",
+            Node("""{"id":"root","component":"Column","children":["head","tail"]}"""),
+            Node("""{"id":"head","component":"Text","text":"# .Heading"}"""),
+            Node("""{"id":"tail","component":"Text","text":"Tail words"}"""))]);
+        var (sbWindow, sbView) = Show(narrow, "sb", new FakeHost(), 480, 300);
+        try
+        {
+            sbWindow.FontFamily = Ui.CodeFont;
+            sbWindow.UpdateLayout();
+            var head = sbView.GetVisualDescendants().OfType<SelectableTextBlock>().Single(block => (block.Inlines?.Text ?? block.Text) == ".Heading");
+            var tail = sbView.GetVisualDescendants().OfType<SelectableTextBlock>().Single(block => (block.Inlines?.Text ?? block.Text) == "Tail words");
+            var ink = head.TextLayout.TextLines[0].TextRuns.OfType<Avalonia.Media.TextFormatting.ShapedTextRun>().First().GlyphRun.InkBounds;
+            Require(ink.Left > 1, $"The sidebearing check needs ink starting past x=1, got {ink}.");
+            Point In(SelectableTextBlock block, int index)
+            {
+                var cell = block.TextLayout.HitTestTextPosition(index);
+                return block.TranslatePoint(new Point(cell.X + 1, cell.Y + cell.Height / 2), sbWindow)!.Value;
+            }
+            sbWindow.MouseDown(In(head, 0), MouseButton.Left);
+            sbWindow.MouseMove(In(tail, 4), RawInputModifiers.LeftMouseButton);
+            sbWindow.MouseUp(In(tail, 4), MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Require(sbView.ReadSelection().Text == ".Heading\nTail", $"A drag from a character's left sidebearing selects across blocks, got '{sbView.ReadSelection().Text}'.");
+        }
+        finally { sbWindow.Close(); }
     }
 
     // Selecting over inline code paints like selecting ordinary words: the selection covers the code's fill on every line the

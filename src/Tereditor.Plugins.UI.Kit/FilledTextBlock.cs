@@ -40,6 +40,19 @@ public class FilledTextBlock : SelectableTextBlock
 
     protected override void RenderTextLayout(DrawingContext context, Point origin)
     {
+        // Without a background, Avalonia hit-tests a TextBlock only against GlyphRun.InkBounds (tight glyph bitmap bounds on
+        // FreeType/Linux), so a press or drag starting in a character's left sidebearing misses the block. Covering each line's
+        // laid-out box transparently makes every character cell hit-testable without claiming empty space past short lines.
+        if (Background is null)
+        {
+            var y = origin.Y;
+            foreach (var line in TextLayout.TextLines)
+            {
+                if (line.WidthIncludingTrailingWhitespace > 0 && line.Height > 0)
+                    context.FillRectangle(Brushes.Transparent, new Rect(origin.X + line.Start, y, line.WidthIncludingTrailingWhitespace, line.Height));
+                y += line.Height + LineSpacing;
+            }
+        }
         var position = 0;
         PaintFills(context, origin, Inlines, ref position);
         base.RenderTextLayout(context, origin);
