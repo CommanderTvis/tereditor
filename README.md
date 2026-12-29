@@ -89,7 +89,7 @@ Definitions, references and diagnostics on <a href="https://claude.ai/code">clau
 
 Get the [nightly build](https://github.com/CommanderTvis/tereditor/releases/tag/nightly).
 
-macOS (Apple silicon): the `.dmg`, or [Homebrew](https://brew.sh):
+**macOS** (Apple silicon): the `.dmg`, or [Homebrew](https://brew.sh):
 
 ```sh
 brew trust --tap commandertvis/homebrew
@@ -103,7 +103,7 @@ If you use the `.dmg`, move the app to Applications, then run:
 xattr -dr com.apple.quarantine /Applications/tereditor.app
 ```
 
-Windows: extract the ZIP and open `client\tereditor.exe`. If Windows blocks it, click More info, then Run anyway.
+**Windows**: extract the ZIP and open `client\tereditor.exe`. If Windows blocks it, click More info, then Run anyway.
 Or use WinGet in Terminal (Admin):
 
 ```powershell
@@ -111,9 +111,9 @@ winget source add --name commandertvis --arg https://commandertvis-winget.vercel
 winget install --id CommanderTvis.Tereditor --exact --source commandertvis --scope user
 ```
 
-Linux: the AppImage (Ubuntu 22.04 or newer).
+**Linux**: the AppImage (Ubuntu 22.04 or newer).
 
-Android: the APK, a [client](https://commandertvis.github.io/tereditor/docs/#remote-android) for tereditor on another computer.
+**Android**: the APK, a [client](https://commandertvis.github.io/tereditor/docs/#remote-android) for tereditor on another computer.
 tereditor updates often, so you can add its F-Droid repository instead and get updates in the app:
 
 `https://commandertvis.github.io/fdroid/repo?fingerprint=09060D15137A4CA578EBB01435F5A9C4837A3CE2B241821F1F285AB644AD69D6`
