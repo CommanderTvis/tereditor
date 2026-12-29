@@ -255,7 +255,7 @@ internal static class ForgeChecks
         Require(Tereditor.Plugins.GitHub.Host.GitHubBrowser.Slug("https://gitlab.com/x/y.git") is null && Tereditor.Plugins.GitHub.Host.GitHubBrowser.Slug("ssh://git@github.com/A/B.git") == "a/b", "Only github.com remotes have a GitHub repository");
     }
 
-    /// <summary>The link, avatar and Markdown rules a forge declares, and the shared https and host gate on top of them.</summary>
+    /// <summary>The link, avatar and Markdown rules a forge declares, and the shared scheme and host gate on top of them.</summary>
     private static void Rules()
     {
         var site = ForgeSite.Origin(TanukiUI.Definition);
@@ -270,7 +270,7 @@ internal static class ForgeChecks
             Require(!rooted.Allows(refused), "The rooted site refuses " + refused);
         Require(rooted.RepoOf("https://git.example.com:8443/code/o/r/issues/1") == "o/r", "A rooted site reads owner and name after its root");
         var plain = new ForgeSite(TanukiUI.Definition, "", "127.0.0.1") { Root = "http://127.0.0.1:3300" };
-        Require(!plain.Allows("http://127.0.0.1:3300/o/r") && !plain.Allows("https://127.0.0.1:3300/o/r"), "A site on plain http opens nothing in the browser");
+        Require(plain.Allows("http://127.0.0.1:3300/o/r") && !plain.Allows("https://127.0.0.1:3300/o/r"), "A site on plain http opens its own http pages only");
         var mirror = ForgeUI.Site(TanukiUI.Definition, "w", "mirror");
         Require(mirror.DocumentId("issues") == "issues@mirror" && ForgeSite.Parse("issue:3@mirror") == ("issue:3", "mirror") && ForgeSite.Parse("issue:3") == ("issue:3", ""), "A remote other than origin is part of the document id");
         Require(ForgeMarkdown.Rewrite("See #3, `#4`", "group/app", TanukiUI.Definition.IssueUrl) == "See [#3](https://tanuki.example/group/app/-/issues/3), `#4`", "A bare #N links to the forge's own issue page");
