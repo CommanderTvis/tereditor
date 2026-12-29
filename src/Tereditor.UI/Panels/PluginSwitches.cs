@@ -51,6 +51,7 @@ internal static class PluginSwitches
             : await Change(state, $"Couldn't save the permissions of {entry.Label}", [HostStateChange.GrantPlugin(entry.Id, entry.Permissions)]);
 
     // The whole list is shown each time, with what is new first: the user answers for all of it.
+    // Permissions are granted all or none. There is deliberately no switch per permission.
     private static Task<bool> AgreeAsync(Window owner, PluginRosterEntry entry)
     {
         var before = entry.Permissions.Where(permission => !entry.Ungranted.Contains(permission)).ToList();
