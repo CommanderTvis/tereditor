@@ -386,7 +386,7 @@ internal sealed partial class ChatView
                     Background = at == questionTab ? Ui.Hover : Brushes.Transparent,
                     BorderThickness = new Thickness(0)
                 };
-                tab.Click += (_, _) => { questionTab = index; UpdateRequests(true); };
+                tab.Click += (_, _) => ShowQuestion(index);
                 ClickThroughText(tab);
                 tabs.Children.Add(tab);
             }
@@ -467,7 +467,7 @@ internal sealed partial class ChatView
         root.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape) { CancelQuestion(item); e.Handled = true; }
-            else if (e.Source is not TextBox && e.Key is Key.Left or Key.Right && item.Questions.Count > 1) { questionTab = Math.Clamp(questionTab + (e.Key == Key.Right ? 1 : -1), 0, item.Questions.Count - 1); UpdateRequests(true); e.Handled = true; }
+            else if (e.Source is not TextBox && e.Key is Key.Left or Key.Right && item.Questions.Count > 1) { ShowQuestion(Math.Clamp(questionTab + (e.Key == Key.Right ? 1 : -1), 0, item.Questions.Count - 1)); e.Handled = true; }
         };
         questionRefs = refs;
         return root;
@@ -564,8 +564,18 @@ internal sealed partial class ChatView
 
     internal void QuestionOther(ChatQuestionItem item, int at, string text)
     {
+        // Own text takes the pick's place, so the pick no longer moves on.
+        advance?.Stop();
         transcript.SetDraft(item, transcript.DraftOf(item).WithOther(at, item.Questions[at].MultiSelect, text));
         RefreshQuestion(item);
+    }
+
+    // Going to a question by hand cancels a move a pick still has pending, which would leave the question just chosen.
+    private void ShowQuestion(int at)
+    {
+        advance?.Stop();
+        questionTab = at;
+        UpdateRequests(true);
     }
 
     private static string SubmitHint(ChatQuestionItem item, QuestionDraft draft)
@@ -577,8 +587,7 @@ internal sealed partial class ChatView
     internal void JumpToUnanswered(ChatQuestionItem item)
     {
         if (transcript.DraftOf(item).Unanswered is not [var first, ..]) return;
-        questionTab = first;
-        UpdateRequests(true);
+        ShowQuestion(first);
     }
 
     internal void SubmitQuestion(ChatQuestionItem item)

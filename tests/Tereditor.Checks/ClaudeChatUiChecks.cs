@@ -87,7 +87,8 @@ internal static partial class ClaudeChatUiChecks
                 await Task.Yield();
                 throw new PluginCallException(PluginCallError.Unknown, "The claude-code plugin registered no handler for chatSetDraft.");
             }
-            Calls.Add(method.Name);
+            // File lookups arrive from pool threads, several at once.
+            lock (Calls) Calls.Add(method.Name);
             if (parameters is ChatSendParams sending) { Sends.Add(sending.Text); SendParams.Add(sending); }
             await Task.Yield();
             if (OpenFailure is not null && method.Name == ChatContract.Open.Name) throw OpenFailure;
@@ -5317,6 +5318,10 @@ internal static partial class ClaudeChatUiChecks
             view.QuestionPick(ask3, 1, "M1");
             Type("what fits on laptop");
             Require(transcript.DraftOf(ask3) is { Complete: false } typed && typed.Chosen[1].Count == 0 && typed.Other[1] == "what fits on laptop", "Typing own text replaces the picked option.");
+            // Longer than the pick's own delay before it moves on.
+            var typedAt = System.Diagnostics.Stopwatch.StartNew();
+            E2eWorkspace.Until(() => { Frame(window); return typedAt.ElapsedMilliseconds > 500; });
+            Require(view.RequestPanel.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Model?"), "A pick replaced by typed text does not move to the next question.");
             string Hint() => view.RequestPanel.GetVisualDescendants().OfType<TextBlock>().First(text => text.Name == "ChatQuestionHint").Text ?? "";
             string TabText(int at) => ((TextBlock)Named("ChatQuestionTab_" + at).Content!).Text ?? "";
             Require(Hint() == "Answer Caption and Display to submit" && TabText(0).StartsWith('\u25CB') && TabText(1).StartsWith('\u2713'), "Unanswered tabs are marked and the hint names them.");
