@@ -220,7 +220,14 @@ The Skia path shapes a word of ASCII as one run, so the font's ligatures form ac
 break at the cursor and at a change of style or color. Text in a fallback font is shaped cell by
 cell, so a script that joins its letters (such as Arabic) is not joined across cells. Ghostty does
 not implement OSC 66 text sizing at the pinned commit, in either renderer: the sized text is not
-shown. Image protocols and an accessibility text provider are not implemented.
+shown. An accessibility text provider is not implemented.
+
+Kitty graphics, the one image protocol Ghostty draws (not Sixel or iTerm2 images), works as in the
+Ghostty app: inline, file, temporary-file and shared-memory transmission, placements under or over
+text, placeholder cells and animation. The terminal stores up to 320 MB of decoded pixels for each
+screen, the app's `image-storage-limit`, and nothing until a program sends an image. Each image on
+screen also has a Skia copy (four bytes a pixel) and its GPU texture. An image scrolled out of view
+gives them back; a hidden terminal keeps the copies of what it last showed, like its row pictures.
 Physical macOS IME behavior and font raster
 parity require native validation; headless input does not establish those.
 Windows and Linux build only the Skia control's library. The Android library, touch

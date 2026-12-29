@@ -9,7 +9,7 @@ namespace Ghostty.Avalonia;
 // Retained rows/framebuffer inspired by Royal Apps' RoyalTerminal (MIT).
 // Pinned sources and attribution: README.md, "Skia rendering design".
 internal readonly record struct RowAppearance(uint Background, uint Foreground, int CursorX,
-    uint CursorColor, byte CursorStyle, bool CursorOn, bool Focused, string Preedit);
+    uint CursorColor, byte CursorStyle, bool CursorOn, bool Focused, string Preedit, int Images);
 
 internal sealed unsafe class TerminalRowPicture
 {

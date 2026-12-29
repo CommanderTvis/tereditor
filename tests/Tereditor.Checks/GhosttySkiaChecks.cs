@@ -58,6 +58,7 @@ internal static class GhosttySkiaChecks
         if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux()) { Console.WriteLine("SKIP Skia terminal renderer"); return; }
         CheckClusters();
         CheckLigatures();
+        CheckImages();
         CheckScrollbackLimit();
         CheckPlaceholderCells();
         CheckUrls();
@@ -135,6 +136,78 @@ internal static class GhosttySkiaChecks
         }
         finally { window.Close(); Pump(); }
         Console.WriteLine("PASS Skia ligatures: the terminal font's ligatures form across cells and break at the cursor and at a color change");
+    }
+
+    // Kitty graphics, the one image protocol Ghostty draws: raw and PNG pixels, a temporary file, placement under and over
+    // text, placeholder cells, scrolling, deletion, animation and the size query image programs make.
+    private static void CheckImages()
+    {
+        var replies = new List<byte>();
+        using var view = new GhosttySkiaView { Typeface = EditorChecks.Font, FontSize = 14 };
+        view.Input += (_, data) => replies.AddRange(data.ToArray());
+        var window = new Window { Width = 480, Height = 240, Content = view };
+        window.Show(); Pump();
+        try
+        {
+            void Write(string output) { view.Write(Encoding.UTF8.GetBytes(output)); Pump(); }
+            string Kitty(string control, byte[] data) => $"\e_G{control};{Convert.ToBase64String(data)}\e\\";
+            byte[] Solid(byte r, byte g, byte b) => [.. Enumerable.Repeat(new[] { r, g, b }, 40 * 40).SelectMany(pixel => pixel)];
+            int Count(Color color)
+            {
+                using var frame = window.CaptureRenderedFrame()!;
+                return Pixels(frame).Count(pixel => pixel == color);
+            }
+            var red = Color.FromRgb(255, 0, 0);
+            var green = Color.FromRgb(0, 255, 0);
+            var blue = Color.FromRgb(0, 0, 255);
+
+            Write("\e[?25l\e[16t");
+            var report = Encoding.ASCII.GetString([.. replies]);
+            Require(report.StartsWith("\e[6;", StringComparison.Ordinal) && report.EndsWith('t'), "the cell size was not reported: " + report);
+            replies.Clear();
+
+            Write(Kitty("a=T,f=24,s=40,v=40,i=1", Solid(255, 0, 0)));
+            Require(Encoding.ASCII.GetString([.. replies]).Contains("i=1;OK", StringComparison.Ordinal), "the transmission was not acknowledged.");
+            Require(Count(red) > 1000, "a raw image drew no pixels.");
+            Require(view.ImageCopies == (1, 40 * 40 * 4), $"the copy of a 40x40 image is {view.ImageCopies}.");
+
+            using var bitmap = new SkiaSharp.SKBitmap(40, 40);
+            bitmap.Erase(new SkiaSharp.SKColor(0, 255, 0));
+            using var png = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            Write("\ec\e[?25l" + Kitty("a=T,f=100,i=2,q=2", png.ToArray()));
+            Require(Count(green) > 1000 && Count(red) == 0, "a PNG image was not decoded and drawn.");
+
+            var file = Path.Combine(Path.GetTempPath(), $"tty-graphics-protocol-{Guid.NewGuid():N}");
+            File.WriteAllBytes(file, Solid(0, 0, 255));
+            Write("\ec\e[?25l" + Kitty("a=T,t=t,f=24,s=40,v=40,i=3,q=2", Encoding.UTF8.GetBytes(file)));
+            Require(Count(blue) > 1000 && !File.Exists(file), "a temporary-file image was not drawn and removed.");
+
+            // Below text, the glyphs stay; above it, the image covers them.
+            Write("\ec\e[?25l\e[38;2;0;255;0m\u2588\u2588\e[H" + Kitty("a=T,f=24,s=40,v=40,i=4,z=-1,q=2", Solid(255, 0, 0)));
+            var under = Count(green);
+            Write("\ec\e[?25l\e[38;2;0;255;0m\u2588\u2588\e[H" + Kitty("a=T,f=24,s=40,v=40,i=5,q=2", Solid(255, 0, 0)));
+            Require(under > 100 && Count(green) == 0, $"image layers: {under} glyph pixels under, {Count(green)} over.");
+
+            Write("\ec\e[?25l" + Kitty("a=T,U=1,f=24,s=40,v=40,i=6,c=2,r=1,q=2", Solid(0, 0, 255)) + "\e[38;5;6m\U0010EEEE\u0305\u0305\U0010EEEE\u0305\u030D");
+            Require(Count(blue) > 100, "placeholder cells showed no image.");
+
+            Write("\ec\e[?25l" + Kitty("a=T,f=24,s=40,v=40,i=7,q=2", Solid(255, 0, 0)) + new string('\n', 60));
+            Require(Count(red) == 0 && view.ImageCopies.Count == 0, "an image scrolled out of view kept its copy.");
+            // One wheel event scrolls at most 50 lines.
+            for (var i = 0; i < 2; i++) window.MouseWheel(new Point(100, 100), new Vector(0, 100));
+            Pump();
+            Require(Count(red) > 1000, "scrolling back did not show the image again.");
+            Write("\e_Ga=d,d=I,i=7\e\\");
+            Require(Count(red) == 0 && view.ImageCopies.Count == 0, "deleted images stayed.");
+
+            // A second frame, then play: the picture changes without any further output.
+            Write("\ec\e[?25l" + Kitty("a=T,f=24,s=40,v=40,i=8,q=2", Solid(255, 0, 0)) + Kitty("a=f,f=24,s=40,v=40,i=8,z=40,q=2", Solid(0, 0, 255)) +
+                "\e_Ga=a,i=8,r=1,z=40,q=2\e\\\e_Ga=a,i=8,s=3,q=2\e\\");
+            Until(() => Count(blue) > 1000, "the animation's second frame");
+            Until(() => Count(red) > 1000, "the animation's first frame again");
+        }
+        finally { window.Close(); Pump(); }
+        Console.WriteLine("PASS Skia images: Kitty raw, PNG and temporary-file images draw under and over text, in placeholder cells and in scrollback, animate, give their copies back, and the cell size is reported");
     }
 
     // An agent's empty prompt draws its hint faint, with its own cursor as an inverse cell on the hint's first glyph. The

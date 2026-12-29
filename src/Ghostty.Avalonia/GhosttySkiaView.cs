@@ -204,6 +204,11 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
     public string SelectedText => vt.SelectionText();
     public void SelectAll() { vt.SelectAll(); Redraw(); }
 
+    private readonly TerminalImages images = new();
+    private DispatcherTimer? animation;
+    /// <summary>Images with a Skia copy now, and their pixel bytes, for checks.</summary>
+    internal (int Count, long Bytes) ImageCopies => (images.Count, images.Bytes);
+
     private int[] failedRows = [];
     // The failed rows of the rows last presented: a held frame shows the old rows, so it shows their badges.
     private int[] presentedFailed = [];
@@ -327,12 +332,17 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
         if (stale || rowLayout != (cells, colors, Bounds.Size, Padding))
         {
             var frame = last;
-            if (snapshotNeeded && !vt.Snapshot(out frame))
+            // A playing animation moves to its frame for now before the snapshot reads it.
+            var next = snapshotNeeded && images.Placements.Length > 0 ? vt.Animate(Environment.TickCount64) : null;
+            if (snapshotNeeded && !vt.Snapshot(out frame, images))
             {
                 // A clipboard prompt holds the terminal: keep showing the rows there are.
                 if (rows.Length > 0 && rows.All(row => row is not null)) context.Custom(new RowOperation(new Rect(Bounds.Size), rows, framebuffer, fontKey.Scale));
                 return;
             }
+            // The first snapshot that shows an image starts its clock.
+            if (snapshotNeeded && next is null && images.Placements.Length > 0) next = vt.Animate(Environment.TickCount64);
+            Schedule(next);
             if (snapshotNeeded) failedRows = [.. vt.FailedRows().ToArray().Select(row => (int)row)];
             UpdateBlink(frame);
             var invalidate = rowLayout != (cells, colors, Bounds.Size, Padding);
@@ -358,12 +368,12 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
                 var appearance = new RowAppearance(frame.Background, frame.Foreground,
                     cursor ? frame.CursorX : -1, cursor ? frame.CursorColor : 0,
                     cursor ? frame.CursorStyle : (byte)0, cursor && cursorOn, cursor && IsKeyboardFocusWithin,
-                    cursor ? preedit : "");
+                    cursor ? preedit : "", ImageSignature(y, cells));
                 if (!invalidate && rows[y].Matches(frame, y, appearance)) continue;
-                var next = new TerminalRowPicture(frame, y, appearance, Record(frame, cells,
+                var recorded = new TerminalRowPicture(frame, y, appearance, Record(frame, cells,
                     (float)Bounds.Width, (float)Bounds.Height, y));
                 rows[y]?.Release();
-                rows[y] = next;
+                rows[y] = recorded;
                 RowsRecorded++;
             }
             last = frame;
@@ -385,6 +395,53 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
         var brush = new SolidColorBrush(colors.Ansi.Count > 1 ? colors.Ansi[1] : global::Avalonia.Media.Colors.IndianRed);
         foreach (var row in presentedFailed)
             context.FillRectangle(brush, new Rect(0, Padding.Top + (row + 0.15) * cells.CellHeight, Math.Min(3, Math.Max(1, Padding.Left - 1)), cells.CellHeight * 0.7), 1);
+    }
+
+    private void Schedule(TimeSpan? delay)
+    {
+        if (delay is not { } wait) { animation?.Stop(); return; }
+        if (animation is null)
+        {
+            animation = new DispatcherTimer();
+            // A tick that draws nothing (the terminal is hidden) does not rearm it.
+            animation.Tick += (_, _) => { animation.Stop(); Redraw(); };
+        }
+        // No faster than a 120 Hz display shows.
+        animation.Interval = TimeSpan.FromMilliseconds(Math.Max(8, wait.TotalMilliseconds));
+        animation.Start();
+    }
+
+    // Where an image lands, in view coordinates.
+    private SKRect ImageBounds(ImagePlacement image, CellFonts cells)
+    {
+        var scale = (float)fontKey.Scale;
+        var left = (float)Padding.Left + image.Column * cells.CellWidth + image.OffsetX / scale;
+        var top = (float)Padding.Top + image.Row * cells.CellHeight + image.OffsetY / scale;
+        return SKRect.Create(left, top, image.Width / scale, image.Height / scale);
+    }
+
+    // What a row shows of the images, so that it is recorded again when that changes.
+    private int ImageSignature(int row, CellFonts cells)
+    {
+        var top = (float)Padding.Top + row * cells.CellHeight;
+        var hash = new HashCode();
+        foreach (var image in images.Placements)
+        {
+            var bounds = ImageBounds(image, cells);
+            if (bounds.Top < top + cells.CellHeight && bounds.Bottom > top) hash.Add(image);
+        }
+        return images.Placements.Length == 0 ? 0 : hash.ToHashCode();
+    }
+
+    // The row's clip cuts each image to the part that falls on it.
+    private void DrawImages(SKCanvas canvas, CellFonts cells, ImageLayer layer)
+    {
+        foreach (var placement in images.Placements)
+        {
+            if (placement.Layer != layer || images[placement.Id, placement.Generation] is not { } image) continue;
+            var source = SKRect.Create(placement.SourceX, placement.SourceY, placement.SourceWidth, placement.SourceHeight);
+            canvas.DrawImage(image, source, ImageBounds(placement, cells), new SKSamplingOptions(SKFilterMode.Linear), null);
+        }
     }
 
     private void UpdateBlink(Frame frame)
@@ -417,7 +474,8 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
         fill.BlendMode = SKBlendMode.SrcOver;
         var y = row;
         var rowTop = top + y * ch;
-        if (batchAscii && DrawAsciiRow(canvas, fill, text, frame, cells, width, height, row, cursorCell)) return recorder.EndRecording();
+        DrawImages(canvas, cells, ImageLayer.BelowBackground);
+        if (batchAscii && images.Placements.Length == 0 && DrawAsciiRow(canvas, fill, text, frame, cells, width, height, row, cursorCell)) return recorder.EndRecording();
         // Backgrounds first, merged into runs, so wide glyphs and overhangs are not clipped by later cells.
         for (var x = 0; x < frame.Columns;)
         {
@@ -433,6 +491,7 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
             }
             x = end;
         }
+        DrawImages(canvas, cells, ImageLayer.BelowText);
         var drawnThrough = -1;
         // A ligature breaks at the cursor, as in Ghostty, and stays broken while the cursor blinks off.
         var shapingBreak = frame.CursorVisible != 0 ? frame.CursorY * frame.Columns + frame.CursorX : -1;
@@ -450,7 +509,8 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
                 canvas.DrawRect(bounds, fill);
                 fg = colors.Cursor is null && frame.CursorColor >> 24 == 0 ? bg : Contrast(background, cursorColor);
             }
-            if (x > drawnThrough && cell.Length > 0 && (cell.Flags & CellFlags.Invisible) == 0)
+            // U+10EEEE marks a cell a Kitty image shows through; it has no glyph of its own.
+            if (x > drawnThrough && cell.Length > 0 && (cell.Flags & CellFlags.Invisible) == 0 && frame.Text[cell.Text] != 0x10EEEE)
             {
                 var grapheme = new ReadOnlySpan<uint>(frame.Text + cell.Text, cell.Length);
                 if (cell.Length != 1 || !BoxDrawing.Draw(canvas, (int)grapheme[0], bounds, fg, cells.LineThickness))
@@ -488,6 +548,7 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
             Decorate(canvas, cell, fg, bounds, cells);
             if (index == cursorCell && !blockCursor) DrawCursor(canvas, frame.CursorStyle, focused, bounds, cursorColor, cells);
         }
+        DrawImages(canvas, cells, ImageLayer.AboveText);
         if (preedit.Length > 0 && frame.CursorVisible != 0 && frame.CursorY == row) DrawPreedit(canvas, frame, cells, background);
         return recorder.EndRecording();
     }
@@ -644,6 +705,8 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
         StopRelease();
         settle.Dispose();
         vt.Dispose();
+        animation?.Stop();
+        images.Dispose();
         fonts?.Dispose();
         foreach (var row in rows) row.Release();
         rows = [];

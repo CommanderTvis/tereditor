@@ -63,6 +63,16 @@ typedef struct {
     uint16_t row_wrapped; // only populated on the first cell of each row
 } gav_vt_cell;
 
+// A Kitty image on screen, in the pixels of the cell size set by the last resize.
+typedef struct {
+    uint64_t generation; // changes whenever the image's pixels do
+    uint32_t id;
+    int32_t layer;       // GhosttyImageLayer
+    int32_t column, row; // of the top-left cell; negative when partly scrolled off
+    uint32_t offset_x, offset_y, width, height;
+    uint32_t source_x, source_y, source_width, source_height;
+} gav_vt_image;
+
 typedef struct {
     uint16_t columns, rows;
     uint32_t background, foreground, cursor_color;
@@ -72,6 +82,8 @@ typedef struct {
     uint64_t scroll_total, scroll_offset, scroll_length;
     const gav_vt_cell *cells;
     const uint32_t *text;
+    const gav_vt_image *images; // in drawing order within a layer
+    size_t image_count;
 } gav_vt_frame;
 
 #define GAV_FAILED_COMMANDS 256
@@ -96,6 +108,9 @@ typedef struct {
     size_t cell_capacity;
     uint32_t *text;
     size_t text_capacity;
+    GhosttyRenderStateImageIterator image_iterator;
+    gav_vt_image *images;
+    size_t image_capacity;
     bool option_as_alt;
     bool triple_output;
     // When the last selection press happened; zero before the first one.
@@ -128,6 +143,82 @@ static void write_pty(GhosttyTerminal terminal, void *userdata, const uint8_t *d
     (void)terminal;
     gav_vt *vt = userdata;
     if (vt->write && len) vt->write(vt->context, data, len);
+}
+
+// XTWINOPS size reports, which image programs read to size their pictures in cells.
+static bool report_size(GhosttyTerminal terminal, void *userdata, GhosttySizeReportSize *size) {
+    gav_vt *vt = userdata;
+    ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_COLS, &size->columns);
+    ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_ROWS, &size->rows);
+    size->cell_width = vt->cell_width;
+    size->cell_height = vt->cell_height;
+    return true;
+}
+
+// Fills width and height from a PNG, and its pixels as 8-bit unpremultiplied RGBA when rgba is not null.
+typedef uint8_t (*gav_png_decoder)(const uint8_t *data, size_t len, uint32_t *width, uint32_t *height, uint8_t *rgba);
+static gav_png_decoder png_decoder;
+
+static bool decode_png(void *userdata, const GhosttyAllocator *allocator, const uint8_t *data, size_t len, GhosttySysImage *out) {
+    (void)userdata;
+    uint32_t width = 0, height = 0;
+    if (!png_decoder(data, len, &width, &height, NULL)) return false;
+    size_t size = (size_t)width * height * 4;
+    uint8_t *pixels = ghostty_alloc(allocator, size);
+    if (!pixels) return false;
+    if (!png_decoder(data, len, &width, &height, pixels)) { ghostty_free(allocator, pixels, size); return false; }
+    out->width = width;
+    out->height = height;
+    out->data = pixels;
+    out->data_len = size;
+    return true;
+}
+
+// One decoder serves every terminal of the process.
+GAV_API void gav_vt_set_png_decoder(gav_png_decoder decoder) {
+    png_decoder = decoder;
+    ghostty_sys_set(GHOSTTY_SYS_OPT_DECODE_PNG, (const void *)decode_png);
+}
+
+// Kitty graphics, as the Ghostty app sets them: images sent inline, or named by a file, a temporary file or shared memory.
+// A limit of zero turns the protocol off.
+GAV_API void gav_vt_set_images(gav_vt *vt, uint64_t limit, const uint8_t *temporary, size_t length) {
+    bool yes = true;
+    GhosttyString directory = { temporary, length };
+    ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &limit);
+    ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_FILE, &yes);
+    ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_TEMP_FILE, &directory);
+    ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_SHARED_MEM, &yes);
+}
+
+// The stored pixels of an image, valid until the next write. False once it is gone or replaced.
+GAV_API bool gav_vt_image_pixels(gav_vt *vt, uint32_t id, uint64_t generation, uint32_t *width, uint32_t *height, int32_t *format,
+    const uint8_t **data, size_t *length) {
+    GhosttyKittyGraphics graphics = NULL;
+    if (ghostty_terminal_get(vt->terminal, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, &graphics) != GHOSTTY_SUCCESS || !graphics) return false;
+    GhosttyKittyGraphicsImage image = ghostty_kitty_graphics_image(graphics, id);
+    if (!image) return false;
+    uint64_t current = 0;
+    GhosttyKittyImageFormat stored = 0;
+    GhosttyString pixels = { 0 };
+    if (ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_GENERATION, &current) != GHOSTTY_SUCCESS || current != generation ||
+        ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_WIDTH, width) != GHOSTTY_SUCCESS ||
+        ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_HEIGHT, height) != GHOSTTY_SUCCESS ||
+        ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_FORMAT, &stored) != GHOSTTY_SUCCESS ||
+        ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_PIXELS, &pixels) != GHOSTTY_SUCCESS) return false;
+    *format = (int32_t)stored;
+    *data = pixels.ptr;
+    *length = pixels.len;
+    return true;
+}
+
+// Advances playing animations; the delay until the next frame, or -1 when none plays.
+GAV_API int64_t gav_vt_animate(gav_vt *vt, uint64_t now_ms) {
+    GhosttyKittyGraphics graphics = NULL;
+    uint64_t next = 0;
+    if (ghostty_terminal_get(vt->terminal, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, &graphics) != GHOSTTY_SUCCESS || !graphics ||
+        ghostty_kitty_graphics_animation_tick(graphics, now_ms, &next) != GHOSTTY_SUCCESS) return -1;
+    return next > now_ms ? (int64_t)(next - now_ms) : 0;
 }
 
 static void untrack(GhosttyTrackedGridRef *ref) {
@@ -212,12 +303,14 @@ GAV_API void gav_vt_free(gav_vt *vt) {
     if (vt->mouse) ghostty_mouse_encoder_free(vt->mouse);
     if (vt->key) ghostty_key_event_free(vt->key);
     if (vt->keys) ghostty_key_encoder_free(vt->keys);
+    if (vt->image_iterator) ghostty_render_state_image_iterator_free(vt->image_iterator);
     if (vt->row_cells) ghostty_render_state_row_cells_free(vt->row_cells);
     if (vt->rows) ghostty_render_state_row_iterator_free(vt->rows);
     if (vt->render) ghostty_render_state_free(vt->render);
     if (vt->terminal) ghostty_terminal_free(vt->terminal);
     free(vt->cells);
     free(vt->text);
+    free(vt->images);
     free(vt);
 }
 
@@ -237,12 +330,14 @@ GAV_API gav_vt *gav_vt_new(uint16_t columns, uint16_t rows, size_t scrollback_by
         ghostty_key_event_new(GAV_ALLOCATOR, &vt->key) == GHOSTTY_SUCCESS &&
         ghostty_mouse_encoder_new(GAV_ALLOCATOR, &vt->mouse) == GHOSTTY_SUCCESS &&
         ghostty_mouse_event_new(GAV_ALLOCATOR, &vt->mouse_event) == GHOSTTY_SUCCESS &&
+        ghostty_render_state_image_iterator_new(GAV_ALLOCATOR, &vt->image_iterator) == GHOSTTY_SUCCESS &&
         ghostty_selection_gesture_new(GAV_ALLOCATOR, &vt->gesture) == GHOSTTY_SUCCESS;
     for (int i = 0; ok && i < 3; i++) ok = ghostty_selection_gesture_event_new(GAV_ALLOCATOR, &vt->gesture_events[i], types[i]) == GHOSTTY_SUCCESS;
     if (!ok) { gav_vt_free(vt); return NULL; }
     ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_USERDATA, vt);
     ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_WRITE_PTY, (const void *)write_pty);
     ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_SEMANTIC_PROMPT, (const void *)on_semantic_prompt);
+    ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_SIZE, (const void *)report_size);
 #ifdef __APPLE__
     gav_vt_install_clipboard(vt->terminal);
 #endif
@@ -414,6 +509,32 @@ GAV_API bool gav_vt_snapshot(gav_vt *vt, gav_vt_frame *frame) {
     }
     frame->cells = vt->cells;
     frame->text = vt->text;
+    size_t images = 0;
+    if (ghostty_render_state_get(vt->render, GHOSTTY_RENDER_STATE_DATA_IMAGE_ITERATOR, &vt->image_iterator) == GHOSTTY_SUCCESS) {
+        while (ghostty_render_state_image_iterator_next(vt->image_iterator)) {
+            GhosttyImageProtocol protocol = GHOSTTY_IMAGE_PROTOCOL_KITTY;
+            ghostty_render_state_image_get(vt->image_iterator, GHOSTTY_RENDER_STATE_IMAGE_DATA_PROTOCOL, &protocol);
+            if (protocol != GHOSTTY_IMAGE_PROTOCOL_KITTY) continue;
+            if (!reserve((void **)&vt->images, &vt->image_capacity, images + 1, sizeof *vt->images)) return false;
+            gav_vt_image *image = &vt->images[images];
+            GhosttyImageLayer layer = GHOSTTY_IMAGE_LAYER_ABOVE_TEXT;
+            const GhosttyRenderStateImageData keys[] = {
+                GHOSTTY_RENDER_STATE_IMAGE_DATA_IMAGE_ID, GHOSTTY_RENDER_STATE_IMAGE_DATA_IMAGE_GENERATION,
+                GHOSTTY_RENDER_STATE_IMAGE_DATA_LAYER, GHOSTTY_RENDER_STATE_IMAGE_DATA_VIEWPORT_COL,
+                GHOSTTY_RENDER_STATE_IMAGE_DATA_VIEWPORT_ROW, GHOSTTY_RENDER_STATE_IMAGE_DATA_CELL_OFFSET_X,
+                GHOSTTY_RENDER_STATE_IMAGE_DATA_CELL_OFFSET_Y, GHOSTTY_RENDER_STATE_IMAGE_DATA_PIXEL_WIDTH,
+                GHOSTTY_RENDER_STATE_IMAGE_DATA_PIXEL_HEIGHT, GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_X,
+                GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_Y, GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_WIDTH,
+                GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_HEIGHT };
+            void *values[] = { &image->id, &image->generation, &layer, &image->column, &image->row, &image->offset_x, &image->offset_y,
+                &image->width, &image->height, &image->source_x, &image->source_y, &image->source_width, &image->source_height };
+            if (ghostty_render_state_image_get_multi(vt->image_iterator, sizeof keys / sizeof *keys, keys, values, NULL) != GHOSTTY_SUCCESS) continue;
+            image->layer = (int32_t)layer;
+            images++;
+        }
+    }
+    frame->images = vt->images;
+    frame->image_count = images;
     GhosttyRenderStateDirty clean = GHOSTTY_RENDER_STATE_DIRTY_FALSE;
     ghostty_render_state_set(vt->render, GHOSTTY_RENDER_STATE_OPT_DIRTY, &clean);
     return true;

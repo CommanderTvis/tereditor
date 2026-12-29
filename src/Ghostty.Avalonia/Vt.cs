@@ -3,6 +3,8 @@ using System.Text;
 
 using Avalonia.Input;
 
+using SkiaSharp;
+
 namespace Ghostty.Avalonia;
 
 [Flags]
@@ -30,6 +32,21 @@ internal struct Cell
     public ushort RowWrapped;
 }
 
+// Mirrors gav_vt_image.
+[StructLayout(LayoutKind.Sequential)]
+internal record struct ImagePlacement
+{
+    public ulong Generation;
+    public uint Id;
+    public ImageLayer Layer;
+    public int Column, Row;
+    public uint OffsetX, OffsetY, Width, Height;
+    public uint SourceX, SourceY, SourceWidth, SourceHeight;
+}
+
+/// <summary>Where an image goes in a row's drawing order, as GhosttyImageLayer.</summary>
+internal enum ImageLayer { BelowBackground, BelowText, AboveText }
+
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct Frame
 {
@@ -41,6 +58,8 @@ internal unsafe struct Frame
     public ulong ScrollTotal, ScrollOffset, ScrollLength;
     public Cell* Cells;
     public uint* Text;
+    public ImagePlacement* Images;
+    public nuint ImageCount;
 }
 
 /// <summary>
@@ -53,6 +72,32 @@ internal sealed unsafe class Vt : IDisposable
     private const string Library = "GhosttyAvaloniaVt";
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private readonly byte[] scratch = new byte[4096];
+    /// <summary>What one screen's images may take: the Ghostty app's image-storage-limit. Nothing is used until a program sends one.</summary>
+    internal const ulong ImageStorageLimit = 320_000_000;
+    // The largest side of a PNG decoded here; Kitty graphics itself refuses larger images.
+    private const int MaxImageSide = 10_000;
+    static Vt() => gav_vt_set_png_decoder((nint)(delegate* unmanaged<byte*, nuint, uint*, uint*, byte*, byte>)&DecodePng);
+
+    [UnmanagedCallersOnly]
+    private static byte DecodePng(byte* data, nuint length, uint* width, uint* height, byte* rgba)
+    {
+        try
+        {
+            using var bytes = SKData.Create((nint)data, (int)length);
+            using var codec = SKCodec.Create(bytes);
+            if (codec is null || codec.EncodedFormat != SKEncodedImageFormat.Png) return 0;
+            var size = codec.Info.Size;
+            if (size.Width is <= 0 or > MaxImageSide || size.Height is <= 0 or > MaxImageSide) return 0;
+            *width = (uint)size.Width;
+            *height = (uint)size.Height;
+            if (rgba is null) return 1;
+            var info = new SKImageInfo(size.Width, size.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+            return codec.GetPixels(info, (nint)rgba) is SKCodecResult.Success or SKCodecResult.IncompleteInput ? (byte)1 : (byte)0;
+        }
+        // Nothing may unwind into native code; a PNG that cannot be decoded is refused.
+        catch (Exception) { return 0; }
+    }
+
     private GCHandle self;
     private nint handle;
     // Parsed in one hold of the lock, so the UI thread never waits longer than one slice.
@@ -75,6 +120,8 @@ internal sealed unsafe class Vt : IDisposable
             handle = gav_vt_new((ushort)columns, (ushort)rows, (nuint)scrollbackBytes, (nint)(delegate* unmanaged<nint, byte*, nuint, void>)&OnWrite, GCHandle.ToIntPtr(self));
             if (handle == 0) throw new InvalidOperationException("libghostty-vt could not create a terminal.");
             gav_vt_set_prompt(handle, (nint)(delegate* unmanaged<nint, byte, void>)&OnPrompt);
+            var temporary = Encoding.UTF8.GetBytes(Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar));
+            fixed (byte* directory = temporary) gav_vt_set_images(handle, ImageStorageLimit, directory, (nuint)temporary.Length);
             if (copy is not null) gav_vt_set_clipboard_write(handle, (nint)(delegate* unmanaged<nint, byte*, nuint, void>)&OnCopy);
         }
         catch
@@ -191,12 +238,37 @@ internal sealed unsafe class Vt : IDisposable
 
     internal bool OptionAsAlt { set { using var held = Enter(); if (held.Ok) gav_vt_set_option_as_alt(handle, value); } }
 
-    internal bool Snapshot(out Frame frame)
+    /// <param name="images">Gains the pixels of the frame's images it lacks, and drops those no longer shown.</param>
+    internal bool Snapshot(out Frame frame, TerminalImages? images = null)
     {
         frame = default;
         using var held = Enter();
         // The frame's arrays are the render state's own, which parsing leaves alone until the next snapshot.
-        fixed (Frame* pointer = &frame) return held.Ok && gav_vt_snapshot(handle, pointer);
+        fixed (Frame* pointer = &frame)
+            if (!held.Ok || !gav_vt_snapshot(handle, pointer)) return false;
+        if (images is null) return true;
+        images.Begin(new ReadOnlySpan<ImagePlacement>(frame.Images, (int)frame.ImageCount));
+        foreach (var placement in images.Placements)
+        {
+            if (images.Keep(placement.Id, placement.Generation)) continue;
+            uint width, height;
+            int format;
+            byte* data;
+            nuint length;
+            // Under the same hold as the snapshot, so the placement's image cannot have been replaced.
+            if (gav_vt_image_pixels(handle, placement.Id, placement.Generation, &width, &height, &format, &data, &length))
+                images.Add(placement.Id, placement.Generation, (int)width, (int)height, format, new ReadOnlySpan<byte>(data, (int)length));
+        }
+        images.End();
+        return true;
+    }
+
+    /// <summary>Advances Kitty animations; the delay until the next frame, or null when none plays.</summary>
+    internal TimeSpan? Animate(long milliseconds)
+    {
+        using var held = Enter();
+        var delay = held.Ok ? gav_vt_animate(handle, (ulong)milliseconds) : -1;
+        return delay < 0 ? null : TimeSpan.FromMilliseconds(delay);
     }
 
     internal void Scroll(long rows) { using var held = Enter(); if (held.Ok) gav_vt_scroll(handle, rows); }
@@ -356,6 +428,10 @@ internal sealed unsafe class Vt : IDisposable
     [DllImport(Library)] private static extern void gav_vt_free(nint vt);
     [DllImport(Library)] private static extern void gav_vt_set_clipboard_write(nint vt, nint copy);
     [DllImport(Library)] private static extern void gav_vt_set_prompt(nint vt, nint prompt);
+    [DllImport(Library)] private static extern void gav_vt_set_png_decoder(nint decoder);
+    [DllImport(Library)] private static extern void gav_vt_set_images(nint vt, ulong limit, byte* temporary, nuint length);
+    [DllImport(Library)][return: MarshalAs(UnmanagedType.I1)] private static extern bool gav_vt_image_pixels(nint vt, uint id, ulong generation, uint* width, uint* height, int* format, byte** data, nuint* length);
+    [DllImport(Library)] private static extern long gav_vt_animate(nint vt, ulong milliseconds);
     [DllImport(Library)] private static extern void gav_vt_write(nint vt, byte* data, nuint length);
     [DllImport(Library)] private static extern void gav_vt_resize(nint vt, ushort columns, ushort rows, uint cellWidth, uint cellHeight);
     [DllImport(Library)] private static extern void gav_vt_set_colors(nint vt, uint* colors);

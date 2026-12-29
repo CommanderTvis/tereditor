@@ -226,7 +226,7 @@ public sealed partial class GhosttySkiaView
         linkPointer = e.GetPosition(this);
         linkModifiers = e.KeyModifiers;
         if (linkModifiers != LinkModifier && hoveredUrl is null && FileHover.Link is null) return;
-        if (vt.Snapshot(out last)) UpdateLinks(last);
+        if (vt.Snapshot(out last, images)) UpdateLinks(last);
         Redraw(false);
     }
 
