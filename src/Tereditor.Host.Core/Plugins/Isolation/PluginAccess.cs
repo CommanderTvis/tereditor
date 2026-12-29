@@ -69,6 +69,8 @@ internal static class PluginAccess
         var tools = new List<string>();
         var programs = granted.Contains(PluginPermissions.Programs);
         var reads = PluginPermissions.Allows(granted, PluginPermissions.ProjectsRead);
+        // projects.write covers each open project folder whole, .git/hooks included, on purpose: the user accepted that when they
+        // granted it. A hook written there runs outside this sandbox when Git runs it, so the grant also allows code to run later.
         if (reads)
             foreach (var project in projects)
             {
