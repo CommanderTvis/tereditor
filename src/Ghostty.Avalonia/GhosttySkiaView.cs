@@ -55,17 +55,20 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
     /// <summary>Framebuffer surfaces alive in the process, and their pixel bytes.</summary>
     public static int LiveSurfaceCount => TerminalFramebuffer.LiveSurfaces;
     public static long LiveSurfaceBytes => TerminalFramebuffer.LiveBytes;
+    /// <summary>10 MB of screen and history for each terminal.</summary>
+    public const int DefaultScrollbackBytes = 10_000_000;
     private bool stale = true, snapshotNeeded = true, cursorOn = true, disposed;
     private Frame last;
     private readonly bool batchAscii = OperatingSystem.IsBrowser();
 
-    public GhosttySkiaView(int scrollbackLines = 10_000)
+    /// <param name="scrollbackBytes">The most the screen and history may take, as Ghostty's scrollback-limit counts it.</param>
+    public GhosttySkiaView(int scrollbackBytes = DefaultScrollbackBytes)
     {
         Focusable = true;
         ClipToBounds = true;
         releaseTimer = new(_ => Dispatcher.UIThread.Post(ReleaseIfHidden), null, Timeout.Infinite, Timeout.Infinite);
         Cursor = new Cursor(StandardCursorType.Ibeam);
-        vt = new Vt(Size.Columns, Size.Rows, scrollbackLines, Reply, OperatingSystem.IsMacOS() ? null : text => _ = CopyAsync(text));
+        vt = new Vt(Size.Columns, Size.Rows, scrollbackBytes, Reply, OperatingSystem.IsMacOS() ? null : text => _ = CopyAsync(text));
         vt.SetColors(colors);
         if (OperatingSystem.IsBrowser()) OptionAsAlt = MacKeyboard;
         settle = new(InvalidateArrange);

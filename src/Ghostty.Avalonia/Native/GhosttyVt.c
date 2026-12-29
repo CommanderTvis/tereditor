@@ -209,7 +209,7 @@ GAV_API void gav_vt_free(gav_vt *vt) {
     free(vt);
 }
 
-GAV_API gav_vt *gav_vt_new(uint16_t columns, uint16_t rows, size_t scrollback_lines, gav_vt_write_cb write, void *context) {
+GAV_API gav_vt *gav_vt_new(uint16_t columns, uint16_t rows, size_t scrollback_bytes, gav_vt_write_cb write, void *context) {
     gav_vt *vt = calloc(1, sizeof *vt);
     if (!vt) return NULL;
     vt->write = write;
@@ -236,8 +236,9 @@ GAV_API gav_vt *gav_vt_new(uint16_t columns, uint16_t rows, size_t scrollback_li
 #endif
     GhosttyTerminalModeConfig graphemes = { .mode = GHOSTTY_MODE_GRAPHEME_CLUSTER, .value = true };
     ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_MODE_DEFAULT, &graphemes);
-    size_t lines = scrollback_lines;
-    ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES, &lines);
+    // History is kept in whole pages of about 400 KB, so the limit is met within one page.
+    size_t bytes = scrollback_bytes;
+    ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &bytes);
     return vt;
 }
 

@@ -25,7 +25,7 @@ internal static class TerminalReplayChecks
             if (OperatingSystem.IsMacOS())
             {
                 var replies = new List<byte>();
-                using var vt = new Vt(80, 24, 100, reply => replies.AddRange(reply.ToArray()));
+                using var vt = new Vt(80, 24, 1_000_000, reply => replies.AddRange(reply.ToArray()));
                 vt.Write(partial);
                 vt.Write(replay);
                 Require(replies.Count == 0, "Replayed queries wrote into the revived shell at split " + split);
@@ -64,13 +64,13 @@ internal static class TerminalReplayChecks
             Require(text.Contains("agent output") && text.Contains(silent), "A replay lost display content or a silenced graphics command.");
             if (!OperatingSystem.IsMacOS()) continue;
             var replies = new List<byte>();
-            using var vt = new Vt(80, 24, 100, reply => replies.AddRange(reply.ToArray()));
+            using var vt = new Vt(80, 24, 1_000_000, reply => replies.AddRange(reply.ToArray()));
             vt.Write(replay);
             Require(replies.Count == 0, "Replayed Kitty graphics answered into the revived shell: " + Encoding.UTF8.GetString(replies.ToArray()).Replace("\x1b", "^["));
         }
         if (!OperatingSystem.IsMacOS()) return;
         var live = new List<byte>();
-        using (var vt = new Vt(80, 24, 100, reply => live.AddRange(reply.ToArray())))
+        using (var vt = new Vt(80, 24, 1_000_000, reply => live.AddRange(reply.ToArray())))
             vt.Write(Encoding.UTF8.GetBytes(probe));
         Require(Encoding.UTF8.GetString(live.ToArray()).Contains("Gi=31;OK"), "A live Kitty graphics probe must still be answered.");
     }
@@ -93,8 +93,8 @@ internal static class TerminalReplayChecks
             if (OperatingSystem.IsMacOS())
             {
                 var replies = new List<byte>();
-                using var original = new Vt(80, 24, 100, _ => { });
-                using var watched = new Vt(80, 24, 100, data => replies.AddRange(data.ToArray()));
+                using var original = new Vt(80, 24, 1_000_000, _ => { });
+                using var watched = new Vt(80, 24, 1_000_000, data => replies.AddRange(data.ToArray()));
                 original.Write(bytes);
                 watched.Write(durable);
                 watched.Write(live);

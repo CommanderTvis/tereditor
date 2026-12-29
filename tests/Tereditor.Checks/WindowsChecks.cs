@@ -280,7 +280,7 @@ internal static class WindowsChecks
             _ = Task.Run(async () =>
             {
                 var replies = new List<byte[]>();
-                using var vt = new Vt(session.Grid.Columns, session.Grid.Rows, 4000, bytes => replies.Add(bytes.ToArray()));
+                using var vt = new Vt(session.Grid.Columns, session.Grid.Rows, GhosttySkiaView.DefaultScrollbackBytes, bytes => replies.Add(bytes.ToArray()));
                 try
                 {
                     vt.Write(session.Replay.Span);

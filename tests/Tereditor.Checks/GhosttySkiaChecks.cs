@@ -57,6 +57,7 @@ internal static class GhosttySkiaChecks
         CheckOnlyRenderer(root);
         if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux()) { Console.WriteLine("SKIP Skia terminal renderer"); return; }
         CheckClusters();
+        CheckScrollbackLimit();
         CheckPlaceholderCells();
         CheckUrls();
         CheckUrlHover();
@@ -78,6 +79,20 @@ internal static class GhosttySkiaChecks
         CheckSession(root);
         CheckWatching(root);
         Console.WriteLine("PASS Skia terminal renderer: libghostty-vt cells, colors, wide/combining text, box drawing, cursor, keyboard and mouse encoding, paste, selection, scrollback, resize, touch and soft-keyboard input, and a host PTY session that survives a renderer restart");
+    }
+
+    // History is limited by bytes, not lines, as Ghostty limits it: far more than 10,000 short lines stay, and the oldest go.
+    private static void CheckScrollbackLimit()
+    {
+        using var vt = new Vt(80, 24, GhosttySkiaView.DefaultScrollbackBytes, _ => { });
+        const int written = 200_000;
+        var output = new StringBuilder();
+        for (var i = 0; i < written; i++) output.Append("line ").Append(i).Append("\r\n");
+        vt.Write(Encoding.UTF8.GetBytes(output.ToString()));
+        var lines = vt.ScreenText().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Require(lines.Length is > 10_500 and < written, $"the byte limit kept {lines.Length} lines.");
+        Require(lines[^1].TrimEnd() == $"line {written - 1}" && lines[0] != "line 0", "the newest lines must stay and the oldest go.");
+        Console.WriteLine($"PASS Skia scrollback limit: {GhosttySkiaView.DefaultScrollbackBytes / 1_000_000} MB holds {lines.Length} short lines of 80 columns");
     }
 
     // An agent's empty prompt draws its hint faint, with its own cursor as an inverse cell on the hint's first glyph. The
@@ -102,7 +117,7 @@ internal static class GhosttySkiaChecks
 
     private static void CheckUrls()
     {
-        using var vt = new Vt(16, 8, 100, _ => { });
+        using var vt = new Vt(16, 8, 1_000_000, _ => { });
         const string url = "https://example.com/long/path?q=1";
         vt.Write(Encoding.UTF8.GetBytes(url));
         Require(vt.Snapshot(out var frame), "URL snapshot failed.");
@@ -656,7 +671,7 @@ internal static class GhosttySkiaChecks
     private static void CheckClusters()
     {
         var replies = new List<byte>();
-        using var vt = new Vt(80, 24, 100, bytes => replies.AddRange(bytes.ToArray()));
+        using var vt = new Vt(80, 24, 1_000_000, bytes => replies.AddRange(bytes.ToArray()));
         foreach (var reset in new[] { "", "\ec" })
         {
             replies.Clear();

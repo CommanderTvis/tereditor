@@ -49,14 +49,14 @@ internal sealed unsafe class Vt : IDisposable
     private nint handle;
 
     /// <param name="copy">Receives text a program copies with OSC 52; null leaves it to the native clipboard bridge.</param>
-    internal Vt(int columns, int rows, int scrollback, Action<ReadOnlySpan<byte>> reply, Action<string>? copy = null)
+    internal Vt(int columns, int rows, int scrollbackBytes, Action<ReadOnlySpan<byte>> reply, Action<string>? copy = null)
     {
         Reply = reply;
         Copy = copy;
         self = GCHandle.Alloc(this);
         try
         {
-            handle = gav_vt_new((ushort)columns, (ushort)rows, (nuint)scrollback, (nint)(delegate* unmanaged<nint, byte*, nuint, void>)&OnWrite, GCHandle.ToIntPtr(self));
+            handle = gav_vt_new((ushort)columns, (ushort)rows, (nuint)scrollbackBytes, (nint)(delegate* unmanaged<nint, byte*, nuint, void>)&OnWrite, GCHandle.ToIntPtr(self));
             if (handle == 0) throw new InvalidOperationException("libghostty-vt could not create a terminal.");
             if (copy is not null) gav_vt_set_clipboard_write(handle, (nint)(delegate* unmanaged<nint, byte*, nuint, void>)&OnCopy);
         }
@@ -205,7 +205,7 @@ internal sealed unsafe class Vt : IDisposable
         (modifiers.HasFlag(KeyModifiers.Shift) ? 1 : 0) | (modifiers.HasFlag(KeyModifiers.Control) ? 2 : 0) |
         (modifiers.HasFlag(KeyModifiers.Alt) ? 4 : 0) | (modifiers.HasFlag(KeyModifiers.Meta) ? 8 : 0));
 
-    [DllImport(Library)] private static extern nint gav_vt_new(ushort columns, ushort rows, nuint scrollback, nint write, nint context);
+    [DllImport(Library)] private static extern nint gav_vt_new(ushort columns, ushort rows, nuint scrollbackBytes, nint write, nint context);
     [DllImport(Library)] private static extern void gav_vt_free(nint vt);
     [DllImport(Library)] private static extern void gav_vt_set_clipboard_write(nint vt, nint copy);
     [DllImport(Library)] private static extern void gav_vt_write(nint vt, byte* data, nuint length);
