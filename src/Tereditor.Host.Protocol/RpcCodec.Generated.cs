@@ -203,6 +203,8 @@ internal static class RpcCodec
         RpcMessage<ProjectRecordMessage>.Read = static (ref ProtoReader reader) => ReadProjectRecordMessage(ref reader, null);
         RpcMessage<StateReply>.Write = WriteStateReply;
         RpcMessage<StateReply>.Read = static (ref ProtoReader reader) => ReadStateReply(ref reader, null);
+        RpcMessage<GlobalChatMessage>.Write = WriteGlobalChatMessage;
+        RpcMessage<GlobalChatMessage>.Read = static (ref ProtoReader reader) => ReadGlobalChatMessage(ref reader, null);
         RpcMessage<ToolPathMessage>.Write = WriteToolPathMessage;
         RpcMessage<ToolPathMessage>.Read = static (ref ProtoReader reader) => ReadToolPathMessage(ref reader, null);
         RpcMessage<TerminalGuardNoticeMessage>.Write = WriteTerminalGuardNoticeMessage;
@@ -3483,6 +3485,7 @@ internal static class RpcCodec
         if (value.DeveloperMode) writer.Bool(49, value.DeveloperMode);
         if (value.ExtraPath is { } field50) writer.String(50, field50);
         if (value.FileLanguages is { } field51) writer.String(51, field51);
+        if (value.GlobalTabs) writer.Bool(52, value.GlobalTabs);
     }
 
     private static SettingsMessage ReadSettingsMessage(ref ProtoReader reader, SettingsMessage? value)
@@ -3540,6 +3543,7 @@ internal static class RpcCodec
                 case 49: value.DeveloperMode = reader.Bool(); break;
                 case 50: value.ExtraPath = reader.String(); break;
                 case 51: value.FileLanguages = reader.String(); break;
+                case 52: value.GlobalTabs = reader.Bool(); break;
                 default: reader.Skip(); break;
             }
         }
@@ -3828,6 +3832,13 @@ internal static class RpcCodec
                 if (item is not null) WriteLabelMessage(writer, item);
                 writer.EndMessage(start);
             }
+        if (value.GlobalChats is { } field38)
+            foreach (var item in field38)
+            {
+                var start = writer.BeginMessage(38);
+                if (item is not null) WriteGlobalChatMessage(writer, item);
+                writer.EndMessage(start);
+            }
     }
 
     private static StateReply ReadStateReply(ref ProtoReader reader, StateReply? value)
@@ -4027,6 +4038,38 @@ internal static class RpcCodec
                     reader.Leave(outer);
                     break;
                 }
+                case 38:
+                {
+                    var outer = reader.Enter();
+                    (value.GlobalChats ??= new()).Add(ReadGlobalChatMessage(ref reader, null));
+                    reader.Leave(outer);
+                    break;
+                }
+                default: reader.Skip(); break;
+            }
+        }
+        return value;
+    }
+
+    private static void WriteGlobalChatMessage(ProtoWriter writer, GlobalChatMessage value)
+    {
+        if (value.Scheme is { } field1) writer.String(1, field1);
+        if (value.Id is { } field2) writer.String(2, field2);
+        if (value.Title is { } field3) writer.String(3, field3);
+        if (value.Opened != 0) writer.Int64(4, value.Opened);
+    }
+
+    private static GlobalChatMessage ReadGlobalChatMessage(ref ProtoReader reader, GlobalChatMessage? value)
+    {
+        value ??= new();
+        while (reader.Next())
+        {
+            switch (reader.Field)
+            {
+                case 1: value.Scheme = reader.String(); break;
+                case 2: value.Id = reader.String(); break;
+                case 3: value.Title = reader.String(); break;
+                case 4: value.Opened = reader.Int64(); break;
                 default: reader.Skip(); break;
             }
         }

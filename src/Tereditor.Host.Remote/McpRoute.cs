@@ -6,9 +6,11 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 
+using Tereditor.Host.Abstractions;
 using Tereditor.Host.Core;
 using Tereditor.Host.Core.Language;
 using Tereditor.Host.Core.Plugins;
+using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 
 namespace Tereditor.Host.Remote;
@@ -78,6 +80,9 @@ public sealed class LoopbackServer(PtyTerminalService? terminals, HostStateStore
         return app;
     }
 
+    private bool InGlobalTab(string workspace, TerminalRef? terminal) =>
+        terminal is not null && GlobalTabs.IsTerminal(terminal.TabKey) || state?.Current.OnlyGlobal(workspace) == true;
+
     private async Task<IResult> McpAsync(HttpContext context, string token)
     {
         if (terminals?.McpOwner(token) is not { } owner) return Results.NotFound();
@@ -85,9 +90,11 @@ public sealed class LoopbackServer(PtyTerminalService? terminals, HostStateStore
         try { message = await JsonNode.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted); }
         catch (JsonException) { return Results.Text("""{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}""", "application/json"); }
         var tools = Plugins is null ? [] : await Plugins.McpToolsAsync(owner.Terminal, owner.Workspace, context.RequestAborted);
+        // A global tab runs in the home folder, which is no project: the tools that open its folder as one (worktrees, language servers) are left out.
+        var global = InGlobalTab(owner.Workspace, owner.Terminal);
         // The host's own tools carry a source name too, so a client can group the listing the way the Agent pane does.
-        if (workspaceTools is not null) tools = [.. new[] { workspaceTools.Create(owner.Workspace, owner.Terminal), workspaceTools.Title(owner.Terminal), workspaceTools.Delete(owner.Workspace, owner.Terminal), workspaceTools.Emigrate(owner.Terminal) }.Select(tool => tool with { Source = "Workspaces" }), .. tools];
-        if (state is not null) tools = [.. tools, .. LanguageMcpTools.Create(state, owner.Workspace).Select(tool => tool with { Source = "Code intelligence" })];
+        if (workspaceTools is not null) tools = [.. (global ? new[] { workspaceTools.Title(owner.Terminal) } : new[] { workspaceTools.Create(owner.Workspace, owner.Terminal), workspaceTools.Title(owner.Terminal), workspaceTools.Delete(owner.Workspace, owner.Terminal), workspaceTools.Emigrate(owner.Terminal) }).Select(tool => tool with { Source = "Workspaces" }), .. tools];
+        if (state is not null && !global) tools = [.. tools, .. LanguageMcpTools.Create(state, owner.Workspace).Select(tool => tool with { Source = "Code intelligence" })];
         var (status, body) = await McpServer.HandleAsync(message, tools, context.RequestAborted, resources: McpResources.Create(tools));
         return body is null ? Results.StatusCode(status) : Results.Text(body.ToJsonString(), "application/json", statusCode: status);
     }
@@ -97,7 +104,7 @@ public sealed class LoopbackServer(PtyTerminalService? terminals, HostStateStore
     private async Task<IResult> EditDiagnosticsAsync(HttpContext context, string token)
     {
         if (terminals?.McpOwner(token) is not { } owner) return Results.NotFound();
-        if (state is null) return Results.NoContent();
+        if (state is null || InGlobalTab(owner.Workspace, owner.Terminal)) return Results.NoContent();
         JsonNode? input;
         try { input = await JsonNode.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted); }
         catch (JsonException) { return Results.BadRequest(); }

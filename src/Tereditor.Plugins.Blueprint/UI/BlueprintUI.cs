@@ -109,7 +109,8 @@ public sealed class BlueprintUI : PluginUIModule
                 if (project is not null) Start(button, project);
             };
             return button;
-        }));
+        })
+        { NeedsProject = true });
         context.WorkspaceAction(new ProjectScopedActionRegistration("draft-blueprint-project", project =>
             new BlueprintProjectAction(button => Start(button, project))));
         return () => { store.Dispose(); delivery.Dispose(); };

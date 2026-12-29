@@ -81,7 +81,8 @@ internal sealed class AgentIde
     /// <summary>The text one prompt of the terminal's agent gets, or null: the switch is off, no app answered in time, or no file is open.</summary>
     public async Task<string?> PromptTextAsync(TerminalRef terminal, CancellationToken cancellationToken)
     {
-        if (switchedOff.ContainsKey(terminal) || await AskAsync(terminal, cancellationToken) is not { } selection) return null;
+        // A global tab belongs to no project, so it never hears what a project's editors show.
+        if (GlobalTabs.IsTerminal(terminal.TabKey) || switchedOff.ContainsKey(terminal) || await AskAsync(terminal, cancellationToken) is not { } selection) return null;
         return Format(selection, (await context.WorkspaceAsync(terminal.WorkspaceId, cancellationToken))?.Path);
     }
 

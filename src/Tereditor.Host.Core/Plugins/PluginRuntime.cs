@@ -1300,7 +1300,8 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
     private IReadOnlyDictionary<string, string> Environment(TerminalRef terminal)
     {
         var variables = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (name, value) in Resolutions.Contribution(terminal.WorkspaceId)) variables[name] = value;
+        if (!InGlobalTab(terminal))
+            foreach (var (name, value) in Resolutions.Contribution(terminal.WorkspaceId)) variables[name] = value;
         foreach (var (entry, tables) in Active())
             foreach (var contributor in tables.Environment)
                 Guard(entry.Id, () =>

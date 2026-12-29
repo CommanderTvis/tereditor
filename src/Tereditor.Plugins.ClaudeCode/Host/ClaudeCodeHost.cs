@@ -259,7 +259,8 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
         {
             var scope = await KnownScopeAsync(p.WorkspaceId, p.TabKey, ct);
             // Project files reach the baseline through the workspace watch; a failure to start it only loses that trigger.
-            _ = context.WatchWorkspaceAsync(p.WorkspaceId, CancellationToken.None).AsTask()
+            // A global tab's home folder is no workspace: it is never watched.
+            if (workspaces.ContainsKey(p.WorkspaceId)) _ = context.WatchWorkspaceAsync(p.WorkspaceId, CancellationToken.None).AsTask()
                 .ContinueWith(task => context.Log.Warn("could not watch the workspace for context changes: " + task.Exception?.GetBaseException().Message),
                     CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
             return contextUsage.Get(ContextSpec(p.WorkspaceId, p.TabKey, scope), p.Refresh == true);
@@ -412,7 +413,10 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
             }
             try { environment[ClaudeCodeContract.StatusUrlVariable] = $"{context.PublicBaseUrl()}/status/{context.TerminalToken(terminal)}"; }
             catch (InvalidOperationException) { }
-            if (bridge?.Port is { } port) environment[IdeBridge.IdeBridge.SsePortVariable] = port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            // A global tab belongs to no project: without the bridge its Claude Code hears no selection and sees no project folders.
+            var global = GlobalTabs.IsTerminal(terminal.TabKey) || !workspaces.ContainsKey(terminal.WorkspaceId) &&
+                terminal.WorkspaceId == Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if (!global && bridge?.Port is { } port) environment[IdeBridge.IdeBridge.SsePortVariable] = port.ToString(System.Globalization.CultureInfo.InvariantCulture);
             // Only a path: a launch with teammates as terminals puts it first on PATH for that command, never the shell's own PATH.
             if (tmuxShimDirectory is not null) environment[Teams.TmuxShim.DirectoryVariable] = tmuxShimDirectory;
             return environment;

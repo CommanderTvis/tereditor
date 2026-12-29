@@ -251,7 +251,11 @@ public abstract record WorkspaceActionRegistration(string Id);
 /// </summary>
 /// <param name="Id">The action's id within the plugin.</param>
 /// <param name="Create">Creates the control for a workspace id and the centre group id an open from it should target.</param>
-public sealed record WorkspaceScopedActionRegistration(string Id, Func<string, string, Control> Create) : WorkspaceActionRegistration(Id);
+public sealed record WorkspaceScopedActionRegistration(string Id, Func<string, string, Control> Create) : WorkspaceActionRegistration(Id)
+{
+    /// <summary>Whether the action works on a project, so the global tabs, which belong to none, leave it out.</summary>
+    public bool NeedsProject { get; init; }
+}
 
 /// <summary>A project-scoped action, rendered on Project Home and after a project is opened.</summary>
 /// <param name="Id">The action's id within the plugin.</param>

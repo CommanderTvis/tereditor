@@ -620,7 +620,9 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
             known = directories.Concat(tokens.Where(entry => owners.ContainsKey(entry.Value)).Select(entry =>
                 new KeyValuePair<string, string>(entry.Key, owners[entry.Value].Workspace)))
                 .Concat(starting.Select(entry => new KeyValuePair<string, string>(entry.Key, entry.Value.Directory))).ToArray();
-        return known.Where(entry => roots.Contains(entry.Value) || ProjectServices.KnownCheckout(entry.Value)?.ProjectRoot == projectRoot)
+        // The global terminals start in the home folder but belong to no project, one opened at that folder included.
+        var global = catalog.Current.Workspaces.SelectMany(entry => entry.Value.Where(tab => GlobalTabs.IsTerminal(tab.Key)).Select(tab => TerminalTab.SessionFor(entry.Key, tab.Key))).ToHashSet();
+        return known.Where(entry => !global.Contains(entry.Key)).Where(entry => roots.Contains(entry.Value) || ProjectServices.KnownCheckout(entry.Value)?.ProjectRoot == projectRoot)
             .Select(entry => entry.Key).Distinct().ToArray();
     }
 

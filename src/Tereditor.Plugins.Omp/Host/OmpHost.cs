@@ -291,7 +291,8 @@ public sealed partial class OmpHost : PluginHostModule
 
         // The launcher's "Resume a session…" list: read off the caller's thread, bounded and canceled with the request.
         context.Method(ChatContract.Sessions, (p, _, ct) => new ValueTask<ChatSessionList>(Task.Run(async () =>
-            OmpSessions.List(await RootOf(p.WorkspaceId, ct), OmpSessions.Roots(HomeDirectory, sessions), ct), ct)));
+            // The home folder of the global tabs is no workspace, and the list reads only omp's own session files.
+            OmpSessions.List(p.WorkspaceId == Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) ? p.WorkspaceId : await RootOf(p.WorkspaceId, ct), OmpSessions.Roots(HomeDirectory, sessions), ct), ct)));
         AgentToolsReader.Serve(context);
         context.Method(OmpContract.Status, async (_, _, token) => await Task.Run(() => StatusAsync(token), token));
         // A finished download prepares the profile, which waits for the program.

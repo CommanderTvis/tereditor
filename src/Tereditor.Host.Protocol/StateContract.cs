@@ -106,6 +106,8 @@ public sealed class SettingsMessage
     [ProtoMember(50)] public string ExtraPath { get; set; } = "";
     /// <summary>Empty, the default, from a host that predates the setting (protocol 33).</summary>
     [ProtoMember(51)] public string FileLanguages { get; set; } = "";
+    /// <summary>False, the default, from a host that predates the setting (protocol 37).</summary>
+    [ProtoMember(52)] public bool GlobalTabs { get; set; }
 }
 
 [ProtoContract]
@@ -184,6 +186,17 @@ public sealed class StateReply
     [ProtoMember(36)] public ToolPathMessage? ToolPath { get; set; }
     /// <summary>The Forge pane's remote per project, <see cref="LabelMessage.Label"/> carrying the choice.</summary>
     [ProtoMember(37)] public List<LabelMessage> ForgeChoices { get; set; } = [];
+    /// <summary>Empty from a host that predates them (protocol 37).</summary>
+    [ProtoMember(38)] public List<GlobalChatMessage> GlobalChats { get; set; } = [];
+}
+
+[ProtoContract]
+public sealed class GlobalChatMessage
+{
+    [ProtoMember(1)] public string Scheme { get; set; } = "";
+    [ProtoMember(2)] public string Id { get; set; } = "";
+    [ProtoMember(3)] public string Title { get; set; } = "";
+    [ProtoMember(4)] public long Opened { get; set; }
 }
 
 [ProtoContract]

@@ -10,7 +10,10 @@ namespace Tereditor.Host.Abstractions;
 /// </summary>
 public static class HostProtocol
 {
-    public const int Current = 36;
+    public const int Current = 37;
+
+    /// <summary>The <c>global-tabs</c> setting and the state's global chats, with their changes: terminals and agent chats above all projects. A host below it rejects the keys, so a client offers no global tabs there.</summary>
+    public const int GlobalTabs = 37;
 
     /// <summary>The <c>plugin-grant</c> change and the roster's permissions: external plugins run in a sandbox, with what the user agreed to. A host below it rejects the change and runs external plugins without a sandbox, so a client says so there.</summary>
     public const int PluginPermissions = 36;

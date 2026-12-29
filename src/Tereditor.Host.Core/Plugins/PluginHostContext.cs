@@ -387,6 +387,8 @@ internal sealed partial class PluginHostContext(PluginRuntime runtime, PluginEnt
 
     public async ValueTask<IReadOnlyList<string>?> ListFilesAsync(string root, CancellationToken cancellationToken = default)
     {
+        // The home folder of the global tabs is no project: an empty list, since null makes a caller walk the folder itself.
+        if (runtime.Seams.State.Current.OnlyGlobal(root)) return [];
         try { return await Task.Run(() => ProjectServices.GitPathsAsync(root, cancellationToken), cancellationToken); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or TimeoutException) { return null; }
     }

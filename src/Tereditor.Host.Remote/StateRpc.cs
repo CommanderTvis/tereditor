@@ -88,6 +88,7 @@ public sealed class StateRpc(IHostStateService host, IHostApplicationLifetime li
             ChangesOutlineWidth = state.Settings.ChangesOutlineWidth,
             DeveloperMode = state.Settings.DeveloperMode,
             ExtraPath = state.Settings.ExtraPath,
+            GlobalTabs = state.Settings.GlobalTabs,
             FileLanguages = state.Settings.FileLanguages,
             BellFeatures = state.Settings.BellFeatures,
             CustomHighlighting = state.Settings.CustomHighlighting,
@@ -148,6 +149,7 @@ public sealed class StateRpc(IHostStateService host, IHostApplicationLifetime li
         }).ToList(),
         TerminalTitles = state.TerminalTitles.Select(title => new TerminalTitleMessage
         { WorkspaceId = title.Terminal.WorkspaceId, TabKey = title.Terminal.TabKey, Title = title.Title, Source = (int)title.Source }).ToList(),
+        GlobalChats = state.GlobalChats.Select(chat => new GlobalChatMessage { Scheme = chat.Scheme, Id = chat.Id, Title = chat.Title, Opened = chat.Opened }).ToList(),
         WorkspaceCreators = state.WorkspaceCreators.Select(entry => new WorkspaceCreatorMessage
         { Path = entry.Workspace, WorkspaceId = entry.Creator.WorkspaceId, TabKey = entry.Creator.TabKey }).ToList(),
         Platform = state.Platform is { } platform ? System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(platform.ToString()) : "",

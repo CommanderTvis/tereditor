@@ -698,6 +698,8 @@ Tereditor.Plugins.Api.UI.WorkspaceScopedActionRegistration
 Tereditor.Plugins.Api.UI.WorkspaceScopedActionRegistration.Create.get -> System.Func<string!, string!, Avalonia.Controls.Control!>!
 Tereditor.Plugins.Api.UI.WorkspaceScopedActionRegistration.Create.init -> void
 Tereditor.Plugins.Api.UI.WorkspaceScopedActionRegistration.Deconstruct(out string! Id, out System.Func<string!, string!, Avalonia.Controls.Control!>! Create) -> void
+Tereditor.Plugins.Api.UI.WorkspaceScopedActionRegistration.NeedsProject.get -> bool
+Tereditor.Plugins.Api.UI.WorkspaceScopedActionRegistration.NeedsProject.init -> void
 Tereditor.Plugins.Api.UI.WorkspaceScopedActionRegistration.Equals(Tereditor.Plugins.Api.UI.WorkspaceScopedActionRegistration? other) -> bool
 Tereditor.Plugins.Api.UI.WorkspaceScopedActionRegistration.WorkspaceScopedActionRegistration(string! Id, System.Func<string!, string!, Avalonia.Controls.Control!>! Create) -> void
 static Tereditor.Plugins.Api.UI.AgentLauncher.operator !=(Tereditor.Plugins.Api.UI.AgentLauncher? left, Tereditor.Plugins.Api.UI.AgentLauncher? right) -> bool

@@ -5,6 +5,23 @@ namespace Tereditor.Plugins.Api;
 /// <param name="TabKey">The terminal tab's layout id, stable across windows and restarts.</param>
 public sealed record TerminalRef(string WorkspaceId, string TabKey);
 
+/// <summary>
+/// The tabs above all projects: terminals and agent chats that start in the host's home folder and belong to no project. Their
+/// <see cref="TerminalRef.WorkspaceId"/> is that folder, which is no workspace: nothing may scan, watch or index it for them.
+/// </summary>
+public static class GlobalTabs
+{
+    /// <summary>How the tab key of a global terminal starts, which tells it from a terminal of a project opened at the home folder.</summary>
+    public const string TerminalPrefix = "global-terminal:";
+
+    /// <summary>The group id a launch from the global strip carries, where a project's launch names its center group.</summary>
+    public const string Group = "global";
+
+    /// <summary>Whether a tab key names a global terminal.</summary>
+    /// <param name="tabKey">The terminal's tab key.</param>
+    public static bool IsTerminal(string tabKey) => tabKey.StartsWith(TerminalPrefix, StringComparison.Ordinal);
+}
+
 /// <summary>Describes the call site a tool ran from.</summary>
 /// <param name="Cwd">The resolved working directory for the call.</param>
 /// <param name="WorkspaceId">The workspace the call ran in, or <see langword="null"/> outside any workspace.</param>

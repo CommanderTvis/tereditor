@@ -2604,7 +2604,6 @@ Tereditor.Host.Abstractions.PluginGrant.Folder.init -> void
 Tereditor.Host.Abstractions.PluginGrant.Permissions.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Tereditor.Host.Abstractions.PluginGrant.Permissions.init -> void
 Tereditor.Host.Abstractions.PluginGrant.PluginGrant(string! Folder, System.Collections.Generic.IReadOnlyList<string!>! Permissions) -> void
-const Tereditor.Host.Abstractions.HostProtocol.Current = 36 -> int
 const Tereditor.Host.Abstractions.HostProtocol.PluginPermissions = 36 -> int
 override Tereditor.Host.Abstractions.PluginGrant.Equals(object? obj) -> bool
 override Tereditor.Host.Abstractions.PluginGrant.GetHashCode() -> int
@@ -2612,3 +2611,32 @@ override Tereditor.Host.Abstractions.PluginGrant.ToString() -> string!
 static Tereditor.Host.Abstractions.HostStateChange.GrantPlugin(string! id, System.Collections.Generic.IReadOnlyList<string!>! permissions) -> Tereditor.Host.Abstractions.HostStateChange!
 static Tereditor.Host.Abstractions.PluginGrant.operator !=(Tereditor.Host.Abstractions.PluginGrant? left, Tereditor.Host.Abstractions.PluginGrant? right) -> bool
 static Tereditor.Host.Abstractions.PluginGrant.operator ==(Tereditor.Host.Abstractions.PluginGrant? left, Tereditor.Host.Abstractions.PluginGrant? right) -> bool
+Tereditor.Host.Abstractions.GlobalChat
+Tereditor.Host.Abstractions.GlobalChat.<Clone>$() -> Tereditor.Host.Abstractions.GlobalChat!
+Tereditor.Host.Abstractions.GlobalChat.Deconstruct(out string! Scheme, out string! Id, out string! Title, out long Opened) -> void
+Tereditor.Host.Abstractions.GlobalChat.Equals(Tereditor.Host.Abstractions.GlobalChat? other) -> bool
+Tereditor.Host.Abstractions.GlobalChat.GlobalChat(string! Scheme, string! Id, string! Title, long Opened) -> void
+Tereditor.Host.Abstractions.GlobalChat.Id.get -> string!
+Tereditor.Host.Abstractions.GlobalChat.Id.init -> void
+Tereditor.Host.Abstractions.GlobalChat.Key.get -> string!
+Tereditor.Host.Abstractions.GlobalChat.Opened.get -> long
+Tereditor.Host.Abstractions.GlobalChat.Opened.init -> void
+Tereditor.Host.Abstractions.GlobalChat.Scheme.get -> string!
+Tereditor.Host.Abstractions.GlobalChat.Scheme.init -> void
+Tereditor.Host.Abstractions.GlobalChat.Title.get -> string!
+Tereditor.Host.Abstractions.GlobalChat.Title.init -> void
+Tereditor.Host.Abstractions.HostSettings.GlobalTabs.get -> bool
+Tereditor.Host.Abstractions.HostSettings.GlobalTabs.init -> void
+Tereditor.Host.Abstractions.HostState.GlobalChats.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.GlobalChat!>!
+Tereditor.Host.Abstractions.HostState.GlobalChats.init -> void
+Tereditor.Host.Abstractions.HostState.OnlyGlobal(string! folder) -> bool
+const Tereditor.Host.Abstractions.GlobalChat.Max = 64 -> int
+const Tereditor.Host.Abstractions.HostProtocol.Current = 37 -> int
+const Tereditor.Host.Abstractions.HostProtocol.GlobalTabs = 37 -> int
+override Tereditor.Host.Abstractions.GlobalChat.Equals(object? obj) -> bool
+override Tereditor.Host.Abstractions.GlobalChat.GetHashCode() -> int
+override Tereditor.Host.Abstractions.GlobalChat.ToString() -> string!
+static Tereditor.Host.Abstractions.GlobalChat.operator !=(Tereditor.Host.Abstractions.GlobalChat? left, Tereditor.Host.Abstractions.GlobalChat? right) -> bool
+static Tereditor.Host.Abstractions.GlobalChat.operator ==(Tereditor.Host.Abstractions.GlobalChat? left, Tereditor.Host.Abstractions.GlobalChat? right) -> bool
+static Tereditor.Host.Abstractions.HostStateChange.CloseGlobalChat(string! scheme, string! id) -> Tereditor.Host.Abstractions.HostStateChange!
+static Tereditor.Host.Abstractions.HostStateChange.OpenGlobalChat(string! scheme, string! id, string! title) -> Tereditor.Host.Abstractions.HostStateChange!

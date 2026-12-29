@@ -115,6 +115,11 @@ public sealed record HostSettings
     /// shell's PATH does not reach, such as a folder set up only in a terminal profile. Protocol 32.
     /// </summary>
     public string ExtraPath { get; set; } = "";
+    /// <summary>
+    /// Whether clients show the global tabs: a strip above all projects with terminals and agent chats that start in the home folder.
+    /// Off by default. Turning it off here ends nothing: a client asks the user and closes the tabs first. Protocol 37.
+    /// </summary>
+    public bool GlobalTabs { get; init; }
 
     /// <summary>Whether <paramref name="value"/> can be a default agent: empty, or a well-formed plugin id.</summary>
     public const int MinChangesOutlineWidth = 160, MaxChangesOutlineWidth = 1200;
@@ -238,6 +243,11 @@ public sealed record HostState
     /// titles are live only. All are dropped when the terminal closes.
     /// </summary>
     public IReadOnlyList<TerminalTitle> TerminalTitles { get; init; } = [];
+    /// <summary>
+    /// The open agent chats of the global tabs, oldest first; persisted. The global terminals are in the terminal catalog instead, under
+    /// <see cref="HomeDirectory"/> with <see cref="GlobalTabs.TerminalPrefix"/> keys.
+    /// </summary>
+    public IReadOnlyList<GlobalChat> GlobalChats { get; init; } = [];
     /// <summary>The terminal or chat whose <c>workspace_create</c> made each workspace, in creation order; persisted, and dropped with the workspace. Clients group a workspace under its creator.</summary>
     public IReadOnlyList<WorkspaceCreatorEntry> WorkspaceCreators { get; init; } = [];
     /// <summary>
@@ -269,6 +279,12 @@ public sealed record HostState
     public HostPlatform? Platform { get; init; }
     /// <summary>The host's own user home folder, so a client shows exactly that folder as <c>~</c>; null from a host that does not report it, and then no path is abbreviated.</summary>
     public string? HomeDirectory { get; init; }
+    /// <summary>
+    /// Whether a folder is the home folder and no open project or workspace: only global tabs run there, so nothing may list, watch or
+    /// index it. A user who opens the home folder as a project has asked for exactly that.
+    /// </summary>
+    public bool OnlyGlobal(string folder) => HomeDirectory is { Length: > 0 } home && folder.TrimEnd('/', '\\') == home.TrimEnd('/', '\\') &&
+        !Projects.Contains(home) && !Workspaces.Any(workspace => workspace.Path == home);
     /// <summary>Whether this client's own connection to the host runs over Tailscale, as the host saw it; false for embedded and other transports.</summary>
     public bool ConnectedThroughTailscale { get; init; }
     /// <summary>The PATH the host finds and runs tools with, and where it came from; null from a host that does not report it (below protocol 32). Never persisted.</summary>
@@ -319,6 +335,17 @@ public sealed record WorkspaceCreatorEntry(string Workspace, TerminalRef Creator
 /// <param name="Source">Who chose the title; a stronger source's title is never replaced by a weaker one's.</param>
 public sealed record TerminalTitle(TerminalRef Terminal, string Title, TerminalTitleSource Source = TerminalTitleSource.User);
 
+/// <summary>An open agent chat of the global tabs.</summary>
+/// <param name="Scheme">The document scheme of the plugin that draws it.</param>
+/// <param name="Id">The chat's id within the scheme.</param>
+/// <param name="Title">The title it was opened with; a later one is in <see cref="HostState.TerminalTitles"/> under the home folder and this id.</param>
+/// <param name="Opened">When it was opened (Unix milliseconds, the host's clock), which orders the tabs.</param>
+public sealed record GlobalChat(string Scheme, string Id, string Title, long Opened)
+{
+    public const int Max = 64;
+    public string Key => Scheme + ":" + Id;
+}
+
 /// <summary>Who titled a terminal tab. A user rename outranks an agent's title, which outranks the program's.</summary>
 public enum TerminalTitleSource
 {
@@ -358,6 +385,10 @@ public sealed record HostStateChange(string Kind, string Key = "", string Value 
     public static HostStateChange DeclineTereditorExclude(string projectRoot) => new("tereditor-exclude-declined", projectRoot);
     /// <summary>Persists the title of a terminal tab for every client.</summary>
     public static HostStateChange TitleTerminal(TerminalRef terminal, string title) => new("terminal-title", JsonSerializer.Serialize(terminal, HostAbstractionsJson.Default.TerminalRef), title);
+    /// <summary>Records an agent chat as a global tab; one already open changes nothing. Protocol 37.</summary>
+    public static HostStateChange OpenGlobalChat(string scheme, string id, string title) => new("global-chat-open", scheme + ":" + id, title);
+    /// <summary>Removes a chat from the global tabs, with its title. The chat's owner ends its process. Protocol 37.</summary>
+    public static HostStateChange CloseGlobalChat(string scheme, string id) => new("global-chat-close", scheme + ":" + id);
     /// <summary>Marks a workspace unread for a reason (blocked, failed, done or manual); a stronger reason already recorded stays.</summary>
     public static HostStateChange MarkUnread(string path, string reason) => new("workspace-unread", path, reason);
     /// <summary>Marks a workspace read. By hand it keeps a blocked agent's mark; <paramref name="seen"/> clears every mark.</summary>

@@ -50,6 +50,7 @@ public sealed partial class HostStateStore : IHostStateService
         public Dictionary<string, PluginGrant> PluginGrants { get; set; } = [];
         public List<TerminalAgent> TerminalAgents { get; set; } = [];
         public List<TerminalTitle> TerminalTitles { get; set; } = [];
+        public List<GlobalChat> GlobalChats { get; set; } = [];
         // The terminal whose workspace_create made each workspace; only that terminal may emigrate into it.
         public Dictionary<string, TerminalRef> WorkspaceCreators { get; set; } = [];
     }
@@ -254,6 +255,7 @@ public sealed partial class HostStateStore : IHostStateService
                     PluginSettings = stored.PluginSettings ?? [],
                     PluginPaths = stored.PluginPaths ?? [],
                     PluginGrants = stored.PluginGrants ?? [],
+                    GlobalChats = stored.GlobalChats ?? [],
                     // Sessions end with the app, so a record whose workspace folder is gone can never resume; plugins
                     // that follow every recorded workspace would otherwise read and watch folders that no longer exist.
                     TerminalAgents = (stored.TerminalAgents ?? []).Where(agent => agent?.Terminal?.WorkspaceId is { } workspace && Directory.Exists(workspace)).ToList(),
@@ -374,12 +376,15 @@ public sealed partial class HostStateStore : IHostStateService
                 {
                     await terminals.CloseProjectAsync(project, previous.WorkspacesOf(project).Select(workspace => workspace.Path).ToArray());
                     var roots = (previous.WorkspacesOf(project).Select(workspace => workspace.Path).ToArray()).Append(project).ToHashSet(StringComparer.Ordinal);
-                    var agents = previous.TerminalAgents.Where(agent => roots.Contains(agent.Terminal.WorkspaceId) ||
-                        ProjectServices.KnownCheckout(agent.Terminal.WorkspaceId)?.ProjectRoot == Path.GetFullPath(project))
+                    // A project opened at the home folder closes alone: the global tabs there belong to no project.
+                    bool Global(TerminalRef terminal) => GlobalTabs.IsTerminal(terminal.TabKey) ||
+                        terminal.WorkspaceId == previous.HomeDirectory && previous.GlobalChats.Any(chat => chat.Id == terminal.TabKey);
+                    var agents = previous.TerminalAgents.Where(agent => !Global(agent.Terminal) && (roots.Contains(agent.Terminal.WorkspaceId) ||
+                        ProjectServices.KnownCheckout(agent.Terminal.WorkspaceId)?.ProjectRoot == Path.GetFullPath(project)))
                         .Select(agent => agent.Terminal).ToHashSet();
                     foreach (var terminal in agents) await terminals.CloseAsync(PtyTerminalService.SessionFor(terminal));
                     RemoveTerminalAgents(agents.Contains);
-                    RemoveTerminalTitles(terminal => agents.Contains(terminal) || roots.Contains(terminal.WorkspaceId));
+                    RemoveTerminalTitles(terminal => agents.Contains(terminal) || roots.Contains(terminal.WorkspaceId) && !Global(terminal));
                 }
             // A closed project's language servers stop now; its settings, drafts and exit records stay for when it reopens.
             if (languages is { } closing)
@@ -673,6 +678,7 @@ public sealed partial class HostStateStore : IHostStateService
                 TerminalAgents = snapshot.TerminalAgents.ToList(),
                 // A program's OSC title lives only as long as its shell.
                 TerminalTitles = snapshot.TerminalTitles.Where(title => title.Source != TerminalTitleSource.Program).ToList(),
+                GlobalChats = snapshot.GlobalChats.ToList(),
                 WorkspaceCreators = snapshot.WorkspaceCreators.Where(entry => snapshot.Workspaces.Any(workspace => workspace.Path == entry.Workspace))
                     .ToDictionary(entry => entry.Workspace, entry => entry.Creator)
             };
@@ -797,6 +803,8 @@ public sealed partial class HostStateStore : IHostStateService
                 agent.Record is { Kind: not null, Command: not null }).DistinctBy(agent => agent.Terminal).ToArray(),
             TerminalTitles = value.TerminalTitles.Where(title => title?.Terminal is { WorkspaceId: { } workspace, TabKey: { Length: > 0 } } && ValidPath(workspace) &&
                 !string.IsNullOrWhiteSpace(title.Title)).DistinctBy(title => title.Terminal).ToArray(),
+            GlobalChats = value.GlobalChats.Where(chat => chat is { Scheme: not null, Id: not null } && ValidGlobalChat(chat.Key) && !string.IsNullOrWhiteSpace(chat.Title))
+                .DistinctBy(chat => chat.Key).Take(GlobalChat.Max).ToArray(),
             HomeDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) is { Length: > 0 } home ? home : null,
             Platform = OperatingSystem.IsMacOS() ? HostPlatform.MacOS : OperatingSystem.IsWindows() ? HostPlatform.Windows : HostPlatform.Linux,
             Workspaces = value.Workspaces.Where(ValidWorkspace).DistinctBy(workspace => workspace.Id).DistinctBy(workspace => workspace.Path).ToArray(),
@@ -827,6 +835,9 @@ public sealed partial class HostStateStore : IHostStateService
         while (taken.Any(record => record.Slug == $"{name}-{suffix}")) suffix++;
         return $"{name}-{suffix}";
     }
+
+    // "scheme:id", as a plugin document's tab names it: a short scheme and an id without control characters.
+    private static bool ValidGlobalChat(string key) => key.Length <= TerminalTab.MaxKeyLength && key.IndexOf(':') is > 0 and var split && split < key.Length - 1 && !key.Any(char.IsControl);
 
     private static string Clean(string? value) => value is null || value.Contains('\0') ? "" : value.Trim();
 
@@ -888,6 +899,19 @@ public sealed partial class HostStateStore : IHostStateService
                     throw new ArgumentException("A terminal and a nonempty title of at most 1000 characters are required.");
                 var titles = current.TerminalTitles.Where(title => title.Terminal != terminal).Append(new TerminalTitle(terminal, value.Trim())).ToArray();
                 return titles.SequenceEqual(current.TerminalTitles) ? current : current with { TerminalTitles = titles };
+            case "global-chat-open":
+                if (!ValidGlobalChat(key) || string.IsNullOrWhiteSpace(value) || value.Length > TerminalTab.MaxTitleLength)
+                    throw new ArgumentException("A global chat needs a scheme, an id and a nonempty title of at most 1000 characters.");
+                if (current.GlobalChats.Any(chat => chat.Key == key)) return current;
+                if (current.GlobalChats.Count >= GlobalChat.Max) throw new ArgumentException($"Global chats are limited to {GlobalChat.Max}.");
+                return current with { GlobalChats = [.. current.GlobalChats, new(key[..key.IndexOf(':')], key[(key.IndexOf(':') + 1)..], value.Trim(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())] };
+            case "global-chat-close":
+                if (current.GlobalChats.FirstOrDefault(chat => chat.Key == key) is not { } closing) return current;
+                return current with
+                {
+                    GlobalChats = current.GlobalChats.Where(chat => chat.Key != key).ToArray(),
+                    TerminalTitles = current.TerminalTitles.Where(title => title.Terminal.WorkspaceId != current.HomeDirectory || title.Terminal.TabKey != closing.Id).ToArray()
+                };
             case "setting":
                 var settings = current.Settings;
                 settings = key switch
@@ -933,6 +957,7 @@ public sealed partial class HostStateStore : IHostStateService
                     "serve-on-start" when bool.TryParse(value, out var serve) => settings with { ServeOnStart = serve },
                     "developer-mode" when bool.TryParse(value, out var developer) => settings with { DeveloperMode = developer },
                     "extra-path" when ToolPath.NormalizeExtra(ToolPath.SplitExtra(value)) is { } folders => settings with { ExtraPath = string.Join('\n', folders) },
+                    "global-tabs" when bool.TryParse(value, out var globalTabs) => settings with { GlobalTabs = globalTabs },
                     "terminal-option-as-alt" when bool.TryParse(value, out var optionAsAlt) => settings with { TerminalOptionAsAlt = optionAsAlt },
                     "bell-features" when HostSettings.NormalizeBellFeatures(value) is { } bell => settings with { BellFeatures = bell },
                     _ when key.StartsWith("language-server:", StringComparison.Ordinal) => settings with { LanguageServers = SetLanguageServer(settings.LanguageServers, key[16..], value) },

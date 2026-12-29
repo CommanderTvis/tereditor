@@ -307,8 +307,12 @@ public sealed partial class PluginRuntime
         public void Error(string message, IReadOnlyDictionary<string, string>? fields = null) => runtime.Log(scope, "error", message, fields);
     }
 
+    private bool InGlobalTab(TerminalRef terminal) => GlobalTabs.IsTerminal(terminal.TabKey) || Seams.State.Current.OnlyGlobal(terminal.WorkspaceId);
+
     private async ValueTask PrepareEnvironment(TerminalRef terminal, CancellationToken cancellationToken)
     {
+        // A global tab starts with the login shell's environment: no plugin step reads the home folder as if it were a project.
+        if (InGlobalTab(terminal)) return;
         if (EnvironmentProviders().Count > 0) await Resolutions.PrepareAsync(terminal.WorkspaceId, cancellationToken);
     }
 

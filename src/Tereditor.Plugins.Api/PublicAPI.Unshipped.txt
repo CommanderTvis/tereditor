@@ -1232,3 +1232,7 @@ static Tereditor.Plugins.Api.PluginPermissions.Allows(System.Collections.Generic
 static Tereditor.Plugins.Api.PluginPermissions.Covering(string! member) -> string?
 static Tereditor.Plugins.Api.PluginPermissions.Describe(string! permission) -> string!
 static Tereditor.Plugins.Api.PluginPermissions.Normalize(System.Collections.Generic.IEnumerable<string!>! permissions) -> System.Collections.Generic.IReadOnlyList<string!>!
+const Tereditor.Plugins.Api.GlobalTabs.Group = "global" -> string!
+const Tereditor.Plugins.Api.GlobalTabs.TerminalPrefix = "global-terminal:" -> string!
+static Tereditor.Plugins.Api.GlobalTabs.IsTerminal(string! tabKey) -> bool
+Tereditor.Plugins.Api.GlobalTabs
