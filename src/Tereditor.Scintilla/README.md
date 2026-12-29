@@ -148,7 +148,7 @@ with no diagnostic message under it; its answer shows as the same pointer toolti
 `CommandClicked` is raised after a click with the platform command modifier (Command on macOS, Ctrl elsewhere) placed
 the caret; without a handler such a click selects as usual. `PointAt` maps a control point to a document point.
 
-Text and whole-line palettes support an optional Italic style flag. Font styles are explicitly set/reset when palettes apply, preserving text and undo state.
+Text and whole-line palettes support optional Bold, Italic, Underline and Strikethrough flags. Bold and italic are synthesized from the one typeface, so they never change the width of the text. Applying palettes resets all styles first, preserving text and undo state.
 
 `CenterLine` centers a zero-based document line using its wrapped display-line position
 and current viewport height; ordinary selection still only ensures caret visibility.

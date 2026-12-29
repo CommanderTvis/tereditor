@@ -16,6 +16,8 @@ internal sealed class Style
     public float Size = 13;
     public int Weight = 400;
     public bool Italic;
+    public bool Underline;
+    public bool Strikethrough;
     public bool EolFilled;
     public string Font = "";
     public FontSpec FontSpec => new(Size, Weight, Italic);

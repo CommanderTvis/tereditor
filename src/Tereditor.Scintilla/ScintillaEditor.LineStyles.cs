@@ -7,6 +7,15 @@ public sealed record ScintillaLineStyle(Color Foreground, Color? Background = nu
 {
     /// <summary>Whether this style uses an italic face.</summary>
     public bool Italic { get; init; }
+
+    /// <summary>Whether this style uses a bold face. Bold is synthesized, so it never changes the width of the text.</summary>
+    public bool Bold { get; init; }
+
+    /// <summary>Whether a line is drawn under the text.</summary>
+    public bool Underline { get; init; }
+
+    /// <summary>Whether a line is drawn through the text.</summary>
+    public bool Strikethrough { get; init; }
 }
 
 public sealed partial class ScintillaEditor
@@ -108,6 +117,15 @@ public sealed partial class ScintillaEditor
         InvalidateVisual();
     }
 
+    // Runs right after StyleClearAll, so only the set flags are sent: each message recomputes the view's metrics.
+    private void ApplyFontStyle(int style, ScintillaLineStyle spec)
+    {
+        if (spec.Italic) document.Send(ScintillaMessage.StyleSetItalic, style, 1);
+        if (spec.Bold) document.Send(ScintillaMessage.StyleSetBold, style, 1);
+        if (spec.Underline) document.Send(ScintillaMessage.StyleSetUnderline, style, 1);
+        if (spec.Strikethrough) document.Send(ScintillaMessage.StyleSetStrikethrough, style, 1);
+    }
+
     private void ApplyLineStyles(Func<Color, uint> rgb)
     {
         // Runs while rendering, so it must not invalidate; the wrap margin follows the new gutter width.
@@ -116,7 +134,7 @@ public sealed partial class ScintillaEditor
         {
             // A style background with end-of-line fill reaches every drawing path, including tabs and wrapped
             // sublines, which a background marker misses in the bidirectional layout.
-            document.Send(ScintillaMessage.StyleSetItalic, index + 1, lineStyles[index].Italic ? 1 : 0);
+            ApplyFontStyle(index + 1, lineStyles[index]);
             document.Send(ScintillaMessage.StyleSetFore, index + 1, (nint)rgb(lineStyles[index].Foreground));
             if (lineStyles[index].Background is not { } background) continue;
             document.Send(ScintillaMessage.StyleSetBack, index + 1, (nint)rgb(background));

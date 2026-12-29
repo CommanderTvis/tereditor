@@ -76,6 +76,48 @@ internal static class EditViewChecks
         Expect.True(view.LineWidth(document, style, 1) > view.LineWidth(document, style, 3), "invalidated line re-measured");
 
         PaintSmoke(view, document, style);
+        FontStyles(shaper);
+    }
+
+    // Underline and strikethrough are drawn lines; bold and italic are synthesized and keep every advance, so styles never move text.
+    private static void FontStyles(LineShaper shaper)
+    {
+        var view = new EditView(shaper);
+        var document = new Document();
+        // Spaces only: any ink on the row is a decoration.
+        document.InsertString(0, "          ");
+        document.StartStyling(0);
+        document.SetStyleFor(10, 40);
+        var display = new ContractionState();
+        var selection = new Tereditor.Scintilla.Core.Selection();
+
+        int[] InkRows(Action<Style> change)
+        {
+            var style = new ViewStyle();
+            style.Margins[0].Width = 0;
+            style.Margins[1].Width = 0;
+            change(style.Styles[40]);
+            view.Invalidate();
+            using var surface = SKSurface.Create(new SKImageInfo(200, 40));
+            surface.Canvas.Clear(SKColors.White);
+            view.Paint(surface.Canvas, new PaintState(document, style, display, selection, new SKRect(0, 0, 200, 40), 0, 0,
+                float.PositiveInfinity, false, false, false));
+            using var image = surface.Snapshot();
+            using var pixels = image.PeekPixels();
+            var left = style.FixedColumnWidth;
+            return [.. Enumerable.Range(0, (int)style.LineHeight).Where(y => Enumerable.Range(left + 2, 10).Any(x => pixels.GetPixelColor(x, y).Red < 128))];
+        }
+
+        Expect.Equal(0, InkRows(_ => { }).Length, "plain spaces draw nothing");
+        var underline = InkRows(style => style.Underline = true);
+        var strike = InkRows(style => style.Strikethrough = true);
+        Expect.True(underline.Length > 0, "underline is drawn");
+        Expect.True(strike.Length > 0, "strikethrough is drawn");
+        Expect.True(strike[^1] < underline[0], "strikethrough sits above the underline");
+
+        var plain = shaper.Measure(new FontSpec(13, 400, false), "Weight and slant"u8);
+        Expect.Equal(plain, shaper.Measure(new FontSpec(13, 700, false), "Weight and slant"u8), "bold keeps the width");
+        Expect.Equal(plain, shaper.Measure(new FontSpec(13, 400, true), "Weight and slant"u8), "italic keeps the width");
     }
 
     private static void PaintSmoke(EditView view, Document document, ViewStyle style)

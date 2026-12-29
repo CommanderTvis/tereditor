@@ -154,11 +154,32 @@ internal sealed partial class EditView
                 DrawPiece(canvas, style, row, start, a, fore);
                 DrawPiece(canvas, style, row, a, b, sf);
                 DrawPiece(canvas, style, row, b, end, fore);
+                DrawDecorations(canvas, style.Styles[s], row, start, a, fore);
+                DrawDecorations(canvas, style.Styles[s], row, a, b, sf);
+                DrawDecorations(canvas, style.Styles[s], row, b, end, fore);
             }
             else
             {
                 DrawPiece(canvas, style, row, start, end, fore);
+                DrawDecorations(canvas, style.Styles[s], row, start, end, fore);
             }
+        }
+    }
+
+    // Underline and strikethrough in the text's color, over the range's visual intervals (bidi text has several).
+    private void DrawDecorations(SKCanvas canvas, Style style, Row row, int start, int end, SKColor fore)
+    {
+        if (start >= end || !(style.Underline || style.Strikethrough)) return;
+        var metrics = shaper.Font(style.FontSpec).Metrics;
+        var thickness = Math.Max(1, MathF.Round(style.Size / 14));
+        var under = row.Baseline + Math.Max(1, MathF.Round(metrics.UnderlinePosition ?? style.Size / 10));
+        var xHeight = metrics.XHeight > 0 ? metrics.XHeight : style.Size / 2;
+        var through = row.Baseline - MathF.Round(xHeight / 2 + thickness / 2);
+        foreach (var interval in row.Shape.RangeIntervals(start - row.Start, end - row.Start))
+        {
+            var (left, right) = (row.TextLeft + interval.Left, row.TextLeft + interval.Right);
+            if (style.Underline) Fill(canvas, new SKRect(left, under, right, under + thickness), fore);
+            if (style.Strikethrough) Fill(canvas, new SKRect(left, through, right, through + thickness), fore);
         }
     }
 

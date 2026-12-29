@@ -254,6 +254,9 @@ internal sealed class Editor : IDocumentWatcher, IDisposable
             case ScintillaMessage.StyleSetFore:
             case ScintillaMessage.StyleSetBack:
             case ScintillaMessage.StyleSetItalic:
+            case ScintillaMessage.StyleSetBold:
+            case ScintillaMessage.StyleSetUnderline:
+            case ScintillaMessage.StyleSetStrikethrough:
             case ScintillaMessage.StyleSetSize:
             case ScintillaMessage.StyleSetSizeFractional:
             case ScintillaMessage.StyleSetEOLFilled:
@@ -266,6 +269,12 @@ internal sealed class Editor : IDocumentWatcher, IDisposable
                 return w is >= 0 and < ViewStyle.MaxStyles ? ToRgb(vs.Styles[w].Back) : 0;
             case ScintillaMessage.StyleGetItalic:
                 return w is >= 0 and < ViewStyle.MaxStyles && vs.Styles[w].Italic ? 1 : 0;
+            case ScintillaMessage.StyleGetBold:
+                return w is >= 0 and < ViewStyle.MaxStyles && vs.Styles[w].Weight >= 600 ? 1 : 0;
+            case ScintillaMessage.StyleGetUnderline:
+                return w is >= 0 and < ViewStyle.MaxStyles && vs.Styles[w].Underline ? 1 : 0;
+            case ScintillaMessage.StyleGetStrikethrough:
+                return w is >= 0 and < ViewStyle.MaxStyles && vs.Styles[w].Strikethrough ? 1 : 0;
             case ScintillaMessage.SetElementColour:
                 vs.Elements[(Element)w] = FromRgba(l);
                 Redraw();
@@ -442,6 +451,15 @@ internal sealed class Editor : IDocumentWatcher, IDisposable
                 break;
             case ScintillaMessage.StyleSetItalic:
                 style.Italic = l != 0;
+                break;
+            case ScintillaMessage.StyleSetBold:
+                style.Weight = l != 0 ? 700 : 400;
+                break;
+            case ScintillaMessage.StyleSetUnderline:
+                style.Underline = l != 0;
+                break;
+            case ScintillaMessage.StyleSetStrikethrough:
+                style.Strikethrough = l != 0;
                 break;
             case ScintillaMessage.StyleSetSize:
                 style.Size = l;
@@ -1184,6 +1202,18 @@ internal sealed class Editor : IDocumentWatcher, IDisposable
         RefreshStyle();
     }
 
+    // Every style message refreshes, and a highlighted document has several faces (bold, italic): measure each once.
+    private readonly Dictionary<FontSpec, float> widestAscii = [];
+
+    private float WidestAscii(FontSpec spec)
+    {
+        if (widestAscii.TryGetValue(spec, out var widest)) return widest;
+        Span<byte> glyph = stackalloc byte[1];
+        for (glyph[0] = 0x20; glyph[0] < 0x7F; glyph[0]++)
+            widest = Math.Max(widest, shaper.Measure(spec, glyph));
+        return widestAscii[spec] = widest;
+    }
+
     /// <summary>Recomputes line metrics from the styles' fonts (upstream ViewStyle::Refresh) and re-lays out.</summary>
     private void RefreshStyle()
     {
@@ -1206,10 +1236,7 @@ internal sealed class Editor : IDocumentWatcher, IDisposable
         vs.LineHeight = natural + extra;
         vs.SpaceWidth = shaper.Measure(vs.Styles[ViewStyle.Default].FontSpec, " "u8);
         var widest = 0f;
-        Span<byte> glyph = stackalloc byte[1];
-        foreach (var spec in seen)
-            for (glyph[0] = 0x20; glyph[0] < 0x7F; glyph[0]++)
-                widest = Math.Max(widest, shaper.Measure(spec, glyph));
+        foreach (var spec in seen) widest = Math.Max(widest, WidestAscii(spec));
         vs.MaxAsciiAdvance = widest;
         vs.TabPixels = vs.TabWidth * vs.SpaceWidth;
         view.Invalidate();

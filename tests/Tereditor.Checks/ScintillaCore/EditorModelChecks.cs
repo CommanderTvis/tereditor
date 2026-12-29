@@ -246,10 +246,24 @@ internal static class EditorModelChecks
         Expect.Equal<nint>(0x665544, editor.Send(ScintillaMessage.StyleGetBack, 40), "StyleGetBack");
         Expect.Equal<nint>(1, editor.Send(ScintillaMessage.StyleGetItalic, 40), "StyleGetItalic");
         var height = editor.Send(ScintillaMessage.TextHeight);
+        (ScintillaMessage Set, ScintillaMessage Get)[] faces =
+        [
+            (ScintillaMessage.StyleSetBold, ScintillaMessage.StyleGetBold),
+            (ScintillaMessage.StyleSetUnderline, ScintillaMessage.StyleGetUnderline),
+            (ScintillaMessage.StyleSetStrikethrough, ScintillaMessage.StyleGetStrikethrough),
+        ];
+        foreach (var (set, get) in faces)
+        {
+            editor.Send(set, 40, 1);
+            Expect.Equal<nint>(1, editor.Send(get, 40), $"{get} after {set}");
+            Expect.Equal<nint>(0, editor.Send(get, 41), $"{get} leaves other styles");
+        }
+        Expect.Equal(height, editor.Send(ScintillaMessage.TextHeight), "font styles keep the line height");
         editor.Send(ScintillaMessage.StyleSetSizeFractional, 32, 2600);
         editor.Send(ScintillaMessage.StyleClearAll);
         Expect.True(editor.Send(ScintillaMessage.TextHeight) > height, "larger font raises line height");
         Expect.Equal<nint>(0, editor.Send(ScintillaMessage.StyleGetItalic, 40), "StyleClearAll resets");
+        foreach (var (_, get) in faces) Expect.Equal<nint>(0, editor.Send(get, 40), $"StyleClearAll resets {get}");
     }
 
     private static void Indicators()

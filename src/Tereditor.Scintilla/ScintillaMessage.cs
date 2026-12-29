@@ -21,6 +21,13 @@ internal enum ScintillaMessage : uint
     StyleSetFore = 2051,
     StyleSetItalic = 2054,
     StyleGetItalic = 2484,
+    StyleSetBold = 2053,
+    StyleGetBold = 2483,
+    StyleSetUnderline = 2059,
+    StyleGetUnderline = 2488,
+    // tereditor extension: Scintilla has no strikethrough text style, so these numbers are our own.
+    StyleSetStrikethrough = 9001,
+    StyleGetStrikethrough = 9002,
     StyleGetFore = 2481,
     StyleGetBack = 2482,
     StyleSetBack = 2052,
