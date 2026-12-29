@@ -140,6 +140,16 @@ internal static class GhosttySkiaChecks
         Require(vt.Snapshot(out frame), "punctuation snapshot failed.");
         links = GhosttySkiaView.FindUrls(frame);
         Require(links.Values.All(value => value == "https://example.com/a_(b)") && links.Count == 25, "URL punctuation or balanced parentheses were not preserved.");
+        foreach (var address in new[] { "mailto:a@example.com", "ftp://ftp.example.com/x", "ssh:me@host", "ssh://me@host:22", "git://example.com/r.git",
+            "tel:+12125550100", "magnet:?xt=urn:btih:abc", "ipfs://bafy/x", "ipns://name", "gemini://example.org/", "gopher://example.org/1", "news:comp.lang" })
+        {
+            vt.Write(Encoding.UTF8.GetBytes($"\ec see {address}."));
+            Require(vt.Snapshot(out frame), "scheme snapshot failed.");
+            links = GhosttySkiaView.FindUrls(frame);
+            Require(links.Count == address.Length && links.Values.All(value => value == address), $"{address} was not linked: '{links.Values.FirstOrDefault()}'.");
+        }
+        vt.Write("\ec over ssh: then http:// and file:///etc/hosts"u8);
+        Require(vt.Snapshot(out frame) && GhosttySkiaView.FindUrls(frame).Count == 0, "a bare scheme or a file URL was linked as text.");
     }
 
     private static void CheckUrlHover()

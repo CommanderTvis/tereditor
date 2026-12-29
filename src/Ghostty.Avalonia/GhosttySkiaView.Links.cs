@@ -31,7 +31,10 @@ public sealed partial class GhosttySkiaView
     public Func<TerminalLink, Task>? OpenFileLink
     { get => FileHover.Open; set => FileHover.Open = value; }
 
-    private static readonly Regex UrlPattern = new(@"https?://[^\s<>""'`]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    // The schemes Ghostty's own matcher links (src/config/url.zig). File URLs and paths are not matched here: the
+    // terminal's host resolves those (ResolveFileLinks).
+    private static readonly Regex UrlPattern = new(@"(?:https?://|mailto:|ftp://|ssh:|git://|tel:|magnet:|ipfs://|ipns://|gemini://|gopher://|news:)[^\s<>""'`]+",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private readonly HashSet<int> linkCells = [];
     private readonly Dictionary<int, TerminalLink> highlightCells = [];
     private TerminalLink? pressedHighlight;
@@ -75,7 +78,9 @@ public sealed partial class GhosttySkiaView
             {
                 var url = match.Value.TrimEnd('.', ',', ';', ':', '!', '?');
                 while (url.EndsWith(')') && url.Count(c => c == ')') > url.Count(c => c == '(')) url = url[..^1];
-                if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || string.IsNullOrEmpty(uri.Host)) continue;
+                // A web address without a host, or a bare "ssh:" in prose, is no link.
+                if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || url.Length == uri.Scheme.Length + 1 ||
+                    url.StartsWith("http", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(uri.Host)) continue;
                 for (var i = match.Index; i < match.Index + url.Length; i++) result[positions[i]] = url;
             }
             text.Clear();
@@ -85,7 +90,7 @@ public sealed partial class GhosttySkiaView
     }
 
     /// <summary>
-    /// Web URLs detected in the text, overlaid with the OSC 8 hyperlinks libghostty-vt records per cell. Every cell of one
+    /// URLs detected in the text, overlaid with the OSC 8 hyperlinks libghostty-vt records per cell. Every cell of one
     /// hyperlink target shares one string instance, so hovering any of them underlines the whole link, wrapped or not.
     /// </summary>
     internal unsafe Dictionary<int, string> Links(Frame frame)

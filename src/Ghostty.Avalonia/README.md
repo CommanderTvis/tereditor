@@ -228,11 +228,11 @@ zoomed `LayoutTransformControl` shows sharp cells rather than a resampled frame.
 follows only the window's backing scale.
 
 Both texture and Skia controls support Command-hover underlining and
-Command-click to open HTTP(S) URLs in the system browser (Ctrl on other platforms).
+Command-click to open URLs with the system (Ctrl on other platforms).
 Soft-wrapped URLs remain clickable across rows; dragging still selects text. Holding a drag above or below the grid scrolls the
 history (up to ten rows every 50 ms, faster the farther out) and keeps extending the selection; both controls stop on release.
-The texture control uses Ghostty's built-in link detection; Skia detects web URLs
-from VT cells and soft-wrap metadata.
+The texture control uses Ghostty's built-in link detection; Skia detects the same URL
+schemes (`mailto:`, `ssh:`, `magnet:` and the rest, never `file:`) from VT cells and soft-wrap metadata.
 Right-click opens no menu: a mouse-tracking program receives it, otherwise it is ignored (also with Shift, and over links).
 Both controls also follow OSC 8 hyperlinks: Metal through Ghostty, Skia from the hyperlink libghostty-vt records per
 cell (`gav_vt_hyperlink`), overriding text-detected URLs on those cells. Command-hover underlines the whole target and
