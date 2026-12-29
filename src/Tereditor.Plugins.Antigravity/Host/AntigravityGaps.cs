@@ -9,15 +9,17 @@ namespace Tereditor.Plugins.Antigravity.Host;
 /// </summary>
 internal static class AntigravityGaps
 {
-    public static readonly IReadOnlyList<AcpChildNote> All =
-    [
-        new("context", "Antigravity reads these files, but ACP does not confirm it."),
-        new("context", "Imported files are not listed."),
-        new("capabilities", "Hooks marked \u201cneeds trust\u201d are in this workspace. Antigravity runs them only after you trust the workspace."),
-        new("capabilities", "Antigravity has no subagents and no tool filter. Tereditor cannot turn skills, hooks or servers on or off for it: edit the files."),
-        new("capabilities", "Plugins are listed where Antigravity's guide puts them. Its ACP server is not confirmed to load them."),
-        new("settings", "Tereditor shows these settings and never changes them. Edit settings.json to change them."),
-        new("settings", "Antigravity starts its telemetry when a chat starts. Its ACP server never calls its own reader of the telemetry settings, so they may not turn it off. Not confirmed."),
-        new("capabilities", "MCP servers from Antigravity's IDE settings are not listed. Only its config/mcp_config.json is."),
-    ];
+    /// <summary>The notes for one answer. The hook note shows only when a hook waits for the workspace's trust.</summary>
+    public static IReadOnlyList<AcpChildNote> Notes(bool hooksNeedTrust)
+    {
+        var notes = new List<AcpChildNote>
+        {
+            new("context", "Antigravity reads these files, but ACP does not confirm it."),
+            new("context", "Imported files are not listed."),
+        };
+        if (hooksNeedTrust) notes.Add(new("capabilities", "Trust this workspace to run hooks marked 'needs trust'."));
+        notes.Add(new("settings", "Tereditor shows these settings and never changes them. Edit settings.json to change them."));
+        notes.Add(new("settings", "Antigravity starts its telemetry when a chat starts. Its ACP server never calls its own reader of the telemetry settings, so they may not turn it off. Not confirmed."));
+        return notes;
+    }
 }

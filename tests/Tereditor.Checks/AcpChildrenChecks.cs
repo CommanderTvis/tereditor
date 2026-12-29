@@ -406,7 +406,9 @@ internal static partial class AcpChildrenChecks
         Require(items.Single(item => item.Kind == "plugin") is { Name: "kit", Mark: "not confirmed" } plugin && plugin.Path == Path.Combine(config, "plugins", "kit", "plugin.json"), "Plugins are listed and marked not confirmed.");
         Require(!System.Text.Json.JsonSerializer.Serialize(answer, AcpChildrenJson.Default.AcpChildAnswer).Contains(Secret, StringComparison.Ordinal),
             "No argument, variable value, header value or address secret reaches the answer.");
-        Require(answer.Notes.Count(note => note.Tab == "capabilities") >= 3, "The Capabilities tab names its gaps.");
+        Require(answer.Notes.Where(note => note.Tab == "capabilities").Select(note => note.Text).SequenceEqual(["Trust this workspace to run hooks marked 'needs trust'."]),
+            "The Capabilities tab has one note: trust the workspace for the hooks that wait for it.");
+        Require(!AntigravityGaps.Notes(false).Any(note => note.Tab == "capabilities"), "No Capabilities note shows when no hook needs trust.");
 
         // Trust: the agent's list by real path, or the variable that turns trust off.
         Write(Path.Combine(home, ".gemini", "antigravity-acp", "trusted_workspaces.json"), JsonEscape(AntigravityTrust.Canonical(folder)));

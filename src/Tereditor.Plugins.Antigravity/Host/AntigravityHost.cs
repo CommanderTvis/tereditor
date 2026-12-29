@@ -105,13 +105,14 @@ public sealed class AntigravityHost : PluginHostModule
         var place = AntigravityPlace.From(ask, userHome);
         var (files, offers) = AntigravityFiles.Context(place);
         var trust = AntigravityTrust.Of(place);
+        var items = AntigravityCapabilities.Read(place, trust);
         return new(ask.QueryId)
         {
             Files = files,
-            Items = AntigravityCapabilities.Read(place, trust),
+            Items = items,
             Values = [.. AntigravitySettingsFile.Read(place, trust), .. AntigravityAccount.Read(place, ask.SetVariables)],
             Offers = offers,
-            Notes = AntigravityGaps.All
+            Notes = AntigravityGaps.Notes(items.Any(item => item.Kind == "hook" && item.Mark == "needs trust"))
         };
     }
 }
