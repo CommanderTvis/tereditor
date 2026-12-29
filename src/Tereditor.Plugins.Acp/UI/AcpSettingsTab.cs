@@ -21,8 +21,11 @@ internal sealed class AcpSettingsTab : AcpTab
     public AcpSettingsTab(IPluginUIContext context, AcpAgentEntry entry, string workspaceId, string? childLabel, string? childPlugin = null) : base(context, entry, workspaceId, childLabel)
     {
         Name = "AcpSettingsTab";
-        list = new AgentSettingsList("AcpAgent", entry.Origin == "terminal" ? $"Change how {entry.Name} starts in its settings." : "Change the mode, the launch command and the folder in Settings › ACP. Adding agents and the registry are there too.",
-            text => context.CopyText(text, "Copied"));
+        var owner = childLabel ?? entry.Name;
+        var intro = childPlugin is not null
+            ? entry.Origin == "terminal" ? $"Change how {owner} starts in Settings › {owner}." : $"Change the mode, the launch command and the folder in Settings › {owner}."
+            : "Change the mode, the launch command and the folder in Settings › ACP. Adding agents and the registry are there too.";
+        list = new AgentSettingsList("AcpAgent", intro, text => context.CopyText(text, "Copied"));
         var mode = entry.DefaultMode == AcpPermissions.Bypass ? AcpPermissions.Label + " (dangerous)" : entry.DefaultMode.Length > 0 ? entry.KnownModes.FirstOrDefault(known => known.Id == entry.DefaultMode)?.Name ?? entry.DefaultMode : "The agent's default";
         // The line the launcher runs (AcpEntryText.CommandLine: a registry npx agent shows bunx). A terminal agent runs its own command.
         var runs = entry.Origin == "terminal" ? entry.Command : AcpEntryText.CommandLine(entry);
@@ -41,7 +44,7 @@ internal sealed class AcpSettingsTab : AcpTab
         Children.Add(list);
         Children.Add(foot);
         if (childLabel is not null) foot.Children.Add(AgentCapabilities.Hint("Reading what " + childLabel + " finds…", Prefix + "Reading"));
-        var link = AcpAgentPane.SettingsLink(context, entry, childPlugin);
+        var link = AcpAgentPane.SettingsLink(context, entry, childPlugin, childLabel);
         link.Margin = new Thickness(8);
         Children.Add(link);
         ReadChild();

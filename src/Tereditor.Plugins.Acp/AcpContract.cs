@@ -80,6 +80,8 @@ public sealed record AcpAgentList(IReadOnlyList<AcpAgentEntry> Agents)
     public IReadOnlyDictionary<string, AcpAgentEntry> Terminals { get; init; } = new Dictionary<string, AcpAgentEntry>();
     /// <summary>The ids of the agents whose chats can skip permission questions (<see cref="AcpChildProfile.SkipsPermissions"/>).</summary>
     public IReadOnlyList<string> Bypass { get; init; } = [];
+    /// <summary>Every active child plugin and the registry agent ids it serves, so Settings › ACP and each child's own page know which agents belong to a child even before install.</summary>
+    public IReadOnlyList<AcpChildRegistration> ChildRegistrations { get; init; } = [];
 }
 
 /// <summary>Chooses which agent a chat talks to; sent before the chat is opened.</summary>
@@ -265,6 +267,7 @@ public static class AcpContract
 [JsonSerializable(typeof(AcpBufferRequest))]
 [JsonSerializable(typeof(AcpBufferReply))]
 [JsonSerializable(typeof(AcpChildProfile))]
+[JsonSerializable(typeof(AcpChildRegistration))]
 [JsonSerializable(typeof(AcpChildWithdraw))]
 [JsonSerializable(typeof(AcpChildAsk))]
 [JsonSerializable(typeof(AcpChildAnswer))]

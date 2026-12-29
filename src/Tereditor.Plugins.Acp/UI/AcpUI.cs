@@ -135,6 +135,12 @@ public sealed class AcpUI : PluginUIModule
             else if (start.Kind == AgentChatStartKind.Resume && anchor is not null) await ResumeAsync(context, anchor, workspaceId, agent, tabIcons);
             else await AcpUI.StartAsync(context, workspaceId, agent, tabIcons, start.ResumeSessionId is { } id ? new ChatSessionInfo(id, agent.Name, "") : null, start);
         }
+
+        public Control? CreateSettings(string pluginId, AgentChatSettingsOptions? options = null) =>
+            new AcpChildSettingsView(context, agents, pluginId, options)
+            {
+                IconsRead = svgs => { if (tabIcons.AddIcons(svgs)) IconsChanged(context); }
+            };
     }
 
     /// <summary>Answers the host's read of a file: the unsaved text of the editor that holds it, or nothing. Always replies.</summary>
@@ -184,6 +190,15 @@ public sealed class AcpUI : PluginUIModule
                 menu.Items.Add(pick);
             }
             if (list.Agents.Count > 0) menu.Items.Add(new Separator());
+            foreach (var (pluginId, label) in list.Agents
+                .Where(agent => list.ChildPlugins.ContainsKey(agent.Id))
+                .Select(agent => (PluginId: list.ChildPlugins[agent.Id], Label: list.Children.GetValueOrDefault(agent.Id, agent.Name)))
+                .DistinctBy(item => item.PluginId))
+            {
+                var childSettings = new MenuItem { Name = "AcpLaunch_settings_" + pluginId, Header = label + " settings" };
+                childSettings.Click += (_, _) => context.OpenSettings(UiPages.PluginSection(pluginId));
+                menu.Items.Add(childSettings);
+            }
             var settings = new MenuItem { Name = "AcpLaunch_settings", Header = "ACP settings" };
             settings.Click += (_, _) => context.OpenSettings(UiPages.PluginSection(AcpManifest.Id));
             menu.Items.Add(settings);

@@ -724,3 +724,18 @@ override Tereditor.Plugins.Agent.UI.AgentPermissionMode.GetHashCode() -> int
 override Tereditor.Plugins.Agent.UI.AgentPermissionMode.ToString() -> string!
 static Tereditor.Plugins.Agent.UI.AgentPermissionMode.operator !=(Tereditor.Plugins.Agent.UI.AgentPermissionMode? left, Tereditor.Plugins.Agent.UI.AgentPermissionMode? right) -> bool
 static Tereditor.Plugins.Agent.UI.AgentPermissionMode.operator ==(Tereditor.Plugins.Agent.UI.AgentPermissionMode? left, Tereditor.Plugins.Agent.UI.AgentPermissionMode? right) -> bool
+Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions
+Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions.<Clone>$() -> Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions!
+Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions.AgentChatSettingsOptions() -> void
+Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions.Equals(Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions? other) -> bool
+Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions.ManagedEnvironment.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions.ManagedEnvironment.init -> void
+Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions.ManagesLaunch.get -> bool
+Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions.ManagesLaunch.init -> void
+Tereditor.Plugins.Agent.UI.IAgentChatSource.CreateSettings(string! pluginId, Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions? options = null) -> Avalonia.Controls.Control?
+override Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions.Equals(object? obj) -> bool
+override Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions.GetHashCode() -> int
+override Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions.ToString() -> string!
+static Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions.operator !=(Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions? left, Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions.operator ==(Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions? left, Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentChats.CreateSettings(string! pluginId, Tereditor.Plugins.Agent.UI.AgentChatSettingsOptions? options = null) -> Avalonia.Controls.Control?

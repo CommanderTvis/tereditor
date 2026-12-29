@@ -44,6 +44,16 @@ public sealed record AgentChatStart
     public string? PermissionMode { get; init; }
 }
 
+/// <summary>What an agent's own settings page asks of its shared chat-agent settings section.</summary>
+public sealed record AgentChatSettingsOptions
+{
+    /// <summary>True when the agent's own page already owns the launch command and arguments (such as a managed source and model); those fields are then left out.</summary>
+    public bool ManagesLaunch { get; init; }
+
+    /// <summary>Environment variable names the plugin itself writes onto the chat agent: hidden from the Environment box and kept intact on save.</summary>
+    public IReadOnlyList<string> ManagedEnvironment { get; init; } = [];
+}
+
 /// <summary>A plugin that owns the chat view of agents whose own plugin only starts them (ACP, for its child plugins).</summary>
 public interface IAgentChatSource
 {
@@ -58,6 +68,9 @@ public interface IAgentChatSource
 
     /// <summary>Opens a chat tab, or the list of earlier conversations at <paramref name="anchor"/>. The source tells the user when it cannot.</summary>
     Task StartAsync(string workspaceId, string pluginId, AgentChatStart start, Control? anchor);
+
+    /// <summary>Creates the shared chat-agent settings control for <paramref name="pluginId"/> (install, mode, launch, environment, folder, account), or <see langword="null"/> when this source provides none.</summary>
+    Control? CreateSettings(string pluginId, AgentChatSettingsOptions? options = null) => null;
 }
 
 /// <summary>
@@ -84,6 +97,14 @@ public static class AgentChats
 
     /// <summary>The source that can start a chat of the plugin's agent now, or null.</summary>
     public static IAgentChatSource? Find(string pluginId) => sources.LastOrDefault(source => source.Serves(pluginId));
+
+    /// <summary>Creates the shared chat-agent settings section for <paramref name="pluginId"/>, or <see langword="null"/> when no chat source provides one.</summary>
+    public static Control? CreateSettings(string pluginId, AgentChatSettingsOptions? options = null)
+    {
+        for (var i = sources.Count - 1; i >= 0; i--)
+            if (sources[i].CreateSettings(pluginId, options) is { } view) return view;
+        return null;
+    }
 
     private sealed class Registration(IAgentChatSource source) : IDisposable
     {

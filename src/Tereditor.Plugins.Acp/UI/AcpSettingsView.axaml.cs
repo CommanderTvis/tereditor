@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
@@ -15,10 +14,14 @@ namespace Tereditor.Plugins.Acp.UI;
 /// <summary>
 /// Settings › ACP: a dense list of agents on the left and the selected agent's pane on the right (<see cref="MasterDetail"/>). Installed agents
 /// (registry installs and custom ones) are pinned to the top by name under an Installed heading, and the registry agents that are not installed
-/// follow under a Registry heading, each with an Install action. A search filters both groups.
+/// follow under a Registry heading, each with an Install action. Any agent served by an active child plugin collapses to at most one row that
+/// links to that plugin's own Settings page; turning the plugin off returns it here.
 /// </summary>
 internal sealed partial class AcpSettingsView : Grid
 {
+    private const string RegistryPrefix = "registry:";
+    private const string ChildPrefix = "child:";
+
     private readonly IPluginUIContext context;
     private readonly TextBlock defaultNote;
     private readonly MasterDetail master;
@@ -33,20 +36,21 @@ internal sealed partial class AcpSettingsView : Grid
     private IReadOnlyList<AcpAgentEntry> configured = [];
     private IReadOnlyDictionary<string, string> problems = new Dictionary<string, string>();
     private IReadOnlyDictionary<string, string> icons = new Dictionary<string, string>();
-    // The child plugin serving each agent, as the host's last list said: its name, and its id for the link to it.
+    // The child plugin serving each agent, as the host's last list said: its name, its id and every active child's registry agent ids.
     private IReadOnlyDictionary<string, string> children = new Dictionary<string, string>();
     private IReadOnlyDictionary<string, string> childPlugins = new Dictionary<string, string>();
+    private IReadOnlyList<AcpChildRegistration> childRegistrations = [];
     private IReadOnlyList<string> bypass = [];
     private IDisposable? childWatch;
     private IDisposable? settingsWatch;
-    // The selected row ("registry:" and the id for a registry agent that is not installed) and the id its pane was built for; the pane is kept
-    // across list refreshes so typing is not interrupted.
+    // The selected row ("registry:" for an uninstalled registry agent, "child:" for an active child plugin) and the id its pane was built for;
+    // the pane is kept across list refreshes so typing is not interrupted.
     private string? selectedId;
     // Whether the user chose a row. Until then the default selection follows the installed agents, see RenderList.
     private bool pickedByUser;
     private string? paneId;
     // What can be done with the pane's agent now, in the menu's order; null in the list is a separator. The pane's buttons and the row's menu share it.
-    private Func<IReadOnlyList<PaneAction?>>? paneActions;
+    private Func<IReadOnlyList<AcpPaneAction?>>? paneActions;
     // Agents being updated right now, and why the last update of an agent failed.
     private readonly HashSet<string> updating = [];
     private readonly Dictionary<string, string> updateErrors = [];
@@ -59,18 +63,6 @@ internal sealed partial class AcpSettingsView : Grid
 
     /// <summary>Asks whether to install a plan; null shows the dialog over this window. A check sets it so no window is needed.</summary>
     internal Func<AcpInstallPlan, Task<bool>>? Confirm { get; set; }
-
-    /// <param name="Why">Why the action is off, for the menu item's tooltip.</param>
-    private sealed record PaneAction(string Key, string Label, Action Run, bool Enabled = true, string? Why = null)
-    {
-        public Button Button(string name)
-        {
-            var button = Ui.Button(Label, Run);
-            button.Name = name;
-            button.IsEnabled = Enabled;
-            return button;
-        }
-    }
 
     internal AcpSettingsView(IPluginUIContext context)
     {
@@ -90,7 +82,7 @@ internal sealed partial class AcpSettingsView : Grid
         AttachedToVisualTree += (_, _) =>
         {
             settingsWatch ??= context.OnSettings<AcpSettings>(_ => RenderAll(false));
-            // A child plugin turned on or off changes what can be removed, so the list is read again.
+            // A child plugin turned on or off moves its agents between Settings › ACP and its own page, so the list is read again.
             childWatch ??= context.Subscribe(AcpContract.ChildrenChanged, _ => ReadAgents(false));
             ReadAgents(true);
             if (registry is null) _ = LoadRegistryAsync(false);
@@ -99,35 +91,7 @@ internal sealed partial class AcpSettingsView : Grid
     }
 
     private void ReadAgents(bool rebuildDetail) =>
-        _ = RunAsync(() => context.RequestAsync(AcpContract.Agents, new AcpNoParams()).AsTask(), agents => Apply(agents, rebuildDetail), "Couldn't list the agents");
-
-    private async Task RunAsync<T>(Func<Task<T>> request, Action<T> apply, string failure, Action<string>? failed = null)
-    {
-        try
-        {
-            var result = await Task.Run(request);
-            await Dispatcher.UIThread.InvokeAsync(() => apply(result));
-        }
-        catch (Exception error) when (error is not OperationCanceledException)
-        {
-            if (failed is null) context.Notify(PluginNotificationKind.Error, failure, error.Message);
-            else await Dispatcher.UIThread.InvokeAsync(() => failed(error.Message));
-        }
-    }
-
-    private static TextBlock Text(string text, bool detail = false, bool code = false)
-    {
-        var block = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = detail || code ? 12 : 13, Foreground = detail ? Ui.Muted : Ui.TextBrush };
-        if (code) block.FontFamily = Ui.CodeFont;
-        return block;
-    }
-
-    private static Control Quiet(string name, string label, Action click)
-    {
-        var button = new Button { Name = name, Content = label, Classes = { "link" }, Padding = new Thickness(0, 2) };
-        button.Click += (_, _) => click();
-        return button;
-    }
+        _ = AcpAgentEditor.RunAsync(context, () => context.RequestAsync(AcpContract.Agents, new AcpNoParams()).AsTask(), agents => Apply(agents, rebuildDetail), "Couldn't list the agents");
 
     private static Control StatusIcon(string icon, IBrush color, string description)
     {
@@ -146,17 +110,39 @@ internal sealed partial class AcpSettingsView : Grid
         RenderAll(rebuildDetail || changed);
     }
 
-    /// <summary>Keeps a list from the host; true when the plugin serving the shown agent changed, so its pane is out of date.</summary>
+    private static string ChildSignature(IReadOnlyDictionary<string, string> plugins, IReadOnlyDictionary<string, string> labels, IReadOnlyList<AcpChildRegistration> registrations) =>
+        string.Join('|', plugins.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key + "=" + pair.Value + ":" + labels.GetValueOrDefault(pair.Key)))
+        + "\n" + string.Join('|', registrations.OrderBy(item => item.PluginId, StringComparer.Ordinal).Select(item => item.PluginId + ":" + item.Label + ":" + string.Join(',', item.AgentIds)));
+
+    /// <summary>Keeps a list from the host; true when the active child plugins changed, so the list and pane are rebuilt.</summary>
     private bool Take(AcpAgentList agents)
     {
-        var before = paneId is null ? null : children.GetValueOrDefault(paneId);
+        var before = ChildSignature(childPlugins, children, childRegistrations);
         configured = agents.Agents;
         problems = agents.Problems;
         children = agents.Children;
         childPlugins = agents.ChildPlugins;
+        childRegistrations = agents.ChildRegistrations;
         bypass = agents.Bypass;
         Listed?.Invoke(agents);
-        return paneId is not null && children.GetValueOrDefault(paneId) != before;
+        return ChildSignature(childPlugins, children, childRegistrations) != before;
+    }
+
+    private (string PluginId, string Label)? ChildOfConfigured(AcpAgentEntry entry)
+    {
+        if (!childPlugins.TryGetValue(entry.Id, out var pluginId)) return null;
+        var label = children.GetValueOrDefault(entry.Id) ?? childRegistrations.FirstOrDefault(item => item.PluginId == pluginId)?.Label ?? entry.Name;
+        return (pluginId, label);
+    }
+
+    private (string PluginId, string Label)? ChildOfRegistry(AcpRegistryAgent agent) =>
+        childRegistrations.FirstOrDefault(item => item.AgentIds.Contains(agent.Id, StringComparer.Ordinal)) is { } child ? (child.PluginId, child.Label) : null;
+
+    private string ChildLabel(string pluginId)
+    {
+        if (childRegistrations.FirstOrDefault(item => item.PluginId == pluginId)?.Label is { } registered) return registered;
+        var agentId = childPlugins.FirstOrDefault(pair => pair.Value == pluginId).Key;
+        return agentId is not null && children.TryGetValue(agentId, out var label) ? label : pluginId;
     }
 
     private void RenderAll(bool rebuildDetail)
@@ -167,28 +153,31 @@ internal sealed partial class AcpSettingsView : Grid
         RenderList(rebuildDetail);
     }
 
-    /// <summary>Shows the selected row's pane: the settings of an installed agent, the facts and Install of a registry agent, or a hint.</summary>
+    /// <summary>Shows the selected row's pane: a child plugin handoff, the settings of a generic installed agent, the facts and Install of a registry agent, or a hint.</summary>
     private void ShowPane(bool rebuild)
     {
         if (!rebuild && paneId == selectedId && master.Detail.Content is not null) return;
         paneId = selectedId;
         paneActions = null;
         Control pane;
-        if (selectedId is null) pane = Text("Choose an agent in the list.", detail: true);
+        if (selectedId is null) pane = AcpAgentEditor.Text("Choose an agent in the list.", detail: true);
+        else if (selectedId.StartsWith(ChildPrefix, StringComparison.Ordinal))
+        {
+            var pluginId = selectedId[ChildPrefix.Length..];
+            pane = new Border { Name = "AcpChildPane_" + pluginId, Padding = new Thickness(8, 4, 8, 12), Child = BuildChildDetail(pluginId) };
+        }
         else if (selectedId.StartsWith(RegistryPrefix, StringComparison.Ordinal))
         {
             var id = selectedId[RegistryPrefix.Length..];
             pane = registry?.Agents.FirstOrDefault(agent => agent.Id == id) is { } agent
                 ? new Border { Name = "AcpRegistryPane_" + id, Padding = new Thickness(8, 4, 8, 12), Child = BuildRegistryDetail(agent) }
-                : Text("Choose an agent in the list.", detail: true);
+                : AcpAgentEditor.Text("Choose an agent in the list.", detail: true);
         }
         else if (configured.FirstOrDefault(entry => entry.Id == selectedId) is { } entry)
             pane = new Border { Name = "AcpAgentSettings_" + entry.Id, Padding = new Thickness(8, 4, 8, 12), Child = BuildDetail(entry) };
-        else pane = Text("Choose an agent in the list.", detail: true);
+        else pane = AcpAgentEditor.Text("Choose an agent in the list.", detail: true);
         master.Detail.Content = pane;
     }
-
-    private const string RegistryPrefix = "registry:";
 
     private ContextMenu? RowMenu(string id)
     {
@@ -209,224 +198,66 @@ internal sealed partial class AcpSettingsView : Grid
         return menu;
     }
 
+    /// <summary>The handoff pane for an agent served by an active child plugin: says where to configure it and links there.</summary>
+    private Control BuildChildDetail(string pluginId)
+    {
+        var label = ChildLabel(pluginId);
+        var panel = new StackPanel { Name = "AcpChildSettingsPane_" + pluginId, Spacing = 8 };
+        panel.Children.Add(new TextBlock { Text = label, FontSize = 16, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBrush });
+        panel.Children.Add(AcpAgentEditor.Text($"Everything for {label} is configured in Settings › {label}."));
+        panel.Children.Add(AcpAgentEditor.Text($"Turn off the {label} plugin in Settings › Plugins to configure or remove its ACP agent here.", detail: true));
+        var open = new AcpPaneAction("OpenSettings", $"Open {label} settings", () => context.OpenSettings(UiPages.PluginSection(pluginId)));
+        var plugin = new AcpPaneAction("OpenPlugin", $"Show the {label} plugin", () => context.OpenSettings(UiPages.PluginCard(pluginId)));
+        var button = open.Button("AcpOpenChildSettings");
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        panel.Children.Add(button);
+        var showPlugin = AcpAgentEditor.Quiet("AcpOpenPlugin", plugin.Label, plugin.Run);
+        showPlugin.HorizontalAlignment = HorizontalAlignment.Left;
+        panel.Children.Add(showPlugin);
+        paneActions = () => [open, plugin];
+        return panel;
+    }
+
     /// <summary>The pane of a registry agent that is not installed: what it is, where it comes from and Install. The trust notice is the one above the list.</summary>
     private Control BuildRegistryDetail(AcpRegistryAgent agent)
     {
         var model = AcpRows.Registry(registry!, configured, null).FirstOrDefault(row => row.Agent.Id == agent.Id);
-        var panel = new StackPanel { Name = "AcpRegistryDetail_" + agent.Id, Spacing = 8 };
-        panel.Children.Add(new TextBlock { Text = agent.Name, FontSize = 16, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBrush });
-        panel.Children.Add(Text(agent.Description));
-        panel.Children.Add(Text("Version " + agent.Version + " · " + string.Join(", ", agent.Kinds), detail: true));
-        if (agent.NotRecommended is { } why) panel.Children.Add(Text("Not recommended: " + why, detail: true));
-        var links = new WrapPanel { Name = "AcpLinks" };
-        var actions = new List<PaneAction?>();
-        if (Link(agent.Website, "Website ↗") is { } website) links.Children.Add(website);
-        if (Link(agent.Repository, "Source repository ↗") is { } repository) links.Children.Add(repository);
-        if (links.Children.Count > 0) panel.Children.Add(links);
-        if (agent.License is { } license) panel.Children.Add(Text("License: " + license, detail: true));
-        if (model is not null) panel.Children.Add(Text(model.StatusText, detail: true));
-        if (model is { CanInstall: true })
-        {
-            // The plan's confirmation always opens first, hence the ellipsis.
-            var install = new PaneAction("Install", model.Status == "update" ? "Update…" : "Install…", () => Install(agent.Id));
-            actions.Add(install);
-            panel.Children.Add(install.Button("AcpInstallPane"));
-        }
-        foreach (var link in links.Children.OfType<Button>())
-            actions.Add(new PaneAction(link.Name!, (string)link.Content!, () => link.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent))));
+        var (panel, actions) = AcpAgentEditor.BuildRegistryInstall(agent, model, Install, showTitle: true, showTrustNotice: false);
         paneActions = () => actions;
         return panel;
     }
 
     /// <summary>Saves an edited agent; the list refreshes and the pane stays as typed.</summary>
     private void Save(AcpAgentEntry entry) =>
-        _ = RunAsync(() => context.RequestAsync(AcpContract.AddAgent, entry).AsTask(), agents => Apply(agents, false), "Couldn't save the agent");
+        _ = AcpAgentEditor.RunAsync(context, () => context.RequestAsync(AcpContract.AddAgent, entry).AsTask(), agents => Apply(agents, false), "Couldn't save the agent");
 
     private Control BuildDetail(AcpAgentEntry entry)
     {
-        var detail = new AcpAgentDetail(entry, AcpRows.RegistryAgent(entry, registry), problems.GetValueOrDefault(entry.Id));
-        var defaultId = context.Settings<AcpSettings>().DefaultAgent;
-        var panel = new StackPanel { Name = "AcpAgentDetail_" + entry.Id, Spacing = 8 };
-        var current = entry;
-        var runs = Text(detail.CommandLine, code: true);
-        runs.Name = "AcpRuns";
-        void Edit(Func<AcpAgentEntry, AcpAgentEntry> change)
-        {
-            current = change(current);
-            runs.Text = AcpEntryText.CommandLine(current);
-            Save(current);
-        }
-
-        TextBox? nameBox = null;
-        if (detail.IsRegistry) panel.Children.Add(new TextBlock { Text = entry.Name, FontSize = 16, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBrush });
-        else
-        {
-            var name = new TextBox { Name = "AcpDetailName", Text = entry.Name, FontSize = 14, FontWeight = FontWeight.SemiBold };
-            name.LostFocus += (_, _) => { if (!string.IsNullOrWhiteSpace(name.Text) && name.Text.Trim() != current.Name) Edit(item => item with { Name = name.Text.Trim() }); };
-            panel.Children.Add(name);
-            nameBox = name;
-        }
-        panel.Children.Add(Text(string.Join(" · ", AcpRows.Agents([entry], registry, problems, defaultId)[0].Tags), detail: true));
-        if (detail.Description.Length > 0) panel.Children.Add(Text(detail.Description));
-        if (detail.VersionLine is { } versionLine) panel.Children.Add(Text(versionLine, detail: true));
-        panel.Children.Add(Text(detail.SourceLine, detail: true));
-        var links = new WrapPanel { Name = "AcpLinks" };
-        if (Link(detail.Website, "Website ↗") is { } website) links.Children.Add(website);
-        if (Link(detail.Repository, "Source repository ↗") is { } repository) links.Children.Add(repository);
-        if (links.Children.Count > 0) panel.Children.Add(links);
-        if (detail.License is { } license) panel.Children.Add(Text("License: " + license, detail: true));
-        var state = Text(detail.InstallStatus, detail: detail.Problem is null);
-        if (detail.Problem is not null) state.Foreground = Ui.Danger;
-        state.Name = "AcpInstallStatus";
-        panel.Children.Add(state);
-        if (detail.IsRegistry)
-        {
-            panel.Children.Add(new PathText { Name = "AcpLocation", Prefix = "Location: ", Path = detail.Location, Foreground = Ui.Hint });
-            var checks = Text("Checked: " + detail.Verification, detail: true);
-            checks.Name = "AcpVerification";
-            panel.Children.Add(checks);
-        }
-
-        var enabled = new CheckBox { Name = "AcpEnabled", Content = "Offer this agent in the New ACP chat button and the Agent pane", IsChecked = entry.Enabled };
-        enabled.IsCheckedChanged += (_, _) => Edit(item => item with { Enabled = enabled.IsChecked == true });
-        panel.Children.Add(enabled);
-        var isDefault = new CheckBox { Name = "AcpIsDefault", Content = "Start this agent when the New ACP chat button is clicked", IsChecked = defaultId == entry.Id };
-        // Only the default agent is written, so the chip choices and another client's newer values stay.
-        isDefault.IsCheckedChanged += (_, _) =>
-            _ = RunAsync(async () => { await context.UpdateSettingsAsync(Tereditor.Plugins.Chat.UI.ChatChipChoices.Member(context.Settings<AcpSettings>() with { DefaultAgent = isDefault.IsChecked == true ? entry.Id : "" }, "defaultAgent")); return 0; }, _ => { }, "Couldn't save the default agent");
-        panel.Children.Add(isDefault);
-        if (DefaultModePicker(entry, mode => Edit(item => item with { DefaultMode = mode }), bypass.Contains(entry.Id)) is { } modePicker) panel.Children.Add(modePicker);
-        var support = Text(AcpEntryText.SupportLine(entry.TereditorSupport), detail: true);
-        support.Name = "AcpTereditorSupport";
-        panel.Children.Add(support);
-
-        if (detail.IsRegistry)
-        {
-            var useDefaults = new CheckBox { Name = "AcpUseDefaultArgs", Content = "Use default arguments", IsChecked = entry.UseDefaultArgs };
-            var program = Field(panel, "Executable override", entry.CommandOverride, "Automatic", "AcpCommandOverride", false, text => Edit(item => item with { CommandOverride = text.Trim() }));
-            panel.Children.Add(useDefaults);
-            var arguments = Field(panel, "Arguments (one per line)", string.Join('\n', entry.ArgsOverride), "", "AcpArguments", true, text => Edit(item => item with { ArgsOverride = AcpEntryText.ParseLines(text) }));
-            arguments.IsEnabled = !entry.UseDefaultArgs;
-            useDefaults.IsCheckedChanged += (_, _) =>
-            {
-                arguments.IsEnabled = useDefaults.IsChecked != true;
-                Edit(item => item with { UseDefaultArgs = useDefaults.IsChecked == true });
-            };
-            _ = program;
-        }
-        else
-        {
-            Field(panel, "Command", entry.Command, "Command, such as /usr/local/bin/my-agent", "AcpCommand", false, text => { if (text.Trim().Length > 0) Edit(item => item with { Command = text.Trim() }); });
-            Field(panel, "Arguments (one per line)", string.Join('\n', entry.Args), "", "AcpArguments", true, text => Edit(item => item with { Args = AcpEntryText.ParseLines(text) }));
-        }
-        Field(panel, "Environment (one NAME=value per line)", AcpEntryText.FormatEnvironment(entry.Env), "", "AcpEnvironment", true, text => Edit(item => item with { Env = AcpEntryText.ParseEnvironment(text) }));
-        Field(panel, "Working directory (blank: the workspace)", entry.Cwd, "", "AcpDirectory", false, text => Edit(item => item with { Cwd = text.Trim() }));
-        panel.Children.Add(AcpSignInSection.OnSettings(context, entry.Id, children.ContainsKey(entry.Id)));
-        panel.Children.Add(Text("Runs:", detail: true));
-        panel.Children.Add(runs);
-
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        // Each opens a confirmation first, hence the ellipses.
-        var changes = new List<PaneAction>();
-        if (detail.CanUpdate)
-        {
-            var isUpdating = updating.Contains(entry.Id);
-            changes.Add(new("Update", isUpdating ? "Updating…" : "Update to " + detail.UpdateTo + "…", () => Update(entry.Id), !isUpdating));
-        }
-        if (detail.CanReinstall) changes.Add(new("Reinstall", "Reinstall…", () => Install(entry.Id)));
-        var child = children.GetValueOrDefault(entry.Id);
-        var refusal = child is null ? null : AcpEntryText.RemoveRefusal(child);
-        var remove = new PaneAction("Remove", "Remove…", () => _ = RemoveAsync(entry), refusal is null, refusal);
-        foreach (var action in changes.Append(remove)) actions.Children.Add(action.Button("Acp" + action.Key + (action.Key == "Update" ? "Pane" : "")));
-        paneActions = () =>
-        [
-            // A custom agent is edited in its pane's fields, which the right click has just shown.
-            .. nameBox is { } box ? [new PaneAction("Edit", "Edit", () => Dispatcher.UIThread.Post(() => box.Focus(), DispatcherPriority.Background))] : Array.Empty<PaneAction>(),
-            .. changes,
-            new PaneAction("Offer", enabled.IsChecked == true ? "Stop offering this agent" : "Offer this agent", () => enabled.IsChecked = enabled.IsChecked != true),
-            new PaneAction("Copy", "Copy command", () => _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(AcpEntryText.CommandLine(current))),
-            null,
-            remove,
-        ];
-        panel.Children.Add(actions);
-        if (refusal is not null && childPlugins.GetValueOrDefault(entry.Id) is { } plugin)
-        {
-            var why = Text(refusal, detail: true);
-            why.Name = "AcpRemoveRefusal";
-            panel.Children.Add(why);
-            var open = Quiet("AcpOpenPlugin", $"Show the {child} plugin", () => context.OpenSettings(UiPages.PluginCard(plugin)));
-            open.HorizontalAlignment = HorizontalAlignment.Left;
-            panel.Children.Add(open);
-        }
-        if (updateErrors.GetValueOrDefault(entry.Id) is { } updateFailed)
-        {
-            var line = Text("Update failed: " + updateFailed, detail: true);
-            line.Name = "AcpUpdateError";
-            line.Foreground = Ui.Danger;
-            panel.Children.Add(line);
-        }
-        return panel;
+        var built = AcpAgentEditor.Build(
+            context,
+            entry,
+            registry,
+            problems.GetValueOrDefault(entry.Id),
+            hasChild: children.ContainsKey(entry.Id),
+            bypass: bypass.Contains(entry.Id),
+            isUpdating: updating.Contains(entry.Id),
+            updateError: updateErrors.GetValueOrDefault(entry.Id),
+            save: Save,
+            update: Update,
+            reinstall: Install,
+            remove: item => _ = RemoveAsync(item));
+        paneActions = built.Actions;
+        return built.Panel;
     }
 
-    /// <summary>
-    /// The mode a new chat starts in. The choices are the modes the agent listed in its last chat, and Bypass permissions for an agent whose chats
-    /// can skip the questions; with fewer than two of the agent's own and no bypass there is nothing to choose, so there is no control.
-    /// </summary>
-    internal static Control? DefaultModePicker(AcpAgentEntry entry, Action<string> save, bool bypass = false)
-    {
-        if (entry.KnownModes.Count < 2 && !bypass) return null;
-        var panel = new StackPanel { Spacing = 4 };
-        panel.Children.Add(Text("Mode for new chats", detail: true));
-        var choices = new List<AcpKnownMode> { new("", "Agent's default") };
-        choices.AddRange(entry.KnownModes);
-        if (bypass) choices.Add(new(AcpPermissions.Bypass, AcpPermissions.Label + " (dangerous)"));
-        if (entry.DefaultMode.Length > 0 && choices.All(choice => choice.Id != entry.DefaultMode)) choices.Add(new(entry.DefaultMode, entry.DefaultMode));
-        var box = new ComboBox { Name = "AcpDefaultMode", ItemsSource = choices, SelectedItem = choices.First(choice => choice.Id == entry.DefaultMode), MinWidth = 220 };
-        box.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<AcpKnownMode>((choice, _) =>
-        {
-            var text = new TextBlock { Text = choice?.Name };
-            if (choice?.Id == AcpPermissions.Bypass) text.Foreground = Ui.Danger;
-            return text;
-        });
-        Avalonia.Automation.AutomationProperties.SetName(box, "mode for new chats");
-        box.SelectionChanged += (_, _) => { if (box.SelectedItem is AcpKnownMode chosen && chosen.Id != entry.DefaultMode) save(chosen.Id); };
-        panel.Children.Add(box);
-        var dangerous = entry.DefaultMode == AcpPermissions.Bypass;
-        var note = Text(dangerous ? "Sessions skip all permission checks. Use this only in a sandbox with no internet access."
-            : "A new chat starts in this mode. The agent's default leaves the choice to the agent.", detail: true);
-        note.Name = "AcpDefaultModeNote";
-        if (dangerous) note.Foreground = Ui.Danger;
-        panel.Children.Add(note);
-        return panel;
-    }
-
-    private static TextBox Field(Panel panel, string label, string value, string placeholder, string name, bool multiline, Action<string> save)
-    {
-        panel.Children.Add(Text(label, detail: true));
-        var box = new TextBox { Name = name, Text = value, PlaceholderText = placeholder, FontFamily = Ui.CodeFont, FontSize = 12, AcceptsReturn = multiline, MinHeight = multiline ? 48 : 0 };
-        Avalonia.Automation.AutomationProperties.SetName(box, label);
-        box.LostFocus += (_, _) => save(box.Text ?? "");
-        panel.Children.Add(box);
-        return box;
-    }
-
-    /// <summary>The permanent trust notice, shown once above the list: registry agents are third-party programs, and a checksum does not make one safe.</summary>
-    private static Control TrustNotice(string name) =>
-        new Border { Name = name, Background = Ui.WarningWash, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6), Child = new TextBlock { Text = AcpInstallPlan.TrustNote, FontSize = 12, Foreground = Ui.TextBrush, TextWrapping = TextWrapping.Wrap } };
-
-    private static Control? Link(string? url, string label)
-    {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return null;
-        var button = new Button { Name = label.StartsWith('W') ? "Website" : "Repository", Content = label, Classes = { "link" }, Margin = new Thickness(0, 0, 16, 0) };
-        ToolTip.SetTip(button, url);
-        button.Click += (_, _) => _ = TopLevel.GetTopLevel(button)?.Launcher.LaunchUriAsync(uri);
-        return button;
-    }
+    /// <summary>The mode a new chat starts in; forwarded to the shared <see cref="AcpAgentEditor.DefaultModePicker"/>.</summary>
+    internal static Control? DefaultModePicker(AcpAgentEntry entry, Action<string> save, bool bypass = false) =>
+        AcpAgentEditor.DefaultModePicker(entry, save, bypass);
 
     private async Task RemoveAsync(AcpAgentEntry entry)
     {
         if (TopLevel.GetTopLevel(this) is not Window owner || !await AcpInstallConfirm.ShowRemoveAsync(owner, entry)) return;
-        await RunAsync(() => context.RequestAsync(AcpContract.RemoveAgent, new AcpChooseParams("", "", entry.Id)).AsTask(), agents => Apply(agents, true), "Couldn't remove the agent");
+        await AcpAgentEditor.RunAsync(context, () => context.RequestAsync(AcpContract.RemoveAgent, new AcpChooseParams("", "", entry.Id)).AsTask(), agents => Apply(agents, true), "Couldn't remove the agent");
     }
 
     /// <summary>Updates an installed agent from its row or pane: plan, confirmation, install. The row shows Updating… meanwhile and the reason when it fails.</summary>
@@ -454,7 +285,7 @@ internal sealed partial class AcpSettingsView : Grid
     }
 
     private void Install(string agentId) =>
-        _ = RunAsync(() => context.RequestAsync(AcpContract.InstallPlan, new AcpInstallPlanParams(agentId)).AsTask(), ShowPlan, "Couldn't prepare the install");
+        _ = AcpAgentEditor.RunAsync(context, () => context.RequestAsync(AcpContract.InstallPlan, new AcpInstallPlanParams(agentId)).AsTask(), ShowPlan, "Couldn't prepare the install");
 
     /// <summary>The Add custom agent popup, in the overlay. The new agent is selected in the list once the host has saved it.</summary>
 #pragma warning disable TDT001 // The Add custom agent button; nothing awaits it, so a failure reaches the UI error guard.
@@ -463,13 +294,13 @@ internal sealed partial class AcpSettingsView : Grid
     {
         if (TopLevel.GetTopLevel(this) is not Window owner) return;
         if (await AcpCustomForm.ShowAsync(owner, configured) is not { } entry) return;
-        await RunAsync(() => context.RequestAsync(AcpContract.AddAgent, entry).AsTask(), agents => Apply(agents, true), "Couldn't add the agent");
+        await AcpAgentEditor.RunAsync(context, () => context.RequestAsync(AcpContract.AddAgent, entry).AsTask(), agents => Apply(agents, true), "Couldn't add the agent");
     }
 
     private Control BuildPage()
     {
         var panel = new Grid { Name = "AcpBrowser", RowSpacing = 8, RowDefinitions = new RowDefinitions("Auto,Auto,*") };
-        panel.Children.Add(TrustNotice("AcpBrowserTrust"));
+        panel.Children.Add(AcpAgentEditor.TrustNotice("AcpBrowserTrust"));
         // The search is pinned at the top of the agents rail and the list scrolls under it; Add custom agent sits under the list.
         master.Header.Children.Add(search);
         master.Header.Children.Add(notesPanel);
@@ -518,7 +349,7 @@ internal sealed partial class AcpSettingsView : Grid
         if (registry is null && registryError is null) status.Text = "Loading the registry…";
         try
         {
-            await RunAsync(() => context.RequestAsync(AcpContract.Registry, new AcpRegistryParams(again)).AsTask(), view => { registry = view; registryError = null; RenderAll(true); LoadIcons(again); }, "Couldn't read the registry",
+            await AcpAgentEditor.RunAsync(context, () => context.RequestAsync(AcpContract.Registry, new AcpRegistryParams(again)).AsTask(), view => { registry = view; registryError = null; RenderAll(true); LoadIcons(again); }, "Couldn't read the registry",
                 message => { registryError = message; RenderList(false); });
         }
         catch (OperationCanceledException)
@@ -555,29 +386,75 @@ internal sealed partial class AcpSettingsView : Grid
             } + (registry.Note is { } note ? ". " + note : "") + (registryError is null ? "" : ". Couldn't refresh: " + registryError);
         else if (registryError is not null) status.Text = "";
         var defaultId = context.Settings<AcpSettings>().DefaultAgent;
-        var combined = AcpRows.Combined(configured, registry, problems, defaultId, search.Text);
+        var query = search.Text?.Trim() ?? "";
+        bool Match(params string?[] fields) => query.Length == 0 || fields.Any(field => field?.Contains(query, StringComparison.OrdinalIgnoreCase) == true);
+
+        var shownChildren = new HashSet<string>(StringComparer.Ordinal);
+        var installedItems = new List<(string Sort, string Id, Control Row)>();
+        foreach (var row in AcpRows.Agents(configured, registry, problems, defaultId))
+        {
+            if (ChildOfConfigured(row.Entry) is not null) continue;
+            if (!Match(row.Entry.Name, row.Entry.Id, row.Entry.Description, AcpRows.RegistryAgent(row.Entry, registry)?.Description)) continue;
+            installedItems.Add((row.Entry.Name, row.Entry.Id, InstalledRow(row)));
+        }
+        foreach (var group in configured.Select(entry => (Entry: entry, Child: ChildOfConfigured(entry))).Where(item => item.Child is not null).GroupBy(item => item.Child!.Value.PluginId, StringComparer.Ordinal))
+        {
+            var (pluginId, label) = group.First().Child!.Value;
+            var entries = group.Select(item => item.Entry).ToArray();
+            if (!Match(label, pluginId) && !entries.Any(entry => Match(entry.Name, entry.Id, entry.Description, AcpRows.RegistryAgent(entry, registry)?.Description))) continue;
+            shownChildren.Add(pluginId);
+            var iconId = entries.FirstOrDefault(entry => icons.ContainsKey(entry.Id))?.Id ?? entries[0].Id;
+            installedItems.Add((label, ChildPrefix + pluginId, ChildRow(pluginId, label, iconId)));
+        }
+        installedItems.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Sort, b.Sort));
+
+        var availableRows = new List<Control>();
+        if (registry is not null)
+        {
+            foreach (var model in AcpRows.Registry(registry, configured, null).Where(row => configured.All(entry => entry.Origin != "registry" || entry.Id != row.Agent.Id)))
+            {
+                if (ChildOfRegistry(model.Agent) is { } child)
+                {
+                    if (shownChildren.Contains(child.PluginId)) continue;
+                    if (!Match(child.Label, child.PluginId, model.Agent.Name, model.Agent.Description, model.Agent.Id)) continue;
+                    shownChildren.Add(child.PluginId);
+                    availableRows.Add(ChildRow(child.PluginId, child.Label, model.Agent.Id));
+                    continue;
+                }
+                if (!Match(model.Agent.Name, model.Agent.Description, model.Agent.Id)) continue;
+                availableRows.Add(RegistryAgentRow(model));
+            }
+        }
+
         var rows = new List<Control>();
-        if (combined.Installed.Count > 0) rows.Add(MasterDetail.Group("Installed", "Installed"));
-        rows.AddRange(combined.Installed.Select(InstalledRow));
+        if (installedItems.Count > 0) rows.Add(MasterDetail.Group("Installed", "Installed"));
+        rows.AddRange(installedItems.Select(item => item.Row));
         if (registry is not null)
         {
             rows.Add(MasterDetail.Group("Registry", "Registry"));
-            rows.AddRange(combined.Available.Select(RegistryAgentRow));
+            rows.AddRange(availableRows);
         }
         var notes = new List<string>();
         if (registryError is not null && registry is null) notes.Add("The registry could not be read (" + registryError + "). Installed agents are listed; press the refresh button to try again.");
         else if (registry is null) notes.Add("Loading the registry…");
-        if (combined.Installed.Count == 0 && string.IsNullOrWhiteSpace(search.Text)) notes.Add("No agents installed. Install one from the registry, or add a custom agent.");
-        if (registry is not null && combined.Available.Count == 0) notes.Add(string.IsNullOrWhiteSpace(search.Text) ? "Every registry agent is installed." : "No agent matches the search.");
+        if (installedItems.Count == 0 && query.Length == 0) notes.Add("No agents installed. Install one from the registry, or add a custom agent.");
+        if (registry is not null && availableRows.Count == 0) notes.Add(query.Length == 0 ? "Every registry agent is installed." : "No agent matches the search.");
         notesPanel.Children.Clear();
-        foreach (var note in notes) notesPanel.Children.Add(Text(note, detail: true));
+        foreach (var note in notes) notesPanel.Children.Add(AcpAgentEditor.Text(note, detail: true));
         // The registry and the installed list arrive in either order. A registry row that was selected by default, before the installed agents
         // were listed, gives way to the first installed agent; the user's own choice stays.
-        if (!pickedByUser && selectedId?.StartsWith(RegistryPrefix, StringComparison.Ordinal) == true && combined.Installed.Count > 0) selectedId = combined.Installed[0].Entry.Id;
+        if (!pickedByUser && selectedId?.StartsWith(RegistryPrefix, StringComparison.Ordinal) == true && installedItems.Count > 0) selectedId = installedItems[0].Id;
         master.SetRows(rows, selectedId);
         var previous = selectedId;
         selectedId = master.SelectedId;
         ShowPane(rebuildDetail || previous != selectedId);
+    }
+
+    /// <summary>One row for a child plugin whose agent is configured on its own Settings page: icon, label, where to configure it and a link there.</summary>
+    private Control ChildRow(string pluginId, string label, string iconAgentId)
+    {
+        var open = AcpAgentEditor.Quiet("AcpOpenChildSettings_" + pluginId, "Open settings", () => context.OpenSettings(UiPages.PluginSection(pluginId)));
+        return MasterDetail.Row(ChildPrefix + pluginId, AcpIconFor(iconAgentId), label, null, $"Configured in Settings › {label}", null, open);
     }
 
     /// <summary>A pinned row: icon, name, version, one line of description, and a mark for the state (installed, update available, problem).</summary>
@@ -606,7 +483,7 @@ internal sealed partial class AcpSettingsView : Grid
     {
         var agent = model.Agent;
         Control action = model.CanInstall
-            ? Quiet("AcpInstall_" + agent.Id, model.ActionLabel, () => Install(agent.Id))
+            ? AcpAgentEditor.Quiet("AcpInstall_" + agent.Id, model.ActionLabel, () => Install(agent.Id))
             : new TextBlock { Name = "AcpInstalled_" + agent.Id, Text = model.ActionLabel, FontSize = 12, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
         return MasterDetail.Row(RegistryPrefix + agent.Id, AcpIconFor(agent.Id), model.Title, "v" + agent.Version, agent.Description, null, action, agent.NotRecommended is null ? null : "Not recommended", agent.NotRecommended);
     }
@@ -619,6 +496,6 @@ internal sealed partial class AcpSettingsView : Grid
         if (TopLevel.GetTopLevel(this) is not Window owner) return;
         if (!await AcpInstallConfirm.ShowAsync(owner, plan)) return;
         // The host refuses the request if the registry moved on since the plan was made.
-        await RunAsync(() => context.RequestAsync(AcpContract.Install, new AcpInstallRequest(plan.AgentId, plan.Kind, plan.Version, true)).AsTask(), agents => { selectedId = plan.AgentId; Apply(agents, true); }, "Couldn't install the agent");
+        await AcpAgentEditor.RunAsync(context, () => context.RequestAsync(AcpContract.Install, new AcpInstallRequest(plan.AgentId, plan.Kind, plan.Version, true)).AsTask(), agents => { selectedId = plan.AgentId; Apply(agents, true); }, "Couldn't install the agent");
     }
 }

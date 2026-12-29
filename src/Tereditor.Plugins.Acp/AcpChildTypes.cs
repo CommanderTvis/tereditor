@@ -106,6 +106,9 @@ public sealed record AcpChildTerminal(string Kind, string Command)
     public string TereditorSupport { get; init; } = "none";
 }
 
+/// <summary>An active child plugin as settings views need it: its plugin id, its label and the registry agent ids it serves.</summary>
+public sealed record AcpChildRegistration(string PluginId, string Label, IReadOnlyList<string> AgentIds);
+
 /// <summary>Removes a child's profile: the child stopped. Its agents go back to what ACP gives every agent.</summary>
 public sealed record AcpChildWithdraw(string PluginId);
 /// <summary>
