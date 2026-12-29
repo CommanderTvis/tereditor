@@ -523,7 +523,8 @@ internal static class AgentConsistencyChecks
     // one), one launch menu with the shared presets starts it, and the tab's row, badge and prompt target are the shared ones.
     private static void TerminalAgents()
     {
-        Require(AntigravityUI.LaunchPresets.SequenceEqual(PiUI.LaunchPresets), "Antigravity's menu has the presets Pi's has");
+        var presets = AntigravityUI.LaunchPresets(true, []);
+        Require(presets.Take(2).SequenceEqual(PiUI.LaunchPresets) && presets is [_, _, { Label: "Permission mode" }], "Antigravity's menu has the presets Pi's has, then Claude Code's Permission mode submenu");
         Require(new PiSettings().Presentation == PiPresentations.Chat && new AntigravitySettings().Presentation == AntigravityPresentations.Chat, "Antigravity opens the presentation Pi opens on a fresh setup");
         var root = AppContext.BaseDirectory;
         while (root is not null && !File.Exists(Path.Combine(root, "Tereditor.slnx"))) root = Path.GetDirectoryName(root);

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 
+using Tereditor.Plugins.Acp;
 using Tereditor.Plugins.Api;
 
 namespace Tereditor.Plugins.Antigravity;
@@ -28,7 +29,8 @@ public sealed record AntigravityLaunchOptions
 
 /// <summary>
 /// The command line that runs the Antigravity CLI in a terminal, shared by the launcher, the start button and the host's revive prefill. Every
-/// flag is one <c>agy --help</c> lists (1.6.4, run with an empty home and nobody signed in). <c>--dangerously-skip-permissions</c> is never written.
+/// flag is one <c>agy --help</c> lists (1.6.4, run with an empty home and nobody signed in). <see cref="SkipPermissions"/> is written only when the
+/// user picked <see cref="AcpPermissions.Bypass"/>.
 /// </summary>
 public static partial class AntigravityLaunch
 {
@@ -52,6 +54,13 @@ public static partial class AntigravityLaunch
     /// <summary>The <c>--mode</c> values <c>agy --help</c> lists.</summary>
     public static readonly IReadOnlyList<string> Modes = ["accept-edits", "auto", "plan"];
 
+    /// <summary>The flag of <c>agy</c>, and of <c>agy acp</c>, that approves every tool without asking.</summary>
+    public const string SkipPermissions = "--dangerously-skip-permissions";
+
+    /// <summary>What a terminal can start in besides Antigravity's own setting, in the words the start menu and Settings show.</summary>
+    public static readonly IReadOnlyList<(string Id, string Label)> PermissionModes =
+        [("accept-edits", "Accept edits"), ("auto", "Auto"), ("plan", "Plan"), (AcpPermissions.Bypass, AcpPermissions.Label + " (dangerous)")];
+
     /// <summary>The <c>--effort</c> values <c>agy --help</c> lists.</summary>
     public static readonly IReadOnlyList<string> Efforts = ["none", "low", "medium", "high", "xhigh", "max"];
 
@@ -64,7 +73,7 @@ public static partial class AntigravityLaunch
 
     /// <summary>
     /// <c>[TEREDITOR_UI_LAUNCH=antigravity] agy [--settings &lt;file&gt;] [--no-server --add-dir &lt;folder&gt;] [--conversation &lt;id&gt; | --continue]
-    /// [--model &lt;m&gt;] [--effort &lt;e&gt;] [--mode &lt;m&gt;] [--prompt-interactive &lt;text&gt;]</c>. The file and the folder come from
+    /// [--model &lt;m&gt;] [--effort &lt;e&gt;] [--mode &lt;m&gt; | --dangerously-skip-permissions] [--prompt-interactive &lt;text&gt;]</c>. The file and the folder come from
     /// <see cref="DirectoryVariable"/>, which the POSIX shell expands; a Windows line carries neither, nor the marker.
     /// </summary>
     public static string Line(string command, AntigravityLaunchOptions options)
@@ -81,6 +90,7 @@ public static partial class AntigravityLaunch
         if (options.Effort is { Length: > 0 } effort) parts.AddRange(["--effort", ShellQuote(effort)]);
         // Only agy's own names pass, so a hand-edited setting cannot put another word on the line.
         if (options.Mode is { Length: > 0 } mode && Modes.Contains(mode)) parts.AddRange(["--mode", mode]);
+        else if (options.Mode == AcpPermissions.Bypass) parts.Add(SkipPermissions);
         if (!resuming && Opening(options) is { Length: > 0 } opening) parts.AddRange(["--prompt-interactive", ShellQuote(opening)]);
         var line = string.Join(" ", parts);
         return options.Windows ? line : UiLaunchPrefix + " " + line;

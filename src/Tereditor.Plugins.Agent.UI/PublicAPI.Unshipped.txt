@@ -701,3 +701,26 @@ static Tereditor.Plugins.Agent.UI.AgentSessionWords.ChatTokens(long? used, long?
 static Tereditor.Plugins.Agent.UI.AgentSessionWords.Tab(string! agent, string! title) -> string!
 Tereditor.Plugins.Agent.UI.AgentSessionWords
 virtual Tereditor.Plugins.Agent.UI.AgentConfigPane.Focus(Tereditor.Plugins.Api.UI.TabRef? tab) -> void
+Tereditor.Plugins.Agent.UI.AgentChatStart.PermissionMode.get -> string?
+Tereditor.Plugins.Agent.UI.AgentChatStart.PermissionMode.init -> void
+Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Dangerous.get -> bool
+Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Dangerous.init -> void
+Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Items.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentLaunchPreset!>!
+Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Items.init -> void
+Tereditor.Plugins.Agent.UI.AgentPermissionMode
+Tereditor.Plugins.Agent.UI.AgentPermissionMode.<Clone>$() -> Tereditor.Plugins.Agent.UI.AgentPermissionMode!
+Tereditor.Plugins.Agent.UI.AgentPermissionMode.AgentPermissionMode(string! Id, string! Name) -> void
+Tereditor.Plugins.Agent.UI.AgentPermissionMode.Dangerous.get -> bool
+Tereditor.Plugins.Agent.UI.AgentPermissionMode.Dangerous.init -> void
+Tereditor.Plugins.Agent.UI.AgentPermissionMode.Deconstruct(out string! Id, out string! Name) -> void
+Tereditor.Plugins.Agent.UI.AgentPermissionMode.Equals(Tereditor.Plugins.Agent.UI.AgentPermissionMode? other) -> bool
+Tereditor.Plugins.Agent.UI.AgentPermissionMode.Id.get -> string!
+Tereditor.Plugins.Agent.UI.AgentPermissionMode.Id.init -> void
+Tereditor.Plugins.Agent.UI.AgentPermissionMode.Name.get -> string!
+Tereditor.Plugins.Agent.UI.AgentPermissionMode.Name.init -> void
+Tereditor.Plugins.Agent.UI.IAgentChatSource.PermissionModes(string! pluginId) -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentPermissionMode!>!
+override Tereditor.Plugins.Agent.UI.AgentPermissionMode.Equals(object? obj) -> bool
+override Tereditor.Plugins.Agent.UI.AgentPermissionMode.GetHashCode() -> int
+override Tereditor.Plugins.Agent.UI.AgentPermissionMode.ToString() -> string!
+static Tereditor.Plugins.Agent.UI.AgentPermissionMode.operator !=(Tereditor.Plugins.Agent.UI.AgentPermissionMode? left, Tereditor.Plugins.Agent.UI.AgentPermissionMode? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentPermissionMode.operator ==(Tereditor.Plugins.Agent.UI.AgentPermissionMode? left, Tereditor.Plugins.Agent.UI.AgentPermissionMode? right) -> bool

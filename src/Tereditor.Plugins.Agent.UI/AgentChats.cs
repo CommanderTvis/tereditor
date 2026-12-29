@@ -15,6 +15,13 @@ public enum AgentChatStartKind
     Resume
 }
 
+/// <summary>A permission mode a chat can start in: its id, its name and whether it skips the permission questions.</summary>
+public sealed record AgentPermissionMode(string Id, string Name)
+{
+    /// <summary>The menus and pickers show it in the danger color.</summary>
+    public bool Dangerous { get; init; }
+}
+
 /// <summary>One start of an agent in the chat view.</summary>
 public sealed record AgentChatStart
 {
@@ -32,6 +39,9 @@ public sealed record AgentChatStart
 
     /// <summary>Paths of images that go with the first message.</summary>
     public IReadOnlyList<string> Images { get; init; } = [];
+
+    /// <summary>The permission mode for this start: null follows the source's setting, empty leaves the agent's own.</summary>
+    public string? PermissionMode { get; init; }
 }
 
 /// <summary>A plugin that owns the chat view of agents whose own plugin only starts them (ACP, for its child plugins).</summary>
@@ -42,6 +52,9 @@ public interface IAgentChatSource
 
     /// <summary>The agent's own icon as SVG when the source has it on this computer; null otherwise.</summary>
     string? IconOf(string pluginId);
+
+    /// <summary>The permission modes a new chat of the plugin's agent can start in, as far as they are known without starting it.</summary>
+    IReadOnlyList<AgentPermissionMode> PermissionModes(string pluginId);
 
     /// <summary>Opens a chat tab, or the list of earlier conversations at <paramref name="anchor"/>. The source tells the user when it cannot.</summary>
     Task StartAsync(string workspaceId, string pluginId, AgentChatStart start, Control? anchor);

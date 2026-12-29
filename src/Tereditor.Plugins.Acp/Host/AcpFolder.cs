@@ -43,9 +43,35 @@ internal sealed partial class AcpFolder
     /// <summary>Set once the user named the chat: the agent's own title no longer replaces it.</summary>
     public bool TitleLocked { get; set; }
 
+    // The words of the mode tereditor adds for a chat that may skip permission questions, and whether this start of the agent does.
+    private string? bypass;
+    private bool bypassing;
+
+    public bool OffersBypass => bypass is not null;
+
+    public void OfferBypass(string? description, bool on)
+    {
+        var was = bypassing;
+        (bypass, bypassing) = (description, on);
+        Update(header => header with
+        {
+            PermissionMode = was && !on ? null : header.PermissionMode,
+            PermissionModes = [.. header.PermissionModes.Where(mode => mode.Key != AcpPermissions.Bypass)]
+        });
+    }
+
+    // The agent's modes plus tereditor's; while bypass runs it is the current one, whatever mode the agent says it is in.
+    private ChatHeader WithBypass(ChatHeader header)
+    {
+        if (bypass is null) return header;
+        IReadOnlyList<ChatMode> modes = header.PermissionModes.Any(mode => mode.Key == AcpPermissions.Bypass) ? header.PermissionModes
+            : [.. header.PermissionModes, new ChatMode(AcpPermissions.Bypass, AcpPermissions.Label, bypass) { Dangerous = true }];
+        return header with { PermissionModes = modes, PermissionMode = bypassing ? AcpPermissions.Bypass : header.PermissionMode };
+    }
+
     public void Update(Func<ChatHeader, ChatHeader> edit)
     {
-        Header = edit(Header);
+        Header = WithBypass(edit(Header));
         headerChanged = true;
     }
 

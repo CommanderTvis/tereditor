@@ -8,6 +8,12 @@ namespace Tereditor.Plugins.Agent.UI;
 public sealed record AgentLaunchPreset(string Id, string Label)
 {
     public ActionIcon? Icon { get; init; }
+
+    /// <summary>The entries of a submenu; an entry that has them starts nothing itself.</summary>
+    public IReadOnlyList<AgentLaunchPreset> Items { get; init; } = [];
+
+    /// <summary>The entry skips permission questions: it shows in the danger color.</summary>
+    public bool Dangerous { get; init; }
 }
 
 /// <summary>
@@ -55,13 +61,16 @@ public static class AgentLaunchMenu
                 menu.Items.Add(plain);
                 menu.Items.Add(new Separator());
             }
-            foreach (var preset in presets())
-            {
-                var item = new MenuItem { Name = menuName + "_" + preset.Id, Header = preset.Label };
-                if (preset.Icon is { } icon) item.Icon = ActionIcons.Create(icon);
-                item.Click += (_, _) => start(preset);
-                menu.Items.Add(item);
-            }
+            foreach (var preset in presets()) menu.Items.Add(ItemOf(preset));
+        }
+        MenuItem ItemOf(AgentLaunchPreset preset)
+        {
+            var item = new MenuItem { Name = menuName + "_" + preset.Id, Header = preset.Label };
+            if (preset.Icon is { } icon) item.Icon = ActionIcons.Create(icon);
+            if (preset.Dangerous) item.Foreground = Ui.Danger;
+            if (preset.Items.Count == 0) item.Click += (_, _) => start(preset);
+            else foreach (var child in preset.Items) item.Items.Add(ItemOf(child));
+            return item;
         }
         Fill();
         menu.Opening += (_, _) => Fill();

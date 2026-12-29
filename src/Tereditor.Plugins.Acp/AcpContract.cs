@@ -78,6 +78,8 @@ public sealed record AcpAgentList(IReadOnlyList<AcpAgentEntry> Agents)
     /// <see cref="AcpAgentEntry.Origin"/> "terminal" when none is set up.
     /// </summary>
     public IReadOnlyDictionary<string, AcpAgentEntry> Terminals { get; init; } = new Dictionary<string, AcpAgentEntry>();
+    /// <summary>The ids of the agents whose chats can skip permission questions (<see cref="AcpChildProfile.SkipsPermissions"/>).</summary>
+    public IReadOnlyList<string> Bypass { get; init; } = [];
 }
 
 /// <summary>Chooses which agent a chat talks to; sent before the chat is opened.</summary>

@@ -41,6 +41,9 @@ internal static class AntigravityProfile
         // no model turn (its answer counts zero tokens) and no prompt, so it may run by itself while the Account tab is shown.
         UsageArgs = ["usage", "--json"],
         UsageFirstArg = "acp",
+        // `antigravity acp` lists no mode that stops the questions (1.6.2: default, accept-edits, plan); only this launch flag does.
+        SkipPermissionsArgs = [AntigravityLaunch.SkipPermissions],
+        SkipPermissionsFirstArg = "acp",
         // The quota is the account's, so any installed CLI can answer for every way Antigravity is used.
         UsagePrograms = ["agy", "antigravity"],
         UsageMissing = "No Antigravity program was found. Install agy from " + AntigravityLaunch.InstallUrl + " to see your usage.",

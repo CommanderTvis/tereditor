@@ -23,11 +23,28 @@ public sealed class AntigravityUI : PluginUIModule
     /// <summary>Said when a chat is asked for and ACP has no Antigravity agent.</summary>
     internal const string NoChatAgent = "No Antigravity agent is set up for chats. Add Google Antigravity in Settings › ACP, or choose Terminal in Settings › Google Antigravity.";
 
-    /// <summary>The start button's menu, the same in both presentations.</summary>
-    public static IReadOnlyList<AgentLaunchPreset> LaunchPresets { get; } = [AgentLaunchMenu.Continue, AgentLaunchMenu.Resume];
+    private const string PermissionPreset = "permission-";
+    // The menu's "Antigravity's default": leave the mode to Antigravity for this run. Not "default", which is a mode its chat lists.
+    private const string OwnMode = "own";
+
+    /// <summary>
+    /// The start button's menu: continue, resume, and the permission mode for one run. A terminal takes agy's modes; a chat takes the ones its
+    /// agent listed (<paramref name="chatModes"/>).
+    /// </summary>
+    public static IReadOnlyList<AgentLaunchPreset> LaunchPresets(bool terminal, IReadOnlyList<AgentPermissionMode> chatModes)
+    {
+        var modes = terminal
+            ? AntigravityLaunch.PermissionModes.Select(mode => new AgentLaunchPreset(PermissionPreset + mode.Id, mode.Label) { Dangerous = mode.Id == AcpPermissions.Bypass })
+            : chatModes.Select(mode => new AgentLaunchPreset(PermissionPreset + mode.Id, mode.Dangerous ? mode.Name + " (dangerous)" : mode.Name) { Dangerous = mode.Dangerous });
+        return
+        [
+            AgentLaunchMenu.Continue, AgentLaunchMenu.Resume,
+            new("permission", "Permission mode") { Items = [new(PermissionPreset + OwnMode, "Antigravity's default"), .. modes] }
+        ];
+    }
 
     /// <summary>The terminal launch line with this host's settings (<see cref="AntigravityLaunch.Line"/>).</summary>
-    public static string LaunchLine(IPluginUIContext context, LauncherCommandOptions options, AntigravityStatus? status, AgentLaunchPreset? preset = null)
+    public static string LaunchLine(IPluginUIContext context, LauncherCommandOptions options, AntigravityStatus? status, AgentLaunchPreset? preset = null, string? mode = null)
     {
         var settings = context.Settings<AntigravitySettings>();
         var extras = status is { Extras: true };
@@ -38,7 +55,7 @@ public sealed class AntigravityUI : PluginUIModule
             Tools = extras && settings.Mcp,
             Model = options.Model is { Length: > 0 } model ? model : settings.Model,
             Effort = settings.Effort,
-            Mode = settings.Mode,
+            Mode = mode ?? settings.Mode,
             Conversation = options.ResumeSessionId,
             Continue = preset?.Id == AgentLaunchMenu.Continue.Id,
             SystemPrompt = options.SystemPrompt,
@@ -142,9 +159,12 @@ public sealed class AntigravityUI : PluginUIModule
         async Task StartAsync(string workspace, string? group, AgentLaunchPreset? preset, Control anchor)
         {
             var resume = preset?.Id == AgentLaunchMenu.Resume.Id;
+            // This run's permission mode: null follows the setting, empty leaves it to Antigravity.
+            var mode = preset?.Id.StartsWith(PermissionPreset, StringComparison.Ordinal) == true ? preset.Id[PermissionPreset.Length..] : null;
+            if (mode == OwnMode) mode = "";
             if (!InTerminal())
             {
-                await ChatAsync(workspace, new() { Kind = resume ? AgentChatStartKind.Resume : preset?.Id == AgentLaunchMenu.Continue.Id ? AgentChatStartKind.Continue : AgentChatStartKind.New }, anchor);
+                await ChatAsync(workspace, new() { Kind = resume ? AgentChatStartKind.Resume : preset?.Id == AgentLaunchMenu.Continue.Id ? AgentChatStartKind.Continue : AgentChatStartKind.New, PermissionMode = mode }, anchor);
                 return;
             }
             if (resume)
@@ -154,7 +174,7 @@ public sealed class AntigravityUI : PluginUIModule
                 return;
             }
             if (await Prepare() is not { } ready) return;
-            await context.OpenTerminalAsync(workspace, new() { Command = LaunchLine(context, new(), ready, preset), GroupId = group });
+            await context.OpenTerminalAsync(workspace, new() { Command = LaunchLine(context, new(), ready, preset, mode), GroupId = group });
         }
 
         context.SettingsSection(new(AntigravityManifest.Name, "code",
@@ -175,7 +195,7 @@ public sealed class AntigravityUI : PluginUIModule
         {
             var glyph = new ContentControl { Content = Glyph(16) };
             var button = AgentConfigPane.StartButton("NewAntigravity", "Start Antigravity", "Start Antigravity (early support)", glyph);
-            AgentLaunchMenu.Attach(button, "AntigravityLaunchMenu", "Start Antigravity", () => LaunchPresets, preset => _ = StartAsync(workspace, group, preset, button));
+            AgentLaunchMenu.Attach(button, "AntigravityLaunchMenu", "Start Antigravity", () => LaunchPresets(InTerminal(), AgentChats.Find(AntigravityManifest.Id)?.PermissionModes(AntigravityManifest.Id) ?? []), preset => _ = StartAsync(workspace, group, preset, button));
             // The plugin is on by default, so its button shows only to someone who has Antigravity here or asked for its terminal.
             void Follow()
             {

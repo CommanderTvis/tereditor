@@ -102,11 +102,18 @@
     </steps>
     <topic id="agents-antigravity-terminal">
       <say>An Antigravity terminal can use tereditor's tools and your editor selection, with <c>agy</c> 1.6.0 or later, not yet on Windows.</say>
-      <fact>Settings › Google Antigravity sets the program, model, reasoning effort and mode for new terminals. It also turns the tools on or off.</fact>
+      <fact>Settings › Google Antigravity sets the program, model, reasoning effort and default permission mode for new terminals. It also turns the tools on or off.</fact>
       <fact>Tereditor adds the tools through a folder of its own. Your Antigravity files and project stay as they are. Antigravity may ask you to trust that folder.</fact>
-      <fact>Right-click the button to continue the last session or pick one that ran in tereditor. The mode can be accept-edits, auto or plan. Tereditor never skips Antigravity's permission questions.</fact>
+      <fact>Right-click the button to continue the last session or pick one that ran in tereditor. Its Permission mode menu starts one session in Accept edits, Auto, Plan or Bypass permissions.</fact>
       <fact>Tereditor does not download <c>agy</c>. You can type its full path in Launch command.</fact>
     </topic>
+    <fact>Bypass permissions runs Antigravity without permission questions. It is off until you pick it. Use it only in a sandbox with no internet access.</fact>
+    <steps>
+      <fact>For new terminals, pick it under Default permission mode in Settings › Google Antigravity.</fact>
+      <fact>For new chats, pick it under Mode for new chats in Settings › ACP.</fact>
+      <fact>For one terminal or chat, right-click the Antigravity button and pick it under Permission mode.</fact>
+    </steps>
+    <fact>A chat that started this way can switch it off and on with the mode chip. Antigravity then starts again and keeps the conversation. It needs an agent that serves ACP as <c>antigravity acp</c>.</fact>
     <fact>In a chat, <c>/usage</c> shows your quota. The Account tab shows it for chats and terminals, and loads it by itself. Tereditor asks the ACP server’s program, or an installed <c>agy</c> or <c>antigravity</c>. Point at the age of the numbers to see which one answered. Antigravity cannot use your providers from Model providers.</fact>
   </topic>
   <topic id="agents-freehand">

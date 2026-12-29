@@ -45,6 +45,9 @@ internal sealed class AcpAgents
     /// <summary>The label of the child plugin serving the agent, or null: only then does a tab ask the host about the agent's own files.</summary>
     public string? ChildOf(string? id) => id is not null && list?.Children.TryGetValue(id, out var label) == true ? label : null;
 
+    /// <summary>Whether the agent's chats can skip permission questions.</summary>
+    public bool SkipsPermissions(string id) => list?.Bypass.Contains(id) == true;
+
     /// <summary>The id of the child plugin serving the agent, or null.</summary>
     public string? PluginOf(string? id) => id is null ? null : list?.ChildPlugins.GetValueOrDefault(id);
 

@@ -23,7 +23,7 @@ public sealed record AntigravitySettings
     public string Model { get; init; } = "";
     /// <summary><c>--effort</c>: one of <see cref="AntigravityLaunch.Efforts"/>; blank uses Antigravity's default.</summary>
     public string Effort { get; init; } = "";
-    /// <summary><c>--mode</c>: one of <see cref="AntigravityLaunch.Modes"/>; blank uses Antigravity's own setting.</summary>
+    /// <summary>One of <see cref="AntigravityLaunch.PermissionModes"/> (<c>--mode</c>, or bypass); blank uses Antigravity's own setting.</summary>
     public string Mode { get; init; } = "";
     /// <summary>Give terminal sessions tereditor's MCP server, its instructions and the editor selection, from a folder tereditor owns.</summary>
     public bool Mcp { get; init; } = true;

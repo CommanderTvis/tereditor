@@ -100,6 +100,18 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     /// <summary>The registry id of the agent the chat was opened with.</summary>
     public string? AgentId { get; init; }
 
+    /// <summary>Whether the next start of the agent skips permission questions; null for a chat that never did, which is not offered the mode.</summary>
+    public bool? Bypass { get; set; }
+
+    /// <summary>Told when the user turns bypass on or off, to keep it with the chat.</summary>
+    public Action<bool>? BypassChanged { get; init; }
+
+    /// <summary>Called as the agent starts: the words of the bypass mode when this start can offer it, else null.</summary>
+    internal void OfferBypass(string? description)
+    {
+        lock (gate) folder.OfferBypass(description, description is not null && Bypass == true);
+    }
+
     /// <summary>Values handed to the agent that failure details must never show (its environment's values); tereditor's MCP address and the user's MCP server env and header values are added per start.</summary>
     public IReadOnlyList<string> Secrets { get; init; } = [];
 
@@ -1176,8 +1188,12 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         IReadOnlyList<ChatMode> modes;
         string? current;
         lock (gate) { modes = folder.Header.PermissionModes; current = folder.Header.PermissionMode; }
+        // The mode tereditor adds is not one of the agent's, and under it the agent's own mode asks nothing.
+        var bypassed = current == AcpPermissions.Bypass;
+        modes = [.. modes.Where(mode => mode.Key != AcpPermissions.Bypass)];
         if (modes.Count == 0) return;
         modesSeen?.Invoke(modes);
+        if (bypassed) return;
         if (defaultMode is not { Length: > 0 } wanted || wanted == current || modes.All(mode => mode.Key != wanted)) return;
         try { await SetModeAsync(wanted); }
         catch (Exception error) when (error is InvalidOperationException or IOException or AcpException) { log("could not switch to the default mode: " + error.Message); }
@@ -1186,6 +1202,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     /// <summary>The mode goes through the config option that sets it when the agent offers one, else through <c>session/set_mode</c>.</summary>
     public async Task<ChatHeader> SetModeAsync(string value)
     {
+        if (await SwitchBypassAsync(value) is { } switched) return switched;
         var active = Connected();
         string? configId;
         lock (gate) configId = folder.ModeConfigId;
@@ -1193,6 +1210,27 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         try { await active.SetModeAsync(sessionId!, value, life.Lifetime); }
         catch (AcpException error) { throw new InvalidOperationException("The agent did not change mode: " + error.Message); }
         lock (gate) { folder.Update(header => header with { PermissionMode = value }); FlushNow(); return folder.Header; }
+    }
+
+    // Bypass is a launch argument: turning it on or off starts the agent again on the same session, then picks the mode. Null when the change is
+    // one between the agent's own modes.
+    private async Task<ChatHeader?> SwitchBypassAsync(string value)
+    {
+        var on = value == AcpPermissions.Bypass;
+        lock (gate)
+        {
+            if (!folder.OffersBypass) return on ? throw new InvalidOperationException("This chat cannot bypass permissions.") : null;
+            if (on == (Bypass == true)) return on ? folder.Header : null;
+            if (folder.Header.Status is ChatStatus.Starting or ChatStatus.Running or ChatStatus.AwaitingPermission)
+                throw new InvalidOperationException("Wait for the agent to finish, or stop it, before you turn Bypass permissions on or off.");
+            Bypass = on;
+        }
+        BypassChanged?.Invoke(on);
+        await RestartAgentAsync();
+        string? current;
+        bool listed;
+        lock (gate) (current, listed) = (folder.Header.PermissionMode, folder.Header.PermissionModes.Any(mode => mode.Key == value));
+        return !on && listed && current != value ? await SetModeAsync(value) : Header;
     }
 
     /// <summary>The model goes through the config option that sets it when the agent offers one, else through <c>session/set_model</c>.</summary>

@@ -43,6 +43,8 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
     private readonly Dictionary<string, TaskCompletionSource> cancels = [];
     public int ProtocolVersion { get; init; } = 1;
     public bool LoadSession { get; init; } = true;
+    /// <summary><c>session/load</c> answers with the modes <c>session/new</c> offers, as Antigravity 1.6.2 does.</summary>
+    public bool ModesOnLoad { get; init; }
     public List<string> Methods { get; } = [];
     public JsonObject? ClientCapabilities { get; private set; }
     private int sessions;
@@ -376,7 +378,7 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
                     var id = parameters!["sessionId"]!.GetValue<string>();
                     await Update(id, new JsonObject { ["sessionUpdate"] = "user_message_chunk", ["content"] = Text("earlier question") });
                     await Update(id, new JsonObject { ["sessionUpdate"] = "agent_message_chunk", ["content"] = Text("earlier answer") });
-                    return new JsonObject { ["_meta"] = SessionMeta?.DeepClone() };
+                    return new JsonObject { ["_meta"] = SessionMeta?.DeepClone(), ["modes"] = ModesOnLoad ? NewSession(id)["modes"]!.DeepClone() : null };
                 }
             case "session/set_mode":
                 lock (Last) Last[method] = parameters;

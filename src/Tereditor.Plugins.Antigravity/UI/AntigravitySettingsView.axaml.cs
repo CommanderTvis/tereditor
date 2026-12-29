@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 
+using Tereditor.Plugins.Acp;
 using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
@@ -21,7 +22,9 @@ internal sealed partial class AntigravitySettingsView : StackPanel
     private readonly ContentControl install;
     private readonly PresentationChoice presentation;
     private readonly TextBox command, model;
-    private readonly EffortPicker effort, mode;
+    private readonly EffortPicker effort;
+    private readonly ComboBox mode;
+    private readonly TextBlock modeNote;
     private readonly CheckBox mcp;
     private IDisposable? subscription;
 
@@ -42,15 +45,22 @@ internal sealed partial class AntigravitySettingsView : StackPanel
         command = this.FindControl<TextBox>("AntigravityCommand")!;
         model = this.FindControl<TextBox>("AntigravityModel")!;
         effort = this.FindControl<EffortPicker>("AntigravityEffort")!;
-        mode = this.FindControl<EffortPicker>("AntigravityMode")!;
+        mode = this.FindControl<ComboBox>("AntigravityPermissionMode")!;
+        modeNote = this.FindControl<TextBlock>("AntigravityPermissionModeNote")!;
         mcp = this.FindControl<CheckBox>("AntigravityMcp")!;
         install.Content = Ui.WebLink("Install from antigravity.google", () => TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(AntigravityLaunch.InstallUrl)));
         presentation = new PresentationChoice(this.FindControl<OptionCards>("AntigravityPresentation")!, "Use the chat view with history, attachments and the agent's own pickers, over ACP.");
         presentation.Chosen += chat => Save(settings => settings with { Presentation = chat ? AntigravityPresentations.Chat : AntigravityPresentations.Terminal });
         effort.SetLevels([new("", "Default", "Use Antigravity's own setting."), .. AntigravityLaunch.Efforts.Select(level => new EffortLevel(level, level))], null);
         effort.Chosen += level => Save(settings => settings with { Effort = level });
-        mode.SetLevels([new("", "Default", "Use Antigravity's own setting."), .. AntigravityLaunch.Modes.Select(name => new EffortLevel(name, name))], null);
-        mode.Chosen += name => Save(settings => settings with { Mode = name });
+        mode.Items.Add(new ComboBoxItem { Name = "AntigravityPermissionMode_default", Content = "Antigravity's default", Tag = "" });
+        foreach (var (id, label) in AntigravityLaunch.PermissionModes)
+        {
+            var item = new ComboBoxItem { Name = "AntigravityPermissionMode_" + id, Content = label, Tag = id };
+            if (id == AcpPermissions.Bypass) item.Foreground = Ui.Danger;
+            mode.Items.Add(item);
+        }
+        mode.SelectionChanged += (_, _) => { if (mode.SelectedItem is ComboBoxItem { Tag: string id }) Save(settings => settings with { Mode = id }); };
         mcp.Click += (_, _) => Save(settings => settings with { Mcp = mcp.IsChecked == true });
         Bind(command, settings => settings.Command, (settings, value) => settings with { Command = value }, AntigravityLaunch.Program);
         Bind(model, settings => settings.Model, (settings, value) => settings with { Model = value }, "");
@@ -82,7 +92,13 @@ internal sealed partial class AntigravitySettingsView : StackPanel
         if (!command.IsKeyboardFocusWithin) command.Text = settings.Command;
         if (!model.IsKeyboardFocusWithin) model.Text = settings.Model;
         effort.Show(settings.Effort);
-        mode.Show(settings.Mode);
+        // A value agy has no mode for starts no flag, so it shows as the default.
+        mode.SelectedItem = mode.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, settings.Mode)) ?? mode.Items[0];
+        var dangerous = settings.Mode == AcpPermissions.Bypass;
+        modeNote.Text = dangerous ? "Sessions skip all permission checks. Use this only in a sandbox with no internet access."
+            : "Applies to new terminals. The start button's right-click menu overrides it for one run.";
+        if (dangerous) modeNote.Foreground = Ui.Danger;
+        else modeNote.ClearValue(TextBlock.ForegroundProperty);
         mcp.IsChecked = settings.Mcp;
         version.Text = state switch
         {

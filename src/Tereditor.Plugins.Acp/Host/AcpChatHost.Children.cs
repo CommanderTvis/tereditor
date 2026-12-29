@@ -30,7 +30,8 @@ internal sealed partial class AcpChatHost
         {
             Children = served.ToDictionary(pair => pair.Id, pair => pair.Child!.Label),
             ChildPlugins = served.ToDictionary(pair => pair.Id, pair => pair.Child!.PluginId),
-            Terminals = terminals
+            Terminals = terminals,
+            Bypass = [.. list.Agents.Where(agent => Children.Of(agent)?.SkipsPermissions(agent) == true).Select(agent => agent.Id)]
         };
     }
 

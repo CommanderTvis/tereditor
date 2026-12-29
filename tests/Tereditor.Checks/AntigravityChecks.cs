@@ -91,13 +91,22 @@ internal static class AntigravityChecks
         Require(AntigravityLaunch.Line("agy", new() { Conversation = First, Continue = true, InitialPrompt = "x" }) == $"TEREDITOR_UI_LAUNCH=antigravity agy --conversation {First}", "a resume names the conversation and sends nothing");
         Require(AntigravityLaunch.Line("agy", new() { Continue = true }).EndsWith("agy --continue", StringComparison.Ordinal), "continue is agy's own --continue");
         Require(AntigravityLaunch.Line("agy", new() { Windows = true, Report = true, Tools = true }) == "agy", "a Windows line carries nothing a POSIX shell would expand");
-        // Whatever a settings file holds, only agy's own mode names reach the line, and nothing ever skips the permission questions.
+        // Whatever a settings file holds, only agy's own mode names reach the line; only bypass, picked by name, skips the permission questions.
         Require(AntigravityLaunch.Modes.SequenceEqual(["accept-edits", "auto", "plan"]), "the modes are the ones agy --help lists");
         foreach (var mode in (string[])["", "yolo", "--dangerously-skip-permissions", .. AntigravityLaunch.Modes])
         {
             var line = AntigravityLaunch.Line("agy", new() { Report = true, Tools = true, Mode = mode });
             Require(!line.Contains("dangerously", StringComparison.Ordinal) && line.Contains("--mode", StringComparison.Ordinal) == AntigravityLaunch.Modes.Contains(mode), $"mode {mode}: {line}");
         }
+        var bypass = AntigravityLaunch.Line("agy", new() { Mode = AcpPermissions.Bypass });
+        Require(bypass == "TEREDITOR_UI_LAUNCH=antigravity agy --dangerously-skip-permissions", "bypass is agy's own flag and no --mode: " + bypass);
+        Require(AntigravityLaunch.Line("agy", new() { Windows = true, Mode = AcpPermissions.Bypass }) == "agy --dangerously-skip-permissions", "on Windows too");
+        var menu = AntigravityUI.LaunchPresets(true, [])[^1].Items;
+        Require(menu.Select(item => item.Label).SequenceEqual(["Antigravity's default", "Accept edits", "Auto", "Plan", "Bypass permissions (dangerous)"]) && menu.Where(item => item.Dangerous).Single() == menu[^1],
+            "a terminal's permission menu: " + string.Join(", ", menu.Select(item => item.Label)));
+        var chat = AntigravityUI.LaunchPresets(false, [new("default", "Default"), new(AcpPermissions.Bypass, "Bypass permissions") { Dangerous = true }])[^1].Items;
+        Require(chat.Select(item => item.Label).SequenceEqual(["Antigravity's default", "Default", "Bypass permissions (dangerous)"]) && chat.Select(item => item.Id).Distinct().Count() == 3,
+            "a chat's menu has the agent's own modes: " + string.Join(", ", chat.Select(item => item.Label)));
         Require(AntigravityLaunch.TakesExtras("1.6.0") && AntigravityLaunch.TakesExtras("1.10.2") && !AntigravityLaunch.TakesExtras("1.5.32") && !AntigravityLaunch.TakesExtras("dev") && !AntigravityLaunch.TakesExtras(null),
             "only a version known to have the flags gets them");
         foreach (var text in new[] { "agy --conversation " + First, "/x/agy --model m -r " + First, "agy --resume=" + First + " -c", "/bin/sh /x/agy -conversation '" + First + "'" })
@@ -299,11 +308,11 @@ internal static class AntigravityChecks
         try
         {
             E2eWorkspace.Until(() => app.Window.WorkspaceMounted);
-            void Settings(string command, string presentation, bool mcp = true)
+            void Settings(string command, string presentation, bool mcp = true, string mode = "plan")
             {
-                _ = app.Workbench.State.ChangeAsync(HostStateChange.PluginSettings(AntigravityManifest.Id, JsonSerializer.Serialize(new { command, presentation, mode = "plan", mcp })));
+                _ = app.Workbench.State.ChangeAsync(HostStateChange.PluginSettings(AntigravityManifest.Id, JsonSerializer.Serialize(new { command, presentation, mode, mcp })));
                 E2eWorkspace.Until(() => app.Workbench.State.Current.PluginSettings.GetValueOrDefault(AntigravityManifest.Id) is { ValueKind: JsonValueKind.Object } stored &&
-                    stored.GetProperty("command").GetString() == command && stored.GetProperty("presentation").GetString() == presentation && stored.GetProperty("mcp").GetBoolean() == mcp);
+                    stored.GetProperty("command").GetString() == command && stored.GetProperty("presentation").GetString() == presentation && stored.GetProperty("mcp").GetBoolean() == mcp && stored.GetProperty("mode").GetString() == mode);
             }
             LauncherAvailability Launcher() => app.Workbench.PluginLoader!.Registry.LauncherList.Single(launcher => launcher.Id == AntigravityManifest.Id).Availability();
             Settings(Path.Combine(root, "nowhere", "agy"), "chat");
@@ -396,7 +405,7 @@ internal static class AntigravityChecks
                 var button = Live("NewAntigravity");
                 app.Click(button, mouseButton: Avalonia.Input.MouseButton.Right);
                 E2eWorkspace.Until(() => button.ContextMenu!.IsOpen);
-                Require(button.ContextMenu!.Items.OfType<MenuItem>().Select(entry => entry.Name).SequenceEqual(["AntigravityLaunchMenu_continue", "AntigravityLaunchMenu_resume"]), "the shared launch menu");
+                Require(button.ContextMenu!.Items.OfType<MenuItem>().Select(entry => entry.Name).SequenceEqual(["AntigravityLaunchMenu_continue", "AntigravityLaunchMenu_resume", "AntigravityLaunchMenu_permission"]), "the shared launch menu and the permission modes");
                 app.Click(button.ContextMenu.Items.OfType<MenuItem>().Single(entry => entry.Name == "AntigravityLaunchMenu_" + item), freshGesture: false);
             }
             Menu("resume");
@@ -411,6 +420,31 @@ internal static class AntigravityChecks
             Menu("continue");
             words = Started();
             Require(words.Contains("--continue") && !words.Contains("--conversation"), "continue leaves the choice to agy: " + string.Join(" ", words));
+
+            // Bypass for one run from the menu, then as the setting; a plain start before that had none.
+            void Pick(string mode)
+            {
+                var button = Live("NewAntigravity");
+                app.Click(button, mouseButton: Avalonia.Input.MouseButton.Right);
+                E2eWorkspace.Until(() => button.ContextMenu!.IsOpen);
+                var permission = button.ContextMenu!.Items.OfType<MenuItem>().Single(entry => entry.Name == "AntigravityLaunchMenu_permission");
+                permission.Items.OfType<MenuItem>().Single(entry => entry.Name == "AntigravityLaunchMenu_permission-" + mode).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                button.ContextMenu.Close();
+            }
+            Pick("bypassPermissions");
+            words = Started();
+            Require(words.Contains("--dangerously-skip-permissions") && !words.Contains("--mode"), "bypass picked for one run: " + string.Join(" ", words));
+            app.Click(Live("NewAntigravity"));
+            words = Started();
+            Require(!words.Contains("--dangerously-skip-permissions") && words.Contains("--mode"), "the next start follows the setting again: " + string.Join(" ", words));
+            Settings(fake, "terminal", mode: "bypassPermissions");
+            app.Click(Live("NewAntigravity"));
+            words = Started();
+            Require(words.Contains("--dangerously-skip-permissions") && !words.Contains("--mode"), "bypass as the default: " + string.Join(" ", words));
+            Pick("own");
+            words = Started();
+            Require(!words.Contains("--dangerously-skip-permissions") && !words.Contains("--mode"), "Antigravity's default for one run: " + string.Join(" ", words));
+            Settings(fake, "terminal");
 
             // A typed agy is recognized too, but gets nothing from tereditor and no id it did not name.
             var typed = "typed-agy";

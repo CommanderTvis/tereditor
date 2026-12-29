@@ -36,6 +36,7 @@ internal sealed partial class AcpSettingsView : Grid
     // The child plugin serving each agent, as the host's last list said: its name, and its id for the link to it.
     private IReadOnlyDictionary<string, string> children = new Dictionary<string, string>();
     private IReadOnlyDictionary<string, string> childPlugins = new Dictionary<string, string>();
+    private IReadOnlyList<string> bypass = [];
     private IDisposable? childWatch;
     private IDisposable? settingsWatch;
     // The selected row ("registry:" and the id for a registry agent that is not installed) and the id its pane was built for; the pane is kept
@@ -153,6 +154,7 @@ internal sealed partial class AcpSettingsView : Grid
         problems = agents.Problems;
         children = agents.Children;
         childPlugins = agents.ChildPlugins;
+        bypass = agents.Bypass;
         Listed?.Invoke(agents);
         return paneId is not null && children.GetValueOrDefault(paneId) != before;
     }
@@ -293,7 +295,7 @@ internal sealed partial class AcpSettingsView : Grid
         isDefault.IsCheckedChanged += (_, _) =>
             _ = RunAsync(async () => { await context.UpdateSettingsAsync(Tereditor.Plugins.Chat.UI.ChatChipChoices.Member(context.Settings<AcpSettings>() with { DefaultAgent = isDefault.IsChecked == true ? entry.Id : "" }, "defaultAgent")); return 0; }, _ => { }, "Couldn't save the default agent");
         panel.Children.Add(isDefault);
-        if (DefaultModePicker(entry, mode => Edit(item => item with { DefaultMode = mode })) is { } modePicker) panel.Children.Add(modePicker);
+        if (DefaultModePicker(entry, mode => Edit(item => item with { DefaultMode = mode }), bypass.Contains(entry.Id)) is { } modePicker) panel.Children.Add(modePicker);
         var support = Text(AcpEntryText.SupportLine(entry.TereditorSupport), detail: true);
         support.Name = "AcpTereditorSupport";
         panel.Children.Add(support);
@@ -366,21 +368,35 @@ internal sealed partial class AcpSettingsView : Grid
         return panel;
     }
 
-    /// <summary>The mode a new chat switches to. The choices are the modes the agent listed in its last chat; with fewer than two there is nothing to choose, so there is no control.</summary>
-    internal static Control? DefaultModePicker(AcpAgentEntry entry, Action<string> save)
+    /// <summary>
+    /// The mode a new chat starts in. The choices are the modes the agent listed in its last chat, and Bypass permissions for an agent whose chats
+    /// can skip the questions; with fewer than two of the agent's own and no bypass there is nothing to choose, so there is no control.
+    /// </summary>
+    internal static Control? DefaultModePicker(AcpAgentEntry entry, Action<string> save, bool bypass = false)
     {
-        if (entry.KnownModes.Count < 2) return null;
+        if (entry.KnownModes.Count < 2 && !bypass) return null;
         var panel = new StackPanel { Spacing = 4 };
         panel.Children.Add(Text("Mode for new chats", detail: true));
         var choices = new List<AcpKnownMode> { new("", "Agent's default") };
         choices.AddRange(entry.KnownModes);
+        if (bypass) choices.Add(new(AcpPermissions.Bypass, AcpPermissions.Label + " (dangerous)"));
         if (entry.DefaultMode.Length > 0 && choices.All(choice => choice.Id != entry.DefaultMode)) choices.Add(new(entry.DefaultMode, entry.DefaultMode));
         var box = new ComboBox { Name = "AcpDefaultMode", ItemsSource = choices, SelectedItem = choices.First(choice => choice.Id == entry.DefaultMode), MinWidth = 220 };
-        box.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<AcpKnownMode>((choice, _) => new TextBlock { Text = choice?.Name });
+        box.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<AcpKnownMode>((choice, _) =>
+        {
+            var text = new TextBlock { Text = choice?.Name };
+            if (choice?.Id == AcpPermissions.Bypass) text.Foreground = Ui.Danger;
+            return text;
+        });
         Avalonia.Automation.AutomationProperties.SetName(box, "mode for new chats");
         box.SelectionChanged += (_, _) => { if (box.SelectedItem is AcpKnownMode chosen && chosen.Id != entry.DefaultMode) save(chosen.Id); };
         panel.Children.Add(box);
-        panel.Children.Add(Text("A new chat starts in this mode. The agent's default leaves the choice to the agent.", detail: true));
+        var dangerous = entry.DefaultMode == AcpPermissions.Bypass;
+        var note = Text(dangerous ? "Sessions skip all permission checks. Use this only in a sandbox with no internet access."
+            : "A new chat starts in this mode. The agent's default leaves the choice to the agent.", detail: true);
+        note.Name = "AcpDefaultModeNote";
+        if (dangerous) note.Foreground = Ui.Danger;
+        panel.Children.Add(note);
         return panel;
     }
 

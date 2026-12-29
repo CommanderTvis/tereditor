@@ -53,6 +53,8 @@ internal static partial class AcpChildrenChecks
         /// <summary>The fake agent of each start, newest last.</summary>
         public ConcurrentQueue<AcpFakeAgent> Started { get; } = new();
         public ConcurrentQueue<string> Log { get; } = new();
+        /// <summary>The launch arguments of each start, newest last.</summary>
+        public ConcurrentQueue<IReadOnlyList<string>> Launches { get; } = new();
 
         public async Task<T> Call<P, T>(PluginMethod<P, T> method, P parameters) =>
             PluginJson.Convert<T>(await Runtime.CallAsync(new(AcpManifest.Id, method.Name, parameters, "desk")));
@@ -126,6 +128,7 @@ internal static partial class AcpChildrenChecks
             {
                 var agent = fixture!.Agents[entry.Id]();
                 fixture.Started.Enqueue(agent);
+                fixture.Launches.Enqueue(entry.LaunchArgs());
                 return Task.FromResult<IAcpTransport>(new Transport(agent));
             }
         };
@@ -147,8 +150,9 @@ internal static partial class AcpChildrenChecks
     }
 
     /// <summary>What an Antigravity agent advertises in <c>initialize</c> (read from antigravity-acp 1.5.2) and the plan its session answers carry.</summary>
-    internal static AcpFakeAgent Antigravity(bool standardToo = false, bool advertise = true, string name = AntigravityProfile.AgentId) => new()
+    internal static AcpFakeAgent Antigravity(bool standardToo = false, bool advertise = true, string name = AntigravityProfile.AgentId, bool modesOnLoad = false) => new()
     {
+        ModesOnLoad = modesOnLoad,
         AgentName = name,
         SystemPrompt = standardToo,
         McpHttp = true,
@@ -172,6 +176,7 @@ internal static partial class AcpChildrenChecks
         CapabilityItems(Path.Combine(root, "capabilities"));
         SettingsValues(Path.Combine(root, "settings"));
         await Warnings(Path.Combine(root, "warnings"));
+        await Bypass(Path.Combine(root, "bypass"));
         UsageParsing();
         if (!OperatingSystem.IsWindows()) await Usage(Path.Combine(root, "usage"));
         if (!OperatingSystem.IsWindows()) await UsagePrograms(Path.Combine(root, "usage-programs"));

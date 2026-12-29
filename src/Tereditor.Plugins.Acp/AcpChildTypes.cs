@@ -70,6 +70,26 @@ public sealed record AcpChildProfile(string PluginId, string Label)
     public IReadOnlyDictionary<string, string> UsageVariables { get; init; } = new Dictionary<string, string>();
     /// <summary>The agent's own terminal program, while the child runs it in terminal tabs and it is installed; null for a child that serves chats only.</summary>
     public AcpChildTerminal? Terminal { get; init; }
+    /// <summary>
+    /// Arguments that make the agent's own program approve every tool without asking; empty for none. ACP adds them to a chat's launch only when
+    /// the user picked <see cref="AcpPermissions.Bypass"/> for it, and offers that mode only for an entry <see cref="SkipsPermissions"/> accepts.
+    /// </summary>
+    public IReadOnlyList<string> SkipPermissionsArgs { get; init; } = [];
+    /// <summary>The first launch argument the program must have to take <see cref="SkipPermissionsArgs"/>; a wrapper or another server never gets them.</summary>
+    public string SkipPermissionsFirstArg { get; init; } = "";
+
+    /// <summary>Whether a chat of this entry can run without permission questions.</summary>
+    public bool SkipsPermissions(AcpAgentEntry entry) => SkipPermissionsArgs.Count > 0 && entry.LaunchArgs().FirstOrDefault() == SkipPermissionsFirstArg;
+}
+
+/// <summary>
+/// The mode tereditor adds to the agent's own for a chat that may skip permission questions, in Claude Code's words. No agent lists it: it is a
+/// launch argument, so turning it on or off starts the agent again.
+/// </summary>
+public static class AcpPermissions
+{
+    public const string Bypass = "bypassPermissions";
+    public const string Label = "Bypass permissions";
 }
 
 /// <summary>

@@ -16,6 +16,8 @@ internal sealed record AcpChatRecord(string WorkspaceId, string ChatId)
     public string? SessionId { get; init; }
     /// <summary>The name the user gave the chat; null when the agent names it.</summary>
     public string? Title { get; init; }
+    /// <summary>Whether the chat runs without permission questions; false for one that did and no longer does; null for one the user never picked it for.</summary>
+    public bool? Bypass { get; init; }
 }
 
 /// <summary>The registry of ACP chats and the handler of every <see cref="ChatContract"/> method.</summary>
@@ -583,6 +585,16 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         // A chat still connecting to the same agent is left to it: a second connection would only replace the first. So is one that is
         // signing in or starting again after a sign-in: replacing it would end the sign-in and lose the prompt waiting for it.
         if (existing is { IsOpen: true } && existing.AgentId == entry.Id || existing is { Resuming: true }) return existing.Header;
+        // What the user picked for this start, else the entry's default for a chat that is new. A chat restored from before keeps asking:
+        // the default is for new chats.
+        var picked = p.PermissionMode ?? (p.ResumeSessionId is null && record?.SessionId is not null ? "" : entry.DefaultMode);
+        var bypass = record?.Bypass;
+        if (bypass is null && picked == AcpPermissions.Bypass && ChildOf(entry.Id)?.SkipsPermissions(entry) == true)
+        {
+            bypass = true;
+            SaveRecord(p.WorkspaceId, p.ChatId, current => current with { Bypass = true });
+        }
+        var defaultMode = (p.PermissionMode ?? entry.DefaultMode) is var mode && mode != AcpPermissions.Bypass ? mode : null;
         AcpChatSession? created = null;
         // The child serving the agent when its process starts: its launch variables are set then, and the session's setup follows what was set.
         AcpChildProfile? launched = null;
@@ -590,6 +602,13 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         {
             launched = ChildOf(entry.Id);
             var started = WithChildVariables(entry, launched, p.WorkspaceId, p.ChatId);
+            var skips = created?.Bypass is not null && launched?.SkipsPermissions(entry) == true;
+            created?.OfferBypass(skips ? launched!.Label + " will not ask for approval before running potentially dangerous commands" : null);
+            if (skips && created!.Bypass == true)
+            {
+                IReadOnlyList<string> args = [.. started.LaunchArgs(), .. launched!.SkipPermissionsArgs];
+                started = started with { Args = args, ArgsOverride = args };
+            }
             return connect is null ? LaunchAsync(started, cwd, cancellationToken) : connect(started, cwd);
         }
         var methods = new AcpClientMethods(cwd,
@@ -598,7 +617,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
             id => created?.SessionId is { } own && own != id ? null : [cwd],
             relative => AcpChildren.ProtectedReason(ChildOf(entry.Id), relative));
         var session = created = new AcpChatSession(p.WorkspaceId, p.ChatId, cwd, Launch, Publish, message => context.Log.Warn(message), methods,
-            answer => answers[entry.Id] = answer, () => SignInAsync(entry.Id, CancellationToken.None), entry.DefaultMode, modes => RememberModes(entry.Id, modes),
+            answer => answers[entry.Id] = answer, () => SignInAsync(entry.Id, CancellationToken.None), defaultMode, modes => RememberModes(entry.Id, modes),
             new AcpSessionLink(token => SetupForAsync(p.WorkspaceId, p.ChatId, entry, launched, token), support => RememberSupport(entry.Id, support), resume => RememberResume(entry.Id, resume), transports => RememberTransports(entry.Id, transports))
             {
                 Initialized = info => RememberAgentName(entry.Id, AcpChildren.AgentName(info)),
@@ -606,7 +625,12 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
                 McpRefused = (server, used, token) => signIns.RefusedAsync(Target(server), used, token),
                 OptionWarningKey = () => ChildOf(entry.Id)?.OptionWarningKey ?? ""
             })
-        { AgentId = entry.Id, Secrets = [.. entry.Env.Values] };
+        {
+            AgentId = entry.Id,
+            Secrets = [.. entry.Env.Values],
+            Bypass = bypass,
+            BypassChanged = on => SaveRecord(p.WorkspaceId, p.ChatId, current => current with { Bypass = on })
+        };
         // A restart keeps what the chat showed; a replay that works replaces it, one that fails leaves it.
         if (existing is not null) session.Seed(existing.History());
         sessions[(p.WorkspaceId, p.ChatId)] = session;

@@ -27,7 +27,11 @@
     <TextBlock Classes="detail" Text="Run agy models in a terminal to see the names your account has." />
   </StackPanel>
   <agent:EffortPicker x:Name="AntigravityEffort" Label="Reasoning effort (--effort)" BoxName="AntigravityEffortLevel" AccessibleName="Antigravity reasoning effort" Note="Not every model has every level." />
-  <agent:EffortPicker x:Name="AntigravityMode" Label="Mode (--mode)" BoxName="AntigravityModeLevel" AccessibleName="Antigravity mode" />
+  <StackPanel Spacing="4">
+    <TextBlock Text="Default permission mode" />
+    <ComboBox x:Name="AntigravityPermissionMode" HorizontalAlignment="Stretch" AutomationProperties.Name="Antigravity default permission mode" />
+    <TextBlock x:Name="AntigravityPermissionModeNote" Classes="detail" />
+  </StackPanel>
   <CheckBox x:Name="AntigravityMcp" AutomationProperties.Name="Give Antigravity tereditor's tools">
     <StackPanel Spacing="2">
       <TextBlock Text="Give sessions tereditor's tools, instructions and editor selection" />

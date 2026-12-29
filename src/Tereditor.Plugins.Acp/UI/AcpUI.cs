@@ -122,6 +122,12 @@ public sealed class AcpUI : PluginUIModule
 
         public string? IconOf(string pluginId) => agents.OfPlugin(pluginId) is { } agent ? tabIcons.IconOf(agent.Id) : null;
 
+        public IReadOnlyList<AgentPermissionMode> PermissionModes(string pluginId) => agents.OfPlugin(pluginId) is not { } agent ? [] :
+        [
+            .. agent.KnownModes.Select(mode => new AgentPermissionMode(mode.Id, mode.Name)),
+            .. agents.SkipsPermissions(agent.Id) ? [new AgentPermissionMode(AcpPermissions.Bypass, AcpPermissions.Label) { Dangerous = true }] : Array.Empty<AgentPermissionMode>()
+        ];
+
         public async Task StartAsync(string workspaceId, string pluginId, AgentChatStart start, Control? anchor)
         {
             if (agents.OfPlugin(pluginId) is not { } agent) return;
@@ -301,7 +307,7 @@ public sealed class AcpUI : PluginUIModule
         }
         tabIcons.SetAgent(workspace, id, agent.Id);
         if (agent.Origin == "registry") _ = FetchAgentIconAsync(context, tabIcons, agent.Id);
-        var open = new ChatOpenParams(workspace, id) { ResumeSessionId = resume?.SessionId, Model = start?.Model };
+        var open = new ChatOpenParams(workspace, id) { ResumeSessionId = resume?.SessionId, Model = start?.Model, PermissionMode = start?.PermissionMode };
         await Dispatcher.UIThread.InvokeAsync(() => ChatDocuments.Open(context, AcpChat.Agent, workspace, id, resume?.Title ?? agent.Name, open, start?.Prompt, start?.Images ?? []));
     }
 }

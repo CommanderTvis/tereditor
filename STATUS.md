@@ -51,6 +51,7 @@ Nobody has recorded a run of these on the real system. Automated checks cover pa
   Whether pairing should keep a listener of its own beside the shared one is still open.
 - Google Antigravity in a terminal with a signed-in `agy`: its prompt box, its states during a turn, and whether it asks to trust
   tereditor's folder.
+- Antigravity's Bypass permissions with a signed-in account: a real turn in a terminal, and a chat that switches it off and on.
 - Long sessions with real Claude Code and Codex: typing during output, interrupts, restarts, sign-in or model
   changes and remote reconnects.
 - A Blueprint written by a real agent, and presence in a real Discord app.
