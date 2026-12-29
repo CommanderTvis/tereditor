@@ -24,6 +24,13 @@ a rewritten, unique name. Any ACP agent that answers -32602 naming a user server
 Antigravity plugin off, that fallback drops such a server instead. Tereditor only reads `~/.gemini/config/mcp_config.json`. Checked on
 Linux with a fake agent; not with a real Antigravity or on macOS.
 
+## 2026-12-29 — Dependabot: only the Go compress update was worth taking
+
+`klauspost/compress` is 1.20.2 in both Tailscale nodes (GHSA-fpmh-frq8-7rj8, a zstd decoder panic); 1.21.0 adds features only.
+Skipped #82 semver (the CSS server never loads it), #81 papaparse and #71 fast-xml-parser (just-bash's browser build has no `xan`
+or `yq`), #74 ws (not in any bundle). Each has an advisory, so Dependabot alerts stay. Built Browser and the WASM node on Linux;
+the Android node needs the NDK and was not built.
+
 ## 2026-12-28 — AI chat: Chrome tools, and the Agent pane sees chats
 
 A Claude chat passes `--chrome` when tereditor's setting or Claude Code's own `claudeInChromeDefaultEnabled` is on, and `--no-chrome` for a
