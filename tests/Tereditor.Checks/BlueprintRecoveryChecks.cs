@@ -83,20 +83,21 @@ internal static class BlueprintRecoveryChecks
                 StartAgent();
             }
             Until(() => commands.Count == 1 && app.Window.GetLogicalDescendants().OfType<Avalonia.Controls.Control>().Any(control => control.Name == "Blueprint"));
+            // The launch line is built before the host is asked to prepare the agent, and the tab opens after that.
+            var author = session is null ? "blueprint-author" : "missing-author";
+            Until(() => app.Window.Layout.State.Groups.SelectMany(group => app.Window.Layout.Tabs(group.Id)).Any(tab => tab.Kind == "terminal" && tab.Id == author));
             var command = commands.Single();
-            var tabs = app.Window.Layout.State.Groups.SelectMany(group => app.Window.Layout.Tabs(group.Id)).Where(tab => tab.Kind == "terminal").ToArray();
             if (session is not null)
             {
                 Require(command.ResumeSessionId == session, $"A missing recorded author resumes its exact session, not '{command.ResumeSessionId}'.");
                 Require(command.InitialPrompt is null && command.SystemPrompt is null, "A missing recorded author resumes without submitting a new initial or system prompt.");
-                Require(tabs.Any(tab => tab.Id == "missing-author"), $"A missing recorded author resumes in its own tab, not in [{string.Join(", ", tabs.Select(tab => tab.Id))}].");
             }
             else
             {
-                Require(command.ResumeSessionId is null && command.InitialPrompt is { Length: > 0 } && command.SystemPrompt is { Length: > 0 } && tabs.Any(tab => tab.Id == "blueprint-author"),
+                Require(command.ResumeSessionId is null && command.InitialPrompt is { Length: > 0 } && command.SystemPrompt is { Length: > 0 },
                     "An author without a recorded session starts a visible fresh author with the existing-document instructions.");
-                var state = Call<BlueprintScope, BlueprintChangedPayload>(BlueprintContract.Get, new(project)).State;
-                Require(state?.Author is BlueprintTerminalAuthor { TabKey: "blueprint-author" }, "Fresh recovery records the terminal as the Blueprint author.");
+                // Fresh recovery records the terminal as the Blueprint author, once its tab is open.
+                Until(() => Call<BlueprintScope, BlueprintChangedPayload>(BlueprintContract.Get, new(project)).State?.Author is BlueprintTerminalAuthor { TabKey: "blueprint-author" });
             }
             Require(Call<BlueprintScope, BlueprintChangedPayload>(BlueprintContract.Get, new(project)).State?.AgentId == agentId, "Recovery preserves the selected agent identity.");
             Require(File.ReadAllText(Path.Combine(project, BlueprintContract.File)).Contains("Keep the current document.", StringComparison.Ordinal),
