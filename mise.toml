@@ -184,8 +184,8 @@ run = "dotnet restore Tereditor.slnx"
 [tasks."restore:update"]
 description = "Re-resolve packages and rewrite the packages.lock.json files; use after changing a package version or reference, then commit the locks"
 env = { RestoreLockedMode = "false" }
-run = ["dotnet restore Tereditor.slnx --force-evaluate", "dotnet restore scripts/host-link.cs --force-evaluate", "dotnet restore scripts/ci-run.cs --force-evaluate", "dotnet restore scripts/tasks/dev.cs --force-evaluate", "dotnet restore benchmarks/ghostty/run.cs --force-evaluate", "dotnet restore tests/Tereditor.Language.Integration/run.cs --force-evaluate", "dotnet restore tests/Tereditor.Browser.Checks/compression.cs --force-evaluate", "dotnet restore src/Tereditor.Plugins.ClaudeCode/scripts/GenerateSettingsReference.cs --force-evaluate"]
-run_windows = ["dotnet restore Tereditor.slnx --force-evaluate", "dotnet restore scripts\\host-link.cs --force-evaluate", "dotnet restore scripts\\ci-run.cs --force-evaluate", "dotnet restore scripts\\tasks\\dev.cs --force-evaluate", "dotnet restore benchmarks\\ghostty\\run.cs --force-evaluate", "dotnet restore tests\\Tereditor.Language.Integration\\run.cs --force-evaluate", "dotnet restore tests\\Tereditor.Browser.Checks\\compression.cs --force-evaluate", "dotnet restore src\\Tereditor.Plugins.ClaudeCode\\scripts\\GenerateSettingsReference.cs --force-evaluate"]
+run = ["dotnet restore Tereditor.slnx --force-evaluate", "dotnet restore scripts/host-link.cs --force-evaluate", "dotnet restore scripts/ci-run.cs --force-evaluate", "dotnet restore scripts/tasks/dev.cs --force-evaluate", "dotnet restore scripts/tasks/heap-report.cs --force-evaluate", "dotnet restore benchmarks/ghostty/run.cs --force-evaluate", "dotnet restore tests/Tereditor.Language.Integration/run.cs --force-evaluate", "dotnet restore tests/Tereditor.Browser.Checks/compression.cs --force-evaluate", "dotnet restore src/Tereditor.Plugins.ClaudeCode/scripts/GenerateSettingsReference.cs --force-evaluate"]
+run_windows = ["dotnet restore Tereditor.slnx --force-evaluate", "dotnet restore scripts\\host-link.cs --force-evaluate", "dotnet restore scripts\\ci-run.cs --force-evaluate", "dotnet restore scripts\\tasks\\dev.cs --force-evaluate", "dotnet restore scripts\\tasks\\heap-report.cs --force-evaluate", "dotnet restore benchmarks\\ghostty\\run.cs --force-evaluate", "dotnet restore tests\\Tereditor.Language.Integration\\run.cs --force-evaluate", "dotnet restore tests\\Tereditor.Browser.Checks\\compression.cs --force-evaluate", "dotnet restore src\\Tereditor.Plugins.ClaudeCode\\scripts\\GenerateSettingsReference.cs --force-evaluate"]
 
 [tasks.audit]
 description = "Fail on any known vulnerability (moderate or above, transitive included) in the locked packages"
@@ -226,6 +226,10 @@ run = "dotnet run --file scripts/tasks/native.cs -- --instrumented"
 [tasks.memory-footprint]
 description = "Run the instrumented build (instrumented-native --no-run) with chosen TEREDITOR_MEMORY_* switches, take footprint, vmmap and the memory counters after a settle time (--settle, default 7 min) and print one table of every recorded run (--label, --table, --clear, --print); macOS"
 run = "dotnet run --file scripts/tasks/memory-footprint.cs --"
+
+[tasks.heap-report]
+description = "The running instrumented app's managed heap by type, with type names, retained sizes and paths from the roots (--pid, --top, --paths); Linux and macOS"
+run = "dotnet run --file scripts/tasks/heap-report.cs --"
 
 [tasks.host]
 description = "Run only the remote host and print its connection QR code (TEREDITOR_CONNECT_HOST)"

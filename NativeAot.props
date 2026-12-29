@@ -19,7 +19,8 @@
     <StripSymbols>false</StripSymbols>
     <CompressSymbols>false</CompressSymbols>
   </PropertyGroup>
-  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'linux-x64' or '$(RuntimeIdentifier)' == 'linux-arm64'">
+  <!-- The instrumented build (EventSource on) keeps the symbol table: scripts/tasks/heap-report.cs names heap types from it. -->
+  <ItemGroup Condition="('$(RuntimeIdentifier)' == 'linux-x64' or '$(RuntimeIdentifier)' == 'linux-arm64') and '$(EventSourceSupport)' != 'true'">
     <ExtraLinkerArg Include="--strip-all" />
   </ItemGroup>
   <Target Name="TereditorAotPublishNativeOnly" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishAot)' == 'true'">
