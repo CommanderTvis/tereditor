@@ -66,6 +66,7 @@ internal static partial class CiCoverageChecks
         ["--chat-chips"] = Cases("chat-chips"),
         ["--chat-composer-narrow"] = Cases("claude-chat-ui-composer"),
         ["--chat-copy"] = Cases("chat-copy"),
+        ["--chat-tool-files"] = Cases("claude-chat-ui-transcript"),
         ["--chat-mentions"] = Cases("chat-mentions", "claude-chat-ui-composer"),
         ["--check-root"] = Cases("check-root"),
         ["--check-root-child"] = new Exempt("Fixture, not a check: the child process of the check-root case"),
