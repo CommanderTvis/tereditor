@@ -12,6 +12,7 @@ using Avalonia.Threading;
 
 using Tereditor.Plugins.Acp;
 using Tereditor.Plugins.Acp.UI;
+using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.UI.Kit;
 using Tereditor.UI.Panels;
@@ -98,7 +99,7 @@ internal static class AgentPaneAgentsChecks
             pane.Sync();
             Require(Chips(pane).SequenceEqual(["claude"]) && Named<Button>(pane, "AgentAdd_acp") is null && LastGear(pane), "Beside another agent, the chip row ends with the gear and has no add button.");
             Press(pane, "AgentPlugins");
-            Require(opened.Count == 2 && opened[1] == UiPages.Plugins, "The gear in the chip row opens Settings › Plugins: " + string.Join(",", opened));
+            Require(opened.Count == 2 && opened[1] == UiPages.PluginGroup(PluginCategories.Agents), "The gear in the chip row opens Settings › Plugins at the Agents group: " + string.Join(",", opened));
 
             list.AddRange([new("junie", "Junie"), new("copilot", "GitHub Copilot")]);
             registry.Invalidate("acp");
@@ -184,13 +185,13 @@ internal static class AgentPaneAgentsChecks
             Dispatcher.UIThread.RunJobs();
             Require(Chips(pane).SequenceEqual(["claude"]) && Named<Button>(pane, "AgentAdd_acp") is null && LastGear(pane), "With the ACP plugin off the chip row still ends with the gear.");
             Press(pane, "AgentPlugins");
-            Require(opened.SequenceEqual([UiPages.Plugins]), "With the ACP plugin off the gear opens Settings › Plugins: " + string.Join(",", opened));
+            Require(opened.SequenceEqual([UiPages.PluginGroup(PluginCategories.Agents)]), "With the ACP plugin off the gear opens Settings › Plugins at the Agents group: " + string.Join(",", opened));
             registry.RemovePlugin("claude-code");
             pane.Sync();
             Require(Chips(pane).Length == 0 && Named<Button>(pane, "AgentPlugins") is null, "With no chip there is no gear.");
         }
         finally { window.Close(); }
-        Console.WriteLine("PASS agent pane gear: one gear last in the chip row opens Settings › Plugins, with ACP on or off");
+        Console.WriteLine("PASS agent pane gear: one gear last in the chip row opens Settings › Plugins at the Agents group, with ACP on or off");
     }
 
     private static void Click(Control pane, string name)

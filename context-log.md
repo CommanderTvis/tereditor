@@ -11,6 +11,12 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — Agent pane gear opens Plugins at the Agents group
+
+The gear after the agent chips opens Settings › Plugins scrolled so the Agents heading is at the top (`UiPages.PluginGroup`, the page id
+`Plugins#<category>`, also for other plugins). It works from closed or open Settings; the other Plugins links are unchanged. Checked headless
+on Linux with `--plugins-settings` (the category link on a real workbench) and `--agent-pane` (the gear's target); not seen on macOS or Windows.
+
 ## 2026-12-29 — Antigravity can bypass permissions
 
 Antigravity 1.6.2 takes `--dangerously-skip-permissions` for `agy` and `agy acp`; its ACP modes (default, accept-edits, plan) have none that
@@ -220,4 +226,3 @@ Registry icons are monochrome; `AcpBrandIcons` gives Junie an approximated green
 ## 2026-12-14 — Freehand agent
 
 New builtin plugin Freehand (early support, off by default, needs ACP): terminal launcher, ACP chat, tereditor MCP tools and instructions, agent page, model source, managed `freehand-ai` 0.1.5 through uv after a click. It uses its own home under `~/.tereditor/freehand`. A provider key stays in Freehand's process environment. Checked in the cloud: `--freehand` and related modes, real freehand-ai against a fake endpoint. Not verified: full suite on the final commit, its terminal UI, the C# install against real uv, macOS, NativeAOT, Android, Browser.
-

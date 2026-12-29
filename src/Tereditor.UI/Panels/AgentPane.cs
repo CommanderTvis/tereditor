@@ -295,10 +295,10 @@ internal sealed class AgentPane : DockPanel
         return button;
     }
 
-    // The gear at the end of the chip row: Settings, Plugins, where plugins are turned on. One button, the same size as a chip's height.
+    // The gear at the end of the chip row: Settings, Plugins at the Agents group, where agents are turned on. One button, the same size as a chip's height.
     private Button PluginsButton()
     {
-        void Open() => openSettings(UiPages.Plugins);
+        void Open() => openSettings(UiPages.PluginGroup(PluginCategories.Agents));
         var button = Ui.IconButton("settings", "Open Plugins settings", Open);
         button.Name = "AgentPlugins";
         button.HorizontalAlignment = HorizontalAlignment.Left;
