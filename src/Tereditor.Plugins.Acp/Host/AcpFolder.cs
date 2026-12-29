@@ -14,6 +14,8 @@ internal sealed partial class AcpFolder
     private readonly List<ChatItem> items = [];
     private readonly Dictionary<string, int> index = [];
     private readonly Dictionary<string, string> full = [];
+    // Each call's title and kind as the agent sent them, by call id.
+    private readonly Dictionary<string, (string Title, string Kind)> calls = [];
 
     /// <summary>Under the session's gate: what this conversation keeps, for the memory log.</summary>
     internal void Measure(ref ChatMemoryTally tally)
@@ -103,6 +105,7 @@ internal sealed partial class AcpFolder
         items.Clear();
         index.Clear();
         full.Clear();
+        calls.Clear();
         changed.Clear();
         removed.Clear();
         streaming = null;
@@ -359,7 +362,13 @@ internal sealed partial class AcpFolder
         var meta = (update["_meta"] as JsonObject)?["claudeCode"];
         // The adapter names the tool in its meta. A subagent call keeps that name (the view nests and opens its thread by it) and its title is the summary.
         var subagent = StartsSubagent(Str(meta, "toolName")) ? Str(meta, "toolName") : StartsSubagent(existing?.Name) ? existing!.Name : null;
-        var name = subagent ?? (Str(update, "title") is { Length: > 0 } title ? title : existing?.Name ?? (Str(update, "kind") is { Length: > 0 } kind ? kind : "Tool"));
+        var (sent, kind) = existing is not null && calls.TryGetValue(callId, out var known) ? known : ("", "");
+        if (Str(update, "title") is { Length: > 0 } title) sent = title;
+        if (Str(update, "kind") is { Length: > 0 } said) kind = said;
+        calls[callId] = (sent, kind);
+        // Read from the title as sent each time: the input that proves what it encodes may come in a later update.
+        var shown = sent.Length > 0 ? AcpToolTitle.Plain(sent, kind, update["rawInput"] ?? (sent.Contains('\\') && existing is not null ? JsonNode.Parse(existing.Input.GetRawText()) : null)) : null;
+        var name = subagent ?? shown ?? existing?.Name ?? (kind.Length > 0 ? kind : "Tool");
         var state = update.ContainsKey("status") ? StateOf(Str(update, "status")) : existing?.State ?? ChatToolState.Pending;
         var path = (update["locations"] as JsonArray)?.OfType<JsonObject>().Select(location => Str(location, "path")).FirstOrDefault(p => p.Length > 0) ?? existing?.FilePath;
         var fileLine = (update["locations"] as JsonArray)?.OfType<JsonObject>().Select(location => location["line"] is JsonValue value && value.TryGetValue<int>(out var number) && number > 0 ? number : (int?)null).FirstOrDefault() ?? existing?.FileLine;
@@ -391,7 +400,7 @@ internal sealed partial class AcpFolder
         var input = update["rawInput"] is { } raw ? AcpLocalJson.Input(raw) : existing?.Input ?? AcpLocalJson.Input(null);
         var truncated = output is { } o && o.Length > ChatContract.OutputLimit;
         if (truncated) full[id] = output!;
-        var summary = existing?.Summary ?? (subagent is not null && Str(update, "title") is { Length: > 0 } described ? described : path is { Length: > 0 } ? path : null);
+        var summary = existing?.Summary ?? (subagent is not null && shown is not null ? shown : path is { Length: > 0 } ? path : null);
         Put(new ChatToolItem(id, existing?.Seq ?? Next(), name, input, state) { ParentId = ParentOf(update) ?? existing?.ParentId, Summary = summary, Output = truncated ? output![..ChatContract.OutputLimit] : output, OutputTruncated = truncated, FilePath = path, FileLine = fileLine, A2ui = a2ui ?? ChatA2ui.FromText(output) });
     }
 
@@ -518,7 +527,11 @@ internal sealed partial class AcpFolder
     public ChatPermissionItem AddPermission(string requestId, JsonObject toolCall, IReadOnlyList<AcpPermissionOption> options)
     {
         CloseStreaming();
-        var title = Str(toolCall, "title");
+        // The request may name only the call: what the call said before stands in.
+        var call = Str(toolCall, "toolCallId");
+        var kind = Str(toolCall, "kind") is { Length: > 0 } said ? said : calls.GetValueOrDefault(call).Kind ?? "";
+        var rawInput = toolCall["rawInput"] ?? (Get<ChatToolItem>("t" + call) is { } asked ? JsonNode.Parse(asked.Input.GetRawText()) : null);
+        var title = AcpToolTitle.Plain(Str(toolCall, "title"), kind, rawInput);
         var always = options.FirstOrDefault(option => option.Kind == "allow_always");
         var locations = (toolCall["locations"] as JsonArray ?? []).OfType<JsonObject>().Where(location => Str(location, "path").Length > 0)
             .Select(location => Str(location, "path") + (location["line"] is JsonValue line && line.TryGetValue<int>(out var number) ? ":" + number : "")).ToList();
@@ -536,14 +549,14 @@ internal sealed partial class AcpFolder
                     break;
             }
         }
-        var item = new ChatPermissionItem("p" + ++counter, Next(), requestId, title.Length > 0 ? title : Str(toolCall, "kind"), AcpLocalJson.Input(toolCall["rawInput"]))
+        var item = new ChatPermissionItem("p" + ++counter, Next(), requestId, title.Length > 0 ? title : kind, AcpLocalJson.Input(toolCall["rawInput"]))
         {
             Title = title,
             Description = notes.Length > 0 ? notes.ToString().TrimEnd() : null,
             Prompt = title.Length > 0 ? $"Allow \"{title}\"?" : "Allow this action?",
             AlwaysLabel = always?.Name,
             Decision = ChatPermissionDecision.Pending,
-            ToolKind = Str(toolCall, "kind") is { Length: > 0 } kind ? kind : null,
+            ToolKind = kind.Length > 0 ? kind : null,
             Locations = locations,
             Diffs = diffs,
             Options = [.. options.Select(option => new ChatPermissionOption(option.Id, option.Name, option.Kind) { Warning = option.Warning })]

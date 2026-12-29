@@ -523,6 +523,52 @@ internal static class AcpChecks
         folder.Apply(Json("""{"sessionUpdate":"usage_update","used":53000,"size":200000.0,"cost":{"amount":0.5,"currency":"USD"}}"""));
         Require(folder.Header.Usage is { ContextTokens: 53000, ContextWindow: 200000, CostUsd: 0.5 }, "Usage reads integers and fractions.");
         Require(!folder.Apply(Json("""{"sessionUpdate":"something_new"}""")), "An unknown kind is reported as not folded and costs nothing.");
+        Titles();
+    }
+
+    // A title that carries an argument as a JSON literal reads as plain text; commands, paths and patterns keep their quotes and backslashes.
+    private static void Titles()
+    {
+        var folder = new AcpFolder();
+        var calls = 0;
+        ChatToolItem Call(string title, string kind, object? rawInput = null)
+        {
+            var update = new JsonObject { ["sessionUpdate"] = "tool_call", ["toolCallId"] = "n" + ++calls, ["title"] = title, ["kind"] = kind };
+            if (rawInput is JsonObject input) update["rawInput"] = input;
+            folder.Apply(update);
+            return folder.Items.OfType<ChatToolItem>().Single(tool => tool.Id == "tn" + calls);
+        }
+        const string query = "\"human-timeline anchoring\" OR \"tool-call rounds\" SKILL.md github";
+        var encoded = JsonValue.Create(query).ToJsonString(new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        Require(encoded.Contains("\\\"", StringComparison.Ordinal) && Call(encoded + " on Web", "search").Name == query + " on Web", "A title that starts with an encoded query shows the query.");
+        Require(Call(JsonValue.Create(query).ToJsonString() + " on Web", "fetch").Name == query + " on Web", "Unicode escapes for quotes decode too.");
+        Require(Call("Search " + encoded, "search", new JsonObject { ["query"] = query }).Name == "Search " + query, "A literal anywhere decodes when the input holds its text.");
+        Require(Call("Find \"\\\\d+\\\\.cs\"", "search", new JsonObject { ["args"] = new JsonArray("\\d+\\.cs") }).Name == "Find \\d+\\.cs", "An encoded pattern keeps its own backslashes.");
+        foreach (var (title, kind) in new[]
+        {
+            ("Read C:\\Users\\me\\new\\table.txt", "read"),
+            ("\"C:\\temp\\new.txt\"", "read"),
+            ("\"C:\\\\Program Files\\\\x\" on disk", "other"),
+            ("grep \"\\bfoo\\b\" src", "search"),
+            ("\"\\bfoo\\b\"", "search"),
+            ("\"say \\\"hi\\\"\" | tee log", "execute"),
+            ("echo \"say \\\"hi\\\"\"", "execute"),
+            ("Replace \"a \\\"b\\\"\"", "edit"),
+            ("\"a \\\"b\\\"", "other"),
+            ("\"foo bar\" on Web", "search")
+        })
+            Require(Call(title, kind, new JsonObject { ["command"] = title }).Name == title, "A title that is not shown to be JSON stays as sent: " + title);
+        Require(Call(encoded, "execute", new JsonObject { ["command"] = query }).Name == query, "A command title that is its own input, encoded, shows the command.");
+
+        // The input, and an update without a title, may come later.
+        Call("Search " + encoded, "search");
+        var later = "n" + calls;
+        folder.Apply(new JsonObject { ["sessionUpdate"] = "tool_call_update", ["toolCallId"] = later, ["rawInput"] = new JsonObject { ["query"] = query } });
+        folder.Apply(new JsonObject { ["sessionUpdate"] = "tool_call_update", ["toolCallId"] = later, ["status"] = "completed" });
+        Require(folder.Items.OfType<ChatToolItem>().Single(tool => tool.Id == "t" + later).Name == "Search " + query, "A later input decodes the title, and it stays decoded.");
+
+        var card = folder.AddPermission("perm1", new JsonObject { ["toolCallId"] = later, ["title"] = "Search " + encoded }, []);
+        Require(card.ToolName == "Search " + query && card.Title == card.ToolName && card.Prompt == $"Allow \"Search {query}\"?", "The permission card shows the same plain title, proven by the call's input.");
     }
 
     // What the agent receives for the editor's selection, a preview's selection, picked files and folders, images and the editor's context.

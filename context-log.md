@@ -18,6 +18,13 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — ACP Account section is laid out like Claude Code's
+
+`AcpSignInSection` draws signed-in ways as account rows, then the provider, and folds absent logins and variables under "Other ways
+to sign in". Children mark their account values (`AcpSignInState`); the settings page uses the same section. It no longer says nothing
+was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
+with a real Antigravity.
+
 ## 2026-12-29 — File type icon cards show sample icons
 
 Each card in Settings > Appearance draws folder, C#, Markdown, JSON and image icons through the tree's code
