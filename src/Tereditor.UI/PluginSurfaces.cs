@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using Tereditor.Host.Abstractions;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.ClaudeCode;
 using Tereditor.UI.Docking;
 using Tereditor.UI.Plugins;
 
@@ -262,9 +263,26 @@ public sealed partial class WorkbenchWindow
         // A plugin's own document wears the icon its scheme registered.
         if (tab.Kind == PluginDocumentKind && Plugins.Document(tab.Path.Split(':')[0]) is { Value.Icon: { } documentIcon } owner)
             return PluginIcons.Resolve(documentIcon, Plugins.Entry(owner.PluginId), brush, 14);
+        if (TerminalAgentPlugin(tab, workspace) is { } agent)
+            return PluginIcons.Resolve(agent.Icon, agent, brush, 14, "terminal");
         if (tab.Path.Length > 0 && !tab.IsTool && FileIconAnswer(tab.Path) is { } icon)
             return ResolveFileIcon(icon, brush);
         return null;
+    }
+
+    /// <summary>
+    /// The plugin of the agent the host sees in a terminal, whose icon the tab wears when no decoration gives one. It reads the host's
+    /// record and roster only, not the plugin's UI half: that half stays off while this app and the host speak different wire versions
+    /// (a phone behind the desktop), and an external plugin has none on a client that cannot open it.
+    /// </summary>
+    private PluginRosterEntry? TerminalAgentPlugin(DockTab tab, string? workspace)
+    {
+        if (tab.Kind != "terminal") return null;
+        var terminal = new TerminalRef(workspace ?? Layout.State.ActiveWorkspace, tab.Id);
+        if (state.Current.TerminalAgents.FirstOrDefault(agent => agent.Terminal == terminal)?.Record.Kind is not { } kind) return null;
+        // An agent record names its plugin, except Claude Code's, which names the launcher.
+        var entry = Plugins.Entry(kind == "claude" ? ClaudeCodeContract.Id : kind);
+        return entry is { Status: PluginStatus.Active, Icon.Length: > 0 } ? entry : null;
     }
 
     private object FileTreeIconKey(ProjectFile file) =>
@@ -305,6 +323,7 @@ public sealed partial class WorkbenchWindow
     {
         var decoration = Decoration(tab, workspace);
         var icon = tab.IsTool ? Plugins.Tool(tab.Id)?.Icon : tab.Kind == PluginDocumentKind ? PluginDocumentOwner(tab)?.Value.Icon : tab.Path.Length > 0 ? FileIconAnswer(tab.Path)?.Icon : null;
+        icon ??= TerminalAgentPlugin(tab, workspace)?.Icon;
         return decoration is null && icon is null ? "" : $"{tab.Id}\t{decoration?.PluginId}\t{decoration?.Decoration.Icon}\t{decoration?.Decoration.IconSvg?.GetHashCode()}\t{decoration?.Decoration.Adornment is not null}\t{icon}";
     }
 

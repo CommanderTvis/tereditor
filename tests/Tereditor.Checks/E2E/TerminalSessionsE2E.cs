@@ -151,13 +151,13 @@ internal static class TerminalSessionsE2E
         internal Uri Address { get; }
 
         // Without keepAfterExit, exited shells keep their tabs, as a host that predates the setting does.
-        internal RemoteHost(string root, Func<bool>? keepAfterExit = null)
+        internal RemoteHost(string root, Func<bool>? keepAfterExit = null, Func<Tereditor.Host.Core.Plugins.PluginHostSeams, Tereditor.Host.Core.Plugins.PluginHostSeams>? plugins = null, string? stateDirectory = null)
         {
             // The shell kept for undo follows the host's own setting, as the composition root wires it; these checks
             // close for good unless one turns undo on.
             pty = new("/bin/sh", keepAfterExit: keepAfterExit, undoCloseSeconds: () => (server?.Services.GetRequiredService<IHostStateService>() as HostStateStore)?.Current.Settings.TerminalUndoCloseSeconds ?? 0);
             Host = new E2eTerminals(pty);
-            server = RemoteServer.Create(root, IPAddress.Loopback, 0, Token, terminals: Host);
+            server = RemoteServer.Create(root, IPAddress.Loopback, 0, Token, stateDirectory, terminals: Host, plugins: plugins);
             UndoCloseSeconds = 0;
             Task.Run(() => server.StartAsync()).GetAwaiter().GetResult();
             Address = new Uri(server.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single());

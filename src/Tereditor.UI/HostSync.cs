@@ -223,6 +223,8 @@ public sealed partial class WorkbenchWindow
             ApplyTabLayout();
             ApplyTerminalCatalog();
         }
+        // A terminal's icon follows its agent record also when no plugin's UI half is on to ask for a redraw.
+        if (!next.TerminalAgents.SequenceEqual(previous.TerminalAgents)) RefreshDecorations();
         if (!next.TerminalTitles.SequenceEqual(previous.TerminalTitles))
         {
             ApplyTerminalTitles(next);

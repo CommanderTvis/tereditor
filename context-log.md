@@ -11,6 +11,13 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — ACP Account section is laid out like Claude Code's
+
+`AcpSignInSection` draws signed-in ways as account rows, then the provider, and folds absent logins and variables under "Other ways
+to sign in". Children mark their account values (`AcpSignInState`); the settings page uses the same section. It no longer says nothing
+was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
+with a real Antigravity.
+
 ## 2026-12-29 — Instrumented build logs its own memory; heap report with type names
 
 `instrumented-native` writes `~/.tereditor/logs/memory.log` by itself (`MemoryLog`, owners in `MemoryOwners` and `ChatMemory`);
