@@ -21,4 +21,12 @@
     <Error Condition="('$(RuntimeIdentifier)' == 'browser-wasm' or '$(UseMonoRuntime)' == 'true') and '$(TereditorMono)' != 'true'"
            Text="$(MSBuildProjectName) runs on Mono, which cannot execute runtime-async methods: set TereditorMono." />
   </Target>
+  <!--
+    The shipped skills (src/Tereditor.Plugins.Agent.Skills) are copied into the output, and a skill removed from the source would stay
+    there: MSBuild deletes such leftovers only through the file lists in obj, and a workspace cloned from another checkout (git-ignored
+    bin and obj, .tereditor/workspace.toml) has lists of that checkout's paths. A fresh copy each build keeps the output equal to the source.
+  -->
+  <Target Name="RemoveShippedSkills" BeforeTargets="_CopyOutOfDateSourceItemsToOutputDirectory" Condition="'$(OutDir)' != '' and '$(DesignTimeBuild)' != 'true'">
+    <RemoveDir Directories="$(OutDir)plugins/claude-code/assets/marketplace/claude-plugin/skills;$(OutDir)plugins/codex/assets/skills" />
+  </Target>
 </Project>
