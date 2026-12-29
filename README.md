@@ -89,37 +89,37 @@ Definitions, references and diagnostics on <a href="https://claude.ai/code">clau
 
 Get the [nightly build](https://github.com/CommanderTvis/tereditor/releases/tag/nightly).
 
-- macOS (Apple silicon): the `.dmg`, or [Homebrew](https://brew.sh):
+macOS (Apple silicon): the `.dmg`, or [Homebrew](https://brew.sh):
 
-  ```sh
-  brew trust --tap commandertvis/homebrew
-  brew tap commandertvis/homebrew https://github.com/CommanderTvis/homebrew
-  brew install --cask commandertvis/homebrew/tereditor
-  ```
+```sh
+brew trust --tap commandertvis/homebrew
+brew tap commandertvis/homebrew https://github.com/CommanderTvis/homebrew
+brew install --cask commandertvis/homebrew/tereditor
+```
 
-  If you use the `.dmg`, move the app to Applications, then run:
+If you use the `.dmg`, move the app to Applications, then run:
 
-  ```sh
-  xattr -dr com.apple.quarantine /Applications/tereditor.app
-  ```
+```sh
+xattr -dr com.apple.quarantine /Applications/tereditor.app
+```
 
-- Windows: extract the ZIP and open `client\tereditor.exe`. If Windows blocks it, click More info, then Run anyway.
-  Or use WinGet in Terminal (Admin):
+Windows: extract the ZIP and open `client\tereditor.exe`. If Windows blocks it, click More info, then Run anyway.
+Or use WinGet in Terminal (Admin):
 
-  ```powershell
-  winget source add --name commandertvis --arg https://commandertvis-winget.vercel.app --type Microsoft.Rest
-  winget install --id CommanderTvis.Tereditor --exact --source commandertvis --scope user
-  ```
+```powershell
+winget source add --name commandertvis --arg https://commandertvis-winget.vercel.app --type Microsoft.Rest
+winget install --id CommanderTvis.Tereditor --exact --source commandertvis --scope user
+```
 
-- Linux: the AppImage (Ubuntu 22.04 or newer).
-- Android: the APK, a [client](https://commandertvis.github.io/tereditor/docs/#remote-android) for tereditor on another computer.
+Linux: the AppImage (Ubuntu 22.04 or newer).
 
-[Details](https://commandertvis.github.io/tereditor/docs/#install) · [Build from source](https://commandertvis.github.io/tereditor/docs/#develop-build)
+Android: the APK, a [client](https://commandertvis.github.io/tereditor/docs/#remote-android) for tereditor on another computer.
+tereditor updates often, so you can add its F-Droid repository instead and get updates in the app:
 
-## More
+`https://commandertvis.github.io/fdroid/repo?fingerprint=09060D15137A4CA578EBB01435F5A9C4837A3CE2B241821F1F285AB644AD69D6`
 
-[Documentation](https://commandertvis.github.io/tereditor/docs/)
+<img src="website/docs/images/fdroid-qr.png" alt="QR code for the tereditor F-Droid repository URL" width="160">
 
-Inspired by ThinkRail. Thank you.
+Inspired by ThinkRail.
 
 P.S.: The name joins TERminal and EDITOR.

@@ -46,6 +46,7 @@
   <topic id="install-android">
     <say>The Android app, for Android 7.0 or later, connects to tereditor on your computer and shows it.</say>
     <fact>Download the <a href="https://github.com/CommanderTvis/tereditor/releases/download/nightly/tereditor-nightly.apk">APK</a>, install it, then <see ref="remote">connect it</see> to your computer.</fact>
+    <fact>tereditor updates often, so you can add its F-Droid repository instead and get updates in the app: <c>https://commandertvis.github.io/fdroid/repo?fingerprint=09060D15137A4CA578EBB01435F5A9C4837A3CE2B241821F1F285AB644AD69D6</c></fact>
   </topic>
   <topic id="install-try">
     <say>The Playground runs tereditor in a browser tab with nothing to install, and keeps your files in that browser.</say>
