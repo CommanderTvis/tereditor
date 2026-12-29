@@ -34,6 +34,8 @@ internal static class Program
         if (args.SequenceEqual([AirContextChecks.FakeMcpArgument])) { AirContextChecks.FakeMcp(); return; }
         if (args.SequenceEqual([FontFallbackChecks.ChildArgument])) { FontFallbackChecks.Child(); return; }
         Environment.SetEnvironmentVariable("TEREDITOR_LSP_DISABLE", "1");
+        // Set when the checks run from a terminal an agent was started in, and inherited by every fixture terminal: a typed agent there would read as launched by the app.
+        Environment.SetEnvironmentVariable("TEREDITOR_UI_LAUNCH", null);
         // No host the checks start asks a real tea; the Gitea checks use a fake one (GiteaChecks).
         Environment.SetEnvironmentVariable("TEREDITOR_TEA_OFFLINE", "1");
         // No check may take this machine's real Secure Event Input.
