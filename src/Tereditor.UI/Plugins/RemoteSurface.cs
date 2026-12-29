@@ -675,6 +675,13 @@ internal sealed class RemoteSurface : Decorator
         Tree.Clear();
     }
 
+    // The plugin's process has Avalonia's default shortcuts, whose command key is Control, wherever the plugin runs. Where the command
+    // key here is Command (macOS), it goes over as Control, so Command+V, +C, +A and +Z reach the plugin's text fields as they do here.
+    private static int Wire(int modifiers) =>
+        (modifiers & (int)KeyModifiers.Meta) != 0 && Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers == KeyModifiers.Meta
+            ? modifiers & ~(int)KeyModifiers.Meta | (int)KeyModifiers.Control
+            : modifiers;
+
     private void Send(SurfaceInputKind kind, Point at = default, int button = 0, int modifiers = 0, Vector delta = default, KeyEventArgs? key = null, string text = "", int popup = 0, int caret = 0, int node = 0)
     {
         if (closed || Child is not null) return;
@@ -682,7 +689,7 @@ internal sealed class RemoteSurface : Decorator
         if (kind is not (SurfaceInputKind.PointerLeave or SurfaceInputKind.Clipboard) && key?.Key != Key.Escape) Volatile.Write(ref popupsUntil, Environment.TickCount64 + InputWindowMs);
         if (kind is SurfaceInputKind.PointerDown or SurfaceInputKind.PointerUp or SurfaceInputKind.KeyDown or SurfaceInputKind.Text && inputAt == 0)
             inputAt = System.Diagnostics.Stopwatch.GetTimestamp();
-        surface.Input(new SurfaceInput(0, kind, at.X, at.Y, button, modifiers, delta.X, delta.Y, key is null ? 0 : (int)key.Key,
+        surface.Input(new SurfaceInput(0, kind, at.X, at.Y, button, Wire(modifiers), delta.X, delta.Y, key is null ? 0 : (int)key.Key,
             key is null ? 0 : (int)key.PhysicalKey, key?.KeySymbol ?? text, popup, caret, node));
     }
 
