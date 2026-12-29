@@ -196,12 +196,12 @@ callback: a bounds change draws synchronously only while the swap chain exists, 
 surface is hidden (only the render thread, which checks visibility, rebuilds it). After every draw, reclaim and release, each
 renderer publishes what its swap chain holds (font atlas copies, cell and uniform buffers, targets) to process-wide totals
 (`gpu-bytes.zig`, copied to `src/renderer/gav_gpu_bytes.zig`); `gav_texture_gpu_bytes` reads them from any thread and
-`GhosttyMemory` exposes them with the live views to the app's memory counters.
+`GhosttyMemory` exposes them with the live views to a host's memory counters.
 
 `ExternalIo.patch` adds this backend to pinned Ghostty and exposes its existing
 locked output parser through the C ABI. It creates no subprocess, socket or RPC
-transport. tereditor's local Metal and Skia factories both attach directly to the
-app-owned host service; remote Metal retains its authenticated relay.
+transport. tereditor's app uses only the Skia control. Its Metal factories, for checks and benchmarks,
+attach directly to the app-owned host service locally and through an authenticated relay remotely.
 
 ## Prompts
 

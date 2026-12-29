@@ -14,7 +14,7 @@ namespace Tereditor.UI.Terminal;
 // Where a relay reaches the host's terminal sessions, and the same sessions for busy checks and closing.
 public sealed record RemoteTerminalConnection(Uri Endpoint, string Token, ITerminalService Terminals);
 
-// Runs inside an embedded terminal as the child process of every tab, attaching it to a host PTY session.
+// Runs as the child process of a relayed Metal terminal (MetalTerminals, checks and benchmarks only), attaching it to a host PTY session.
 public static class TerminalRelay
 {
     public const string Argument = "--terminal-relay";

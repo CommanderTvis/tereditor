@@ -123,7 +123,7 @@ public sealed class ClientSession(string filesDirectory, ShellSwitch shell) : ID
         var state = new SharedState(states, profile.Data.Preferences, null, connection);
         Func<IProjectServices> sessions = () => new RemoteProjectAdapter(address, token, connection);
         // Android draws terminals with Skia only; the host runs their shells.
-        var factory = TerminalBackends.Ghostty(new RemoteTerminalConnection(address, token, terminals), () => TerminalRenderers.Skia);
+        var factory = TerminalBackends.Ghostty(terminals);
         Endpoint = endpoint;
         // Sideways scrolling is a chore under a finger: lines wrap at the screen's edge whatever the line width says.
         Tereditor.Scintilla.ScintillaEditor.WrapAlways = true;

@@ -37,7 +37,7 @@ internal static partial class ShellIntegrationChecks
         WithFixture(fixture, () =>
         {
             var pty = new PtyTerminalService("/bin/zsh", shellIntegration: () => true);
-            var factory = TerminalBackends.Ghostty(new LocalTerminalAdapter(pty), () => TerminalRenderers.Skia);
+            var factory = TerminalBackends.Ghostty(new LocalTerminalAdapter(pty));
             var terminal = new TerminalView(factory, new TerminalLaunch(Path.Combine(fixture, "workspace"), "skia-prompts-" + Guid.NewGuid().ToString("N"),
                 Path.Combine(fixture, ".clipboard"), "skia-prompts"));
             var window = new Window { Width = 700, Height = 360, Content = terminal };

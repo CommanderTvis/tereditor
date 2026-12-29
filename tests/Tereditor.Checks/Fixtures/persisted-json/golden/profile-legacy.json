@@ -22,7 +22,6 @@
     "ChangesSingle": true,
     "ChangesOutline": true,
     "ChangesOutlineTree": false,
-    "TerminalRenderer": "skia",
     "SecureInputForPasswords": false,
     "PreviewTabs": false,
     "VerticalCenterTabs": true,

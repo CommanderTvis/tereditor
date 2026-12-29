@@ -227,11 +227,9 @@ internal static class WindowsChecks
             Require(view.ReadScreen().Contains("Windows λ😀", StringComparison.Ordinal), "The Windows native terminal library did not render Unicode.");
             using var image = window.CaptureRenderedFrame();
             Require(image is not null && image.PixelSize.Width > 0, "The Windows Skia view did not paint.");
-            using var backend = TerminalBackends.Ghostty(new NeverAttach(), () => TerminalRenderers.Texture)(new(root, "windows-renderer", root, "client"));
-            Require(backend is SkiaTerminal, "A saved Metal preference must select Skia on Windows.");
         }
         finally { window.Content = null; window.Close(); Pump(); }
-        Console.WriteLine("PASS Windows UI: native editor, Ctrl shortcuts, Skia native loading and rendering, and Metal preference migration");
+        Console.WriteLine("PASS Windows UI: native editor, Ctrl shortcuts, Skia native loading and rendering");
     }
 
     private sealed class NeverAttach : ITerminalService

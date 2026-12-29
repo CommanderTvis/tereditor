@@ -73,33 +73,10 @@ public delegate ITerminalBackend TerminalFactory(TerminalLaunch launch);
 
 public sealed class TerminalStartException(string message) : IOException(message);
 
-// Ghostty's texture composed by Avalonia, or libghostty-vt cells drawn with Skia. Every platform but macOS has only Skia, and
-// only Skia watches: the Metal renderers size the shell to their own surface.
-public static class TerminalRenderers
-{
-    public const string Texture = "texture";
-    public const string Skia = "skia";
-}
-
 public static class TerminalBackends
 {
     public static ITerminalBackend Unavailable(string reason) => throw new TerminalStartException(reason);
 
-    private static bool Skia(Func<string>? renderer, TerminalLaunch launch) =>
-        launch is { Yield: true, Watch: true } || !OperatingSystem.IsMacOS() || renderer?.Invoke() == TerminalRenderers.Skia;
-
-    // This overload has no endpoint or relay factory: both renderers call the supplied host directly.
-    public static TerminalFactory Ghostty(ITerminalService terminals, Func<string>? renderer = null) => launch =>
-    {
-        if (Skia(renderer, launch)) return new SkiaTerminal(launch, terminals);
-        if (!OperatingSystem.IsMacOS()) return Unavailable("Embedded terminals currently require macOS.");
-        return new DirectGhosttyTerminal(launch, terminals);
-    };
-
-    public static TerminalFactory Ghostty(RemoteTerminalConnection connection, Func<string>? renderer = null) => launch =>
-    {
-        if (Skia(renderer, launch)) return new SkiaTerminal(launch, connection.Terminals);
-        if (!OperatingSystem.IsMacOS()) return Unavailable("Embedded terminals currently require macOS.");
-        return new GhosttyTerminal(launch, Task.FromResult(connection));
-    };
+    /// <summary>The app's terminal on every platform: libghostty-vt cells drawn with Skia, attached straight to the host session.</summary>
+    public static TerminalFactory Ghostty(ITerminalService terminals) => launch => new SkiaTerminal(launch, terminals);
 }

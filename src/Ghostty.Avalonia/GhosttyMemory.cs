@@ -3,7 +3,7 @@ using System.Runtime.Versioning;
 namespace Ghostty.Avalonia;
 
 /// <summary>
-/// What the Metal terminal views hold, for an app's memory counters. Safe from any thread: it never walks a visual tree, so
+/// What the Metal terminal views hold, for a host's memory counters. Safe from any thread: it never walks a visual tree, so
 /// views that are hidden, detached or never shown are counted too.
 /// </summary>
 [SupportedOSPlatform("macos")]

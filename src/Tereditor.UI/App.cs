@@ -419,10 +419,8 @@ public sealed partial class App : Application
 #pragma warning restore RS0030
         var (endpoint, token, initialRoot, profile, local, remote, connection, stateService, remoteTerminals, localTerminals, loopback, runtime, listener, remotePlugins, plugins, sessions, remoteCatalog, catalog) = prepared;
         var state = new SharedState(stateService, profile.Data.Preferences, remote ? null : local.Current, connection);
-        string Renderer() => profile.Data.Preferences.TerminalRenderer;
-        Terminals = remoteTerminals is not null
-            ? TerminalBackends.Ghostty(new RemoteTerminalConnection(new Uri(endpoint!), token, remoteTerminals), Renderer)
-            : localTerminals is not null ? TerminalBackends.Ghostty(new LoopbackTerminals(new LocalTerminalAdapter(localTerminals), loopback!), Renderer)
+        Terminals = remoteTerminals is not null ? TerminalBackends.Ghostty(remoteTerminals)
+            : localTerminals is not null ? TerminalBackends.Ghostty(new LoopbackTerminals(new LocalTerminalAdapter(localTerminals), loopback!))
             : launch => TerminalBackends.Unavailable("Embedded terminals currently require macOS.");
         var workbench = new Workbench(profile, state, Terminals, remote, sessions, plugins, catalog)
         {

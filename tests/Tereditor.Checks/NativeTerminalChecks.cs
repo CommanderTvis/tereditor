@@ -18,6 +18,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 
 using Tereditor.Host.Client;
+using Tereditor.Host.Core;
 using Tereditor.Host.Remote;
 using Tereditor.UI;
 using Tereditor.UI.Docking;
@@ -43,7 +44,8 @@ internal static class NativeTerminalChecks
         profile.Data.Windows[0].Layout = layout.State;
         profile.Save();
         Environment.SetEnvironmentVariable("TEREDITOR_ROOT", fixture);
-        Environment.SetEnvironmentVariable("TEREDITOR_PROFILE", Path.Combine(fixture, ProfileDirectory));
+        // The app draws terminals with Skia only, so its own window stays out of the way and the check opens windows on the Metal factory.
+        Environment.SetEnvironmentVariable("TEREDITOR_PROFILE", Path.Combine(fixture, "app-profile"));
         // Shutdown(1) only sets the lifetime's return value; drop it and a failed scenario exits 0.
         if (AppBuilder.Configure<App>().UsePlatformDetect()
             .With(new AvaloniaNativePlatformOptions { RenderingMode = [AvaloniaNativeRenderingMode.Metal] }).AfterSetup(_ =>
@@ -56,9 +58,16 @@ internal static class NativeTerminalChecks
                 var previousLayout = Native.SelectLayout("com.apple.keylayout.US");
                 try
                 {
-                    await Check((WorkbenchWindow)desktop.MainWindow!, fixture);
+                    await using var pty = new PtyTerminalService();
+                    var metal = MetalTerminals.Direct(new LocalTerminalAdapter(pty));
+                    var window = new WorkbenchWindow(new LocalProjectAdapter(new ProjectServices(fixture)), fixture,
+                        new ProfileStore(Path.Combine(fixture, ProfileDirectory)), metal)
+                    { Width = 1000, Height = 700 };
+                    desktop.MainWindow!.Hide();
+                    window.Show();
+                    await Check(window, fixture);
                     Console.WriteLine("PASS native Avalonia embedded terminal: keyboard routing, Mod+Shift+J from the terminal, image/text paste, theme propagation, Metal rendering, shell, session retention, workspace isolation and close disposal");
-                    await CheckLocalSessions(fixture);
+                    await CheckLocalSessions(fixture, metal);
                     Console.WriteLine("PASS native local terminal sessions: Ghostty relay to the app's host PTY with input latency, resize, reattach after its window closes, and the real exit status");
                     await CheckRemote(fixture);
                     Console.WriteLine("PASS native remote terminal: Ghostty relay to an authenticated WebSocket RPC host PTY with I/O, worktree root, resize, busy foreground and exit status");
@@ -230,14 +239,13 @@ internal static class NativeTerminalChecks
         await Until(() => Native.Kill(processId, 0) == -1 && Marshal.GetLastPInvokeError() == 3);
     }
 
-    // Local tabs relay to the app's own host, so a shell outlives its window and reports its real exit code.
-    private static async Task CheckLocalSessions(string fixture)
+    // Local tabs attach to the app's own host sessions, so a shell outlives its window and reports its real exit code.
+    private static async Task CheckLocalSessions(string fixture, TerminalFactory terminals)
     {
         var root = Path.Combine(fixture, "local sessions");
         Directory.CreateDirectory(root);
         File.WriteAllText(Path.Combine(root, ".git"), "gitdir: " + Path.Combine(root, "absent"));
         var profile = Path.Combine(fixture, "local-sessions-profile");
-        var terminals = ((App)Application.Current!).Terminals;
         WorkbenchWindow Open() => new(new LocalProjectAdapter(new Tereditor.Host.Core.ProjectServices(root)), root, new ProfileStore(profile), terminals) { Width = 1000, Height = 700 };
         async Task<GhosttyTextureView> Surface(WorkbenchWindow window)
         {
@@ -318,7 +326,7 @@ internal static class NativeTerminalChecks
         using var terminals = new RemoteTerminalAdapter(address, token);
         using var projects = new RemoteProjectAdapter(address, token);
         var window = new WorkbenchWindow(projects, root, new ProfileStore(Path.Combine(fixture, "remote-profile")),
-            TerminalBackends.Ghostty(new RemoteTerminalConnection(address, token, terminals)), remote: true)
+            MetalTerminals.Relayed(new RemoteTerminalConnection(address, token, terminals)), remote: true)
         { Width = 1000, Height = 700 };
         window.Show();
         try

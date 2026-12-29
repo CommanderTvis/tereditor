@@ -19,8 +19,7 @@ internal static class SkiaOutputChecks
         foreach (var (cancel, live) in new[] { (false, false), (true, false), (true, true) })
         {
             var source = new OutputSession(live);
-            using var backend = TerminalBackends.Ghostty(source,
-                () => TerminalRenderers.Skia)
+            using var backend = TerminalBackends.Ghostty(source)
                 (new(root, "output-check", root, "client"));
             var view = (GhosttySkiaView)((Border)backend.View).Child!;
             var interleaved = false;

@@ -269,8 +269,8 @@ public sealed partial class TerminalView : UserControl, IDisposable
         ShowSecureInput();
     }
 
-    // The host answers from the PTY's termios, off the UI thread; a stale answer for a replaced backend is dropped. libghostty's
-    // own password detection cannot be used: its surface runs on external I/O or the relay and never sees the shell's PTY.
+    // The host answers from the PTY's termios, off the UI thread; a stale answer for a replaced backend is dropped. The renderer's
+    // libghostty-vt only parses output and never sees the shell's PTY, so it cannot detect a password prompt itself.
     private async void PollPassword()
     {
         if (passwordQuery || Backend is not { } backend) return;

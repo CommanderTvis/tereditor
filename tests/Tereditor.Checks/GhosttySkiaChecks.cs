@@ -54,6 +54,7 @@ internal static class GhosttySkiaChecks
     {
         // Settings › Terminal needs no terminal renderer, so it runs wherever the checks do.
         TerminalHostChecks.ReplaySetting(root);
+        CheckOnlyRenderer(root);
         if (!OperatingSystem.IsMacOS()) { Console.WriteLine("SKIP Skia terminal renderer (libghostty-vt is built on macOS)"); return; }
         CheckClusters();
         CheckPlaceholderCells();
@@ -76,7 +77,6 @@ internal static class GhosttySkiaChecks
         SkiaOutputChecks.Run(root);
         CheckSession(root);
         CheckWatching(root);
-        CheckRendererSetting(root);
         Console.WriteLine("PASS Skia terminal renderer: libghostty-vt cells, colors, wide/combining text, box drawing, cursor, keyboard and mouse encoding, paste, selection, scrollback, resize, touch and soft-keyboard input, and a host PTY session that survives a renderer restart");
     }
 
@@ -446,8 +446,15 @@ internal static class GhosttySkiaChecks
         Console.WriteLine("PASS Skia failed-command badges follow their line, skip the alternate screen and go with erased lines");
     }
 
+    // The key that arms terminal links: Command on macOS, Control elsewhere, as GhosttySkiaView reads it from the platform.
+    private static (Key Key, PhysicalKey Physical, RawInputModifiers Raw) LinkModifier() =>
+        Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers == KeyModifiers.Meta
+            ? (Key.LWin, PhysicalKey.MetaLeft, RawInputModifiers.Meta)
+            : (Key.LeftCtrl, PhysicalKey.ControlLeft, RawInputModifiers.Control);
+
     internal static void CheckFileLinks()
     {
+        var link = LinkModifier();
         using var view = new GhosttySkiaView { Typeface = EditorChecks.Font, FontSize = 14 };
         var window = new Window { Width = 240, Height = 160, Content = view };
         var opened = new List<TerminalLink>();
@@ -470,18 +477,18 @@ internal static class GhosttySkiaChecks
             var point = new Point(view.Padding.Left + cw * 1.5, view.Padding.Top + ch * 1.5);
             window.MouseMove(point); Pump();
             Require(calls == 0, "ordinary pointer movement queried files.");
-            window.KeyPress(Key.LWin, RawInputModifiers.Meta, PhysicalKey.MetaLeft, null);
+            window.KeyPress(link.Key, link.Raw, link.Physical, null);
             Until(() => view.Cursor?.ToString() == "Hand", "file link on wrapped continuation");
-            window.MouseDown(point, MouseButton.Left, RawInputModifiers.Meta);
-            window.MouseUp(point, MouseButton.Left, RawInputModifiers.Meta);
+            window.MouseDown(point, MouseButton.Left, link.Raw);
+            window.MouseUp(point, MouseButton.Left, link.Raw);
             Until(() => opened.Count == 1, "file navigation");
             Require(opened[0].Line == 12 && opened[0].Column == 3, "file click lost source coordinates.");
-            window.KeyRelease(Key.LWin, RawInputModifiers.None, PhysicalKey.MetaLeft, null); Pump();
+            window.KeyRelease(link.Key, RawInputModifiers.None, link.Physical, null); Pump();
             Require(view.Cursor?.ToString() != "Hand", "file hover survived modifier release.");
             window.MouseDown(point, MouseButton.Right); window.MouseUp(point, MouseButton.Right); Pump();
             Require(view.ClipboardMenu is null && opened.Count == 1, "Right-click on a file link opened a menu or navigated.");
             view.Write("\r\e[2Kmissing.cs"u8); Pump();
-            window.KeyPress(Key.LWin, RawInputModifiers.Meta, PhysicalKey.MetaLeft, null); Pump();
+            window.KeyPress(link.Key, link.Raw, link.Physical, null); Pump();
             Require(view.Cursor?.ToString() != "Hand", "changed output kept stale file link.");
         }
         finally { window.Close(); Pump(); }
@@ -492,6 +499,7 @@ internal static class GhosttySkiaChecks
     // resolver, never the system launcher; web URLs to the launcher. Text-detected URLs keep working beside them.
     internal static void CheckHyperlinks()
     {
+        var link = LinkModifier();
         using var view = new GhosttySkiaView { Typeface = EditorChecks.Font, FontSize = 14 };
         var window = new Window { Width = 240, Height = 160, Content = view };
         var launched = new List<Uri>();
@@ -517,15 +525,15 @@ internal static class GhosttySkiaChecks
             Point Cell(int column, int row) => view.CellCenter(column, row) ?? throw new InvalidOperationException("Skia terminal: no cell geometry.");
             void Hover(int column, int row)
             {
-                window.MouseMove(Cell(column, row), RawInputModifiers.Meta);
-                window.KeyPress(Key.LWin, RawInputModifiers.Meta, PhysicalKey.MetaLeft, null); Pump();
+                window.MouseMove(Cell(column, row), link.Raw);
+                window.KeyPress(link.Key, link.Raw, link.Physical, null); Pump();
             }
             void Click(int column, int row)
             {
                 Hover(column, row);
-                window.MouseDown(Cell(column, row), MouseButton.Left, RawInputModifiers.Meta);
-                window.MouseUp(Cell(column, row), MouseButton.Left, RawInputModifiers.Meta);
-                window.KeyRelease(Key.LWin, RawInputModifiers.None, PhysicalKey.MetaLeft, null); Pump();
+                window.MouseDown(Cell(column, row), MouseButton.Left, link.Raw);
+                window.MouseUp(Cell(column, row), MouseButton.Left, link.Raw);
+                window.KeyRelease(link.Key, RawInputModifiers.None, link.Physical, null); Pump();
             }
             Hover(3, 0);
             Require(view.HoveredLink == "https://example.com/docs" && view.Cursor?.ToString() == "Hand" && Equals(ToolTip.GetTip(view), "https://example.com/docs"),
@@ -958,61 +966,43 @@ internal static class GhosttySkiaChecks
         finally { window.Close(); }
     }
 
-    private static void CheckRendererSetting(string root)
+    // Skia is the app's only terminal: Settings offers no other, and a profile that stored the Metal one still loads and opens Skia.
+    private static void CheckOnlyRenderer(string root)
     {
-        var legacy = new ProfileStore(Path.Combine(root, "legacy-renderer"));
-        Require(legacy.Data.Preferences.TerminalRenderer == TerminalRenderers.Texture, "new profiles did not default to texture.");
-        legacy.Data.Preferences.TerminalRenderer = "native";
-        legacy.Save();
-        Require(new ProfileStore(Path.Combine(root, "legacy-renderer")).Data.Preferences.TerminalRenderer == TerminalRenderers.Texture,
-            "legacy NSView profiles did not migrate to texture.");
+        var stored = Path.Combine(root, "stored-renderer");
+        Directory.CreateDirectory(stored);
+        File.WriteAllText(Path.Combine(stored, "profile.json"), """{"Preferences":{"TerminalRenderer":"texture","PreviewTabs":false},"Windows":[{}]}""");
+        var profile = new ProfileStore(stored);
+        Require(profile.LastError is null && !profile.Data.Preferences.PreviewTabs, "a profile with a stored renderer did not load: " + profile.LastError);
         var directory = Path.Combine(root, "renderer-setting");
         using var app = new E2E.E2eWorkspace(directory, openFiles: false);
-        var tab = new DockTab("terminal:renderer", "Renderer check", "terminal");
-        app.Window.Layout.Open(tab, keep: true);
-        var original = E2E.TerminalsE2E.Ready(app, tab);
-        original.Run("RENDERER_CHECK=survived; printf 'RENDERER_%s\\n' $RENDERER_CHECK");
-        E2E.TerminalsE2E.Expect(original, "RENDERER_survived");
-        var starts = app.Terminals.Started.Count;
         var settings = new SettingsView(app.Window, () => { });
         app.Window.ShowInOverlay(settings);
         settings.ShowSection("Terminal");
         try
         {
-            foreach (var renderer in new[] { TerminalRenderers.Skia, TerminalRenderers.Texture })
-            {
-                var previous = E2E.TerminalsE2E.View(app, tab).Backend;
-                app.Click(settings.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "TerminalRenderer_" + renderer));
-                E2E.E2eWorkspace.Until(() => E2E.TerminalsE2E.View(app, tab).Backend != previous);
-                var current = E2E.TerminalsE2E.Ready(app, tab);
-                Require(new ProfileStore(directory + "-profile").Data.Preferences.TerminalRenderer == renderer,
-                    "the Settings renderer choice was not persisted.");
-                current.Run("printf 'STILL_%s\\n' $RENDERER_CHECK");
-                E2E.TerminalsE2E.Expect(current, "STILL_survived");
-                Require(app.Terminals.Started.Count == starts, "changing the Settings renderer started a new shell.");
-            }
-            var view = E2E.TerminalsE2E.View(app, tab);
-            var other = Task.Run(async () => await app.Terminals.AttachAsync(new(view.SessionId, directory, "renderer-other-client", 80, 24))).GetAwaiter().GetResult();
-            try
-            {
-                E2E.E2eWorkspace.Until(() => view.IsWatching);
-                var displaced = view.Backend;
-                app.Click(settings.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "TerminalRenderer_skia"));
-                E2E.E2eWorkspace.Settle();
-                Require(view.IsWatching && view.Backend == displaced && !other.Detached.IsCompleted,
-                    "changing the renderer took a displaced terminal back from another client.");
-            }
-            finally { Task.Run(async () => await other.DisposeAsync()).GetAwaiter().GetResult(); }
+            E2E.E2eWorkspace.Settle();
+            var texts = settings.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Text ?? "").ToArray();
+            Require(texts.Contains("Replayed output", StringComparer.OrdinalIgnoreCase), "the Terminal page did not build.");
+            Require(!texts.Any(text => text.Contains("renderer", StringComparison.OrdinalIgnoreCase) || text.Contains("Metal", StringComparison.Ordinal)),
+                "Settings still offers a terminal renderer: " + string.Join(" | ", texts));
         }
         finally { settings.Close(); }
-        Console.WriteLine("PASS terminal renderer Settings: pointer selection persists both choices, preserves shells and leaves displaced clients watching");
+        var pty = new PtyTerminalService();
+        try
+        {
+            using var backend = TerminalBackends.Ghostty(new LocalTerminalAdapter(pty))(new(root, "only-renderer-" + Guid.NewGuid().ToString("N"), Path.Combine(root, ".clipboard"), "skia-check"));
+            Require(backend is SkiaTerminal, "the app's terminal factory did not build a Skia terminal.");
+        }
+        finally { Task.Run(async () => await pty.DisposeAsync()).GetAwaiter().GetResult(); }
+        Console.WriteLine("PASS terminal renderer: Settings offers none, a stored Metal choice loads and the app builds Skia terminals");
     }
 
     // A real host shell behind the Skia backend: output, input and grid size, then a restart keeps the shell.
     private static void CheckSession(string root)
     {
         var pty = new PtyTerminalService();
-        var factory = TerminalBackends.Ghostty(new LocalTerminalAdapter(pty), () => TerminalRenderers.Skia);
+        var factory = TerminalBackends.Ghostty(new LocalTerminalAdapter(pty));
         var launch = new TerminalLaunch(root, "skia-" + Guid.NewGuid().ToString("N"), Path.Combine(root, ".clipboard"), "skia-check");
         var terminal = new TerminalView(factory, launch);
         var window = new Window { Width = 700, Height = 360, Content = terminal };
@@ -1063,7 +1053,7 @@ internal static class GhosttySkiaChecks
         var held = new StringBuilder();
         _ = Task.Run(async () => { await foreach (var chunk in holder.ReadAsync()) lock (held) held.Append(Encoding.UTF8.GetString(chunk.Span)); });
         void Run(string command) => Task.Run(async () => await holder.WriteAsync(Encoding.UTF8.GetBytes(command + "\r"))).GetAwaiter().GetResult();
-        var factory = TerminalBackends.Ghostty(terminals, () => TerminalRenderers.Skia);
+        var factory = TerminalBackends.Ghostty(terminals);
         var terminal = new TerminalView(launch =>
         {
             var backend = factory(launch);

@@ -53,8 +53,8 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
     /// <summary>Whether this view holds a framebuffer surface now.</summary>
     internal bool HoldsSurface => framebuffer.HoldsSurface;
     /// <summary>Framebuffer surfaces alive in the process, and their pixel bytes.</summary>
-    internal static int LiveSurfaceCount => TerminalFramebuffer.LiveSurfaces;
-    internal static long LiveSurfaceBytes => TerminalFramebuffer.LiveBytes;
+    public static int LiveSurfaceCount => TerminalFramebuffer.LiveSurfaces;
+    public static long LiveSurfaceBytes => TerminalFramebuffer.LiveBytes;
     private bool stale = true, snapshotNeeded = true, cursorOn = true, disposed;
     private Frame last;
     private readonly bool batchAscii = OperatingSystem.IsBrowser();

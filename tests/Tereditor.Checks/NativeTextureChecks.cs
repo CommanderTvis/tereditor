@@ -618,6 +618,8 @@ internal static class NativeTextureChecks
         Native.Key(native, "\r", 36, false);
     }
 
+    private const string Texture = "texture", Skia = "skia";
+
     [SupportedOSPlatform("macos")]
     private static async Task CheckSessions(Window window)
     {
@@ -625,7 +627,7 @@ internal static class NativeTextureChecks
         Directory.CreateDirectory(root);
         using var traffic = new HttpRequestProbe();
         await using (var pty = new PtyTerminalService())
-            await Switching(renderer => TerminalBackends.Ghostty(new LocalTerminalAdapter(pty), renderer), "local");
+            await Switching(MetalTerminals.Direct(new LocalTerminalAdapter(pty)), TerminalBackends.Ghostty(new LocalTerminalAdapter(pty)), "local");
         Require(traffic.Requests == 0, "Local terminals issued HTTP/RPC requests.");
         Console.WriteLine("PASS local Ghostty: zero HTTP/RPC requests through launch, input, resize, takeover, renderer switching and close");
         const string token = "texture-check-token";
@@ -633,17 +635,19 @@ internal static class NativeTextureChecks
         await server.StartAsync();
         var address = new Uri(server.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single());
         using var remote = new RemoteTerminalAdapter(address, token);
-        await Switching(renderer => TerminalBackends.Ghostty(new RemoteTerminalConnection(address, token, remote), renderer), "remote");
+        await Switching(MetalTerminals.Relayed(new RemoteTerminalConnection(address, token, remote)), TerminalBackends.Ghostty(remote), "remote");
         Require(traffic.Requests > 0, "The HTTP probe did not observe the remote control case.");
         Console.WriteLine("PASS OSC 52 transport: local and authenticated remote clipboard writes and read replies in Metal and Skia, including writes after renderer switches");
         Console.WriteLine("PASS texture/Skia switching: local and authenticated remote host shells keep their PID and variables; Ctrl-C and real exit status work");
 
-        async Task Switching(Func<Func<string>, TerminalFactory> factory, string name)
+        async Task Switching(TerminalFactory metalFactory, TerminalFactory skiaFactory, string name)
         {
-            var renderer = TerminalRenderers.Texture;
+            // The app has only Skia, so the check builds each renderer itself and restarts the view to move between them.
+            var renderer = Texture;
+            TerminalFactory factory = launch => renderer == Skia ? skiaFactory(launch) : metalFactory(launch);
             var launch = new TerminalLaunch(root, name + Guid.NewGuid().ToString("N"), Path.Combine(root, "clipboard"), "texture-client");
             using var clipboardScope = new Osc52Checks.ClipboardScope();
-            using var tab = new TerminalView(factory(() => renderer), launch);
+            using var tab = new TerminalView(factory, launch);
             window.Content = tab;
             window.Show();
             await Started();
@@ -656,7 +660,7 @@ internal static class NativeTextureChecks
             var pid = Regex.Match(Screen(), @"RENDER_(\d+)_stable_").Groups[1].Value;
             var clipboardRound = 0;
             await Clipboard(false);
-            foreach (var next in new[] { TerminalRenderers.Skia, TerminalRenderers.Texture })
+            foreach (var next in new[] { Skia, Texture })
             {
                 renderer = next;
                 tab.Restart();
@@ -676,7 +680,7 @@ internal static class NativeTextureChecks
             await Command(native, control, "printf 'GRID_'; stty size");
             await Until(() => Screen().Contains($"GRID_{size.Rows} {size.Columns}", StringComparison.Ordinal), "The host PTY did not receive the resized grid.");
             var held = tab.Backend;
-            using (var other = new TerminalView(factory(() => renderer), launch with { ClientId = "takeover-client" }))
+            using (var other = new TerminalView(factory, launch with { ClientId = "takeover-client" }))
             {
                 window.Content = other;
                 await other.Backend!.Started.WaitAsync(TimeSpan.FromSeconds(20));
@@ -711,14 +715,14 @@ internal static class NativeTextureChecks
             Require(await tab.Backend!.Exited == 7, "The renderer lost the exit status.");
             window.Content = null;
 
-            using var freshSkia = new TerminalView(factory(() => TerminalRenderers.Skia),
+            using var freshSkia = new TerminalView(skiaFactory,
                 launch with { SessionId = launch.SessionId + "-clipboard" });
             window.Content = freshSkia;
             await Until(() => freshSkia.Backend is not null, "No fresh Skia backend was created.");
             await freshSkia.Backend!.Started.WaitAsync(TimeSpan.FromSeconds(20));
             freshSkia.FocusTerminal();
             var skiaView = freshSkia.GetVisualDescendants().OfType<GhosttySkiaView>().Single();
-            await Clipboard(true, skiaView.ReadScreen, TerminalRenderers.Skia, skiaView);
+            await Clipboard(true, skiaView.ReadScreen, Skia, skiaView);
             await freshSkia.Backend.CloseAsync();
             window.Content = null;
 
@@ -737,7 +741,7 @@ internal static class NativeTextureChecks
                 Osc52Checks.Allow(true);
                 Osc52Checks.Set("host read");
                 var marker = "HOST_READ_" + name + ++clipboardRound;
-                var end = selected == TerminalRenderers.Skia || fallbackCheck ? "\a" : "\e\\";
+                var end = selected == Skia || fallbackCheck ? "\a" : "\e\\";
                 var response = System.Text.Encoding.UTF8.GetBytes(Osc52Checks.Sequence("host read", terminator: end));
                 await Command(native, target, "stty -echo -icanon min 0 time 20; printf '\\n" + marker + "_BEGIN\\n\\033]52;c;?\\007'; dd bs=1 count=" + response.Length + " 2>/dev/null | od -An -tx1; stty sane; printf '\\n" + marker + "\\n'");
                 try { await Until(() => screen().Split('\n').Any(line => line.Trim() == marker), "OSC 52 read did not return to " + text); }
@@ -753,7 +757,7 @@ internal static class NativeTextureChecks
                 Require(!tab.IsFailed, "The terminal failed to start: " + tab.FindControl<SelectableTextBlock>("TerminalStartFailureText")?.Text);
                 await tab.Backend!.Started.WaitAsync(TimeSpan.FromSeconds(20));
                 if (fallbackCheck) Require(tab.GetVisualDescendants().OfType<GhosttySkiaView>().Any() && !tab.GetVisualDescendants().OfType<GhosttyTextureView>().Any(), "Software rendering did not fall back to Skia.");
-                else if (renderer == TerminalRenderers.Texture) Require(tab.GetVisualDescendants().OfType<GhosttyTextureView>().Any(), "The Metal execution check silently fell back to Skia.");
+                else if (renderer == Texture) Require(tab.GetVisualDescendants().OfType<GhosttyTextureView>().Any(), "The Metal execution check silently fell back to Skia.");
             }
             string Screen() => tab.GetVisualDescendants().OfType<GhosttyTextureView>().SingleOrDefault()?.ReadScreen()
                 ?? tab.GetVisualDescendants().OfType<GhosttySkiaView>().Single().ReadScreen();

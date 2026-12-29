@@ -80,7 +80,7 @@ internal static class NativeFramePumpBenchmark
         try
         {
             await using var pty = new PtyTerminalService();
-            var factory = TerminalBackends.Ghostty(new LocalTerminalAdapter(pty), () => TerminalRenderers.Texture);
+            var factory = MetalTerminals.Direct(new LocalTerminalAdapter(pty));
             using var shownTab = new TerminalView(factory, new TerminalLaunch(root, "pump-shown-" + Guid.NewGuid().ToString("N"), Path.Combine(root, "clipboard"), "frame-pump"));
             using var hiddenTab = new TerminalView(factory, new TerminalLaunch(root, "pump-hidden-" + Guid.NewGuid().ToString("N"), Path.Combine(root, "clipboard"), "frame-pump"));
             window.Content = Pair(shownTab, hiddenTab);

@@ -21,13 +21,13 @@ namespace Tereditor.UI;
 
 /// <summary>
 /// Memory counters for `dotnet-counters` and the memory log (<see cref="MemoryLog"/>) (provider <c>Tereditor-Memory</c>, scripts/README.md): the process footprint and its
-/// graphics share as macOS accounts them, their high-water marks since launch, Skia's GPU memory, Ghostty's render targets and
+/// graphics share as macOS accounts them, their high-water marks since launch, Skia's GPU memory, the terminals' framebuffers and
 /// the terminal replay buffers. Only builds with EventSource support have them (the instrumented NativeAOT build): the app's other
 /// builds, JIT and Debug runs included, turn EventSource off because the project publishes NativeAOT, so <see cref="Start"/> returns at
 /// once and nothing is sampled. Skia is read only while a listener is attached or the memory log samples: each poll asks the UI thread to redraw a 1x1
 /// probe in every window, whose draw reads the Skia context on the render thread, so an unwatched app never wakes for it. Until
-/// the first probe has drawn, the values it feeds read NaN (not measured), never 0. Ghostty's numbers are read on the counters'
-/// thread from the live views and the native totals, so hidden, detached and never-shown terminals count too.
+/// the first probe has drawn, the values it feeds read NaN (not measured), never 0. The framebuffer numbers are process totals
+/// read on the counters' thread, so hidden, detached and never-shown terminals count too.
 /// </summary>
 [EventSource(Name = "Tereditor-Memory")]
 internal sealed class MemoryCounters : EventSource
@@ -101,12 +101,8 @@ internal sealed class MemoryCounters : EventSource
             Counter("skia-font-cache", "Skia glyph cache (MB)", "Skia glyph cache (CPU)", () => Mega(SKGraphics.GetFontCacheUsed())),
             Counter("skia-cpu-cache", "Skia CPU cache (MB)", "Skia resource cache (CPU)", () => Mega(SKGraphics.GetResourceCacheTotalBytesUsed())),
             Counter("skia-cpu-limit", "Skia CPU cache limit (MB)", "Skia resource cache limit (CPU)", () => Mega(SKGraphics.GetResourceCacheTotalByteLimit())),
-            Counter("ghostty-targets", "Ghostty targets and kept frames (MB)", "Ghostty render targets of its swap chains, plus frames hidden views keep", () => Ghostty(gpu => gpu.Targets, views => views.KeptFrameBytes)),
-            Counter("ghostty-atlas", "Ghostty atlas textures (MB)", "Ghostty font atlas textures (three copies per surface holding a swap chain)", () => Ghostty(gpu => gpu.Atlas, null)),
-            Counter("ghostty-buffers", "Ghostty buffers (MB)", "Ghostty cell and uniform buffers", () => Ghostty(gpu => gpu.Buffers, null)),
-            Count("ghostty-swap-chains", "Ghostty swap chains", "Ghostty surfaces holding a swap chain (shown, or not yet released)", () => OperatingSystem.IsMacOS() && GhosttyMemory.Gpu() is { } gpu ? gpu.SwapChains : double.NaN),
-            Count("ghostty-views", "Ghostty views", "Ghostty texture views alive (shown or not)", () => OperatingSystem.IsMacOS() ? GhosttyMemory.Views().Live : double.NaN),
-            Count("ghostty-visible", "Ghostty views shown", "Ghostty texture views shown", () => OperatingSystem.IsMacOS() ? GhosttyMemory.Views().Shown : double.NaN),
+            Counter("terminal-surfaces", "Terminal framebuffers (MB)", "Terminal framebuffer pixels (hidden terminals give theirs back)", () => Mega(GhosttySkiaView.LiveSurfaceBytes)),
+            Count("terminal-surface-count", "Terminal framebuffers", "Terminals holding a framebuffer", () => GhosttySkiaView.LiveSurfaceCount),
             Counter("terminal-replay", "Terminal replay buffers (MB)", "Terminal replay and resume buffers", () => TerminalReplayBytes is { } read ? Mega(read()) : double.NaN),
             Counter("mask-layers", "Mask layers shown, upper bound (MB)", "Opacity mask layers shown, upper bound (Skia scratch textures)", () => Probed(ref treeProbes, Volatile.Read(ref maskBytes), true)),
             Count("masked-scroll-views", "Curtain masks shown", "Scroll views with a curtain mask shown", () => Probed(ref treeProbes, Volatile.Read(ref maskedViews), false)),
@@ -123,13 +119,6 @@ internal sealed class MemoryCounters : EventSource
         counters = [.. Readings.Select(reading => new PollingCounter(reading.Name, this, reading.Read) { DisplayName = reading.Display, DisplayUnits = reading.Megabytes ? "MB" : "" })];
         // Probe now, so the first poll after enabling already has numbers.
         RequestProbe();
-    }
-
-    // Ghostty's bytes in MB: the native swap-chain totals, plus a view-side share; NaN off macOS or with an older library.
-    private static double Ghostty(Func<(long Atlas, long Buffers, long Targets, int SwapChains), long> native, Func<(int Live, int Shown, long KeptFrameBytes), long>? views)
-    {
-        if (!OperatingSystem.IsMacOS() || GhosttyMemory.Gpu() is not { } gpu) return double.NaN;
-        return (native(gpu) + (views is null ? 0 : views(GhosttyMemory.Views()))) / Mb;
     }
 
     // Called from the counters' timer thread: one probe at a time, all UI work posted. Normal priority: a Background post can
@@ -247,7 +236,7 @@ internal sealed class MemoryCounters : EventSource
     }
 
     /// <summary>Sums Skia's dump of every GPU resource the context owns, budgeted or not; textures it only wraps (window
-    /// drawables, Ghostty's IOSurfaces) are left out. Each resource reports its size, type ("Buffer", "Texture",
+    /// drawables) are left out. Each resource reports its size, type ("Buffer", "Texture",
     /// "RenderTarget" and so on) and, when it could be freed at once, a purgeable size.</summary>
     internal sealed class Dump() : SKTraceMemoryDump(detailedDump: false, dumpWrappedObjects: false)
     {

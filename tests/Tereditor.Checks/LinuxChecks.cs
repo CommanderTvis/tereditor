@@ -30,9 +30,6 @@ internal static class LinuxChecks
     {
         // Under check:packaged this verifies that the checks run beside the AppImage's own files; elsewhere it does nothing.
         PackagedApp.Run();
-        Require(OperatingSystem.IsMacOS() == (new ProfileStore(Path.Combine(root, "linux-profile")).Data.Preferences.TerminalRenderer == TerminalRenderers.Texture),
-            "Only macOS defaults to the Metal texture renderer.");
-        Console.WriteLine("PASS Linux portable checks: terminal renderer default");
         Chrome();
         if (!OperatingSystem.IsLinux()) { Console.WriteLine("SKIP Linux runtime checks: Linux is required."); return; }
         await Terminal(root);
@@ -155,11 +152,9 @@ internal static class LinuxChecks
             Require(view.ReadScreen().Contains("Linux λ😀", StringComparison.Ordinal), "The Linux native terminal library did not render Unicode.");
             using var image = window.CaptureRenderedFrame();
             Require(image is not null && image.PixelSize.Width > 0, "The Linux Skia view did not paint.");
-            using var backend = TerminalBackends.Ghostty(new NeverAttach(), () => TerminalRenderers.Texture)(new(root, "linux-renderer", root, "client"));
-            Require(backend is SkiaTerminal, "A saved Metal preference must select Skia on Linux.");
         }
         finally { window.Content = null; window.Close(); Pump(); }
-        Console.WriteLine("PASS Linux UI: native editor, Skia native loading and rendering, and Metal preference migration");
+        Console.WriteLine("PASS Linux UI: native editor, Skia native loading and rendering");
     }
 
     private sealed class NeverAttach : ITerminalService

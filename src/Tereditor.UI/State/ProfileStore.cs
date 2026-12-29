@@ -40,8 +40,6 @@ public sealed class Preferences
     public bool ChangesOutline { get; set; } = true;
     /// <summary>Whether a changes review's file outline shows folders (Tree) instead of a flat list; shared by every window.</summary>
     public bool ChangesOutlineTree { get; set; }
-    /// <summary>The local terminal renderer: composited Metal texture or Skia cells. Never shared through the host, since what can be drawn differs per client.</summary>
-    public string TerminalRenderer { get; set; } = OperatingSystem.IsMacOS() ? Terminal.TerminalRenderers.Texture : Terminal.TerminalRenderers.Skia;
     /// <summary>macOS: turn on secure keyboard entry while a focused terminal reads a password, as Ghostty's macos-auto-secure-input. It concerns this machine's keyboard, so it is not a host setting.</summary>
     public bool SecureInputForPasswords { get; set; } = true;
     /// <summary>A single click previews into the group's reusable slot; off, every open keeps its tab.</summary>
@@ -240,8 +238,6 @@ public sealed class ProfileStore
             if (Data.Preferences.DefaultPaneDirection is not ("horizontal" or "vertical")) Data.Preferences.DefaultPaneDirection = "horizontal";
             if (!LineWidths.IsValid(Data.Preferences.FileLineWidth)) Data.Preferences.FileLineWidth = LineWidths.FileDefault;
             if (!LineWidths.IsValid(Data.Preferences.MarkdownLineWidth)) Data.Preferences.MarkdownLineWidth = LineWidths.MarkdownDefault;
-            if (Data.Preferences.TerminalRenderer is not (Terminal.TerminalRenderers.Texture or Terminal.TerminalRenderers.Skia))
-                Data.Preferences.TerminalRenderer = Terminal.TerminalRenderers.Texture;
             NormalizeTheme(Data.Preferences);
         }
         catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException)

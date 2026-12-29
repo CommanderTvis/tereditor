@@ -361,13 +361,6 @@
     </DataTemplate>
     <DataTemplate x:Key="TerminalPage">
       <StackPanel Spacing="8">
-        <StackPanel x:Name="TerminalRendererSection" Spacing="8" Margin="0,0,0,16">
-          <TextBlock Text="Terminal renderer" Classes="settings-heading" />
-          <TextBlock Text="A preference of this app. Changing it redraws open terminals; their shells keep running." Classes="settings-description" />
-          <Border Classes="settings-row">
-            <StackPanel x:Name="TerminalRendererChoices" Spacing="8" />
-          </Border>
-        </StackPanel>
         <TextBlock Text="Replayed output" Classes="settings-heading" />
         <TextBlock Text="A terminal keeps running when you leave it, but its view is rebuilt when you come back. This is how much of its recent output the host keeps so the screen is restored too. Shared by every client of this host; applies to terminals opened from now on." Classes="settings-description" TextWrapping="Wrap" />
         <Border Classes="settings-row">

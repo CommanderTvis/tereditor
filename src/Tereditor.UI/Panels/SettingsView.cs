@@ -1176,22 +1176,6 @@ public sealed partial class SettingsView : UserControl
     private Control TerminalSettings()
     {
         var panel = Page("TerminalPage");
-        // Metal is available only on macOS.
-        PageControl<StackPanel>(panel, "TerminalRendererSection").IsVisible = OperatingSystem.IsMacOS();
-        var choices = PageControl<StackPanel>(panel, "TerminalRendererChoices");
-        foreach (var (renderer, label, description) in new[]
-        {
-            (Terminal.TerminalRenderers.Texture, "Metal", "Ghostty’s Metal output composed with the workbench, supporting its overlays and clipping. May use more RAM."),
-            (Terminal.TerminalRenderers.Skia, "Skia", "Draw terminal text with the workbench. Use when Metal is unavailable.")
-        })
-            choices.Children.Add(Choice("TerminalRenderer_" + renderer, label, description, state.Preferences.TerminalRenderer == renderer, () =>
-            {
-                if (state.Preferences.TerminalRenderer == renderer) return;
-                state.Preferences.TerminalRenderer = renderer;
-                Save();
-                foreach (var open in window.Workbench.Windows) open.RestartTerminals();
-                ShowSection(section);
-            }));
         // Host state: the selection follows the host's broadcast, never the click.
         var replay = PageControl<ComboBox>(panel, "TerminalReplaySize");
         var replayDescription = PageControl<TextBlock>(panel, "TerminalReplayDescription");

@@ -303,9 +303,9 @@ internal static class TerminalFileLinkChecks
             var address = new Uri(server.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single());
             using var remote = new RemoteTerminalAdapter(address, token);
             var connection = new Tereditor.UI.Terminal.RemoteTerminalConnection(address, token, remote);
-            await Renderer("Metal texture (local)", Tereditor.UI.Terminal.TerminalBackends.Ghostty(local, () => Tereditor.UI.Terminal.TerminalRenderers.Texture));
-            await Renderer("Skia (local)", Tereditor.UI.Terminal.TerminalBackends.Ghostty(local, () => Tereditor.UI.Terminal.TerminalRenderers.Skia));
-            await Renderer("Metal texture (remote relay)", Tereditor.UI.Terminal.TerminalBackends.Ghostty(connection, () => Tereditor.UI.Terminal.TerminalRenderers.Texture));
+            await Renderer("Metal texture (local)", Tereditor.UI.Terminal.MetalTerminals.Direct(local));
+            await Renderer("Skia (local)", Tereditor.UI.Terminal.TerminalBackends.Ghostty(local));
+            await Renderer("Metal texture (remote relay)", Tereditor.UI.Terminal.MetalTerminals.Relayed(connection));
         }
         finally
         {

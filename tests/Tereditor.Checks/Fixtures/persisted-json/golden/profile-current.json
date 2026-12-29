@@ -12,7 +12,6 @@
     "ChangesSingle": false,
     "ChangesOutline": true,
     "ChangesOutlineTree": false,
-    "TerminalRenderer": "texture",
     "SecureInputForPasswords": true,
     "PreviewTabs": true,
     "VerticalCenterTabs": false,

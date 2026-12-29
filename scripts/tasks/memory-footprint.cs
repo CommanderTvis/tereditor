@@ -118,12 +118,8 @@ static int PrintTable(string records)
         ("Skia resource cache (CPU)", "Skia CPU cache (MB)"),
         ("Skia resource cache limit (CPU)", "Skia CPU cache limit (MB)"),
         ("Skia glyph cache (CPU)", "Skia glyph cache (MB)"),
-        ("Ghostty render targets", "Ghostty targets and kept frames (MB)"),
-        ("Ghostty font atlas textures", "Ghostty atlas textures (MB)"),
-        ("Ghostty cell and uniform buffers", "Ghostty buffers (MB)"),
-        ("Ghostty surfaces holding a swap chain", "Ghostty swap chains"),
-        ("Ghostty texture views alive", "Ghostty views"),
-        ("Ghostty texture views shown", "Ghostty views shown"),
+        ("Terminal framebuffer pixels", "Terminal framebuffers (MB)"),
+        ("Terminals holding a framebuffer", "Terminal framebuffers"),
         ("Terminal replay and resume buffers", "Terminal replay buffers (MB)"),
     ];
     var runs = Directory.EnumerateFiles(records, "*-footprint.txt").Order(StringComparer.Ordinal)
