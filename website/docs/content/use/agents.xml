@@ -103,6 +103,7 @@
     <topic id="agents-antigravity-terminal">
       <say>An Antigravity terminal can use tereditor's tools and your editor selection, with <c>agy</c> 1.6.0 or later, not yet on Windows.</say>
       <fact>Settings › Google Antigravity sets the program, model, reasoning effort and default permission mode for new terminals. It also turns the tools on or off.</fact>
+      <fact>The row under the terminal shows the usage, the IDE context switch and the attach button. It has no model chip, because Antigravity's own screen shows the model.</fact>
       <fact>Tereditor adds the tools through a folder of its own. Your Antigravity files and project stay as they are. Antigravity may ask you to trust that folder.</fact>
       <fact>Right-click the button to continue the last session or pick one that ran in tereditor. Its Permission mode menu starts one session in Accept edits, Auto, Plan or Bypass permissions.</fact>
       <fact>Tereditor does not download <c>agy</c>. You can type its full path in Launch command.</fact>
