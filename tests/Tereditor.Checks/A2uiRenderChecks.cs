@@ -636,8 +636,12 @@ internal static class A2uiRenderChecks
         {
             var cell = block.TextLayout.HitTestTextRange(index, 1).First().Translate(new Vector(origin.X, origin.Y));
             var seen = new Dictionary<(int, int, int), int>();
+            // Skip the edge pixels, which blend with the neighbors; a narrow cell (a proportional font's 't' or 'i') has no inner
+            // pixel to skip, so it reads the pixel at its center.
+            var (first, last) = ((int)Math.Ceiling(cell.Left) + 1, (int)cell.Right - 1);
+            if (last <= first) (first, last) = ((int)cell.Center.X, (int)cell.Center.X + 1);
             for (var y = (int)Math.Ceiling(cell.Top); y < (int)Math.Ceiling(cell.Top) + 2; y++)
-                for (var x = (int)Math.Ceiling(cell.Left) + 1; x < (int)cell.Right - 1; x++)
+                for (var x = first; x < last; x++)
                 {
                     System.Runtime.InteropServices.Marshal.Copy(buffer.Address + y * buffer.RowBytes + x * 4, bytes, 0, 4);
                     var color = rgba ? (bytes[0], bytes[1], bytes[2]) : ((int)bytes[2], (int)bytes[1], (int)bytes[0]);
