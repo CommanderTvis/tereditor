@@ -11,6 +11,12 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — Three more races the full suite showed
+
+A canceled sign-in said so before its program had ended (`AgentSignInFlows`). A file name in a chat's tool row stayed plain text for good when
+its lookup ended before it was awaited, inside the row's layout (`ChatView.CheckFile`). The Blueprint recovery check looked for the author's
+tab as soon as the launch line was built. Linux only.
+
 ## 2026-12-29 — Start button clicks survive another tab's agent starting
 
 The random `antigravity-ui` failure was an app bug. When the host recognized an agent in some terminal, `DockSurface.RefreshChrome` drew the
