@@ -32,6 +32,8 @@ public sealed partial class WorkbenchWindow
     // Terminals the host has not recorded yet, and tabs it still lists although they were closed here.
     private readonly Dictionary<string, TerminalTab> openingGlobals = [];
     private readonly HashSet<string> closingGlobals = [];
+    // Closes still on their way to the host: an undo waits for its own, or the host would get the reopen first and then close it.
+    private readonly Dictionary<string, Task> endingGlobals = [];
     // Document keys of global tabs this window drew or opened: a project's cleanup leaves them alone.
     private readonly HashSet<string> globalDocuments = [];
     private readonly Dictionary<string, string> globalChatTitles = [];
@@ -310,7 +312,10 @@ public sealed partial class WorkbenchWindow
         // The question took time: another client may have closed the tab meanwhile.
         if (GlobalHome != home || globalTabs.ToList().FindIndex(open => open.Id == id) is not (>= 0 and var index)) return;
         RememberClosedTab(new(home, GlobalTabs.Group, index, tab, null));
-        await EndGlobalTabAsync(home, tab, undoableTerminalCloses.Contains(home + ":" + id));
+        var ending = EndGlobalTabAsync(home, tab, undoableTerminalCloses.Contains(home + ":" + id));
+        endingGlobals[id] = ending;
+        try { await ending; }
+        finally { endingGlobals.Remove(id); }
     }
 
     private async Task<bool> EndGlobalTabAsync(string home, DockTab tab, bool undoable)
@@ -336,11 +341,12 @@ public sealed partial class WorkbenchWindow
         finally { closingGlobals.Remove(tab.Id); RefreshGlobalTabs(); }
     }
 
-    private void ReopenGlobal(ClosedTab closed)
+    private async Task ReopenGlobalAsync(ClosedTab closed)
     {
+        if (endingGlobals.GetValueOrDefault(closed.Tab.Id) is { } ending) await ending;
         if (GlobalHome != closed.Workspace) return;
-        if (closed.Tab.Kind == "terminal") _ = ReserveGlobalTerminalAsync(closed.Workspace, new(closed.Tab.Id, closed.Tab.Title));
-        else if (closed.Tab.Path.IndexOf(':') is > 0 and var split) _ = OpenGlobalChatAsync(closed.Tab.Path[..split], closed.Tab.Path[(split + 1)..], closed.Tab.Title);
+        if (closed.Tab.Kind == "terminal") await ReserveGlobalTerminalAsync(closed.Workspace, new(closed.Tab.Id, closed.Tab.Title));
+        else if (closed.Tab.Path.IndexOf(':') is > 0 and var split) await OpenGlobalChatAsync(closed.Tab.Path[..split], closed.Tab.Path[(split + 1)..], closed.Tab.Title);
     }
 
     /// <summary>

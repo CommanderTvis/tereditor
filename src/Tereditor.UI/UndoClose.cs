@@ -94,7 +94,7 @@ public sealed partial class WorkbenchWindow
         undoCloses.Remove(entry);
         Toasts.Dismiss(entry.Toast);
         // Reserving the tab again restores it on the host; its view then attaches to the session it left.
-        if (entry.Tab.GroupId == GlobalTabs.Group) ReopenGlobal(entry.Tab);
+        if (entry.Tab.GroupId == GlobalTabs.Group) _ = ReopenGlobalAsync(entry.Tab);
         else if (Layout.Reopen(entry.Tab)) redoCloses.Add(entry.Tab);
         undoableTerminalCloses.Remove(entry.Tab.Workspace + ":" + entry.Tab.Tab.Id);
     }
