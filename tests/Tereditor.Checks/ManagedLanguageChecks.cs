@@ -234,7 +234,11 @@ internal static class ManagedLanguageChecks
             Environment.SetEnvironmentVariable("PATH", Path.GetDirectoryName(planted));
             resolution = await servers.ResolveAsync(python, workspace, default);
             options = Json("swift", new(AllowPath: true));
-            Require((await servers.ResolveAsync(swift, workspace, default)).State == "needsInstallation", "A PATH-only server resolved from a workspace directory.");
+            var plantedSwift = Script(Path.Combine(Path.GetDirectoryName(planted)!, "sourcekit-lsp"));
+            resolution = await servers.ResolveAsync(swift, workspace, default);
+            // On macOS the Swift provider may still offer the Xcode server it finds through xcrun, never the one in the workspace.
+            Require((OperatingSystem.IsMacOS() || resolution.State == "needsInstallation") && (resolution.Path.Length == 0 || LanguageExecutables.Real(resolution.Path) != LanguageExecutables.Real(plantedSwift)),
+                "A PATH-only server resolved from a workspace directory: " + resolution);
 
             // Servers whose executable is only a runtime cannot be redirected to PATH.
             Require(!LanguageExecutables.PathCapable(Server("r")) && !LanguageExecutables.PathCapable(Server("powershell")) && LanguageExecutables.PathCapable(Server("go")), "PATH capability is wrong.");
