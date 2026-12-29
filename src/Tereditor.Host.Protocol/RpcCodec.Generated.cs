@@ -366,6 +366,7 @@ internal static class RpcCodec
         if (value.Truncated) writer.Bool(11, value.Truncated);
         if (value.Modifiers is { } field12) writer.String(12, field12);
         if (value.Container is { } field13) writer.String(13, field13);
+        if (value.PlainText) writer.Bool(14, value.PlainText);
     }
 
     private static LanguageItemDto ReadLanguageItemDto(ref ProtoReader reader, LanguageItemDto? value)
@@ -388,6 +389,7 @@ internal static class RpcCodec
                 case 11: value.Truncated = reader.Bool(); break;
                 case 12: value.Modifiers = reader.String(); break;
                 case 13: value.Container = reader.String(); break;
+                case 14: value.PlainText = reader.Bool(); break;
                 default: reader.Skip(); break;
             }
         }

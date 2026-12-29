@@ -54,6 +54,7 @@ public sealed partial class ProjectRpc
         Body = item.Body,
         Modifiers = item.Modifiers,
         Container = item.Container,
+        PlainText = item.PlainText,
         Truncated = item.Truncated
     };
 }

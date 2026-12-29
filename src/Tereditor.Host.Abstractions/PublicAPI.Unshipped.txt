@@ -1467,6 +1467,8 @@ Tereditor.Host.Abstractions.LanguageItem.Modifiers.get -> string!
 Tereditor.Host.Abstractions.LanguageItem.Modifiers.init -> void
 Tereditor.Host.Abstractions.LanguageItem.Container.get -> string!
 Tereditor.Host.Abstractions.LanguageItem.Container.init -> void
+Tereditor.Host.Abstractions.LanguageItem.PlainText.get -> bool
+Tereditor.Host.Abstractions.LanguageItem.PlainText.init -> void
 Tereditor.Host.Abstractions.LanguageResult.SemanticColoring.get -> bool
 Tereditor.Host.Abstractions.LanguageResult.SemanticColoring.init -> void
 Tereditor.Host.Abstractions.HostSettings.JavaKotlinProvider.get -> string!

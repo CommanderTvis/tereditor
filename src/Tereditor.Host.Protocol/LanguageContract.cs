@@ -38,6 +38,7 @@ public sealed class LanguageItemDto
     [ProtoMember(11)] public bool Truncated { get; set; }
     [ProtoMember(12)] public string Modifiers { get; set; } = "";
     [ProtoMember(13)] public string Container { get; set; } = "";
+    [ProtoMember(14)] public bool PlainText { get; set; }
 }
 
 [ProtoContract]

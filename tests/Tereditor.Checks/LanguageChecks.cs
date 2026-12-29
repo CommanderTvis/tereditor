@@ -511,6 +511,14 @@ internal static class LanguageChecks
                 Require(restart.State == "ready", "Agent cannot restart its configured server.");
                 var hover = await Language("lsp_navigate", new { path = "code.ts", operation = "hover", line = 0, column = 3 });
                 Require(hover.Locations.Single().Text.Contains("target: string", StringComparison.Ordinal), "Agent hover lost inferred type information.");
+                await File.WriteAllTextAsync(Path.Combine(root, "marked.ts"), "const marked = '';");
+                await File.WriteAllTextAsync(Path.Combine(root, "plain.ts"), "const target = '';");
+                var fenced = (await Ready(host, new(root, "code.ts", "hover", 0, 3))).Locations.Single();
+                Require(fenced is { PlainText: false, Text: "```typescript\nconst target: string\n```" }, "A server must be told that hovers may be Markdown: " + fenced.Text);
+                var marked = (await Ready(host, new(root, "marked.ts", "hover", 0, 3))).Locations.Single();
+                Require(marked is { PlainText: false, Text: "```typescript\nconst marked: string\n```\n\nMarked **prose**." }, "A MarkedString's code lost its language: " + marked.Text);
+                var unmarked = (await Ready(host, new(root, "plain.ts", "hover", 0, 3))).Locations.Single();
+                Require(unmarked is { PlainText: true, Text: "const target: string" }, "A plain text hover must be marked as such: " + unmarked.Text);
                 var symbol = await Language("lsp_navigate", new { path = "outline.ts", operation = "symbolBody", query = "Suite/run" });
                 Require(symbol.Locations.Single().Body.Contains("return '😀'", StringComparison.Ordinal), "Agent did not receive the selected symbol body.");
                 var mixed = await Language("lsp_diagnostics", new { paths = new[] { "code.ts", "agent.py" } });
@@ -1533,6 +1541,7 @@ internal static class LanguageChecks
         var input = Console.OpenStandardInput(); var output = Console.OpenStandardOutput();
         var documents = new Dictionary<string, (string Text, int Version)>();
         JsonObject? die = null;
+        var markdownHover = false;
         var sending = new SemaphoreSlim(1);
         var project = File.Exists(LanguageFreshnessChecks.FakeProject.Manifest) ? new LanguageFreshnessChecks.FakeProject(Send) : null;
         while (true)
@@ -1613,6 +1622,7 @@ internal static class LanguageChecks
             var range = new { start = new { line = 0, character = 3 }, end = new { line = 0, character = 9 } };
             if (method == "initialize")
             {
+                markdownHover = parameters!["capabilities"]?["textDocument"]?["hover"]?["contentFormat"] is JsonArray formats && formats.Any(format => format?.ToString() == "markdown");
                 await Send(new { jsonrpc = "2.0", method = "window/logMessage", @params = new { type = 3, message = "fixture server message" } });
                 Directory.CreateDirectory(".tools");
                 await Send(new { jsonrpc = "2.0", id = "fixture-configuration", method = "workspace/configuration", @params = new { items = new object[] { new { section = "fixture.unsetBoolean" }, new { section = "fixture.unsetEnum" }, new { section = "fixture.explicitNull" }, new { section = "" }, new { section = "fixture.enabled" }, new { section = "fixture.level" }, new { section = "fixture.mode" } } } });
@@ -1718,7 +1728,12 @@ internal static class LanguageChecks
                 result = changes.Count == 0 ? null : new { changes = new Dictionary<string, object> { [new Uri(importer).AbsoluteUri] = changes } };
             }
             else if (method == "textDocument/semanticTokens/full") result = new { data = new[] { 0, 3, 6, 0, 1 } };
-            else if (method == "textDocument/hover") result = new { contents = new { kind = "markdown", value = "```typescript\nconst target: string\n```" }, range };
+            // Like Roslyn, Markdown goes only to a client that declared it reads it.
+            else if (method == "textDocument/hover" && uri.EndsWith("marked.ts", StringComparison.Ordinal))
+                result = new { contents = new object[] { new { language = "typescript", value = "const marked: string" }, "Marked **prose**." } };
+            else if (method == "textDocument/hover") result = markdownHover && !uri.EndsWith("plain.ts", StringComparison.Ordinal)
+                ? new { contents = new { kind = "markdown", value = "```typescript\nconst target: string\n```" }, range }
+                : new { contents = new { kind = "plaintext", value = "const target: string" }, range };
             else if (method == "textDocument/documentSymbol" && uri.EndsWith("outline.ts", StringComparison.Ordinal))
                 result = new[] { new { name = "Suite", kind = 5, range = new { start = new { line = 0, character = 0 }, end = new { line = 4, character = 1 } }, children = new[] { new { name = "run", kind = 6, range = new { start = new { line = 1, character = 2 }, end = new { line = 3, character = 3 } }, selectionRange = new { start = new { line = 1, character = 2 }, end = new { line = 1, character = 5 } } } } } };
             else if (method == "textDocument/documentSymbol" && uri.EndsWith("selected.ts", StringComparison.Ordinal))

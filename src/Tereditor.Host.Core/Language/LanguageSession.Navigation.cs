@@ -88,15 +88,28 @@ internal sealed partial class LanguageSession
         return result with { Locations = page, Total = items.Length, Truncated = request.Offset + page.Length < items.Length, Freshness = result.State == "unavailable" ? "unavailable" : NeedsConfiguration || IsIndexing || projectModel.Truncated ? "partial" : "current" };
     }
 
+    // contents is a MarkupContent, a MarkedString or a list of MarkedStrings; the item's text is Markdown unless PlainText.
     private IEnumerable<LanguageItem> Hover(JsonNode? response, LanguageRequest request)
     {
         if (response?["contents"] is not { } contents) yield break;
         var text = contents is JsonArray values
-            ? string.Join("\n\n", values.Select(value => value is JsonObject ? value["value"]?.ToString() ?? "" : value?.ToString() ?? ""))
-            : contents is JsonObject ? contents["value"]?.ToString() ?? "" : contents.ToString();
-        yield return response["range"] is { } range
+            ? string.Join("\n\n", values.Select(MarkedString))
+            : MarkedString(contents);
+        var item = response["range"] is { } range
             ? Item(request.Path, range, text, "hover", server.Id)
             : new(request.Path, request.Line, request.Column, request.Line, request.Column, text, "hover", server.Id);
+        yield return item with { PlainText = contents is JsonObject markup && markup["kind"]?.ToString() == "plaintext" };
+    }
+
+    // A MarkedString with a language is that language's code, so it is fenced; the fence outgrows any backticks inside.
+    private static string MarkedString(JsonNode? value)
+    {
+        if (value is not JsonObject marked) return value?.ToString() ?? "";
+        var text = marked["value"]?.ToString() ?? "";
+        if (marked["language"]?.ToString() is not { Length: > 0 } language) return text;
+        var fence = "```";
+        while (text.Contains(fence, StringComparison.Ordinal)) fence += "`";
+        return fence + language + "\n" + text + "\n" + fence;
     }
 
     private IEnumerable<LanguageItem> Symbols(JsonNode? node, string path, string parent = "")

@@ -47,6 +47,9 @@ public sealed record LanguageItem(string Path, int Line, int Column, int EndLine
     public int Depth { get; init; }
     public string Via { get; init; } = "";
 
+    /// <summary>For a hover: the server sent plain text, so <see cref="Text"/> is not read as Markdown.</summary>
+    public bool PlainText { get; init; }
+
     /// <summary>The server's container name for a workspace symbol, such as its file and project or its containing type.</summary>
     public string Container { get; init; } = "";
 

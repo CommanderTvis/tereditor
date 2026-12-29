@@ -150,6 +150,8 @@ internal sealed partial class LanguageSession : IAsyncDisposable, ILanguageServe
                     ["textDocument"] = new JsonObject
                     {
                         ["references"] = new JsonObject { ["dynamicRegistration"] = true },
+                        // Without it a server must answer in plain text, and the code of a hover cannot be told from its prose.
+                        ["hover"] = new JsonObject { ["contentFormat"] = new JsonArray("markdown", "plaintext") },
                         ["codeAction"] = new JsonObject
                         {
                             ["dynamicRegistration"] = true,
