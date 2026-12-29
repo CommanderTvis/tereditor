@@ -80,6 +80,7 @@ internal sealed partial class VisualizationPane : Border
         // A wheel that moved the column chooses what it scrolled to; one that zoomed or panned an item chooses that item.
         AddHandler(PointerWheelChangedEvent, (_, args) => { if (scroll.Offset.Y == wheelFrom) Choose(ItemAt(args.Source)); }, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(PointerTouchPadGestureMagnifyEvent, (_, args) => { revealing = null; Choose(ItemAt(args.Source)); }, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(PinchEvent, (_, args) => { revealing = null; Choose(ItemAt(args.Source)); }, RoutingStrategies.Bubble, handledEventsToo: true);
         scroll.SizeChanged += (_, args) => { if (args.HeightChanged) PlaceItems(); };
         // The scrolling parts inside the items raise the same event through the column.
         scroll.ScrollChanged += (_, args) => { if (args.Source == scroll) Scrolled(args); };

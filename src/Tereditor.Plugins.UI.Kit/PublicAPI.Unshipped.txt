@@ -954,3 +954,22 @@ static Tereditor.Plugins.UI.Kit.FilledTextBlock.SetFill(Avalonia.Controls.Docume
 Tereditor.Plugins.UI.Kit.FilledTextBlock
 Tereditor.Plugins.UI.Kit.FilledTextBlock.FilledTextBlock() -> void
 override Tereditor.Plugins.UI.Kit.FilledTextBlock.OnLostFocus(Avalonia.Input.FocusChangedEventArgs! e) -> void
+Tereditor.Plugins.UI.Kit.Visualization.PanZoomView
+Tereditor.Plugins.UI.Kit.Visualization.PanZoomView.Clear() -> void
+Tereditor.Plugins.UI.Kit.Visualization.PanZoomView.HeightCap.get -> double
+Tereditor.Plugins.UI.Kit.Visualization.PanZoomView.HeightCap.set -> void
+Tereditor.Plugins.UI.Kit.Visualization.PanZoomView.PanZoomView() -> void
+Tereditor.Plugins.UI.Kit.Visualization.PanZoomView.PanZoomView(Tereditor.Plugins.UI.Kit.Visualization.PictureContent! picture, bool capped = true, double? heightCap = null, string? title = null, System.Action<Avalonia.Controls.Window!>? openFullscreen = null) -> void
+Tereditor.Plugins.UI.Kit.Visualization.PanZoomView.Update(Tereditor.Plugins.UI.Kit.Visualization.PictureContent! picture) -> void
+Tereditor.Plugins.UI.Kit.Visualization.PictureContent
+Tereditor.Plugins.UI.Kit.Visualization.PictureContent.Bitmap.get -> Avalonia.Media.Imaging.Bitmap?
+Tereditor.Plugins.UI.Kit.Visualization.PictureContent.CreateImage() -> Avalonia.Media.IImage!
+Tereditor.Plugins.UI.Kit.Visualization.PictureContent.Dispose() -> void
+Tereditor.Plugins.UI.Kit.Visualization.PictureContent.IsVector.get -> bool
+Tereditor.Plugins.UI.Kit.Visualization.PictureContent.NaturalSize.get -> Avalonia.Size
+Tereditor.Plugins.UI.Kit.Visualization.PictureContent.RawSvg.get -> string?
+Tereditor.Plugins.UI.Kit.Visualization.PictureContent.Svg.get -> Avalonia.Svg.Skia.SvgSource?
+Tereditor.Plugins.UI.Kit.Visualization.PictureDecode
+static Tereditor.Plugins.UI.Kit.Visualization.MermaidDialog.Show(Avalonia.Controls.Window! owner, Tereditor.Plugins.UI.Kit.Visualization.PictureContent! picture, string? title = null, System.Action? onClosed = null) -> void
+static Tereditor.Plugins.UI.Kit.Visualization.PictureDecode.DecodeAsync(byte[]! bytes, string? mimeType, string? url, int maxWidth, System.Threading.CancellationToken token) -> System.Threading.Tasks.Task<Tereditor.Plugins.UI.Kit.Visualization.PictureContent?>!
+static Tereditor.Plugins.UI.Kit.Visualization.PictureDecode.DecodeSvgAsync(string! rawSvg, System.Threading.CancellationToken token) -> System.Threading.Tasks.Task<Tereditor.Plugins.UI.Kit.Visualization.PictureContent?>!

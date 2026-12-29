@@ -10,6 +10,12 @@ Rules for adding to it: one short entry per landed task (heading `## 2026-12-29 
 button under the list. It now subtracts what sits above, and the floor is 300 (was 360) so the smallest card fits.
 Checked headless on macOS (`--providers-ui`, `--acp`); not seen in the running app.
 
+## 2026-12-29 — A2UI and Visualize pictures zoom like Mermaid
+
+Image components in A2UI surfaces (feature and header variants, not icons, avatars or images inside buttons) and the Visualize pane draw
+in `PanZoomView` through the new `PictureDecode`/`PictureContent`: Ctrl/Cmd+wheel, trackpad and touch pinch, drag pan, double-click
+fit/zoom, full screen. Vector SVGs stay sharp. Checked headless on macOS (`--a2ui-render`, `--visualize-pane`, `--visualize`); not seen in the running app.
+
 ## 2026-12-29 — Files: Cmd+Backspace moves the selection to Trash
 
 `DrawnTree.Remove` runs on Command+Backspace (macOS) or Delete (elsewhere) with the tree focused and a selection; Files wires it to

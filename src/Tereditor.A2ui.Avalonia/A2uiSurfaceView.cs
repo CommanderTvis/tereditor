@@ -111,6 +111,7 @@ public sealed partial class A2uiSurfaceView : Grid
         if (attached) return;
         attached = true;
         session.Changed += Schedule;
+        foreach (var entry in entries.Values) entry.Media?.Attach();
         Refresh();
     }
 
@@ -170,7 +171,7 @@ public sealed partial class A2uiSurfaceView : Grid
         RefreshModal();
         foreach (var stale in entries.Keys.Where(key => !visited.Contains(key)).ToArray())
         {
-            entries[stale].Media?.Cancel();
+            entries[stale].Media?.Dispose();
             entries.Remove(stale);
         }
         Flush(userAction: false);
@@ -204,7 +205,7 @@ public sealed partial class A2uiSurfaceView : Grid
         var type = node.State == A2uiNodeState.Ok ? node.Type : "#placeholder";
         if (!entries.TryGetValue(key, out var entry) || entry.Type != type)
         {
-            entry?.Media?.Cancel();
+            entry?.Media?.Dispose();
             entry = Create(type, key);
             entries[key] = entry;
             Created++;

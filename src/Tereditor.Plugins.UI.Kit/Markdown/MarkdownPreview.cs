@@ -597,10 +597,18 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
         var options = MermaidRenderer.Options();
         MermaidRenderer.Result result;
         SvgSource? svg = null;
+        DiagramText? diagramText = null;
         try
         {
             result = await MermaidRenderer.RenderAsync(text, options, lifetime.Token);
-            if (result.Svg is { } sourceSvg) svg = await Task.Run(() => SvgSource.LoadFromSvg(sourceSvg), lifetime.Token);
+            if (result.Svg is { } sourceSvg)
+            {
+                (svg, diagramText) = await Task.Run(() =>
+                {
+                    var loaded = SvgSource.LoadFromSvg(sourceSvg);
+                    return (loaded, DiagramText.From(loaded.Svg?.Model, MermaidRenderer.IsTreeView(sourceSvg)));
+                }, lifetime.Token);
+            }
         }
         catch (OperationCanceledException) { return; }
         if (lifetime.IsCancellationRequested || theme != diagramTheme) { svg?.Dispose(); return; }
@@ -622,23 +630,19 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
         var fullscreen = new Button
         {
             Name = "MermaidFullscreen",
-            Content = Ui.Icon("fullscreen", size: 14),
+            Content = Ui.Icon("fullscreen", size: 16),
             Padding = new Thickness(4),
-            Margin = new Thickness(4),
-            Background = Ui.Elevated,
-            BorderBrush = Ui.BorderBrush,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(4),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Top
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(4)
         };
         AutomationProperties.SetName(fullscreen, "View diagram full screen");
         ToolTip.SetTip(fullscreen, "Full screen");
         fullscreen.Click += (_, _) =>
         {
-            if (TopLevel.GetTopLevel(this) is Window owner) MermaidDialog.Show(owner, svg);
+            if (TopLevel.GetTopLevel(this) is Window owner) MermaidDialog.Show(owner, svg, diagramText, text);
         };
-        var diagram = MermaidDialog.Inline(svg, new Size(picture.CullRect.Width, picture.CullRect.Height), fullscreen);
+        var diagram = MermaidDialog.Inline(svg, new Size(picture.CullRect.Width, picture.CullRect.Height), fullscreen, diagramText, text);
         holder.Child = diagram;
         (Content as MarkdownBlockList)?.ContentChanged();
     }

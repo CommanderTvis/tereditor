@@ -59,12 +59,12 @@ internal static class MarkdownMermaidE2E
         for (var i = 0; i < 6; i++) app.Click((Button)Inline("MermaidZoomIn"));
         Until(() => ((TextBlock)Inline("MermaidZoomLevel")).Text != "100%" && diagrams[0].Bounds.Width > drawn.Width * 1.5);
         Require(box.Bounds.Height <= 480, "Zooming must enlarge the drawing, not the box.");
-        var before = Canvas.GetTop(diagrams[0]);
+        var before = diagrams[0].TranslatePoint(default, box)!.Value.Y;
         var centre = box.TranslatePoint(new Point(box.Bounds.Width / 2, box.Bounds.Height / 2), app.Window)!.Value;
         app.Window.MouseDown(centre, MouseButton.Left);
         app.Window.MouseMove(centre - new Point(80, 40));
         app.Window.MouseUp(centre - new Point(80, 40), MouseButton.Left);
-        Until(() => Canvas.GetTop(diagrams[0]) < before);
+        Until(() => diagrams[0].TranslatePoint(default, box)!.Value.Y < before);
         app.Click((Button)Inline("MermaidZoomReset"));
         Until(() => ((TextBlock)Inline("MermaidZoomLevel")).Text == "100%" && Math.Abs(diagrams[0].Bounds.Width - drawn.Width) < 1);
 

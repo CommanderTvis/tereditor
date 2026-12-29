@@ -187,14 +187,29 @@ internal static class VisualizeE2E
             $"Dragging the companion splitter gives the diagram all the added width: before {initialWidth}, after {viewer.Bounds.Width}.");
         Require(Math.Abs(image.Bounds.Width - viewer.Viewport.Width) < 1, "At 100%, the diagram fits the resized viewport.");
         ResizeCompanion(120);
-        var wheel = viewer.TranslatePoint(new Point(viewer.Bounds.Width / 2, 80), window)!.Value;
+        var wheelLocal = new Point(viewer.Bounds.Width / 2, 80);
+        var wheel = viewer.TranslatePoint(wheelLocal, window)!.Value;
         window.MouseWheel(wheel, new Vector(0, -1));
         Require(Level().Text == "100%", "An unmodified wheel scrolls without zooming.");
         var offset = viewer.Offset;
         window.MouseWheel(wheel, new Vector(0, 1), RawInputModifiers.Control);
-        Require(Level().Text == "113%" && viewer.Offset == offset, "Control-wheel zooms by the shared bounded gesture and consumes scrolling.");
+        Require(Level().Text == "113%" && viewer.Offset.X > offset.X, $"Control-wheel zooms at the pointer by the shared bounded gesture: level={Level().Text}, offset={viewer.Offset}.");
         window.MouseWheel(wheel, new Vector(0, -1), RawInputModifiers.Meta);
-        Require(Level().Text == "100%", "Command-wheel reverses the same gesture.");
+        Require(Level().Text == "100%" && viewer.Offset == default, "Command-wheel reverses the same gesture.");
+        // Touch pinch zooms at the pointer and ends cleanly.
+        var pinchEvent = new PinchEventArgs(1.5, wheelLocal);
+        viewer.RaiseEvent(pinchEvent);
+        Require(pinchEvent.Handled && Level().Text == "150%" && viewer.Offset.X > 0, $"Touch pinch zooms at the pointer: handled={pinchEvent.Handled}, level={Level().Text}, offset={viewer.Offset}.");
+        viewer.RaiseEvent(new PinchEndedEventArgs());
+        // Double-click toggles back to fit, and from fit toggles to 200% at the pointer.
+        viewer.RaiseEvent(new PointerPressedEventArgs(viewer, new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true), window, wheel, 0,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, clickCount: 2));
+        Require(Level().Text == "100%" && viewer.Offset == default, "Double-click while zoomed resets to fit.");
+        viewer.RaiseEvent(new PointerPressedEventArgs(viewer, new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true), window, wheel, 0,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, clickCount: 2));
+        Require(Level().Text == "200%" && viewer.Offset.X > 0, $"Double-click from fit zooms to 200% at the pointer: level={Level().Text}, offset={viewer.Offset}.");
+        app.Click((Button)Named(pane, "MermaidZoomReset"));
+        Until(() => Level().Text == "100%");
         for (var index = 0; index < 20; index++) app.Click((Button)Named(pane, "MermaidZoomIn"), freshGesture: false);
         Require(Level().Text == "600%", "Diagram zoom is capped at 600%.");
         for (var index = 0; index < 45; index++) app.Click((Button)Named(pane, "MermaidZoomOut"), freshGesture: false);

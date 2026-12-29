@@ -37,6 +37,7 @@ internal static class A2uiRenderChecks
         Examples();
         Streaming();
         Media();
+        ImageZoom();
         Links();
         LinkMenu();
         TextLinks();
@@ -291,12 +292,169 @@ internal static class A2uiRenderChecks
         second.Close();
     }
 
-    private static byte[] Png()
+    private static byte[] Png(int width = 4, int height = 4)
     {
-        using var bitmap = new WriteableBitmap(new Avalonia.PixelSize(4, 4), new Avalonia.Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+        using var bitmap = new WriteableBitmap(new Avalonia.PixelSize(width, height), new Avalonia.Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
         using var stream = new MemoryStream();
         bitmap.Save(stream, PngBitmapEncoderOptions.Default);
         return stream.ToArray();
+    }
+
+    // Images in A2UI use the available width (never upscaling rasters beyond natural size; vector SVGs fill width and
+    // stay sharp), reuse PanZoomView for pointer-anchored Ctrl/Cmd+wheel, trackpad and touch pinch, drag pan, double-click
+    // fit/zoom toggle, plain wheel scrolling of the surface, and opening large in the existing preview dialog.
+    private static void ImageZoom()
+    {
+        const string SvgGraph = """
+            <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+            <svg xmlns="http://www.w3.org/2000/svg" width="300" height="120" viewBox="0 0 300 120">
+              <script>alert(1)</script>
+              <rect x="4" y="4" width="120" height="40" fill="none" stroke="currentColor"/>
+              <text x="16" y="28" fill="currentColor">Task A</text>
+              <rect x="170" y="4" width="120" height="40" fill="none" stroke="currentColor"/>
+              <text x="182" y="28" fill="currentColor">Task B</text>
+            </svg>
+            """;
+        var svgBase64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(SvgGraph));
+        var svgInline = "data:image/svg+xml," + Uri.EscapeDataString("""<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80"><rect width="240" height="80" fill="#4f7cff"/><text x="10" y="40" fill="#fff">Inline</text></svg>""");
+        var smallPng = Convert.ToBase64String(Png(120, 60));
+        var largePng = Convert.ToBase64String(Png(1200, 400));
+        var filler = string.Join("\n\n", Enumerable.Range(0, 14).Select(i => $"Filler paragraph {i} so the surface scrolls."));
+
+        var session = new A2uiSession();
+        session.Process([Create("iz"), Components("iz",
+            Node("""{"id":"root","component":"Column","children":["card","inlineSvg","small","large","icon","avatar","btn","filler"]}"""),
+            Node("""{"id":"card","component":"Card","child":"svg"}"""),
+            Node($$"""{"id":"svg","component":"Image","url":"data:image/svg+xml;base64,{{svgBase64}}","description":"Task graph"}"""),
+            Node($$"""{"id":"inlineSvg","component":"Image","url":"{{svgInline}}"}"""),
+            Node($$"""{"id":"small","component":"Image","url":"data:image/png;base64,{{smallPng}}"}"""),
+            Node($$"""{"id":"large","component":"Image","url":"data:image/png;base64,{{largePng}}"}"""),
+            Node($$"""{"id":"icon","component":"Image","url":"data:image/png;base64,{{smallPng}}","variant":"icon"}"""),
+            Node($$"""{"id":"avatar","component":"Image","url":"data:image/png;base64,{{smallPng}}","variant":"avatar"}"""),
+            Node("""{"id":"btn","component":"Button","child":"btnImg","action":{"event":{"name":"pic"}}}"""),
+            Node($$"""{"id":"btnImg","component":"Image","url":"data:image/png;base64,{{smallPng}}"}"""),
+            new JsonObject { ["id"] = "filler", ["component"] = "Text", ["text"] = filler })]);
+
+        var host = new FakeHost();
+        var (window, view) = Show(session, "iz", host, 720, 520);
+        try
+        {
+            foreach (var key in new[] { "svg", "inlineSvg", "small", "large", "icon", "avatar", "btnImg" })
+                Until(() => view.MediaFor(key)?.Loaded == true);
+            window.UpdateLayout();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+
+            static T FindNamed<T>(Control scope, string name) where T : Control =>
+                scope.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+
+            // 1. SVG in a wide card fills available width, stays vector (not rasterized), and keeps selectable text.
+            var svgRoot = view.ControlFor("svg")!;
+            var svgPan = svgRoot.GetVisualDescendants().OfType<Tereditor.Plugins.UI.Kit.Visualization.PanZoomView>().Single();
+            var svgImg = FindNamed<Image>(svgPan, "DiagramImage");
+            var svgViewer = FindNamed<ScrollViewer>(svgPan, "MermaidPanZoom");
+            var svgLevel = FindNamed<TextBlock>(svgPan, "MermaidZoomLevel");
+            Require(view.IsVectorMedia("svg") && svgImg.Source is Avalonia.Svg.Skia.SvgImage, "An SVG Image stays vector content (SvgImage), never rasterized.");
+            Require(svgImg.Bounds.Width > 600, $"An SVG Image in a wide card fills the available width, got {svgImg.Bounds.Width}.");
+            Require(svgPan.Text.Text(0, svgPan.Text.Length).Contains("Task A", StringComparison.Ordinal), "An SVG Image's text is readable.");
+            Require(view.IsVectorMedia("inlineSvg"), "A non-base64 data:image/svg+xml URL also decodes as vector.");
+
+            // 2. Small raster never upscales beyond natural size; large raster fills available width.
+            var smallImg = FindNamed<Image>(view.ControlFor("small")!, "DiagramImage");
+            var largeImg = FindNamed<Image>(view.ControlFor("large")!, "DiagramImage");
+            Require(Math.Abs(smallImg.Bounds.Width - 120) < 1 && Math.Abs(smallImg.Bounds.Height - 60) < 1,
+                $"A small raster (120x60) must never upscale beyond natural size, got {smallImg.Bounds.Size}.");
+            Require(largeImg.Bounds.Width > 600 && largeImg.Bounds.Width <= 720,
+                $"A large raster (1200x400) uses the available width, got {largeImg.Bounds.Width}.");
+
+            // 3. Compact variants and images inside Buttons stay plain without PanZoomView toolbars.
+            Require(!view.ControlFor("icon")!.GetVisualDescendants().OfType<Tereditor.Plugins.UI.Kit.Visualization.PanZoomView>().Any()
+                && Math.Abs(view.ControlFor("icon")!.Bounds.Width - 24) < 1, "An icon variant stays 24x24 without a zoom toolbar.");
+            Require(!view.ControlFor("avatar")!.GetVisualDescendants().OfType<Tereditor.Plugins.UI.Kit.Visualization.PanZoomView>().Any()
+                && Math.Abs(view.ControlFor("avatar")!.Bounds.Width - 40) < 1, "An avatar variant stays 40x40 without a zoom toolbar.");
+            Require(!view.ControlFor("btnImg")!.GetVisualDescendants().OfType<Tereditor.Plugins.UI.Kit.Visualization.PanZoomView>().Any(),
+                "An Image inside a Button stays plain so clicking activates the button.");
+
+            // 4. Plain wheel over the inline image scrolls the enclosing surface without zooming.
+            var surfaceScroll = view.Children.OfType<ScrollViewer>().Single();
+            Require(surfaceScroll.Extent.Height > surfaceScroll.Viewport.Height, "The test surface is tall enough to scroll.");
+            var anchorLocal = new Point(svgViewer.Bounds.Width * 0.75, svgViewer.Bounds.Height * 0.5);
+            var anchorWin = svgViewer.TranslatePoint(anchorLocal, window)!.Value;
+            window.MouseWheel(anchorWin, new Vector(0, -3));
+            Dispatcher.UIThread.RunJobs();
+            Require(svgLevel.Text == "100%" && surfaceScroll.Offset.Y > 0,
+                $"Plain wheel scrolls the surface without zooming the image: level={svgLevel.Text}, surfaceY={surfaceScroll.Offset.Y}.");
+            surfaceScroll.Offset = default;
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            // 5. Ctrl+wheel zooms at the pointer and Cmd+wheel reverses it.
+            anchorWin = svgViewer.TranslatePoint(anchorLocal, window)!.Value;
+            var widthBefore = svgImg.Bounds.Width;
+            window.MouseWheel(anchorWin, new Vector(0, 1), RawInputModifiers.Control);
+            Dispatcher.UIThread.RunJobs();
+            Require(svgLevel.Text == "113%" && svgImg.Bounds.Width > widthBefore * 1.1 && svgViewer.Offset.X > 0 && surfaceScroll.Offset.Y == 0,
+                $"Ctrl+wheel zooms at pointer without scrolling the surface: level={svgLevel.Text}, offset={svgViewer.Offset}, surfaceY={surfaceScroll.Offset.Y}.");
+            window.MouseWheel(anchorWin, new Vector(0, -1), RawInputModifiers.Meta);
+            Dispatcher.UIThread.RunJobs();
+            Require(svgLevel.Text == "100%" && svgViewer.Offset == default, "Cmd+wheel reverses zoom back to fit.");
+
+            // 6. Trackpad magnify and touch pinch (PinchGestureRecognizer + PinchEvent) zoom at the pointer.
+            Require(svgViewer.GestureRecognizers.OfType<PinchGestureRecognizer>().Any(),
+                "PanZoomView registers a PinchGestureRecognizer for touch pinch on Android and browser.");
+            var magnify = new PointerDeltaEventArgs(InputElement.PointerTouchPadGestureMagnifyEvent, svgViewer,
+                new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true), window, anchorWin, 0,
+                new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other), KeyModifiers.None, new Vector(0.5, 0.5));
+            svgViewer.RaiseEvent(magnify);
+            Require(magnify.Handled && svgLevel.Text == "150%" && svgViewer.Offset.X > 0, "Trackpad pinch zooms at the pointer.");
+            FindNamed<Button>(svgPan, "MermaidZoomReset").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var pinch = new PinchEventArgs(2.0, anchorLocal);
+            svgViewer.RaiseEvent(pinch);
+            Require(pinch.Handled && svgLevel.Text == "200%" && svgViewer.Offset.X > 0, "Touch pinch zooms at the pinch origin.");
+            svgViewer.RaiseEvent(new PinchEndedEventArgs());
+
+            // 7. Drag pans the zoomed image.
+            var offsetBeforeDrag = svgViewer.Offset;
+            var grab = svgViewer.TranslatePoint(new Point(svgViewer.Bounds.Width / 2, svgViewer.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(grab);
+            window.MouseDown(grab, MouseButton.Left);
+            window.MouseMove(grab - new Point(30, 20), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(grab - new Point(30, 20), MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Require(svgViewer.Offset.X > offsetBeforeDrag.X + 20, $"Drag pans the zoomed image: before={offsetBeforeDrag}, after={svgViewer.Offset}.");
+
+            // 8. Double-click toggles between zoomed and fit (and from fit to 200% at pointer).
+            svgViewer.RaiseEvent(new PointerPressedEventArgs(svgViewer, new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true), window, anchorWin, 0,
+                new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, clickCount: 2));
+            Dispatcher.UIThread.RunJobs();
+            Require(svgLevel.Text == "100%" && svgViewer.Offset == default, "Double-click while zoomed resets to fit.");
+            svgViewer.RaiseEvent(new PointerPressedEventArgs(svgViewer, new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true), window, anchorWin, 0,
+                new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, clickCount: 2));
+            Dispatcher.UIThread.RunJobs();
+            Require(svgLevel.Text == "200%" && svgViewer.Offset.X > 0 && svgImg.Source is Avalonia.Svg.Skia.SvgImage,
+                "Double-click from fit zooms to 200% at the pointer and keeps vector sharpness.");
+            svgViewer.RaiseEvent(new PointerPressedEventArgs(svgViewer, new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true), window, anchorWin, 0,
+                new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, clickCount: 2));
+            Dispatcher.UIThread.RunJobs();
+            Require(svgLevel.Text == "100%", "Second double-click returns to fit.");
+
+            // 9. Full-screen button opens the image large in the app's existing preview viewer (vector and raster).
+            foreach (var (control, expectVector) in new[] { (view.ControlFor("svg")!, true), (view.ControlFor("large")!, false) })
+            {
+                var beforeDialogs = DialogWindow.On(window).Count;
+                FindNamed<Button>(control, "MermaidFullscreen").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Until(() => DialogWindow.On(window).Count > beforeDialogs);
+                var dialog = DialogWindow.On(window)[^1];
+                Until(() => dialog.GetVisualDescendants().OfType<Image>().Any(image => image.Name == "DiagramImage" && image.Source is not null));
+                var shown = dialog.GetVisualDescendants().OfType<Image>().Single(image => image.Name == "DiagramImage");
+                Require(expectVector ? shown.Source is Avalonia.Svg.Skia.SvgImage : shown.Source is Bitmap,
+                    $"The large viewer preserves {(expectVector ? "vector" : "raster")} content.");
+                dialog.Close();
+                Until(() => DialogWindow.On(window).Count == beforeDialogs);
+            }
+        }
+        finally { window.Close(); }
     }
 
     // An action's openUrl shows the address first; only the user's Open reaches the host. Other schemes never do.
@@ -683,6 +841,24 @@ internal static class A2uiRenderChecks
             Settle(() => Named(blocks[0], "MermaidInline")!.Bounds.Width > 0, "the diagram is laid out.");
             Require(Named(blocks[0], "MermaidInline")!.Bounds.Width <= 240 && Named(blocks[0], "MermaidFullscreen") is not null && Named(blocks[0], "MermaidZoomIn") is not null,
                 "mermaid: the diagram fits the narrow pane and offers zoom and full screen.");
+            var mermaidViewer = (ScrollViewer)Named(blocks[0], "MermaidInline")!;
+            var mermaidLevel = (TextBlock)Named(blocks[0], "MermaidZoomLevel")!;
+            var mermaidAnchor = new Point(mermaidViewer.Bounds.Width * 0.6, mermaidViewer.Bounds.Height * 0.5);
+            var mermaidAnchorWin = mermaidViewer.TranslatePoint(mermaidAnchor, window)!.Value;
+            Require(mermaidViewer.GestureRecognizers.OfType<PinchGestureRecognizer>().Any(),
+                "mermaid: block supports touch pinch.");
+            var mermaidPinch = new PinchEventArgs(1.5, mermaidAnchor);
+            mermaidViewer.RaiseEvent(mermaidPinch);
+            Require(mermaidPinch.Handled && mermaidLevel.Text == "150%" && mermaidViewer.Offset.X > 0, "mermaid: touch pinch zooms at pointer.");
+            mermaidViewer.RaiseEvent(new PinchEndedEventArgs());
+            mermaidViewer.RaiseEvent(new PointerPressedEventArgs(mermaidViewer, new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true), window, mermaidAnchorWin, 0,
+                new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, clickCount: 2));
+            Dispatcher.UIThread.RunJobs();
+            Require(mermaidLevel.Text == "100%" && mermaidViewer.Offset == default, "mermaid: double-click resets zoomed block to fit.");
+            mermaidViewer.RaiseEvent(new PointerPressedEventArgs(mermaidViewer, new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true), window, mermaidAnchorWin, 0,
+                new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, clickCount: 2));
+            Dispatcher.UIThread.RunJobs();
+            Require(mermaidLevel.Text == "200%" && mermaidViewer.Offset.X > 0, "mermaid: double-click from fit zooms to 200% at pointer.");
             var broken = Named(blocks[1], "MermaidError")!;
             Require(broken.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text?.StartsWith("Diagram failed to render", StringComparison.Ordinal) == true)
                 && Named(broken, "A2uiCode")?.GetVisualDescendants().OfType<SelectableTextBlock>().Single().Inlines?.Text?.Contains("not a diagram at all", StringComparison.Ordinal) == true,

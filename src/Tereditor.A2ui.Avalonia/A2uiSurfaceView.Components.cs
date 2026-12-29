@@ -235,7 +235,7 @@ public sealed partial class A2uiSurfaceView
                 {
                     var description = Text(node, "description");
                     entry.DefaultName = description.Length > 0 ? description : "Image";
-                    entry.Media!.Show(Text(node, "url"), Enum(node, "fit", "fill"), Enum(node, "variant", "mediumFeature"), "image");
+                    entry.Media!.Show(Text(node, "url"), Enum(node, "fit", "fill"), Enum(node, "variant", "mediumFeature"), "image", description, interactive: clickable == 0);
                     break;
                 }
             case "Icon":

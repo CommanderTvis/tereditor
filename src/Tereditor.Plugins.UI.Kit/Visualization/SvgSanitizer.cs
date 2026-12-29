@@ -108,7 +108,7 @@ internal static partial class SvgSanitizer
         return null;
     }
 
-    private static string Theme(string text, Palette palette)
+    internal static string Theme(string text, Palette palette)
     {
         if (!text.Contains("currentColor", StringComparison.OrdinalIgnoreCase) && !text.Contains("var(", StringComparison.Ordinal)) return text;
         var themed = VariablePattern().Replace(text, match => match.Groups[1].Value switch
