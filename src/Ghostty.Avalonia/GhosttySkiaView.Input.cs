@@ -23,6 +23,8 @@ public sealed partial class GhosttySkiaView
     private DispatcherTimer? autoscroll;
     private Point dragPoint;
     private bool promptClick;
+    // Kept for the autoscroll ticks, which come with no pointer event.
+    private SelectFlags dragFlags;
 
     /// <summary>Whether a plain click on the shell's input line moves its cursor (Ghostty's cursor-click-to-move, on by default).</summary>
     public bool ClickToMoveCursor { get; set; } = true;
@@ -295,7 +297,8 @@ public sealed partial class GhosttySkiaView
         promptClick = e.KeyModifiers == KeyModifiers.None && pressedHighlight is null;
         vt.TripleClickSelectsOutput = e.KeyModifiers == (MacKeyboard ? KeyModifiers.Meta : KeyModifiers.Control);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        if (vt.Select(0, point.X, point.Y, Now(), shift ? SelectFlags.Extend : 0)) selecting = 1;
+        dragFlags = Rectangle(e.KeyModifiers);
+        if (vt.Select(0, point.X, point.Y, Now(), shift ? SelectFlags.Extend | dragFlags : 0)) selecting = 1;
         Redraw();
     }
 
@@ -308,7 +311,8 @@ public sealed partial class GhosttySkiaView
         {
             var point = Grid(e);
             selecting = 1;
-            vt.Select(1, point.X, point.Y, Now());
+            dragFlags = Rectangle(e.KeyModifiers);
+            vt.Select(1, point.X, point.Y, Now(), dragFlags);
             Redraw();
             dragPoint = e.GetPosition(this);
             UpdateAutoscroll();
@@ -411,6 +415,13 @@ public sealed partial class GhosttySkiaView
         tapping = false;
     }
 
+    // Ghostty's modifiers for a block selection: Option on macOS, Control and Alt elsewhere.
+    private SelectFlags Rectangle(KeyModifiers modifiers)
+    {
+        var block = MacKeyboard ? KeyModifiers.Alt : KeyModifiers.Control | KeyModifiers.Alt;
+        return (modifiers & block) == block ? SelectFlags.Rectangle : 0;
+    }
+
     private double GridHeight => Bounds.Height - Padding.Top - Padding.Bottom;
 
     // A drag held outside the grid keeps scrolling, with no pointer events to drive it, so a timer does.
@@ -431,7 +442,7 @@ public sealed partial class GhosttySkiaView
         if (lines == 0) { autoscroll?.Stop(); return; }
         vt.Scroll(lines);
         var point = Grid(dragPoint);
-        vt.Select(1, point.X, point.Y, Now());
+        vt.Select(1, point.X, point.Y, Now(), dragFlags);
         Redraw();
     }
 

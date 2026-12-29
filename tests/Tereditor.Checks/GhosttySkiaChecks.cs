@@ -73,6 +73,7 @@ internal static class GhosttySkiaChecks
         CheckView();
         CheckSelectionAutoscroll();
         CheckShiftClickExtends();
+        CheckBlockSelection();
         CheckResizeSettles();
         CheckTouchAndSoftKeyboard();
         CheckIncrementalRendering();
@@ -914,6 +915,28 @@ internal static class GhosttySkiaChecks
         }
         finally { window.Close(); Pump(); }
         Console.WriteLine("PASS Skia Shift-click: it extends the selection to the clicked cell, on its row and across rows, with mouse tracking on");
+    }
+
+    // Option (Control and Alt off macOS) drags a block: the same columns of every row it crosses.
+    private static void CheckBlockSelection()
+    {
+        using var view = new GhosttySkiaView { Typeface = EditorChecks.Font, FontSize = 14 };
+        var window = new Window { Width = 640, Height = 320, Content = view };
+        window.Show(); Pump();
+        try
+        {
+            view.Write("ab123cd\r\nef456gh\r\nij789kl"u8); Pump();
+            var block = LinkModifier().Raw == RawInputModifiers.Meta ? RawInputModifiers.Alt : RawInputModifiers.Control | RawInputModifiers.Alt;
+            var cell = view.CellCenter(1, 0)!.Value.X - view.CellCenter(0, 0)!.Value.X;
+            var from = view.CellCenter(2, 0)!.Value - new Vector(cell * .3, 0);
+            var to = view.CellCenter(4, 2)!.Value + new Vector(cell * .3, 0);
+            window.MouseDown(from, MouseButton.Left, block);
+            window.MouseMove(to, block | RawInputModifiers.LeftMouseButton);
+            window.MouseUp(to, MouseButton.Left, block); Pump();
+            Require(view.SelectedText.ReplaceLineEndings("\n") == "123\n456\n789", $"the block drag selected '{view.SelectedText}'.");
+        }
+        finally { window.Close(); Pump(); }
+        Console.WriteLine("PASS Skia block selection: the modifier drag selects the same columns of each row");
     }
 
     // Dragging a selection past the top edge scrolls the history and keeps extending it, until the button is released.

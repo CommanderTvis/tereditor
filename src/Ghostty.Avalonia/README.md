@@ -92,6 +92,7 @@ shaping within a cell, font fallback, procedural box drawing, SGR decorations,
 cursor styles, scrollback, mouse reporting, bracketed paste and IME preedit.
 The screen and its history take at most 10 MB for each terminal (the constructor takes another
 limit). At 80 columns that is about 13,000 lines.
+Shift-click extends the selection. Option-drag (Control-Alt-drag off macOS) selects a block.
 Command shortcuts bubble to the application; Option composes characters (Option+Shift+- types an em dash, Option+E is a dead key) unless `TerminalKeyboard.OptionAsAlt` is set, which the host setting `terminal-option-as-alt` drives; Option+Backspace and Option+arrows keep their word encodings.
 Set `ClipboardImageDirectory` to save pasted images and send their quoted paths.
 
