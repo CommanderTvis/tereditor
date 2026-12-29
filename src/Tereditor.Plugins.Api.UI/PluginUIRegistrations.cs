@@ -403,6 +403,11 @@ public static class UiPages
     /// <returns>The page id.</returns>
     public static string PluginCard(string pluginId) => Plugins + "/" + pluginId;
 
+    /// <summary>Settings › Plugins, scrolled so a category's heading is at the top, for <see cref="IPluginUIContext.OpenSettings"/>. A category with no plugin leaves the page at the top.</summary>
+    /// <param name="category">The category's name, such as <see cref="PluginCategories.Agents"/>.</param>
+    /// <returns>The page id.</returns>
+    public static string PluginGroup(string category) => Plugins + "#" + category;
+
     /// <summary>A plugin's own Settings section (W4), for <see cref="IPluginUIContext.OpenSettings"/>.</summary>
     /// <param name="pluginId">The plugin that registered the section.</param>
     /// <param name="sectionId">The section's <see cref="SettingsSectionRegistration.Id"/>; defaults to the plugin's id.</param>

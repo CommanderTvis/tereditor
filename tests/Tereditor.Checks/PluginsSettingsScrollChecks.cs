@@ -124,6 +124,7 @@ internal static class PluginsSettingsScrollChecks
         state.Dispose();
         Console.WriteLine("PASS plugins settings: long roster virtualized and recycled, broadcasts update cards in place, toggles work");
         CategoryLinkAlignsTop(root);
+        SettingsCategoryLink(root);
         AssetIconDecodes(root);
         BuiltinIcons();
         TailscaleLock(root, through: true);
@@ -160,6 +161,46 @@ internal static class PluginsSettingsScrollChecks
         window.Close();
         state.Dispose();
         Console.WriteLine($"PASS plugins settings: category link aligns its heading to the top (top {top:F0})");
+    }
+
+    // Settings opened at a category (UiPages.PluginGroup) shows Plugins with that heading at the top: from closed Settings, from Settings
+    // on another page (the same window), and a plain Plugins link still starts at the top. The Agents group sits far down the real roster.
+    private static void SettingsCategoryLink(string root)
+    {
+        using var app = new E2eWorkspace(Path.Combine(root, "plugins-group-link"));
+        var group = Tereditor.Plugins.Api.UI.UiPages.PluginGroup(PluginCategories.Agents);
+        static PluginsSettings? Page(SettingsView view) => view.GetVisualDescendants().OfType<PluginsSettings>().SingleOrDefault();
+        static double? HeadingTop(PluginsSettings page, string heading)
+        {
+            var card = page.GetVisualDescendants().OfType<PluginCard>().FirstOrDefault(candidate => candidate.Model?.Heading == heading);
+            if (card is null || card.FindAncestorOfType<ScrollViewer>() is not { } scroller || card.TranslatePoint(default, scroller) is not { } at) return null;
+            return at.Y;
+        }
+        static bool AtTop(SettingsView view, string heading) => view.Section == "Plugins" && Page(view) is { } page && HeadingTop(page, heading) is { } top && top is >= -1 and <= 12;
+
+        app.Window.ShowSettings(group);
+        E2eWorkspace.Until(() => app.Window.OpenSettingsViews.SingleOrDefault() is { } view && AtTop(view, PluginCategories.Agents));
+        var settings = app.Window.OpenSettingsViews.Single();
+        var top = HeadingTop(Page(settings)!, PluginCategories.Agents);
+        Require(top is >= -1 and <= 12, $"A closed Settings opened at Agents must show the Agents heading at the top ({top}).");
+        Require(Page(settings)!.Listing().Contains("PluginCategory_" + PluginCategories.Agents), "The Agents group is on the Plugins page.");
+
+        // Settings already open on another page takes the link: the same window, on Plugins, with the heading at the top.
+        settings.ShowSection("Appearance");
+        app.Window.ShowSettings(group);
+        E2eWorkspace.Until(() => AtTop(settings, PluginCategories.Agents));
+        Require(app.Window.OpenSettingsViews.Single() == settings, "The link reuses the open Settings instead of opening a second one.");
+
+        // A plain Plugins link is unchanged: Settings opened on Plugins starts at the top of the page, not at a group.
+        settings.Close();
+        E2eWorkspace.Until(() => !app.Window.OpenSettingsViews.Any());
+        app.Window.ShowSettings(Tereditor.Plugins.Api.UI.UiPages.Plugins);
+        E2eWorkspace.Until(() => app.Window.OpenSettingsViews.SingleOrDefault() is { } opened && Page(opened) is { } shown && shown.FindAncestorOfType<ScrollViewer>() is { } scrolled && scrolled.Offset.Y == 0);
+        var plain = app.Window.OpenSettingsViews.Single();
+        var offset = Page(plain)!.FindAncestorOfType<ScrollViewer>()!.Offset.Y;
+        Require(plain.Section == "Plugins" && offset == 0, $"The plain Plugins link starts at the top of the page (offset {offset}).");
+        plain.Close();
+        Console.WriteLine($"PASS plugins settings: a category link opens Plugins with its heading at the top (top {top:F0}), from closed or open Settings; the plain Plugins link starts at the top");
     }
 
     // Language servers draw PNG marks (up to 256 px): scrolling realizes cards again and again, so a mark is decoded once

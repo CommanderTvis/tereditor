@@ -384,7 +384,9 @@ public sealed partial class SettingsView : UserControl
         if (name == "Code Intelligence") name = Tereditor.Plugins.CodeIntelligence.UI.CodeIntelligenceUI.SectionKey;
         // A link to one plugin's card: the Plugins page, scrolled to it once it is on screen.
         var card = name.StartsWith(Tereditor.Plugins.Api.UI.UiPages.PluginCard(""), StringComparison.Ordinal) ? name[Tereditor.Plugins.Api.UI.UiPages.PluginCard("").Length..] : null;
-        if (card is not null || name.StartsWith("plugin:", StringComparison.Ordinal) && !navigation.ContainsKey(name)) name = "Plugins";
+        // A link to a category's heading (UiPages.PluginGroup): the Plugins page, scrolled so the heading is at the top.
+        var group = name.StartsWith(Tereditor.Plugins.Api.UI.UiPages.PluginGroup(""), StringComparison.Ordinal) ? name[Tereditor.Plugins.Api.UI.UiPages.PluginGroup("").Length..] : null;
+        if (card is not null || group is not null || name.StartsWith("plugin:", StringComparison.Ordinal) && !navigation.ContainsKey(name)) name = "Plugins";
         section = name; refreshers.Clear();
         if (name.StartsWith("plugin:", StringComparison.Ordinal)) expandPlugins?.Invoke();
         PaintNavigation();
@@ -409,6 +411,9 @@ public sealed partial class SettingsView : UserControl
         foreach (var heading in page.GetLogicalDescendants().OfType<TextBlock>()) UppercaseHeading(heading);
         showSectionList?.Invoke(false);
         if (card is not null && page is PluginsSettings plugins) Avalonia.Threading.Dispatcher.UIThread.Post(() => plugins.Card(card)?.BringIntoView());
+        // Posted, so the page is attached to its scroll viewer first: a page built inside the overlay's Show is not in the tree yet.
+        if (group is { } categoryHeading && page is PluginsSettings categories)
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (ReferenceEquals(body.Content, categories)) categories.ScrollToCategory(categoryHeading); });
     }
 
     /// <summary>

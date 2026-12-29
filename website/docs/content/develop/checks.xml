@@ -46,7 +46,7 @@
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
         <row><cell><c>--ui-errors</c></cell><cell>The UI error guard: a throwing click is logged and noticed once, the dispatcher keeps running, repeats are logged but not noticed again, a looping exception, out of memory and startup failures are not handled.</cell></row>
-        <row><cell><c>--plugins-settings</c></cell><cell>Settings › Plugins with a long roster: virtualized, recycled cards; broadcasts update in place; toggles; every builtin plugin draws its icon.</cell></row>
+        <row><cell><c>--plugins-settings</c></cell><cell>Settings › Plugins with a long roster: virtualized, recycled cards; broadcasts update in place; toggles; every builtin plugin draws its icon; a category link opens Settings › Plugins with its heading at the top, from closed or open Settings.</cell></row>
         <row><cell><c>--onboarding</c></cell><cell>The first-run guide over a fake plugin roster: every step, keyboard, settings it writes, narrow layout and light and dark renders (<c>RENDER</c> paths). Gate case <c>onboarding</c>.</cell></row>
         <row><cell><c>--plugin-json</c></cell><cell>Every builtin plugin's declared types, contexts and tool parameters have source-generated JSON metadata, enums as camelCase strings, no initializer lost (also run by <c>--plugins</c>).</cell></row>
         <row><cell><c>--code-intelligence-plugin</c></cell><cell>Code Intelligence plugin: off removes the language UI and leaves its dependents unavailable naming it, on restores them; no dependency cycle.</cell></row>

@@ -181,9 +181,14 @@ public sealed class PluginsSettings : StackPanel
     {
         var index = cards.ToList().FindIndex(model => model.Heading == heading);
         if (index < 0) return;
-        rows.ScrollIntoView(index);
-        (TopLevel.GetTopLevel(this) as Layoutable ?? this).UpdateLayout();
-        var card = rows.GetRealizedContainers().OfType<PluginCard>().FirstOrDefault(card => card.Model?.Heading == heading);
+        // A heading far down the list realizes over several passes, as Card does: each pass moves the estimated extent closer.
+        PluginCard? card = null;
+        for (var pass = 0; pass < 40 && card is null; pass++)
+        {
+            rows.ScrollIntoView(index);
+            (TopLevel.GetTopLevel(this) as Layoutable ?? this).UpdateLayout();
+            card = rows.GetRealizedContainers().OfType<PluginCard>().FirstOrDefault(candidate => candidate.Model?.Heading == heading);
+        }
         if (card is null) return;
         if (this.FindAncestorOfType<ScrollViewer>() is not { } scroller || card.TranslatePoint(default, scroller) is not { } top)
         {
