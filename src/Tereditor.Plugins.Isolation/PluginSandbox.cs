@@ -112,6 +112,11 @@ public sealed record PluginSandbox
 /// </summary>
 public static class SeatbeltProfile
 {
+    /// <summary>The profile of <paramref name="sandbox"/> for the runner <paramref name="program"/>.</summary>
+    /// <remarks>
+    /// <see cref="PluginSandbox.Watch"/> is not read here, so a plugin with project access probably cannot watch folders on macOS
+    /// (not tried on a Mac). That is deliberate: leave it so unless a core plugin comes to require watching.
+    /// </remarks>
     public static string Write(PluginSandbox sandbox, string program)
     {
         var text = new StringBuilder();
