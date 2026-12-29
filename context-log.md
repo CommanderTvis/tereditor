@@ -11,6 +11,14 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — Antigravity terminal row has no model chip
+
+The row under a terminal running `agy` shows usage, the IDE context switch and attach; its model chip and `/model` opener are gone, since
+Antigravity's own screen shows the model. The host still records the model and effort. The plugin checks now restore the process-wide
+`LanguageSupport` roster they change: a leftover roster had failed `lsp-settings` after `plugin-host` in one full run. Checked on Linux:
+`--antigravity`, `--ui` (terminal chips), `--agent-consistency`, and the full argument-free suite once (365 cases passed). Not seen in the
+running app, on macOS or on Windows.
+
 ## 2026-12-29 — ACP Account section is laid out like Claude Code's
 
 `AcpSignInSection` draws signed-in ways as account rows, then the provider, and folds absent logins and variables under "Other ways
