@@ -11,6 +11,14 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — Skia is the only terminal renderer the app starts
+
+The renderer setting and its stored preference are gone. Metal stays for checks and benchmarks behind `MetalTerminals` (nothing in the
+app calls it). The `ghostty-*` memory counters became `terminal-surfaces` and `terminal-surface-count`. The user refused any loss, so
+Skia then gained Kitty images, ligatures, Shift-click and Option-drag selection, all link schemes, 10 MB scrollback and off-thread
+parsing. Ghostty has no OSC 66 or Sixel in either renderer. Open choices: scrollback (Metal's default was 50 MB) and the 320 MB
+image ceiling. Checked on Linux; macOS (with the clipboard changes in `GhosttyClipboard.m`), Windows, Android and Browser have not been built.
+
 ## 2026-12-29 — Three more races the full suite showed
 
 A canceled sign-in said so before its program had ended (`AgentSignInFlows`). A file name in a chat's tool row stayed plain text for good when
