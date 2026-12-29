@@ -4,8 +4,10 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 
@@ -341,15 +343,20 @@ internal static class AntigravityChecks
             Settings(fake, "terminal");
             E2eWorkspace.Until(() => Launcher() is { Available: true, Installed: true });
             var argv = Path.Combine(fixture, "argv.txt");
-            string[] Started()
+            // What a start that never came leaves behind: which one it was, whether it opened a terminal, and what the terminals and toasts say.
+            string Starts() => $"launcher {Launcher()}; {app.Terminals.Views.Count} terminals, {app.Workbench.State.Current.TerminalAgents.Count} agents\n" +
+                string.Join('\n', app.Terminals.Attaches.Select(attach => $"terminal {attach.TabKey} runs {attach.Program ?? "a shell"}")
+                    .Concat(app.Terminals.Views.Select(view => $"screen {view.SessionId}: {view.Text.Trim()}")).Concat(app.Window.Toasts.Items.Select(toast => $"toast {toast.Title}: {toast.Message}")));
+            string[] Started(string start)
             {
-                E2eWorkspace.Until(() => File.Exists(argv));
+                try { E2eWorkspace.Until(() => File.Exists(argv)); }
+                catch (InvalidOperationException error) { throw new InvalidOperationException($"antigravity: agy did not start after {start}\n{Starts()}\n{error.Message}"); }
                 var words = File.ReadAllLines(argv);
                 File.Delete(argv);
                 return words;
             }
             app.Click(Live("NewAntigravity"));
-            var words = Started();
+            var words = Started("the first click on the start button");
             var folder = File.ReadAllText(Path.Combine(fixture, "dir.txt"));
             Require(words.SequenceEqual(["--settings", folder + "/settings.json", "--no-server", "--add-dir", folder, "--mode", "plan"]), "the arguments: " + string.Join(" ", words));
             Require(File.ReadAllText(Path.Combine(fixture, "cwd.txt")) == workspace && File.ReadAllText(Path.Combine(fixture, "marker.txt")) == "antigravity", "agy runs in the workspace, marked as tereditor's start");
@@ -406,11 +413,13 @@ internal static class AntigravityChecks
             // Resume lists what this workspace's terminals had, focuses the one that runs, and starts another by its id.
             Report(State("idle", Second, "Second talk"));
             E2eWorkspace.Until(() => Agent()?.Record.SessionId == Second);
-            void Menu(string item)
+            void Menu(string item, Action? meanwhile = null)
             {
                 var button = Live("NewAntigravity");
                 app.Click(button, mouseButton: Avalonia.Input.MouseButton.Right);
                 E2eWorkspace.Until(() => button.ContextMenu!.IsOpen);
+                meanwhile?.Invoke();
+                Require(button.ContextMenu!.IsOpen, "the start menu stays open");
                 Require(button.ContextMenu!.Items.OfType<MenuItem>().Select(entry => entry.Name).SequenceEqual(["AntigravityLaunchMenu_continue", "AntigravityLaunchMenu_resume", "AntigravityLaunchMenu_permission"]), "the shared launch menu and the permission modes");
                 app.Click(button.ContextMenu.Items.OfType<MenuItem>().Single(entry => entry.Name == "AntigravityLaunchMenu_" + item), freshGesture: false);
             }
@@ -421,10 +430,10 @@ internal static class AntigravityChecks
                 .SelectMany(panel => panel.GetLogicalDescendants().OfType<ListBox>()).FirstOrDefault(found => found.Name == "ChatSessionMenu")) is not null && Row("Fix the build") is not null && Row("Second talk") is not null);
             Require(!File.Exists(argv), "the list opens before anything starts");
             app.Click(Row("Fix the build")!, freshGesture: false);
-            words = Started();
+            words = Started("picking a conversation to resume");
             Require(words.Skip(5).Take(2).SequenceEqual(["--conversation", First]), "a picked conversation resumes by its id: " + string.Join(" ", words));
             Menu("continue");
-            words = Started();
+            words = Started("Continue in the menu");
             Require(words.Contains("--continue") && !words.Contains("--conversation"), "continue leaves the choice to agy: " + string.Join(" ", words));
 
             // Bypass for one run from the menu, then as the setting; a plain start before that had none.
@@ -438,17 +447,17 @@ internal static class AntigravityChecks
                 button.ContextMenu.Close();
             }
             Pick("bypassPermissions");
-            words = Started();
+            words = Started("Bypass in the menu");
             Require(words.Contains("--dangerously-skip-permissions") && !words.Contains("--mode"), "bypass picked for one run: " + string.Join(" ", words));
             app.Click(Live("NewAntigravity"));
-            words = Started();
+            words = Started("a click after the run with bypass");
             Require(!words.Contains("--dangerously-skip-permissions") && words.Contains("--mode"), "the next start follows the setting again: " + string.Join(" ", words));
             Settings(fake, "terminal", mode: "bypassPermissions");
             app.Click(Live("NewAntigravity"));
-            words = Started();
+            words = Started("a click with bypass as the setting");
             Require(words.Contains("--dangerously-skip-permissions") && !words.Contains("--mode"), "bypass as the default: " + string.Join(" ", words));
             Pick("own");
-            words = Started();
+            words = Started("Antigravity's default in the menu");
             Require(!words.Contains("--dangerously-skip-permissions") && !words.Contains("--mode"), "Antigravity's default for one run: " + string.Join(" ", words));
             Settings(fake, "terminal");
 
@@ -458,15 +467,51 @@ internal static class AntigravityChecks
             var typedTerminal = new TerminalRef(app.Window.WorkspaceRoot, typed);
             E2eWorkspace.Until(() => app.Terminals.Views.Count > 0 && app.Terminals.Views[^1].Started.IsCompletedSuccessfully);
             app.Terminals.Views[^1].Write($"{fake} --model typed\r");
-            words = Started();
+            words = Started("typing agy");
             Require(words.SequenceEqual(["--model", "typed"]) && File.ReadAllText(Path.Combine(fixture, "marker.txt")).Length == 0, "a typed agy runs as typed");
             E2eWorkspace.Until(() => app.Workbench.State.Current.TerminalAgents.Any(item => item.Record.Kind == AntigravityManifest.Id && item.Terminal.TabKey == typed && item.Record is { LaunchedByUi: false, SessionId: null }));
             E2eWorkspace.Until(() => Find<Control>(app.Window, "TerminalManualLaunchNotice").Any(notice => notice.IsEffectivelyVisible));
 
+            // The host recognizes an agy on its own time and the tab gets its icon, which draws the strip again. A click on the start button, a
+            // right click on it and its open menu all go on when that happens in the middle of them.
+            void Recognize(string key)
+            {
+                app.Terminals.Views[^1].Write($"{fake} --model typed\r");
+                Started("typing agy in " + key);
+                E2eWorkspace.Until(() => app.Workbench.State.Current.TerminalAgents.Any(item => item.Terminal.TabKey == key));
+                E2eWorkspace.Settle(100);
+            }
+            void Shell(string key)
+            {
+                app.Window.Layout.NewTerminal(app.Center, key);
+                E2eWorkspace.Until(() => app.Terminals.Attaches.Any(attach => attach.TabKey == key) && app.Terminals.Views[^1].Started.IsCompletedSuccessfully);
+            }
+            Button Held(string key, Avalonia.Input.MouseButton mouse)
+            {
+                Shell(key);
+                var held = Live("NewAntigravity");
+                var at = held.TranslatePoint(new Point(held.Bounds.Width / 2, held.Bounds.Height / 2), app.Window)!.Value;
+                app.Window.MouseMove(at);
+                app.Window.MouseDown(at, mouse);
+                Recognize(key);
+                app.Window.MouseUp(at, mouse);
+                return held;
+            }
+            Held("typed-in-click", Avalonia.Input.MouseButton.Left);
+            words = Started("a click during which another terminal's agy was recognized");
+            Require(words.Contains("--settings"), "the held click starts agy: " + string.Join(" ", words));
+            var opened = Held("typed-in-right-click", Avalonia.Input.MouseButton.Right).ContextMenu!;
+            E2eWorkspace.Until(() => opened.IsOpen);
+            opened.Close();
+            Shell("typed-in-menu");
+            Menu("continue", () => Recognize("typed-in-menu"));
+            words = Started("Continue in a menu that was open while another terminal's agy was recognized");
+            Require(words.Contains("--continue"), "the open menu still starts agy: " + string.Join(" ", words));
+
             // Tools off: the session still reports its state, and gets no folder.
             Settings(fake, "terminal", mcp: false);
             app.Click(Live("NewAntigravity"));
-            words = Started();
+            words = Started("a click with tools off");
             Require(!words.Contains("--add-dir") && words.Contains("--settings"), "with tools off no folder is added: " + string.Join(" ", words));
 
             // Back to chat: the same button now asks ACP, which has no Antigravity agent here, and no terminal starts.
