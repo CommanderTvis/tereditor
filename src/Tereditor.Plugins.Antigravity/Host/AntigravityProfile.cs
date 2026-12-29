@@ -26,6 +26,8 @@ internal static class AntigravityProfile
         AgentIds = [AgentId],
         AgentNames = [AgentId],
         LaunchVariables = [HomeVariable, TrustOffVariable],
+        // Its server checks every mcpServers name against ^[a-zA-Z0-9_-]+$ (1.5.2 answers -32602 string_pattern_mismatch) and opens no session.
+        PlainMcpNames = true,
         // On the "allow always" answer of a high-risk tool: {severity, risk, title, message} (server.py).
         OptionWarningKey = "agy.security.warning",
         CredentialVariables = [.. AntigravityAccount.Variables.Select(variable => variable.Name)],

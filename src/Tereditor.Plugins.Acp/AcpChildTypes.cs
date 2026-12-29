@@ -21,6 +21,11 @@ public sealed record AcpChildProfile(string PluginId, string Label)
     public string InstructionsAdvertised { get; init; } = "";
     /// <summary>Where in <c>session/new</c>, <c>load</c> and <c>resume</c> the appended instructions go, as a string.</summary>
     public string InstructionsPath { get; init; } = "";
+    /// <summary>
+    /// The agent refuses a whole <c>session/new</c>, <c>load</c> or <c>resume</c> when an MCP server's name has anything but ASCII letters, digits,
+    /// <c>_</c> and <c>-</c>. ACP then passes such a server under a name of that form; the user's own name stays everywhere else.
+    /// </summary>
+    public bool PlainMcpNames { get; init; }
     /// <summary>Where a session answer carries the name of the user's plan.</summary>
     public string PlanPath { get; init; } = "";
     /// <summary>

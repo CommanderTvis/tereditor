@@ -54,11 +54,44 @@ internal sealed record AcpSessionSetup(string? McpUrl, string? Instructions, Acp
     /// The <c>mcpServers</c> of <c>session/new</c> and <c>session/load</c>: tereditor's own server (<see cref="TereditorServers"/>), then each
     /// enabled server the user added whose form the agent takes: stdio always, HTTP and SSE only when the agent declared them.
     /// </summary>
-    public JsonArray McpServers(AcpAgentInfo agent)
+    /// <param name="agent">The agent's answer to <c>initialize</c>.</param>
+    /// <param name="names">The name each server goes under (<see cref="McpNames"/>); null computes them.</param>
+    /// <param name="without">Servers the agent refused, which are left out.</param>
+    public JsonArray McpServers(AcpAgentInfo agent, IReadOnlyDictionary<string, string>? names = null, IReadOnlyCollection<AcpMcpServer>? without = null)
     {
+        names ??= McpNames(agent);
         var servers = TereditorServers(agent);
-        foreach (var server in UserServers.Where(server => server.Enabled && Takes(agent, server.Transport))) servers.Add((JsonNode)Wire(server));
+        foreach (var server in Passed(agent).Where(server => without?.Contains(server) != true)) servers.Add((JsonNode)Wire(server, names[server.Name]));
         return servers;
+    }
+
+    /// <summary>The user's servers a session of this agent gets.</summary>
+    public IEnumerable<AcpMcpServer> Passed(AcpAgentInfo agent) => UserServers.Where(server => server.Enabled && Takes(agent, server.Transport));
+
+    /// <summary>
+    /// The name the agent knows each of <see cref="UserServers"/> by. It is the user's own, unless the agent's child says the agent takes plain
+    /// names only (<see cref="AcpChildProfile.PlainMcpNames"/>): then every other character becomes <c>_</c>, and a number follows when that name
+    /// is taken. A plain name always keeps itself, and every server counts, enabled or not, so turning one off renames no other.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> McpNames(AcpAgentInfo agent)
+    {
+        var plain = ChildOf?.Invoke(agent)?.PlainMcpNames == true;
+        static bool Allowed(char letter) => char.IsAsciiLetterOrDigit(letter) || letter is '_' or '-';
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ServerName };
+        foreach (var server in UserServers.Where(server => !plain || server.Name.All(Allowed)))
+        {
+            names[server.Name] = server.Name;
+            taken.Add(server.Name);
+        }
+        foreach (var server in UserServers.Where(server => !names.ContainsKey(server.Name)))
+        {
+            var stem = string.Concat(server.Name.Select(letter => Allowed(letter) ? letter : '_'));
+            var name = stem;
+            for (var number = 2; !taken.Add(name); number++) name = stem + "_" + number;
+            names[server.Name] = name;
+        }
+        return names;
     }
 
     /// <summary>The user's enabled servers this agent does not take (HTTP or SSE it did not declare), by name, for the log.</summary>
@@ -67,19 +100,19 @@ internal sealed record AcpSessionSetup(string? McpUrl, string? Instructions, Acp
     private static bool Takes(AcpAgentInfo agent, string transport) => agent.McpTransports.Contains(transport);
 
     // ACP's McpServer forms: stdio has no type field; http and sse carry theirs. Env and headers are name/value lists.
-    private static JsonObject Wire(AcpMcpServer server)
+    private static JsonObject Wire(AcpMcpServer server, string name)
     {
         static JsonArray Pairs(IReadOnlyDictionary<string, string> pairs) =>
             new([.. pairs.Select(pair => (JsonNode)new JsonObject { ["name"] = pair.Key, ["value"] = pair.Value })]);
         if (server.Transport == "stdio")
             return new JsonObject
             {
-                ["name"] = server.Name,
+                ["name"] = name,
                 ["command"] = server.Command,
                 ["args"] = new JsonArray([.. server.Args.Select(arg => (JsonNode)JsonValue.Create(arg)!)]),
                 ["env"] = Pairs(server.Env)
             };
-        return new JsonObject { ["type"] = server.Transport, ["name"] = server.Name, ["url"] = server.Url, ["headers"] = Pairs(server.Headers) };
+        return new JsonObject { ["type"] = server.Transport, ["name"] = name, ["url"] = server.Url, ["headers"] = Pairs(server.Headers) };
     }
 
     /// <summary>

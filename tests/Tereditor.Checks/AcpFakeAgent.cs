@@ -104,6 +104,25 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
     /// <summary>"session" (an error of the session call), "prompt" (an error of session/prompt) or "reply" (Google Antigravity: the words are the turn's reply).</summary>
     public string McpFailsAs { get; init; } = "session";
     private JsonArray mcpServers = [];
+    /// <summary>
+    /// Refuses <c>session/new</c>, <c>load</c> and <c>resume</c> as Google Antigravity 1.5.2 does when an MCP server's name has a character outside
+    /// <c>^[a-zA-Z0-9_-]+$</c>: -32602 with one validation error per such name.
+    /// </summary>
+    public bool PlainNamesOnly { get; init; }
+    /// <summary>An MCP server name the agent refuses for a reason of its own, in the same form.</summary>
+    public string? RefusedName { get; init; }
+    /// <summary>The server names of every session call, refused ones too, by method.</summary>
+    public List<(string Method, string[] Names)> SessionCalls { get; } = [];
+
+    private void CheckNames(string method, JsonArray servers)
+    {
+        var names = servers.Select(server => server!["name"]!.GetValue<string>()).ToArray();
+        lock (SessionCalls) SessionCalls.Add((method, names));
+        var errors = new JsonArray([.. names
+            .Where(name => name == RefusedName || PlainNamesOnly && !System.Text.RegularExpressions.Regex.IsMatch(name, "^[a-zA-Z0-9_-]+$"))
+            .Select(name => (JsonNode)new JsonObject { ["type"] = "string_pattern_mismatch", ["loc"] = new JsonArray("name"), ["msg"] = "String should match pattern '^[a-zA-Z0-9_-]+$'", ["input"] = name })]);
+        if (errors.Count > 0) throw new AcpException(AcpException.InvalidParams, "Invalid params", new JsonObject { ["errors"] = errors });
+    }
     /// <summary>The sessions <c>session/list</c> answers (id, title, updatedAt, cwd), two to a page; null leaves <c>sessionCapabilities.list</c> out, as an agent that cannot list does.</summary>
     public IReadOnlyList<(string Id, string Title, string Updated, string Cwd)>? Listed { get; init; }
     /// <summary>Advertises <c>sessionCapabilities.resume</c> and answers <c>session/resume</c> without replaying anything.</summary>
@@ -279,6 +298,8 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
             }
             throw new AcpException(AcpException.Internal, "Internal error", FailData?.DeepClone());
         }
+        if (method is "session/new" or "session/load" or "session/resume")
+            CheckNames(method, parameters?["mcpServers"] as JsonArray ?? []);
         if (method is "session/new" or "session/load")
         {
             mcpServers = parameters?["mcpServers"]?.DeepClone() as JsonArray ?? [];

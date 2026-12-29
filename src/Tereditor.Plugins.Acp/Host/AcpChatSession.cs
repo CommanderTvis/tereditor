@@ -112,6 +112,8 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
 
     private string[] handed = [];
     private AcpSessionSetup? given;
+    // The name the agent got each of the user's MCP servers under at its last session call.
+    private IReadOnlyDictionary<string, string> sentNames = new Dictionary<string, string>();
     // The transport of the connected agent, for the exit code and error output a failed turn reports.
     private IAcpTransport? transportOf;
 
@@ -341,7 +343,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     private async Task<McpProblem?> McpProblemAsync(string text, bool reply, CancellationToken cancellationToken)
     {
         if (link?.McpRefused is not { } ask || given is not { } setup) return null;
-        if (AcpMcpRefusal.Find(text, [.. setup.UserServers.Where(server => server.Enabled && setup.SignIns.ContainsKey(server.Name))], reply) is not { } server) return null;
+        if (AcpMcpRefusal.Find(text, [.. setup.UserServers.Where(server => server.Enabled && setup.SignIns.ContainsKey(server.Name))], reply, sentNames) is not { } server) return null;
         try { return await ask(server, setup.SignIns[server.Name], cancellationToken) is var answer and not McpRefusal.None ? new(server, answer == McpRefusal.Renewed) : null; }
         catch (OperationCanceledException) { return null; }
     }
@@ -412,11 +414,13 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         if (resume is not { Length: > 0 } || !info.LoadSession && !info.CanResume)
         {
             state.Step = AcpStep.New;
-            var created = await connected.NewSessionAsync(cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info), parameters => setup.Decorate(parameters, info));
+            var (created, leftOut) = await WithAcceptedServersAsync(info, setup, servers =>
+                connected.NewSessionAsync(cwd, mine.Token, servers, setup.SystemPrompt(info), parameters => setup.Decorate(parameters, info)));
             lock (gate)
             {
                 if (Stale(mine)) return null;
                 sessionId = target = AcpFolder.Str(created, "sessionId");
+                SayLeftOut(leftOut);
             }
             link?.Opened?.Invoke(created);
             return created;
@@ -434,18 +438,54 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                 FlushNow();
             }
         }
-        var session = replay
-            ? await connected.LoadSessionAsync(resume, cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info), parameters => setup.Decorate(parameters, info))
-            : await connected.ResumeSessionAsync(resume, cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info), parameters => setup.Decorate(parameters, info));
+        var (session, refused) = await WithAcceptedServersAsync(info, setup, servers =>
+        {
+            if (!replay) return connected.ResumeSessionAsync(resume, cwd, mine.Token, servers, setup.SystemPrompt(info), parameters => setup.Decorate(parameters, info));
+            // A refused load may have replayed a part already; the next try replays from the start.
+            lock (gate) if (!Stale(mine)) folder.Clear();
+            return connected.LoadSessionAsync(resume, cwd, mine.Token, servers, setup.SystemPrompt(info), parameters => setup.Decorate(parameters, info));
+        });
         lock (gate)
         {
             if (Stale(mine)) return null;
             state.Saved = null;
             sessionId = target = resume;
             if (!replay && folder.Items.Count == 0) folder.Notice(ChatNoticeLevel.Info, "This agent continues the conversation but does not show the earlier messages.");
+            SayLeftOut(refused);
         }
         link?.Opened?.Invoke(session);
         return session;
+    }
+
+    // Runs a session call with the user's MCP servers. An agent that refuses the call and names some of them is asked again without those, so one
+    // server it does not accept does not cost the chat. Each new try has fewer servers, so this ends.
+    private async Task<(JsonObject Session, IReadOnlyList<AcpMcpServer> LeftOut)> WithAcceptedServersAsync(AcpAgentInfo info, AcpSessionSetup setup, Func<JsonArray, Task<JsonObject>> open)
+    {
+        var names = setup.McpNames(info);
+        sentNames = names;
+        foreach (var server in setup.Passed(info).Where(server => names[server.Name] != server.Name))
+            log($"the agent takes plain MCP server names only, so '{server.Name}' goes to it as '{names[server.Name]}'");
+        var leftOut = new List<AcpMcpServer>();
+        while (true)
+        {
+            try { return (await open(setup.McpServers(info, names, leftOut)), leftOut); }
+            catch (AcpException error) when (AcpMcpRefusal.NotAccepted(error, setup.Passed(info).Except(leftOut), names) is { Count: > 0 } found)
+            {
+                log("the agent did not accept these MCP servers, so it is asked again without them: " + string.Join(", ", found.Select(server => server.Name)));
+                leftOut.AddRange(found);
+            }
+        }
+    }
+
+    // Callers hold the gate.
+    private void SayLeftOut(IReadOnlyList<AcpMcpServer> servers)
+    {
+        if (servers.Count == 0) return;
+        var named = string.Join(", ", servers.Select(server => "'" + server.Name + "'"));
+        folder.Notice(ChatNoticeLevel.Warning, servers.Count == 1
+            ? $"The agent did not accept the MCP server {named}. The chat started without it."
+            : $"The agent did not accept the MCP servers {named}. The chat started without them.");
+        FlushNow();
     }
 
     /// <summary>The accounts the agent reports through auth/status, only when it says it answers that. A failure or an odd reply shows none.</summary>
