@@ -155,6 +155,19 @@ public sealed record AcpChildItem(string Kind, string Name, string Path, string 
     public string Mark { get; init; } = "";
 }
 
+/// <summary>What an <see cref="AcpChildValue"/> of the Account tab says about signing in.</summary>
+public enum AcpSignInState
+{
+    /// <summary>A plain fact, such as the model provider: always a row.</summary>
+    None,
+    /// <summary>A way the user is signed in: a row at the top of the section.</summary>
+    SignedIn,
+    /// <summary>A login or variable that is not there: folded under "Other ways to sign in".</summary>
+    Absent,
+    /// <summary>The child could not tell: a row, and the section does not claim that there is no sign-in.</summary>
+    Unknown
+}
+
 /// <summary>
 /// One fact on the Settings or Account tab (<see cref="Tab"/>): a label and its value as the agent's files say it, and the file it comes from.
 /// <see cref="Open"/> false shows the path as text only (a login file is never opened). An empty <see cref="Path"/> shows none.
@@ -164,6 +177,8 @@ public sealed record AcpChildValue(string Tab, string Label, string Value)
     public string Path { get; init; } = "";
     public bool Open { get; init; } = true;
     public string Note { get; init; } = "";
+    /// <summary>Account tab only. There the path and the note are the row's tooltip, not lines of their own.</summary>
+    public AcpSignInState SignIn { get; init; }
 }
 
 /// <summary>A child's answer: paths, names, descriptions and values only, never a secret or a token's content.</summary>

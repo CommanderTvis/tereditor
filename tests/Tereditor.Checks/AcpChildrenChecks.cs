@@ -279,10 +279,11 @@ internal static partial class AcpChildrenChecks
             Dispatcher.UIThread.RunJobs();
             E2E.E2eWorkspace.Until(() => account.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "AcpChildValue"));
             var logins = account.GetLogicalDescendants().OfType<Control>().Where(control => control.Name == "AcpChildValue").ToList();
-            Require(logins.Select(control => (string)control.Tag!).SequenceEqual(answer.Values.Where(value => value.Tab == "account").Select(value => value.Label)), "The Account tab draws the sign-in sources.");
+            Require(logins.Select(control => (string)control.Tag!).Order().SequenceEqual(answer.Values.Where(value => value.Tab == "account").Select(value => value.Label).Order()), "The Account tab draws each of the child's account facts once.");
             Require(!logins.SelectMany(control => control.GetLogicalDescendants()).OfType<Control>().Any(control => control.Name == "AcpChildValueOpen"), "No login file is a link.");
             Picture("account");
             UsageUi(window, answer, Picture);
+            AccountLayout(window, Path.Combine(root, "acp-account"));
             lock (requests) requests.Clear();
             var plain = Pane(UiContext(requests, answers), Listed(), "plain", AgentPaneTab.Context);
             window.Content = plain;
@@ -480,7 +481,7 @@ internal static partial class AcpChildrenChecks
         await fixture.Call(AcpContract.AddAgent, entry with { Env = new Dictionary<string, string> { [AntigravityProfile.HomeVariable] = moved, ["GEMINI_API_KEY"] = "SENTINEL-KEY-41c2" } });
         var relocated = await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, entry.Id));
         Require(relocated.Answer!.Files[0].Path == Path.Combine(moved, "GEMINI.md"), "GEMINI_HOME moves the global file: " + relocated.Answer.Files[0].Path);
-        static string Account(AcpChildAnswer answer) => string.Join("; ", answer.Values.Where(value => value.Tab == "account").Select(value => value.Label + "=" + value.Value + (value.Open ? " (opens)" : "")));
+        static string Account(AcpChildAnswer answer) => string.Join("; ", answer.Values.Where(value => value.Tab == "account").Select(value => value.Label + "=" + value.Value.Split(" on 2")[0] + (value.Open ? " (opens)" : "")));
         Require(Account(info.Answer) == "Provider=Antigravity's own provider (built in); Google login=Signed in; Gemini Enterprise login=Not signed in; GEMINI_API_KEY=Not set; GOOGLE_API_KEY=Not set; GOOGLE_CLOUD_PROJECT=Not set; GOOGLE_CLOUD_LOCATION=Not set",
             "The Account tab: login files by existence, never opened, variables by name: " + Account(info.Answer));
         Require(Account(relocated.Answer).Contains("Google login=Not signed in", StringComparison.Ordinal) && Account(relocated.Answer).Contains("GEMINI_API_KEY=Set", StringComparison.Ordinal),
@@ -497,7 +498,7 @@ internal static partial class AcpChildrenChecks
         var signedIn = await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, entry.Id));
         var google = signedIn.Answer!.Values.Single(value => value.Label == "Google login");
         var enterprise = signedIn.Answer.Values.Single(value => value.Label == "Gemini Enterprise login");
-        Require(google.Value == "Signed in" && google.Path == token && !google.Open && google.Note == "Signed in on 2026-12-09 14:03.", "The CLI's token file shows Google login as signed in with its change time: " + google.Value + " " + google.Note);
+        Require(google.Value == "Signed in on 2026-12-09" && google.SignIn == AcpSignInState.SignedIn && google.Path == token && !google.Open && google.Note == "Signed in on 2026-12-09 14:03.", "The CLI's token file shows Google login as signed in with its change time: " + google.Value + " " + google.Note);
         Require(enterprise.Value == "Not signed in" && enterprise.Path.EndsWith("acp_business_token.json", StringComparison.Ordinal), "No Enterprise file shows not signed in: " + enterprise.Value);
         Require(!fixture.Runtime.AllowsExternalFile(fixture.Workspace, token) && !System.Text.Json.JsonSerializer.Serialize(signedIn.Answer, AcpChildrenJson.Default.AcpChildAnswer).Contains("SENTINEL", StringComparison.Ordinal), "The token file never opens in the editor and its content reaches no answer.");
 

@@ -4,7 +4,14 @@ Recent task outcomes that a later session may need to continue: what landed, wha
 Durable facts belong in a comment at the code they protect or in `website/docs`, and open work is in [STATUS.md](STATUS.md).
 Code is the source of truth.
 
-Rules for adding to it: one short entry per landed task (heading `## 2026-12-28 — AI chat: Chrome tools, and the Agent pane sees chats
+Rules for adding to it: one short entry per landed task (heading `## 2026-12-29 — ACP Account section is laid out like Claude Code's
+
+`AcpSignInSection` draws signed-in ways as account rows, then the provider, and folds absent logins and variables under "Other ways
+to sign in". Children mark their account values (`AcpSignInState`); the settings page uses the same section. It no longer says nothing
+was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
+with a real Antigravity.
+
+## 2026-12-28 — AI chat: Chrome tools, and the Agent pane sees chats
 
 A Claude chat passes `--chrome` when tereditor's setting or Claude Code's own `claudeInChromeDefaultEnabled` is on, and `--no-chrome` for a
 run without it (`ClaudeChatHost.Launch`): headless runs do not apply the CLI default. `/chrome` in a chat says how to turn it on. The Agent pane
@@ -178,7 +185,3 @@ Registry icons are monochrome; `AcpBrandIcons` gives Junie an approximated green
 ## 2026-12-14 — Freehand agent
 
 New builtin plugin Freehand (early support, off by default, needs ACP): terminal launcher, ACP chat, tereditor MCP tools and instructions, agent page, model source, managed `freehand-ai` 0.1.5 through uv after a click. It uses its own home under `~/.tereditor/freehand`. A provider key stays in Freehand's process environment. Checked in the cloud: `--freehand` and related modes, real freehand-ai against a fake endpoint. Not verified: full suite on the final commit, its terminal UI, the C# install against real uv, macOS, NativeAOT, Android, Browser.
-
-## 2026-12-13 — Two racy or width-dependent checks fixed
-
-The Air Context sign-out check waited for a text that lasts one 100 ms poll; `pane-retarget` compared width-cut path text. Both now assert stable values. Not verified: the miss was not reproduced by injected ordering; CI is the full-suite answer.

@@ -1524,6 +1524,10 @@ internal static class AcpChecks
             switch (method!.Name)
             {
                 case "get_Id": return AcpManifest.Id;
+                // No workspace is open: the sign-in section of a served agent says so and asks its child nothing.
+                case "Host":
+                    return new PluginHostProjection([], new Dictionary<string, IReadOnlyList<HostWorkspace>>(), null, null, null, null!,
+                    new Dictionary<string, IReadOnlyList<TerminalTabInfo>>(), new Dictionary<string, IReadOnlyList<string>>(), new Dictionary<string, int>(), [], null);
                 case "Settings": return new AcpSettings();
                 case "OnSettings": return new Stop();
                 case "Subscribe": ChildrenChanged = (Action<AcpNoParams>)args![1]!; return new Stop();

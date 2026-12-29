@@ -89,7 +89,7 @@ internal sealed partial class AcpSignIn(Func<string, string?> environment, strin
             var (set, origin) = EnvOrigin(entry, name);
             if (!set) { absent.Add(name); continue; }
             present.Add(name);
-            ordered.Add((new AcpSignInLine("env", name + " " + origin), true));
+            ordered.Add((new AcpSignInLine("env", name + " " + origin) { Method = name, State = "Set " + origin }, true));
         }
         if (known.EnvNames.Count > 0)
         {
@@ -101,14 +101,14 @@ internal sealed partial class AcpSignIn(Func<string, string?> environment, strin
         {
             order.Add("stored login file");
             var shown = "~/" + file;
-            if (File.Exists(Path.Combine(home, file))) ordered.Add((new AcpSignInLine("stored", "A stored login file (" + shown + ")"), true));
+            if (File.Exists(Path.Combine(home, file))) ordered.Add((new AcpSignInLine("stored", "A stored login file (" + shown + ")") { Method = "Stored login file", State = "Found" }, true));
             else why.Add("no stored login file at " + shown);
         }
         if (known.KeychainLogin is { } login)
         {
             order.Add("stored login");
             // The keychain may ask the user for permission when queried, so it is never queried. The line shows once the agent has run.
-            if (answer is not null || startFailed) ordered.Add((new AcpSignInLine("stored", "A stored login, if you ran `" + login + "`"), null));
+            if (answer is not null || startFailed) ordered.Add((new AcpSignInLine("stored", "A stored login, if you ran `" + login + "`") { Method = "Stored login", State = "Not checked", Maybe = true }, null));
             else why.Add("a stored login in the OS keychain is not looked up; it shows once the agent has started");
         }
 
@@ -118,7 +118,7 @@ internal sealed partial class AcpSignIn(Func<string, string?> environment, strin
             var (account, note) = await GitHubAccountAsync(cancellationToken);
             if (account is not null)
             {
-                ordered.Add((new AcpSignInLine("gh", "GitHub CLI account " + account), true));
+                ordered.Add((new AcpSignInLine("gh", "GitHub CLI account " + account) { Method = "GitHub CLI", State = account }, true));
                 why.Add("GitHub CLI account " + account + " is used by " + known.Name + " as the last fallback");
             }
             else why.Add(note);
@@ -126,7 +126,7 @@ internal sealed partial class AcpSignIn(Func<string, string?> environment, strin
 
         var lines = new List<AcpSignInLine>();
         if (known.ProviderNames.FirstOrDefault(name => EnvOrigin(entry, name).Set) is { } provider)
-            lines.Add(new AcpSignInLine("provider", "Your own model provider (" + provider + "): no account login is needed"));
+            lines.Add(new AcpSignInLine("provider", "Your own model provider (" + provider + "): no account login is needed") { Method = "Your own model provider", State = provider });
         var marked = false;
         foreach (var (line, there) in ordered)
         {
@@ -143,7 +143,7 @@ internal sealed partial class AcpSignIn(Func<string, string?> environment, strin
             methods.Add(new AcpSignInMethod(method.Id, method.Name, method.Description) { Label = method.Label, CommandLine = commandLine, Authenticate = !method.Terminal });
             lines.Add(new AcpSignInLine("agent", "The agent offers this sign-in: " + method.Name + (method.Label is { Length: > 0 } label && label != method.Name ? " (" + label + ")" : "")));
         }
-        foreach (var account in answer?.Accounts ?? []) lines.Add(new AcpSignInLine("agent", "The agent says it uses: " + account));
+        foreach (var account in answer?.Accounts ?? []) lines.Add(new AcpSignInLine("agent", "The agent says it uses: " + account) { Method = "Account", State = account });
         if (lines.Count == 0) lines.Add(new AcpSignInLine("none", "Nothing found. The agent asks when it needs you to sign in."));
 
         if (order.Count > 0) why.Add(known.Name + " checks them in this order: " + string.Join(", ", order) + ". It has not told us which one it used");

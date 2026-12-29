@@ -19,7 +19,6 @@ internal static class AntigravityGaps
         new("settings", "Tereditor shows these settings and never changes them. Edit settings.json to change them."),
         new("settings", "Antigravity starts its telemetry when a chat starts. Its ACP server never calls its own reader of the telemetry settings, so they may not turn it off. Not confirmed."),
         new("account", "Antigravity's ACP server gives no quota numbers and no cost. The usage above comes from the Antigravity program. In a chat, /usage shows the quota as text."),
-        new("account", "A login kept in the macOS keychain is not seen here."),
         new("capabilities", "MCP servers from Antigravity's IDE settings are not listed. Only its config/mcp_config.json is."),
     ];
 }

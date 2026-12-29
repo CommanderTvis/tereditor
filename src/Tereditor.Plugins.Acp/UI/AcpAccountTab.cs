@@ -15,13 +15,15 @@ namespace Tereditor.Plugins.Acp.UI;
 /// </summary>
 internal sealed class AcpAccountTab : AcpTab
 {
-    private readonly StackPanel logins = new() { Name = Prefix + "View", Spacing = 4 };
+    private readonly AcpSignInSection logins;
+    // Whether the tab was on screen before: coming back checks the sign-in again.
+    private bool seen;
     private readonly StackPanel surface;
     private readonly StackPanel foot = new();
     private readonly RefreshHost host;
     private readonly AccountUsageWatch watch;
-    // Asks for the usage again; it takes its place at the Usage heading once there is one.
-    private readonly RefreshButton refresh = new() { Name = Prefix + "UsageRefresh", Tip = "Refresh account and usage" };
+    // Checks the sign-in and asks for the usage again; it moves to the Usage heading once there is one.
+    private readonly RefreshButton refresh = new() { Name = Prefix + "UsageRefresh", Tip = "Refresh account" };
     private AccountUsage? usageSection;
     // The last reading shown, so a failed request can keep it.
     private AcpChildUsage? reading;
@@ -35,30 +37,36 @@ internal sealed class AcpAccountTab : AcpTab
     public AcpAccountTab(IPluginUIContext context, AcpAgentEntry entry, string workspaceId, string? childLabel) : base(context, entry, workspaceId, childLabel)
     {
         Name = "AcpAccount";
-        surface = Agent.UI.Account.Surface(
-            // A terminal session signs in inside the agent's own interface: ACP has no connection to run its sign-in on.
-            entry.Origin == "terminal" ? Agent.UI.Account.Section("Account", logins) : Agent.UI.Account.Section("Account", new AcpSignInSection(context, entry.Id, 13, () => AskUsage(AcpUsageAsk.Refresh)), logins),
+        // A terminal session signs in inside the agent's own interface: ACP has no connection to run its sign-in on.
+        logins = new AcpSignInSection(context, entry.Id, detect: entry.Origin != "terminal", child: childLabel is not null, () => AskUsage(AcpUsageAsk.Refresh));
+        var account = Agent.UI.Account.Section("Account", logins);
+        account.Name = Prefix + "View";
+        // The refresh button is at the Account heading until there is a usage, as on Claude Code's tab.
+        RefreshSlot.Claim(account);
+        surface = Agent.UI.Account.Surface(account,
             entry.Version is { Length: > 0 } version ? Agent.UI.Account.Section(entry.Name + " CLI", Agent.UI.Account.Row("Version", version),
                 entry.Description is { Length: > 0 } description ? Ui.Note(description, Ui.Hint, 12) : null) : null);
         Children.Add(host = new RefreshHost(surface));
         Children.Add(foot);
-        refresh.Click += (_, _) => { AskUsage(AcpUsageAsk.Refresh); ReadChild(); };
-        if (childLabel is not null) logins.Children.Add(Note("Reading what " + childLabel + " finds…", "Reading", size: 13));
-        watch = new AccountUsageWatch(this, () => AskUsage(AcpUsageAsk.Opened), () => AskUsage(AcpUsageAsk.Tick));
+        host.Take(refresh);
+        refresh.Click += (_, _) => { logins.Refresh(); AskUsage(AcpUsageAsk.Refresh); ReadChild(); };
+        watch = new AccountUsageWatch(this, Opened, () => AskUsage(AcpUsageAsk.Tick));
         watch.Start();
         ReadChild();
     }
 
+    private void Opened()
+    {
+        if (seen) { logins.Refresh(); ReadChild(); }
+        seen = true;
+        AskUsage(AcpUsageAsk.Opened);
+    }
+
     protected override void Show(AcpChildInfo info)
     {
-        logins.Children.Clear();
         foot.Children.Clear();
-        if (info.Answer is not { } answer)
-        {
-            logins.Children.Add(Note(info.Error.Length > 0 ? info.Error : "No plugin reads this agent's files.", "Error", size: 13));
-            return;
-        }
-        foreach (var value in answer.Values.Where(value => value.Tab == "account")) logins.Children.Add(Login(value));
+        logins.Facts(info);
+        if (info.Answer is not { } answer) return;
         if (info.HasUsage)
         {
             label = info.Label;
@@ -69,20 +77,6 @@ internal sealed class AcpAccountTab : AcpTab
             if (first && watch.Shown) AskUsage(AcpUsageAsk.Opened);
         }
         foot.Children.AddRange(Gaps(answer, "account"));
-    }
-
-    // A label with its value, the file it comes from under it (a link when it can open), and a note.
-    private StackPanel Login(AcpChildValue value)
-    {
-        var row = new StackPanel { Name = Prefix + "Value", Tag = value.Label, Spacing = 2 };
-        row.Children.Add(Agent.UI.Account.Row(value.Label, value.Value));
-        if (value.Path.Length > 0)
-        {
-            if (value.Open) row.Children.Add(ScopedSetting.SourcePath(value.Path, Open, Prefix + "ValueOpen"));
-            else row.Children.Add(Note(ScopedSetting.AbbreviateHomePath(value.Path), "ValuePath", hint: true));
-        }
-        if (value.Note.Length > 0) row.Children.Add(Note(value.Note, "ValueNote", hint: true));
-        return row;
     }
 
     private void ShowUsage()
@@ -110,14 +104,14 @@ internal sealed class AcpAccountTab : AcpTab
         }
         usageSection = new AccountUsage(next, Prefix) { Name = Prefix + "Usage" };
         RefreshSlot.Claim(usageSection);
-        // Usage sits between the account and the program, as on the other agents' tabs.
+        // Usage sits between the account and the program, as on the other agents' tabs. Its heading takes the refresh button.
         surface.Children.Insert(1, usageSection);
-        host.Take(refresh);
     }
 
     // The program runs in ACP's host, off this thread. What is shown stays until the answer, and an answer for a tab that was replaced is dropped.
     private void AskUsage(AcpUsageAsk ask)
     {
+        refresh.Tip = usageSection is null ? "Refresh account" : "Refresh account and usage";
         if (usageSection is null || Retired || asking && ask != AcpUsageAsk.Refresh) return;
         var mine = ++asked;
         asking = true;

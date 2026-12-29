@@ -10,6 +10,12 @@ public sealed record AcpSignInParams(string AgentId);
 public sealed record AcpSignInLine(string Kind, string Text)
 {
     public bool CheckedFirst { get; init; }
+    /// <summary>The Account tab's row label; empty for a line that is not a sign-in (an offered method, or nothing found).</summary>
+    public string Method { get; init; } = "";
+    /// <summary>The Account tab's row value.</summary>
+    public string State { get; init; } = "";
+    /// <summary>The source may be there, and nothing looked (the OS keychain).</summary>
+    public bool Maybe { get; init; }
 
     /// <summary>The line as the pane shows it.</summary>
     public string Display() => CheckedFirst ? Text + " (checked first)" : Text;
@@ -62,7 +68,7 @@ public sealed record AcpSignInInfo(string AgentId, IReadOnlyList<AcpSignInLine> 
     /// <summary>The name of the user's plan, as the agent said in its last session answer at the place a child plugin names; empty when unknown.</summary>
     public string Plan { get; init; } = "";
 
-    /// <summary>The lines under the heading "Signs in with", ready to show.</summary>
+    /// <summary>The lines under "Signs in with" on a chat's sign-in card, ready to show.</summary>
     public IReadOnlyList<string> Display() => [.. Lines.Select(line => line.Display())];
 
     /// <summary>The methods whose sign-in the agent does itself when asked.</summary>

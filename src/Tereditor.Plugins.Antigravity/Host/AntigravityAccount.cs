@@ -26,11 +26,17 @@ internal static class AntigravityAccount
         {
             // First, as on every agent's Account tab. Antigravity takes no Model source.
             new("account", "Provider", "Antigravity's own provider (built in)") { Open = false },
-            Login(place, GoogleFiles, "Google login", ""),
+            Login(place, GoogleFiles, "Google login", "A login kept in the system keychain is not seen."),
             Login(place, EnterpriseFiles, "Gemini Enterprise login", "The location of this login is not confirmed. A login kept in the system keychain is not seen.")
         };
+        // The project and location alone sign nobody in: set, they are plain facts.
         foreach (var (name, what) in Variables)
-            values.Add(new("account", name, set.Contains(name) ? "Set" : "Not set") { Note = what, Open = false });
+            values.Add(new("account", name, set.Contains(name) ? "Set" : "Not set")
+            {
+                Note = what,
+                Open = false,
+                SignIn = !set.Contains(name) ? AcpSignInState.Absent : name.EndsWith("_API_KEY", StringComparison.Ordinal) ? AcpSignInState.SignedIn : AcpSignInState.None
+            });
         return values;
     }
 
@@ -51,14 +57,15 @@ internal static class AntigravityAccount
             var path = Path.Combine(place.Home, file.Replace('/', Path.DirectorySeparatorChar));
             var info = new FileInfo(path);
             if (!info.Exists) continue;
-            return new("account", label, "Signed in")
+            return new("account", label, "Signed in on " + info.LastWriteTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
             {
                 Path = path,
                 Open = false,
-                Note = "Signed in on " + info.LastWriteTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "."
+                Note = "Signed in on " + info.LastWriteTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + ".",
+                SignIn = AcpSignInState.SignedIn
             };
         }
         var shown = Path.Combine(place.Home, files[0].Replace('/', Path.DirectorySeparatorChar));
-        return new("account", label, "Not signed in") { Path = shown, Open = false, Note = missingNote };
+        return new("account", label, "Not signed in") { Path = shown, Open = false, Note = missingNote, SignIn = AcpSignInState.Absent };
     }
 }

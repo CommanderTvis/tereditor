@@ -232,7 +232,7 @@ public static class AcpContract
         AcpJson.Default, ChatContract.Json, AgentToolsContract.Json, AgentSkillsContract.Json);
 }
 
-[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<AcpUsageAsk>)])]
+[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<AcpUsageAsk>), typeof(PluginJson.EnumConverter<AcpSignInState>)])]
 [JsonSerializable(typeof(AcpSettings))]
 [JsonSerializable(typeof(AcpNoParams))]
 [JsonSerializable(typeof(AcpAgentList))]

@@ -238,9 +238,10 @@ public sealed class FreehandHost : PluginHostModule
             catch (OperationCanceledException) { }
         }
         var (signedIn, keys, copilot, provider) = ParseStatus(read?.Output ?? "");
-        values.Add(new("account", "ChatGPT", program is null ? "Not known: " + detail : read is null ? "Not known: freehand status did not answer." : signedIn ? "Signed in" : "Not signed in"));
-        foreach (var (name, where) in keys) values.Add(new("account", name, where == "environment" ? "Set in the environment" : "Saved in Freehand"));
-        if (copilot) values.Add(new("account", "GitHub Copilot", "Set up"));
+        values.Add(new("account", "ChatGPT", program is null ? "Not known: " + detail : read is null ? "Not known: freehand status did not answer." : signedIn ? "Signed in" : "Not signed in")
+        { SignIn = program is null || read is null ? AcpSignInState.Unknown : signedIn ? AcpSignInState.SignedIn : AcpSignInState.Absent });
+        foreach (var (name, where) in keys) values.Add(new("account", name, where == "environment" ? "Set in the environment" : "Saved in Freehand") { SignIn = AcpSignInState.SignedIn });
+        if (copilot) values.Add(new("account", "GitHub Copilot", "Set up") { SignIn = AcpSignInState.SignedIn });
         // First, as on every agent's Account tab.
         values.Insert(0, new("account", "Provider", AgentLaunchComposition.ProviderName(contributions) is { } source ? source + " (Model source)"
             : provider.Length > 0 ? provider + " (Freehand's own)" : "Freehand's own")

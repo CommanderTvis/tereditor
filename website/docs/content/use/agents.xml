@@ -144,8 +144,8 @@
       <fact>Untick Offer this agent to hide it from the button and the Agent pane. You can also set the mode that new chats of an agent start in.</fact>
     </topic>
     <topic id="agents-acp-signin">
-      <say>Each ACP agent signs in by itself: press Run in terminal on its page, then Check again. Tereditor never asks for a password.</say>
-      <fact>The agent's page lists Signs in with: the sign-ins it can use. The list shows names of variables and files that exist, never their values. It cannot tell which one the agent used.</fact>
+      <say>Each ACP agent signs in by itself: press Sign in on its Account tab. Tereditor never asks for a password.</say>
+      <fact>The Account tab and the agent's page show how you are signed in. Other ways to sign in is folded under it. Tereditor shows names of variables and files that exist, never their values. It cannot tell which one the agent used.</fact>
       <fact>If an MCP server says Needs sign-in, open its menu on the Capabilities tab and choose Sign in… Do this on the computer that runs the workspace.</fact>
       <fact>When a chat fails because of a sign-in, it shows the same buttons.</fact>
       <fact>Tereditor keeps an MCP sign-in on your computer and gives the agent the token when a chat starts. Sign out deletes it. If the server has an Authorization header that you set, tereditor uses it and offers no sign-in.</fact>

@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Threading;
+
+using Tereditor.Plugins.Agent.UI;
 
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.UI.Kit;
@@ -8,101 +11,222 @@ using Tereditor.Plugins.UI.Kit;
 namespace Tereditor.Plugins.Acp.UI;
 
 /// <summary>
-/// "Signs in with" in an agent's settings: the sources the host found, in the order the agent checks them, with the reason in a tooltip,
-/// and a button that runs the agent's own terminal login in a terminal tab. The host does the detection; nothing here touches a process or a file.
+/// How an ACP agent is signed in, under an "Account" heading, laid out as Claude Code's Account tab: the ways the user is signed in as account
+/// rows, else one sentence and the sign-in action; then the plain facts (the model provider first); then, folded, the other ways to sign in.
+/// What is there comes from the host's detection and from the agent's child plugin; nothing here touches a process or a file.
 /// </summary>
 internal sealed class AcpSignInSection : StackPanel
 {
     private readonly IPluginUIContext context;
     private readonly string agentId;
-    private readonly double size;
     private readonly Action? signedIn;
+    private readonly bool detect;
     private int generation;
+    private AcpSignInInfo? info;
+    private string? failure;
+    private IReadOnlyList<AcpChildValue> facts = [];
+    private bool awaitingFacts;
+    private string factsProblem = "";
+    private Expander? others;
 
-    /// <param name="size">The text size: 12 on the settings page, 13 on the Account tab.</param>
+    /// <param name="detect">False for terminal sessions, which have no connection to sign in on: only the child's facts show.</param>
+    /// <param name="child">Whether a child plugin serves the agent, so its facts come with <see cref="Facts"/>.</param>
     /// <param name="signedIn">Called on the UI thread after a sign-in that a button here started.</param>
-    internal AcpSignInSection(IPluginUIContext context, string agentId, double size = 12, Action? signedIn = null)
+    internal AcpSignInSection(IPluginUIContext context, string agentId, bool detect = true, bool child = false, Action? signedIn = null)
     {
         this.signedIn = signedIn;
-        this.size = size;
         this.context = context;
         this.agentId = agentId;
+        this.detect = detect;
+        awaitingFacts = child;
         Name = "AcpSignIn_" + agentId;
         Spacing = 4;
         Refresh();
     }
 
-    /// <summary>Asks the host again, for example after the user signed in in the terminal.</summary>
+    /// <summary>Asks the host again, for example after the user signed in in the terminal. What is shown stays until the answer.</summary>
     internal void Refresh()
     {
         var mine = ++generation;
-        Children.Clear();
-        Children.Add(Line("Signs in with: checking…", muted: true));
-        _ = LoadAsync(mine);
+        if (info is null && failure is null) Render();
+        if (detect) _ = LoadAsync(mine);
+    }
+
+    /// <summary>The agent's child answered. UI thread.</summary>
+    internal void Facts(AcpChildInfo child)
+    {
+        awaitingFacts = false;
+        facts = [.. (child.Answer?.Values ?? []).Where(value => value.Tab == "account")];
+        factsProblem = child.Answer is not null ? "" : child.Error.Length > 0 ? child.Error : child.Label.Length > 0 ? "No plugin reads this agent's files." : "";
+        Render();
     }
 
     private async Task LoadAsync(int mine)
     {
-        AcpSignInInfo info;
-        try { info = await Task.Run(() => context.RequestAsync(AcpContract.SignIn, new AcpSignInParams(agentId)).AsTask()); }
-        catch (Exception error) when (error is not OperationCanceledException)
+        AcpSignInInfo? next = null;
+        string? problem = null;
+        try { next = await Task.Run(() => context.RequestAsync(AcpContract.SignIn, new AcpSignInParams(agentId)).AsTask()); }
+        catch (Exception error) when (error is not OperationCanceledException) { problem = "Could not read the account: " + error.Message; }
+        await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            await Dispatcher.UIThread.InvokeAsync(() => { if (mine == generation) Show(null, error.Message); });
-            return;
-        }
-        await Dispatcher.UIThread.InvokeAsync(() => { if (mine == generation) Show(info, null); });
+            if (mine != generation) return;
+            info = next;
+            failure = problem;
+            Render();
+        });
     }
 
-    private TextBlock Line(string text, bool muted = false) =>
-        new() { Text = text, FontSize = size, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = muted ? Ui.Muted : Ui.TextBrush };
-
-    private void Show(AcpSignInInfo? info, string? failure)
+    private static TextBlock Line(string text, string name, IBrush? color = null)
     {
+        var line = Ui.Note(text, color ?? Ui.Muted, 13);
+        line.Name = name;
+        return line;
+    }
+
+    private void Render()
+    {
+        var open = others?.IsExpanded == true;
+        others = null;
         Children.Clear();
-        var heading = Line("Signs in with", muted: true);
-        heading.Name = "AcpSignInHeading";
-        Children.Add(heading);
-        if (info is null)
+        if (failure is not null) Children.Add(Line(failure, "AcpSignInError", Ui.Danger));
+        else if (awaitingFacts || detect && info is null)
         {
-            Children.Add(Line("Could not check: " + failure));
+            Children.Add(Line("Reading account…", "AcpSignInReading"));
             return;
         }
-        ToolTip.SetTip(heading, info.Why);
+        var why = info?.Why;
+        var rows = facts.Where(value => value.SignIn == AcpSignInState.SignedIn).Select(Fact).ToList();
+        var lines = (info?.Lines ?? []).Where(line => line.Method.Length > 0 && facts.All(value => value.Label != line.Method)).ToList();
         var index = 0;
-        foreach (var line in info.Lines)
+        foreach (var line in lines.Where(line => !line.Maybe)) rows.Add(Source(line, index++, why));
+        var signed = rows.Count > 0;
+        Children.AddRange(rows);
+        if (info?.Plan is { Length: > 0 } plan)
         {
-            var row = Line((info.Lines.Count > 1 ? "• " : "") + line.Display());
-            row.Name = "AcpSignInLine_" + index++;
-            ToolTip.SetTip(row, info.Why);
+            var row = Agent.UI.Account.Row("Plan", plan);
+            row.Name = "AcpSignInPlan";
+            ToolTip.SetTip(row, "The agent said so in its last chat.");
             Children.Add(row);
         }
-        if (info.Plan.Length > 0)
+        var actions = Actions();
+        if (!signed)
         {
-            var plan = Line("Plan: " + info.Plan + ". The agent said so in its last chat.");
-            plan.Name = "AcpSignInPlan";
-            Children.Add(plan);
+            var absent = facts.Any(value => value.SignIn == AcpSignInState.Absent);
+            // Claim no missing sign-in when something could not be read.
+            if (failure is null && factsProblem.Length == 0 && facts.All(value => value.SignIn != AcpSignInState.Unknown) && (detect || absent))
+            {
+                var none = Line(absent ? "Not signed in." : "No sign-in found.", "AcpSignInNone");
+                ToolTip.SetTip(none, "The agent asks when it needs you to sign in." + (why is { Length: > 0 } ? " " + why : ""));
+                Children.Add(none);
+            }
+            if (actions.Count > 0)
+            {
+                var start = new StackPanel { Spacing = 8 };
+                start.Children.Add(Primary(actions[0]));
+                start.Children.AddRange(actions.Skip(1).Select(Link));
+                Children.Add(start);
+            }
         }
-        // Wraps: a narrow side pane does not hold the agent's sign-in buttons on one line.
-        var actions = new WrapPanel { ItemSpacing = 8, LineSpacing = 4 };
-        if (info.Terminal is { } terminal)
-        {
-            var run = Ui.Button(terminal.Label is { Length: > 0 } label ? "Run in terminal: " + label : "Run in terminal", () => _ = RunAsync(terminal.CommandLine!));
-            run.Name = "AcpSignInRun";
-            ToolTip.SetTip(run, "Opens a terminal and runs: " + terminal.CommandLine);
-            actions.Children.Add(run);
-        }
-        foreach (var method in info.Authenticable)
+        if (factsProblem.Length > 0) Children.Add(Line(factsProblem, "AcpChildError"));
+        Children.AddRange(facts.Where(value => value.SignIn is AcpSignInState.None or AcpSignInState.Unknown).Select(Fact));
+        var folded = facts.Where(value => value.SignIn == AcpSignInState.Absent).Select(Fact).ToList();
+        foreach (var line in lines.Where(line => line.Maybe)) folded.Add(Source(line, index++, why));
+        // Signed in already: the agent's sign-ins are one of the other ways.
+        if (signed) folded.AddRange(actions.Select(Link));
+        if (folded.Count == 0) return;
+        var content = new StackPanel { Spacing = 4 };
+        content.Children.AddRange(folded);
+        others = new Expander { Name = "AcpSignInOthers", Header = Ui.Note("Other ways to sign in", Ui.Muted, 13), Content = content, IsExpanded = open, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
+        Children.Add(others);
+    }
+
+    // A child's fact: the file it comes from and its note are the row's tooltip.
+    private static Control Fact(AcpChildValue value)
+    {
+        var row = Agent.UI.Account.Row(value.Label, value.Value);
+        row.Name = AcpTab.Prefix + "Value";
+        row.Tag = value.Label;
+        Tip(row, value.Value, value.Note, ScopedSetting.AbbreviateHomePath(value.Path));
+        return row;
+    }
+
+    private static Control Source(AcpSignInLine line, int index, string? why)
+    {
+        var row = Agent.UI.Account.Row(line.Method, line.State);
+        row.Name = "AcpSignInLine_" + index;
+        Tip(row, line.Display(), why);
+        return row;
+    }
+
+    // One tooltip for the whole row, the value's own included, so a trimmed value can still be read.
+    private static void Tip(Control row, params string?[] parts)
+    {
+        var text = string.Join('\n', parts.Where(part => part is { Length: > 0 }));
+        ToolTip.SetTip(row, text);
+        foreach (var child in ((Panel)row).Children) ToolTip.SetTip(child, null);
+    }
+
+    /// <summary>The ways to sign in that the agent offered: the ones it runs itself, then its terminal login.</summary>
+    private List<(string Name, string Label, string Tip, Action Run)> Actions()
+    {
+        var actions = new List<(string, string, string, Action)>();
+        foreach (var method in info?.Authenticable ?? [])
         {
             var id = method.Id;
-            var button = Ui.Button(method.Name, () => _ = AuthenticateAsync(id));
-            button.Name = "AcpSignInAuthenticate_" + id;
-            ToolTip.SetTip(button, method.Description is { Length: > 0 } description ? description : "Asks the agent to sign you in. It finishes in its own tool, for example your browser.");
-            actions.Children.Add(button);
+            actions.Add(("AcpSignInAuthenticate_" + id, method.Name, method.Description is { Length: > 0 } description ? description : "Asks the agent to sign you in. It finishes in its own tool, for example your browser.",
+                () => _ = AuthenticateAsync(id)));
         }
-        var again = Ui.Button("Check again", Refresh);
-        again.Name = "AcpSignInAgain";
-        actions.Children.Add(again);
-        Children.Add(actions);
+        if (info?.Terminal is { } terminal)
+            actions.Add(("AcpSignInRun", terminal.Label is { Length: > 0 } label ? "Run in terminal: " + label : "Run in terminal", "Opens a terminal and runs: " + terminal.CommandLine,
+                () => _ = RunAsync(terminal.CommandLine!)));
+        return actions;
+    }
+
+    // Claude Code's sign-in: one primary "Sign in" button, the other kinds of account as links under it.
+    private static Control Primary((string Name, string Label, string Tip, Action Run) action)
+    {
+        var button = Ui.Button("Sign in", action.Run);
+        button.Name = action.Name;
+        button.Classes.Add("primary");
+        button.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        ToolTip.SetTip(button, action.Label + ". " + action.Tip);
+        return button;
+    }
+
+    private static Control Link((string Name, string Label, string Tip, Action Run) action)
+    {
+        var link = Ui.WebLink(action.Label, action.Run);
+        link.Name = action.Name;
+        ToolTip.SetTip(link, action.Tip);
+        return link;
+    }
+
+    /// <summary>The section on the agent's settings page: the same heading, rows and refresh button as on its Account tab.</summary>
+    internal static Control OnSettings(IPluginUIContext context, string agentId, bool child)
+    {
+        var workspace = child ? context.Host().ActiveWorkspaceId : null;
+        // Without a workspace the child cannot be asked: only the sign-in actions show, and nothing is claimed.
+        var section = new AcpSignInSection(context, agentId, child: child);
+        var heading = Agent.UI.Account.Section("Account", section);
+        RefreshSlot.Claim(heading);
+        var refresh = new RefreshButton { Name = "AcpSignInAgain", Tip = "Refresh account" };
+        var host = new RefreshHost(heading);
+        host.Take(refresh);
+        void ReadChild()
+        {
+            if (!child) return;
+            if (workspace is null) { section.Facts(new("", null, "Open a workspace to read the account.")); return; }
+            _ = Task.Run(async () =>
+            {
+                AcpChildInfo info;
+                try { info = await context.RequestAsync(AcpContract.Child, new AcpChildParams(workspace, agentId)) ?? new("", null, "ACP sent nothing."); }
+                catch (Exception error) when (error is not OperationCanceledException) { info = new("", null, "Could not read it: " + error.Message); }
+                Dispatcher.UIThread.Post(() => section.Facts(info));
+            });
+        }
+        refresh.Click += (_, _) => { section.Refresh(); ReadChild(); };
+        ReadChild();
+        return host;
     }
 
     private async Task AuthenticateAsync(string methodId)
