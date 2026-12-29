@@ -17,6 +17,13 @@ The wheel over a sentence zoomed it without a key, by design until now. Only Ctr
 Safari's gesture events included. `bun run check` runs `gestures.test.ts`. Checked in WebKitGTK and Chromium on Linux, not in real Safari
 (its pinch events there were made by hand). Not deployed: `pages.yml` is dispatched by hand.
 
+## 2026-12-29 — Antigravity chats start with dotted MCP server names
+
+Antigravity refuses a session call for an MCP server name outside `^[a-zA-Z0-9_-]+$`. Its child profile sets `PlainMcpNames`, so ACP sends
+a rewritten, unique name. Any ACP agent that answers -32602 naming a user server is asked again without it (ACP wire version 12). With the
+Antigravity plugin off, that fallback drops such a server instead. Tereditor only reads `~/.gemini/config/mcp_config.json`. Checked on
+Linux with a fake agent; not with a real Antigravity or on macOS.
+
 ## 2026-12-28 — AI chat: Chrome tools, and the Agent pane sees chats
 
 A Claude chat passes `--chrome` when tereditor's setting or Claude Code's own `claudeInChromeDefaultEnabled` is on, and `--no-chrome` for a

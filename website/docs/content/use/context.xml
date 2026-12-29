@@ -133,6 +133,7 @@
     <topic id="context-acp">
       <say>With the ACP plugin on, each other installed agent gets a chip, and its chats can use your MCP servers.</say>
       <fact>On Capabilities, add an MCP server, or sign in to a remote one from its menu. The server goes to new chats. An agent that runs in a terminal gets none, so there is nothing to add.</fact>
+      <fact>Antigravity takes only letters, digits, <c>_</c> and <c>-</c> in a server name. Tereditor sends it such a name and keeps yours. If an agent still refuses a server, the chat starts without it and names it.</fact>
       <image src="../../images/context-acp-mcp.png" alt="Signing in to an MCP server of an ACP agent" />
       <fact>The menu also has Cancel sign-in while the browser is open, and Sign out afterwards. Sign in on the computer that runs the host. The Account tab shows how the agent itself is signed in, or a Sign in button when the agent offers one.</fact>
     </topic>
