@@ -81,6 +81,8 @@ internal static partial class PluginHostChecks
         session.SetLanguageAvailable(LanguageSupport.Available);
         Require(LanguageSupport.Available && LanguageSupport.Serves("site.css") && session.IsToolAvailable("lsp"), "Back on: the language features and the Language tool return.");
         await CodeIntelligenceHostMethods(root);
+        // LanguageSupport is process-wide and the checks that run later in this process must not inherit this roster: restore a fresh process's state (every file served).
+        Tereditor.UI.LanguageSupport.Update([]);
         Console.WriteLine("PASS code intelligence plugin: off removes the language UI and leaves dependents unavailable naming it, on brings back the ones it turned off; no dependency cycle");
     }
 }

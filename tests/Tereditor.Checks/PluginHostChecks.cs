@@ -448,6 +448,8 @@ internal static partial class PluginHostChecks
         Require(Mentions(nativePrompt) && !Partial(nativePrompt), "A host with an operating system tells agents about its full catalog.");
         Tereditor.UI.LanguageSupport.Update(active);
         Require(Tereditor.UI.LanguageSupport.Available && Tereditor.UI.LanguageSupport.Serves("Program.cs"), "The UI keeps its language features on a host that runs language servers.");
+        // The same process-wide state as CodeIntelligencePlugin: later checks start from a fresh process's state.
+        Tereditor.UI.LanguageSupport.Update([]);
         Console.WriteLine("PASS language servers by host kind: a pure web host runs only CSS, offers features only for CSS files and tells agents so; an OS host keeps everything");
     }
 
