@@ -210,7 +210,9 @@ internal static partial class GlobalTabsChecks
     private static void Set(E2eWorkspace app, params HostStateChange[] changes) => StateWrites.Wait(() => app.State!.ChangeAsync(changes));
     private static GlobalTabStrip? FindStrip(E2eWorkspace app) => app.Window.GetLogicalDescendants().OfType<GlobalTabStrip>().SingleOrDefault();
     private static Button TabButton(E2eWorkspace app, string id) => app.Window.GetLogicalDescendants().OfType<GlobalTabItem>().Single(item => item.TabId == id).GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "GlobalTab");
-    private static bool ProjectMarked(E2eWorkspace app) => app.Window.GetLogicalDescendants().OfType<Border>().Any(border => border.Name == "ActiveTabMarker" && border.IsEffectivelyVisible);
+    // How a project's tab looks when it is the one that shows: its marker, or the box around it.
+    private static bool ProjectMarked(E2eWorkspace app) => app.Window.GetLogicalDescendants().OfType<Border>().Any(border => border.Name == "ActiveWorkspaceTab" && border.IsVisible ||
+        border.Classes.Contains("project-tab-current") || border.BorderBrush == Ui.BorderBrush && border.BorderThickness == new Avalonia.Thickness(1) && border.CornerRadius == new Avalonia.CornerRadius(6) && border.GetLogicalDescendants().OfType<DockTabButton>().Any());
 
     private static string NewTerminal(E2eWorkspace app)
     {
@@ -249,6 +251,8 @@ internal static partial class GlobalTabsChecks
             var projects = app.State!.Current.Projects.ToArray();
             var files = app.Find<Control>("FilesTree");
 
+            Require(ProjectMarked(app), "The project's active tab is marked while it shows.");
+
             var one = NewTerminal(app);
             Require(app.Terminals.Attaches[^1].WorkspaceRoot == home, "A global terminal starts in the home folder.");
             Require(app.Window.WorkspaceRoot == app.Root && ReferenceEquals(app.Find<Control>("FilesTree"), files) && files.IsEffectivelyVisible, "The side panels keep showing the project.");
@@ -270,6 +274,11 @@ internal static partial class GlobalTabsChecks
                 "The global terminal keeps its view and its session across the switch.");
             app.Open("OTHER.md", true);
             Until(() => app.Window.ActiveGlobalTab is null);
+            // Its own tab, already the selected one, brings the project back too.
+            app.Click(TabButton(app, one));
+            Until(() => app.Window.ActiveGlobalTab == one && !ProjectMarked(app));
+            app.Click(app.Find<Button>("Tab_markdown_OTHER.md"));
+            Until(() => app.Window.ActiveGlobalTab is null && ProjectMarked(app));
             Console.WriteLine("PASS global tabs across projects: switching keeps the tabs, their content and sessions, and opening a file shows the project again");
 
             app.Click(TabButton(app, one));
@@ -314,10 +323,12 @@ internal static partial class GlobalTabsChecks
             app.Click(TabButton(app, kept));
             Until(() => app.Terminals.Attaches.Any(attach => attach.TabKey == kept && attach.WorkspaceRoot == home));
             closed.Clear();
-            var off = app.Window.SetGlobalTabsAsync(false);
+            app.OpenSettings();
+            app.Click(app.Find<Button>("Settings_Layout"));
+            var toggle = app.Find<Switch>("GlobalTabsEnabled");
+            Require(toggle.IsChecked == true && toggle.IsEnabled, "Settings, Layout shows the setting on.");
+            app.Click(toggle);
             app.ConfirmDialog("GlobalTabsOffConfirm");
-            Until(() => off.IsCompleted);
-            Require(off.Result, "Turning off after the question succeeds.");
             Until(() => FindStrip(app) is null && !app.State!.Current.Settings.GlobalTabs);
             Require(app.State!.Current.GlobalChats.Count == 0 && app.Workbench.TerminalCatalog?.Workspaces.GetValueOrDefault(home) is not { Count: > 0 } && app.Window.ActiveGlobalTab is null, "Off closes the tabs on the host too.");
             Console.WriteLine("PASS global tabs restore: tabs return after a restart without starting anything, and turning the setting off closes them for good");

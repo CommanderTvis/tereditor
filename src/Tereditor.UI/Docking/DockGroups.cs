@@ -120,6 +120,9 @@ public sealed partial class DockSurface
         return panel;
     }
 
+    // A global tab covers the center: none of the project's tabs there is the active one, so none looks like it.
+    private bool Covered(DockGroup group) => GlobalShown && group.Region == "center";
+
     private Border BuildStrip(DockGroup group, Grid panel, DockTab? selected, List<Action> updates, StripStyle style)
     {
         var vertical = style != StripStyle.Horizontal;
@@ -246,7 +249,7 @@ public sealed partial class DockSurface
                 BorderThickness = nested ? new Thickness(inBubble ? 0 : 1) : vertical ? new Thickness(0, 0, 0, 1) : new Thickness(0, 0, 1, 0),
                 CornerRadius = nested && !inBubble ? new CornerRadius(6) : default,
                 Child = contents,
-                Background = nested ? Brushes.Transparent : tab.Id == selected?.Id ? Ui.Hover : Ui.Elevated
+                Background = nested ? Brushes.Transparent : tab.Id == selected?.Id && !Covered(group) ? Ui.Hover : Ui.Elevated
             };
             Ui.Place(chrome, tabFrame);
             // Nested rows mark the last-focused center tab separately from each pane's selection.
@@ -256,14 +259,14 @@ public sealed partial class DockSurface
                 Background = Ui.Accent,
                 CornerRadius = new CornerRadius(1),
                 IsHitTestVisible = false,
-                IsVisible = tab.Id == selected?.Id && (!nested || Session.View.FocusedCenter == group.Id && !GlobalShown)
+                IsVisible = tab.Id == selected?.Id && !Covered(group) && (!nested || Session.View.FocusedCenter == group.Id)
             };
             if (vertical) { underline.Width = 2; underline.HorizontalAlignment = nested ? HorizontalAlignment.Right : HorizontalAlignment.Left; }
             else { underline.Height = 2; underline.VerticalAlignment = VerticalAlignment.Bottom; }
             Ui.Place(chrome, underline);
             if (TabOverlay?.Invoke(tab) is { } overlay) Ui.Place(chrome, overlay);
-            void UpdateActiveMarker() => underline.IsVisible = Session.Selected(group.Id)?.Id == tab.Id &&
-                (!nested || Session.View.FocusedCenter == group.Id && !GlobalShown);
+            void UpdateActiveMarker() => underline.IsVisible = Session.Selected(group.Id)?.Id == tab.Id && !Covered(group) &&
+                (!nested || Session.View.FocusedCenter == group.Id);
             activeUpdates.Add(() => { UpdateActiveMarker(); UpdateBackground(); });
             void SelectTab() { Session.Select(group.Id, tab.Id); FocusGroup(group.Id, focusContent: true); }
             var button = new DockTabButton(tabs, tab.Id, SelectTab)
@@ -300,7 +303,7 @@ public sealed partial class DockSurface
                 Ui.Place(contents, open, 0, 2);
             }
             // Pointer events can arrive after a rebuild removed this group; a stale row is simply inactive.
-            bool IsActive() => Session.State.Groups.Any(item => item.Id == group.Id) && Session.Selected(group.Id)?.Id == tab.Id;
+            bool IsActive() => !Covered(group) && Session.State.Groups.Any(item => item.Id == group.Id) && Session.Selected(group.Id)?.Id == tab.Id;
             void UpdateBackground()
             {
                 if (!nested) { tabFrame.Background = IsActive() || chrome.IsPointerOver ? Ui.Hover : Ui.Elevated; return; }
@@ -439,7 +442,7 @@ public sealed partial class DockSurface
                 bool Hovered() => box.Children.Any(child => child.Name != "TabTail" && child.IsPointerOver);
                 void Paint()
                 {
-                    var active = Session.State.Groups.Any(item => item.Id == group.Id) && memberIds.Contains(Session.Selected(group.Id)?.Id);
+                    var active = !Covered(group) && Session.State.Groups.Any(item => item.Id == group.Id) && memberIds.Contains(Session.Selected(group.Id)?.Id);
                     frame.Background = active || NestedHoverEnabled && Hovered() ? Ui.Hover : Brushes.Transparent;
                     frame.BorderBrush = active ? Ui.BorderBrush : Brushes.Transparent;
                     frame.Tag = active ? "active" : null;
@@ -448,7 +451,7 @@ public sealed partial class DockSurface
                 frame.PointerExited += (_, _) => Paint();
                 // Moving between a member and a nested row stays inside the box, so the move repaints it, even when a row handled it.
                 frame.AddHandler(PointerMovedEvent, (_, _) => Paint(), RoutingStrategies.Tunnel);
-                updates.Add(Paint);
+                updates.Add(Paint); activeUpdates.Add(Paint);
                 Paint();
                 tabs.Children.Add(frame);
             }
