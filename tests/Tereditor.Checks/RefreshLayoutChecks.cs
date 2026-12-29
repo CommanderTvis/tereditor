@@ -219,7 +219,7 @@ internal static class RefreshLayoutChecks
 
         internal Shown(Control content, double width)
         {
-            window = new Window { Width = width, Height = 720, Content = content };
+            window = new Window { Width = width, Height = 720, Content = content, FontFamily = Ui.InterfaceFont };
             window.Show();
             Settle();
         }

@@ -41,7 +41,7 @@ internal static class PiChecks
             [new PiConfigItem(PiConfigKinds.Package, PiScopes.User, "npm:@user/pkg", "/agent/settings.json", true, "")],
             [new PiConfigSetting("theme", PiScopes.User, "dark", true)], [], false);
         var content = config.CapabilitiesSurface(snapshot);
-        var window = new Window { Width = 260, Height = 800, Content = new ScrollViewer { Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } };
+        var window = new Window { Width = 260, Height = 800, FontFamily = Ui.InterfaceFont, Content = new ScrollViewer { Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
@@ -791,7 +791,7 @@ internal static class PiChecks
             });
             var panel = new PiConfigPanel(context, project);
             panel.ShowTab(AgentPaneTab.Capabilities);
-            window = new Window { Width = 300, Height = 600, Content = panel };
+            window = new Window { Width = 300, Height = 600, FontFamily = Ui.InterfaceFont, Content = panel };
             window.Show();
             void Wait(Func<bool> ready, string what)
             {
