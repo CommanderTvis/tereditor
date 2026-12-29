@@ -72,9 +72,53 @@ internal static partial class ForgeSignInChecks
     private static async Task<ForgeSignInFlow> End(Rig rig, ForgeStartSignIn start) => await Until(rig, await rig.Ask(ForgeSignInMethods.Start, start), f => f.Ended, start.Way);
     private static async Task<ForgeSignInFlow> Browser(Rig rig, ForgeStartSignIn start) => await Until(rig, await rig.Ask(ForgeSignInMethods.Start, start), f => f.State == ForgeSignInFlow.Waiting, "The browser page");
 
+    // A forced read of tea's logins answers for the moment it was asked: a run already under way started before what the caller
+    // knows of (a login added, tea removed), so it is not the caller's answer. The file watcher starts such a run by itself.
+    private static async Task ForcedReadSeesLaterChanges()
+    {
+        var answers = new System.Collections.Concurrent.ConcurrentQueue<TaskCompletionSource<RepoHostToolResult>>();
+        Tereditor.Plugins.Gitea.Host.ToolRunner run = (_, _, _, _, _, _) =>
+        {
+            var answer = new TaskCompletionSource<RepoHostToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            answers.Enqueue(answer);
+            return new(answer.Task);
+        };
+        async Task<TaskCompletionSource<RepoHostToolResult>> Asked()
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            TaskCompletionSource<RepoHostToolResult>? answer;
+            while (!answers.TryDequeue(out answer))
+            {
+                Require(DateTime.UtcNow < deadline, "tea is run for the forced read");
+                await Task.Yield();
+            }
+            return answer;
+        }
+        static RepoHostToolResult Listed(string name) => new(0, $$"""[{"name":"{{name}}","url":"https://git.example.com","user":"u"}]""", "");
+        var held = Tea.OfflineOverride;
+        Tea.OfflineOverride = false;
+        try
+        {
+            var remotes = new GiteaRemotes(run, new Tea(run));
+            var early = remotes.RefreshAsync(default, force: true);
+            var first = await Asked();
+            var late = remotes.RefreshAsync(default, force: true);
+            var alsoLate = remotes.RefreshAsync(default, force: true);
+            first.SetResult(Listed("before"));
+            await early;
+            var second = await Asked();
+            Require(!late.IsCompleted && !alsoLate.IsCompleted, "A forced read does not take the answer of a run that started before it");
+            second.SetResult(Listed("after"));
+            await late; await alsoLate;
+            Require(remotes.Logins is [{ Name: "after" }] && answers.IsEmpty, "The forced reads see what changed, and share one run: " + string.Join(", ", remotes.Logins.Select(login => login.Name)));
+        }
+        finally { Tea.OfflineOverride = held; }
+    }
+
     internal static async Task RunHost()
     {
         Addresses();
+        await ForcedReadSeesLaterChanges();
         if (OperatingSystem.IsWindows()) { Console.WriteLine("PASS Forge sign-in: addresses (the fake tea and gh need a POSIX shell, so the flows are not covered on Windows)"); return; }
         Tea.OfflineOverride = false;
         try

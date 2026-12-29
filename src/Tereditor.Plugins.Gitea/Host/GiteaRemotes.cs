@@ -43,6 +43,8 @@ public sealed partial class GiteaRemotes(ToolRunner run, Tea tea)
     private volatile Snapshot current = new([], 0, null);
     private readonly ConcurrentDictionary<string, string?> aliases = new(StringComparer.OrdinalIgnoreCase);
     private Task? refreshing;
+    // A run asked for while one was under way; its read has not started yet.
+    private Task? queued;
     private readonly object gate = new();
 
     private sealed record Snapshot(IReadOnlyList<TeaLogin> Logins, long At, string? Problem);
@@ -82,26 +84,44 @@ public sealed partial class GiteaRemotes(ToolRunner run, Tea tea)
     /// <summary>Whether a host is known to run something other than Gitea or Forgejo.</summary>
     internal static bool IsOther(string host) => OtherForges.Contains(host.ToLowerInvariant());
 
-    /// <summary>Reads tea's logins again unless they are fresh; callers share one run.</summary>
+    /// <summary>
+    /// Reads tea's logins again unless they are fresh; callers share one run. With <paramref name="force"/> the answer is from a read
+    /// that starts after the call: a run already under way may have looked before what the caller knows changed.
+    /// </summary>
     public Task RefreshAsync(CancellationToken ct, bool force = false)
     {
         lock (gate)
         {
             if (!force && Environment.TickCount64 - current.At <= (current.Problem is null ? Fresh : Failed).TotalMilliseconds && current.At != 0) return Task.CompletedTask;
-            if (refreshing is { IsCompleted: false } running) return running.WaitAsync(ct);
-            refreshing = Task.Run(async () =>
-            {
-                var before = current.Logins;
-                try { current = new(await tea.LoginsAsync(Path.GetTempPath(), CancellationToken.None), Environment.TickCount64, null); }
-                catch (Exception error) when (error is IOException or TimeoutException or System.Text.Json.JsonException or InvalidOperationException)
-                {
-                    current = new(current.Logins, Environment.TickCount64, error.Message);
-                }
-                if (!before.SequenceEqual(current.Logins)) Changed?.Invoke();
-            });
-            return refreshing.WaitAsync(ct);
+            if (queued is { } next) return next.WaitAsync(ct);
+            if (refreshing is { IsCompleted: false } running) return (force ? queued = ReadAfterAsync(running) : running).WaitAsync(ct);
+            return (refreshing = ReadAsync()).WaitAsync(ct);
         }
     }
+
+    private async Task ReadAfterAsync(Task running)
+    {
+        // Yields even when the run has just ended, so the caller's assignment of queued comes first.
+        await running.ConfigureAwait(ConfigureAwaitOptions.ForceYielding | ConfigureAwaitOptions.SuppressThrowing);
+        Task read;
+        lock (gate)
+        {
+            queued = null;
+            read = refreshing = ReadAsync();
+        }
+        await read.ConfigureAwait(false);
+    }
+
+    private Task ReadAsync() => Task.Run(async () =>
+    {
+        var before = current.Logins;
+        try { current = new(await tea.LoginsAsync(Path.GetTempPath(), CancellationToken.None), Environment.TickCount64, null); }
+        catch (Exception error) when (error is IOException or TimeoutException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            current = new(current.Logins, Environment.TickCount64, error.Message);
+        }
+        if (!before.SequenceEqual(current.Logins)) Changed?.Invoke();
+    });
 
     /// <summary>
     /// Resolves the SSH hosts of these remote URLs that match no login by name through <c>ssh -G</c>, which reads the SSH config and connects to

@@ -11,6 +11,12 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — Forge pane no longer keeps a stale answer after tea changes
+
+A forced read of tea's logins joined a run already under way (the file watcher starts one), so a removed or changed tea could
+read as fine for a minute. It now waits for a run that starts after the call. It made `forge-sign-in` fail once in a full run;
+a check in that case reproduces the order (`--case forge-sign-in`).
+
 ## 2026-12-29 — One selection across the text of an A2UI surface
 
 `DocumentSelection` (UI.Kit) is the Markdown preview's cross-block selection, now also the surface view's: drag, Shift+click,

@@ -192,12 +192,7 @@ public sealed class GiteaSignIn(ToolRunner run, GiteaRemotes remotes, GiteaBrows
         catch (Exception error) when (GiteaBrowser.IsExpected(error)) { return ""; }
     }
 
-    // A read that was already running may have started before the change; the second one cannot have.
-    private async Task ReadLoginsAsync(CancellationToken ct)
-    {
-        await remotes.RefreshAsync(ct, force: true);
-        await remotes.RefreshAsync(ct, force: true);
-    }
+    private Task ReadLoginsAsync(CancellationToken ct) => remotes.RefreshAsync(ct, force: true);
 
     private TeaLogin? Of(string root, string user) => remotes.Logins.FirstOrDefault(l => ForgeAddress.Same(l.Url, root) && l.User.Equals(user, StringComparison.OrdinalIgnoreCase));
 
