@@ -11,25 +11,35 @@ namespace Tereditor.Plugins.UI.Kit;
 public static class SettingsBody
 {
     /// <summary>
-    /// Gives <paramref name="page"/> the height of the settings body (at least <paramref name="minHeight"/>) while it is on screen and follows the body when it
-    /// resizes. The body then only scrolls when it is shorter than the minimum; the list and the pane scroll on their own. Does nothing outside a scroll viewer.
+    /// Gives <paramref name="page"/> the height of the settings body below what sits above it (at least <paramref name="minHeight"/>) while it is on screen and
+    /// follows the body when it resizes. The body then only scrolls when that room is shorter than the minimum; the list and the pane scroll on their own.
+    /// Does nothing outside a scroll viewer.
     /// </summary>
-    public static void FillHeight(Control page, double minHeight = 360)
+    public static void FillHeight(Control page, double minHeight = 300)
     {
-        IDisposable? watch = null;
+        ScrollViewer? scroller = null;
+        // What is above the page (the section heading) has its place only after layout, so every pass measures it again. It is measured in the scrolled
+        // content, so scrolling does not change it.
+        void Fit()
+        {
+            if (scroller?.Content is not Visual content) return;
+            var above = page.TranslatePoint(default, content)?.Y ?? 0;
+            var height = Math.Max(minHeight, scroller.Bounds.Height - scroller.Padding.Top - scroller.Padding.Bottom - above);
+            if (double.IsNaN(page.Height) || Math.Abs(page.Height - height) > 0.5) page.Height = height;
+        }
+        void Refit(object? sender, EventArgs e) => Fit();
         page.AttachedToVisualTree += (_, _) =>
         {
-            watch?.Dispose();
-            watch = null;
-            if (page.FindAncestorOfType<ScrollViewer>() is not { } scroller) return;
-            void Fit() => page.Height = Math.Max(minHeight, scroller.Bounds.Height - scroller.Padding.Top - scroller.Padding.Bottom);
+            page.LayoutUpdated -= Refit;
+            scroller = page.FindAncestorOfType<ScrollViewer>();
+            if (scroller is null) return;
             Fit();
-            watch = scroller.GetObservable(Visual.BoundsProperty).Subscribe(new Avalonia.Reactive.AnonymousObserver<Rect>(_ => Fit()));
+            page.LayoutUpdated += Refit;
         };
         page.DetachedFromVisualTree += (_, _) =>
         {
-            watch?.Dispose();
-            watch = null;
+            page.LayoutUpdated -= Refit;
+            scroller = null;
         };
     }
 }

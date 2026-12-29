@@ -319,6 +319,7 @@ internal static class ProvidersUiChecks
             Require(body.Extent.Height <= body.Viewport.Height + 1, "opening the form adds no scroll bar around the page");
         }
         finally { frame.Close(); }
+        SettingsCardLayout.Check("providers-ui", registry.SettingsSections.Single().Value.Create(), "Add a custom provider", "ModelProvidersRail", settle);
     }
 
     private static List<T> Find<T>(Control root, string name) where T : Control => [.. root.GetLogicalDescendants().Prepend(root).OfType<T>().Where(control => control.Name == name)];

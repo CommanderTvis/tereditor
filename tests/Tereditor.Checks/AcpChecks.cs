@@ -1781,6 +1781,7 @@ internal static class AcpChecks
 
     private static void RegistryRefreshRounds()
     {
+        SettingsCardLayout.Check("acp", UpdateHost.Create(out _), "AcpAddCustom", "AcpAgentsRail", () => Avalonia.Threading.Dispatcher.UIThread.RunJobs());
         var view = (Tereditor.Plugins.Acp.UI.AcpSettingsView)UpdateHost.Create(out _);
         var first = UpdateHost.RegistryGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var window = new Avalonia.Controls.Window { Width = 900, Height = 600, Content = view };

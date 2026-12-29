@@ -4,7 +4,13 @@ Recent task outcomes that a later session may need to continue: what landed, wha
 Durable facts belong in a comment at the code they protect or in `website/docs`, and open work is in [STATUS.md](STATUS.md).
 Code is the source of truth.
 
-Rules for adding to it: one short entry per landed task (heading `## 2026-12-29 — ACP Account section is laid out like Claude Code's
+Rules for adding to it: one short entry per landed task (heading `## 2026-12-29 — "Add a custom provider" is whole in the Settings card
+
+`SettingsBody.FillHeight` ignored the section heading above the page, so Model providers and ACP ran past the card and cut the
+button under the list. It now subtracts what sits above, and the floor is 300 (was 360) so the smallest card fits.
+Checked headless on macOS (`--providers-ui`, `--acp`); not seen in the running app.
+
+## 2026-12-29 — ACP Account section is laid out like Claude Code's
 
 `AcpSignInSection` draws signed-in ways as account rows, then the provider, and folds absent logins and variables under "Other ways
 to sign in". Children mark their account values (`AcpSignInState`); the settings page uses the same section. It no longer says nothing
