@@ -151,11 +151,22 @@ public static class PluginIcons
         _ = Show();
         return host;
 
+        void Forget()
+        {
+            if (Assets.GetValueOrDefault(key) == pending) Assets.Remove(key);
+        }
+
         async Task Show()
         {
             byte[]? bytes;
             try { bytes = await pending; }
-            catch (Exception error) when (error is not OperationCanceledException) { Console.Error.WriteLine($"Plugin {entry.Id} icon {name}: {error.Message}"); return; }
+            catch (Exception error)
+            {
+                // A remote host's read can fail with the connection; only an answer is kept, so the next drawing reads again.
+                Forget();
+                if (error is not OperationCanceledException) Console.Error.WriteLine($"Plugin {entry.Id} icon {name}: {error.Message}");
+                return;
+            }
             if (bytes is null) return;
             var agent = AgentOf(entry.Id, name);
             if (Dispatcher.UIThread.CheckAccess()) host.Show(bytes, color ?? Ui.TextBrush, size, agent);
