@@ -112,6 +112,8 @@ internal sealed class DrawnTree : ListBox
     internal IReadOnlyList<DrawnTreeEntry> Roots { get; private set; } = [];
     internal IReadOnlyList<DrawnTreeEntry> Rows => rows;
     internal Func<DrawnTreeDrag, Task>? Drag { get; set; }
+    /// <summary>Called with the selected rows when the user presses the platform's remove key (see <see cref="IsRemoveKey"/>) while the tree has focus; null leaves the key alone.</summary>
+    internal Action<IReadOnlyList<DrawnTreeEntry>>? Remove { get; set; }
     internal bool IsDragPending => pending is not null;
     internal bool IsDragging => activeDrag is not null;
 
@@ -363,8 +365,22 @@ internal sealed class DrawnTree : ListBox
         InvalidateVisual();
     }
 
+    /// <summary>Command+Backspace where the command key is Meta (macOS, as in Finder); Delete elsewhere.</summary>
+    internal static bool IsRemoveKey(Key key, KeyModifiers modifiers) =>
+        Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers == KeyModifiers.Meta
+            ? key == Key.Back && modifiers == KeyModifiers.Meta
+            : key == Key.Delete && modifiers == KeyModifiers.None;
+
     private void TreeKeyDown(object? sender, KeyEventArgs e)
     {
+        // A text field inside a row owns the key: it deletes text, not rows.
+        if (Remove is { } remove && IsRemoveKey(e.Key, e.KeyModifiers) && IsKeyboardFocusWithin && e.Source is not TextBox &&
+            SelectedItems?.OfType<DrawnTreeEntry>().ToArray() is { Length: > 0 } selected)
+        {
+            remove(selected);
+            e.Handled = true;
+            return;
+        }
         if (SelectedItem is DrawnTreeEntry entry)
         {
             if (e.Key == Key.Right)

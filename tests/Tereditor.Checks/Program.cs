@@ -239,6 +239,13 @@ internal static class Program
             E2E.FilesE2E.Transfers(root);
             return;
         }
+        if (args.SequenceEqual(["--files-trash-key"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            E2E.FilesE2E.TrashKey(root);
+            return;
+        }
         if (args.SequenceEqual(["--rename-follows"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2558,6 +2565,7 @@ internal static class Program
         Gate.Case("memory-log", () => MemoryLogChecks.Run(root));
         Gate.Case("chat-start", () => ChatStartChecks.RunUi(Path.Combine(root, "chat-start")));
         Gate.Case("lsp-hover", LanguageHoverChecks.Run);
+        Gate.Case("files-trash-key", () => E2E.FilesE2E.TrashKey(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

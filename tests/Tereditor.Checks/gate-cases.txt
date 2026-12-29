@@ -368,3 +368,4 @@ global-tabs-ui
 memory-log
 chat-start
 lsp-hover
+files-trash-key

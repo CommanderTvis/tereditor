@@ -10,6 +10,13 @@ Rules for adding to it: one short entry per landed task (heading `## 2026-12-29 
 button under the list. It now subtracts what sits above, and the floor is 300 (was 360) so the smallest card fits.
 Checked headless on macOS (`--providers-ui`, `--acp`); not seen in the running app.
 
+## 2026-12-29 — Files: Cmd+Backspace moves the selection to Trash
+
+`DrawnTree.Remove` runs on Command+Backspace (macOS) or Delete (elsewhere) with the tree focused and a selection; Files wires it to
+the row menu's Move to Trash, confirmation included (`TrashPathsAsync`). The tree selects one row at a time, so the batch path
+(one confirmation, folders swallow selected children) is only reached by the check, which sets multi-select itself. Checked headless
+on macOS (`--files-trash-key`, `--conformance`, format); not run on Windows or Linux, not seen in the running app.
+
 ## 2026-12-29 — ACP Account section is laid out like Claude Code's
 
 `AcpSignInSection` draws signed-in ways as account rows, then the provider, and folds absent logins and variables under "Other ways

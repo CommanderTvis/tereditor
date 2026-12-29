@@ -116,6 +116,7 @@ internal static partial class CiCoverageChecks
         ["--file-watch"] = Cases("workspace-watch"),
         ["--files"] = Cases("FilesE2E", "projects", "watchers", "LiveRefreshE2E"),
         ["--files-modes"] = Cases("files-modes-ui"),
+        ["--files-trash-key"] = Cases("files-trash-key"),
         ["--frontmatter"] = Cases("MarkdownDocumentE2E"),
         ["--font-fallback"] = Cases("font-fallback"),
         ["--gc-settings"] = Cases("gc-settings"),

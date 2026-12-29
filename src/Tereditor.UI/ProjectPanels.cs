@@ -121,6 +121,8 @@ public sealed partial class WorkbenchWindow
         panel.AttachedToVisualTree += (_, _) => directoryTimer.Start();
         panel.DetachedFromVisualTree += (_, _) => directoryTimer.Stop();
         WireFileDragging(tree, panel);
+        // The remove key runs the row menu's Move to Trash, confirmation included.
+        tree.Remove = rows => _ = TrashPathsAsync(Target(), rows.Select(row => row.Tag).OfType<ProjectFile>().ToArray());
         tree.SetRoots(FileEntries([], folderCache.GetValueOrDefault("") ?? [], tree));
         Ui.Place(panel, FilesHeader(), 1);
         Ui.Place(panel, tree, 3);
@@ -325,12 +327,19 @@ public sealed partial class WorkbenchWindow
             }, explanation: "Destination path relative to this workspace. Existing files and folders are not replaced.", selectStem: false, dismiss: at.Removed);
     }
 
-    private async Task TrashPathAsync(ActionTarget at, ProjectFile file)
+    private Task TrashPathAsync(ActionTarget at, ProjectFile file) => TrashPathsAsync(at, [file]);
+
+    private async Task TrashPathsAsync(ActionTarget at, IReadOnlyList<ProjectFile> files)
     {
-        var name = Path.GetFileName(file.Path);
+        // A folder takes what is selected inside it along; trashing the inside first would leave the folder with nothing to find.
+        files = files.Where(file => !files.Any(other => other.Path != file.Path && HostPaths.IsUnder(file.Path, other.Path))).DistinctBy(file => file.Path).ToArray();
+        if (files.Count == 0) return;
+        var place = OperatingSystem.IsWindows() ? "Recycle Bin" : "Trash";
+        var single = files.Count == 1;
+        var name = single ? Path.GetFileName(files[0].Path) : $"{files.Count} items";
         if (!await Dialogs.Confirm(this, $"Move {name} to Trash?",
-            $"{name} moves to the {(OperatingSystem.IsWindows() ? "Recycle Bin" : "Trash")}, where it can be restored.", "Move to Trash", "FileNodeDeleteConfirm", at.Removed)) return;
-        await FileActionAsync(at, new("trash", file.Path));
+            $"{name} {(single ? "moves" : "move")} to the {place}, where {(single ? "it" : "they")} can be restored.", "Move to Trash", "FileNodeDeleteConfirm", at.Removed)) return;
+        foreach (var file in files) await FileActionAsync(at, new("trash", file.Path));
     }
 
     private async Task FileActionAsync(ActionTarget at, FileAction action)

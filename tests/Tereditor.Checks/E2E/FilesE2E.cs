@@ -202,6 +202,101 @@ internal static class FilesE2E
         if (OperatingSystem.IsMacOS()) DeleteToTrash(app, workspace);
     }
 
+    /// <summary>
+    /// The Files tree's remove key (Command+Backspace on macOS, Delete elsewhere) runs the row menu's Move to Trash, confirmation included,
+    /// and stays quiet without tree focus, in the filter box and for any other key.
+    /// </summary>
+    internal static void TrashKey(string root)
+    {
+        using var app = new E2eWorkspace(Path.Combine(root, "files-trash-key"));
+        var workspace = app.Root;
+        foreach (var name in new[] { "one.txt", "two.txt", "three.txt" }) File.WriteAllText(Path.Combine(workspace, name), name + "\n");
+        Directory.CreateDirectory(Path.Combine(workspace, "folder"));
+        File.WriteAllText(Path.Combine(workspace, "folder", "inside.txt"), "inside\n");
+        foreach (var name in new[] { "one.txt", "two.txt", "three.txt", "folder" }) Node(app, name);
+        var tree = app.Find<DrawnTree>("FilesTree");
+        var mac = OperatingSystem.IsMacOS();
+        var (key, physical, modifiers) = mac ? (Avalonia.Input.Key.Back, Avalonia.Input.PhysicalKey.Backspace, Avalonia.Input.RawInputModifiers.Meta)
+            : (Avalonia.Input.Key.Delete, Avalonia.Input.PhysicalKey.Delete, Avalonia.Input.RawInputModifiers.None);
+        bool Asking() => Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).Any();
+        void Press(Avalonia.Input.Key pressed, Avalonia.Input.PhysicalKey code, Avalonia.Input.RawInputModifiers held)
+        {
+            app.Window.KeyPress(pressed, held, code, null);
+            app.Window.KeyRelease(pressed, held, code, null);
+            Settle(300);
+        }
+        void Focus(params string[] paths)
+        {
+            // Reveal selects its row alone, so the other rows join after it.
+            tree.Reveal(Node(app, paths[0]));
+            foreach (var path in paths.Skip(1)) tree.SelectedItems!.Add(Node(app, path));
+            Until(() => tree.IsKeyboardFocusWithin && tree.SelectedItems!.Count == paths.Length);
+        }
+        void Cancel()
+        {
+            var modal = Dialog(app);
+            app.Click(modal.GetLogicalDescendants().OfType<Button>().Single(button => button.Content is TextBlock { Text: "Cancel" }));
+            Until(() => !Asking());
+        }
+
+        // The key asks first, with the row menu's own wording, and canceling keeps the file.
+        Focus("one.txt");
+        Press(key, physical, modifiers);
+        Require(Dialog(app).Title == "Move one.txt to Trash?", "The remove key on a selected file asks to move it to the Trash.");
+        Cancel();
+        Require(File.Exists(Path.Combine(workspace, "one.txt")), "Canceling the remove key's confirmation keeps the file.");
+
+        Focus("folder");
+        Press(key, physical, modifiers);
+        Require(Dialog(app).Title == "Move folder to Trash?", "The remove key on a selected folder asks to move the folder.");
+        Cancel();
+        Require(Directory.Exists(Path.Combine(workspace, "folder")), "Canceling the remove key's confirmation keeps the folder.");
+
+        // Other keys and modifiers do nothing: plain Backspace on a Mac, Control+Backspace anywhere, Delete with Shift.
+        Focus("one.txt");
+        Press(Avalonia.Input.Key.Back, Avalonia.Input.PhysicalKey.Backspace, Avalonia.Input.RawInputModifiers.None);
+        Press(Avalonia.Input.Key.Back, Avalonia.Input.PhysicalKey.Backspace, Avalonia.Input.RawInputModifiers.Control);
+        Press(Avalonia.Input.Key.Delete, Avalonia.Input.PhysicalKey.Delete, Avalonia.Input.RawInputModifiers.Shift);
+        if (mac) Press(Avalonia.Input.Key.Delete, Avalonia.Input.PhysicalKey.Delete, Avalonia.Input.RawInputModifiers.None);
+        Require(!Asking(), "Keys other than the platform's remove key leave the files alone.");
+
+        // The filter box keeps the key for its own text, though the tree still has a selection.
+        Focus("one.txt");
+        app.Window.OpenFilesFind();
+        var box = app.Find<TextBox>("FilesFindQuery");
+        Until(() => box.IsFocused);
+        Press(key, physical, modifiers);
+        Require(!Asking() && File.Exists(Path.Combine(workspace, "one.txt")), "The remove key in the filter box does not touch the selected file.");
+        box.Text = "";
+
+        // Without focus in the tree the key reaches whatever has it, such as the editor.
+        app.Open("two.txt", keep: true);
+        Until(() => app.Window.GetVisualDescendants().OfType<Tereditor.UI.Editor.CodeDocumentView>().Any());
+        tree.SelectedItems!.Clear();
+        tree.SelectedItems.Add(Node(app, "one.txt"));
+        app.Window.GetVisualDescendants().OfType<Tereditor.UI.Editor.CodeDocumentView>().Single().Editor.Focus();
+        Until(() => !tree.IsKeyboardFocusWithin);
+        Press(key, physical, modifiers);
+        Require(!Asking() && File.Exists(Path.Combine(workspace, "one.txt")), "The remove key with focus outside the tree does not touch the selected file.");
+
+        // Several selected rows ask once, and confirming trashes them all. (The tree selects one row at a time today; this pins the key's batch.)
+        tree.SelectionMode = SelectionMode.Multiple;
+        Focus("two.txt", "three.txt");
+        Press(key, physical, modifiers);
+        Require(Dialog(app).Title == "Move 2 items to Trash?", "The remove key on two selected rows asks once for both.");
+        Cancel();
+        Require(File.Exists(Path.Combine(workspace, "two.txt")) && File.Exists(Path.Combine(workspace, "three.txt")), "Canceling keeps every selected row.");
+        if (mac)
+        {
+            Focus("two.txt", "three.txt");
+            Press(key, physical, modifiers);
+            app.Click(Named<Button>(Dialog(app), "FileNodeDeleteConfirm"));
+            Until(() => !Asking() && !File.Exists(Path.Combine(workspace, "two.txt")) && !File.Exists(Path.Combine(workspace, "three.txt")));
+            Until(() => !tree.Rows.Any(node => node.Tag is ProjectFile { Path: "two.txt" or "three.txt" }));
+        }
+        Console.WriteLine("PASS tereditor: the Files tree's remove key moves the selection to the Trash after asking, and only with the tree focused");
+    }
+
     /// <summary>An open tab follows its file through a rename in the Files tree and one made outside tereditor.</summary>
     internal static void RenameFollows(string root)
     {

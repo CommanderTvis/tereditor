@@ -140,6 +140,7 @@
       <say>Check files and documents with <c>--files</c>, <c>--documents</c>, <c>--editor</c> and <c>--markdown</c>.</say>
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
+        <row><cell><c>--files-trash-key</c></cell><cell>The Files tree's remove key (Command+Backspace on macOS, Delete elsewhere): asks before moving the selection to the Trash, and stays quiet in the filter box, without tree focus and for other keys.</cell></row>
         <row><cell><c>--rename-follows</c></cell><cell>Open editor and Markdown preview tabs follow a rename from the Files tree and an outside <c>mv</c>: unsaved edits, selection and focus kept, title and highlighting path updated, saves go to the new path; deleting still marks the tab.</cell></row>
         <row><cell><c>--file-drop</c></cell><cell>Workspace file drag representations, transfers, attachment gestures.</cell></row>
         <row><cell><c>--path-drop</c></cell><cell>Rail rows dragged into shells, agent terminals and chat composers: exact quoted text, invalid targets, highlight in light and dark.</cell></row>
