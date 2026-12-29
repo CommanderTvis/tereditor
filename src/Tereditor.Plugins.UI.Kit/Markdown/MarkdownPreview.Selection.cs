@@ -13,16 +13,9 @@ namespace Tereditor.Plugins.UI.Kit.Markdown;
 /// </summary>
 public sealed partial class MarkdownPreview
 {
-    private SelectableTextBlock[] selectable = [];
+    private DocumentSelection selection = null!;
     private SelectableTextBlock[]? selectionCatalog;
-    private readonly Dictionary<SelectableTextBlock, int> selectableIndexes = [];
     private readonly HashSet<SelectableTextBlock> observedSelection = [];
-    private readonly HashSet<SelectableTextBlock> selectedBlocks = [];
-    private (int First, int Last)? extendedRange;
-    // What the selection began with: a caret, or the word or paragraph a double or triple click chose. Dragging and
-    // Shift+click extend from it to the pointer, in either direction and across blocks, as in a browser.
-    private (int Block, int Start, int End)? origin;
-    private bool dragging;
 
     // The source lines each rendered block came from, so a selection in the preview can be named in the file.
     private static readonly AttachedProperty<(int Start, int End)?> SourceLinesProperty =
@@ -131,7 +124,7 @@ public sealed partial class MarkdownPreview
         get
         {
             (int Start, int End)? lines = null;
-            foreach (var block in selectedBlocks.Where(Visible))
+            foreach (var block in selection.Selected.Where(Visible))
                 if (block.GetSelfAndLogicalAncestors().OfType<Control>().Select(control => control.GetValue(SourceLinesProperty))
                     .FirstOrDefault(span => span is not null) is { } span)
                     lines = lines is { } known ? (Math.Min(known.Start, span.Start), Math.Max(known.End, span.End)) : span;
@@ -171,11 +164,9 @@ public sealed partial class MarkdownPreview
 
     private void WireSelection()
     {
+        selection = new DocumentSelection(this, Selectable);
         AddHandler(ContextRequestedEvent, OfferContextActions, RoutingStrategies.Tunnel);
-        AddHandler(PointerPressedEvent, SelectionPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
-        AddHandler(PointerPressedEvent, SelectionChosen, RoutingStrategies.Bubble, handledEventsToo: true);
-        AddHandler(PointerMovedEvent, SelectionMoved, RoutingStrategies.Bubble, handledEventsToo: true);
-        AddHandler(PointerReleasedEvent, (_, _) => dragging = false, RoutingStrategies.Bubble, handledEventsToo: true);
+        selection.Wire();
         AddHandler(KeyDownEvent, SelectionKey, RoutingStrategies.Tunnel);
     }
 
@@ -183,119 +174,15 @@ public sealed partial class MarkdownPreview
         block.GetSelfAndLogicalAncestors().OfType<Control>().All(control => control.IsVisible);
 
     /// <summary>The blocks in document order, refreshed per gesture because diagrams and images finish later.</summary>
-    private SelectableTextBlock[] Selectable()
+    private IEnumerable<SelectableTextBlock> Selectable()
     {
-        var blocks = new List<SelectableTextBlock>();
-        selectableIndexes.Clear();
         foreach (var block in selectionCatalog ??= TextBlocks().ToArray())
         {
             if (observedSelection.Add(block)) block.PropertyChanged += SelectionMoved;
-            TrackSelection(block);
-            if (!Visible(block)) continue;
-            selectableIndexes[block] = blocks.Count;
-            blocks.Add(block);
+            selection.Track(block);
+            if (Visible(block)) yield return block;
         }
-        selectable = blocks.ToArray();
-        return selectable;
     }
-
-    private void TrackSelection(SelectableTextBlock block)
-    {
-        if (block.SelectionStart != block.SelectionEnd) selectedBlocks.Add(block);
-        else selectedBlocks.Remove(block);
-    }
-
-    private void SelectionPressed(object? sender, PointerPressedEventArgs e)
-    {
-        dragging = false;
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        extendedRange = null;
-        var blocks = Selectable();
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && origin is { } from && from.Block < blocks.Length)
-        {
-            // The block's own Shift+click knows only itself; the document extends from where the selection began.
-            Extend(from, Locate(e));
-            dragging = true; e.Handled = true;
-            return;
-        }
-        var target = (e.Source as Visual)?.FindLogicalAncestorOfType<SelectableTextBlock>(includeSelf: true);
-        foreach (var block in selectedBlocks.ToArray()) if (block != target) block.ClearSelection();
-    }
-
-    // After the block has applied its own click (a caret, a word, its whole text), that choice becomes the origin.
-    private void SelectionChosen(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        var target = (e.Source as Visual)?.FindLogicalAncestorOfType<SelectableTextBlock>(includeSelf: true);
-        var index = target is not null ? selectableIndexes.GetValueOrDefault(target, -1) : -1;
-        if (index < 0) { origin = null; return; }
-        var (start, end) = target!.SelectionStart == target.SelectionEnd
-            ? (Hit(target, e.GetPosition(target)), Hit(target, e.GetPosition(target)))
-            : (Math.Min(target.SelectionStart, target.SelectionEnd), Math.Max(target.SelectionStart, target.SelectionEnd));
-        origin = (index, start, end);
-        dragging = true;
-    }
-
-    private void SelectionMoved(object? sender, PointerEventArgs e)
-    {
-        if (!dragging || origin is not { } from || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        var to = Locate(e);
-        // A plain drag inside its own block is the block's to draw.
-        if (to.Block == from.Block && from.Start == from.End && selectedBlocks.Count <= 1) return;
-        Extend(from, to);
-    }
-
-    private void Extend((int Block, int Start, int End) from, (int Block, int Index) to)
-    {
-        var before = to.Block < from.Block || (to.Block == from.Block && to.Index < from.Start);
-        var (first, last) = before ? (to, (from.Block, from.End)) : ((from.Block, from.Start), to);
-        if (extendedRange is { } previous)
-        {
-            for (var index = previous.First; index <= Math.Min(previous.Last, first.Item1 - 1); index++) selectable[index].ClearSelection();
-            for (var index = Math.Max(previous.First, last.Item1 + 1); index <= previous.Last; index++) selectable[index].ClearSelection();
-        }
-        else
-            foreach (var block in selectedBlocks.ToArray())
-                if (!selectableIndexes.TryGetValue(block, out var index) || index < first.Item1 || index > last.Item1) block.ClearSelection();
-        for (var index = first.Item1; index <= last.Item1; index++)
-        {
-            if (extendedRange is { } unchanged && index > unchanged.First && index < unchanged.Last && index > first.Item1 && index < last.Item1)
-            {
-                index = Math.Min(unchanged.Last, last.Item1) - 1;
-                continue;
-            }
-            var block = selectable[index];
-            block.SelectionStart = index == first.Item1 ? first.Item2 : 0;
-            block.SelectionEnd = index == last.Item1 ? last.Item2 : Length(block);
-        }
-        extendedRange = (first.Item1, last.Item1);
-    }
-
-    /// <summary>The block under the pointer, or the last block that starts above it, with the caret position there.</summary>
-    private (int Block, int Index) Locate(PointerEventArgs e)
-    {
-        var candidate = -1;
-        foreach (var block in this.GetVisualDescendants().OfType<SelectableTextBlock>().Where(Visible)
-            .Where(selectableIndexes.ContainsKey).OrderBy(block => selectableIndexes[block]))
-        {
-            var i = selectableIndexes[block];
-            if (block.TranslatePoint(default, this) is null) continue;
-            if (candidate < 0) candidate = i;
-            var position = e.GetPosition(block);
-            if (position.Y < 0) break;
-            candidate = i;
-            if (position.Y < block.Bounds.Height && position.X >= 0 && position.X < block.Bounds.Width) break;
-        }
-        if (candidate < 0) return (0, 0);
-        var target = selectable[candidate];
-        var local = e.GetPosition(target);
-        return (candidate, local.Y >= target.Bounds.Height ? Length(target) : Hit(target, local));
-    }
-
-    private static int Hit(SelectableTextBlock block, Point point) =>
-        Math.Clamp(block.TextLayout.HitTestPoint(new Point(Math.Max(0, point.X), Math.Max(0, point.Y))).TextPosition, 0, Length(block));
-
-    private static int Length(SelectableTextBlock block) => block.Text?.Length ?? block.Inlines?.Text?.Length ?? 0;
 
     public string SelectedText
     {
@@ -304,9 +191,9 @@ public sealed partial class MarkdownPreview
             // Chunks of one code block continue each other's lines; every other pair of blocks is a paragraph apart.
             var text = new System.Text.StringBuilder();
             var previous = int.MinValue;
-            foreach (var block in selectedBlocks.Where(Visible).OrderBy(block => selectableIndexes.GetValueOrDefault(block, int.MaxValue)))
+            foreach (var block in selection.Selected.Where(Visible).OrderBy(selection.IndexOf))
             {
-                var index = selectableIndexes.GetValueOrDefault(block, int.MaxValue);
+                var index = selection.IndexOf(block);
                 if (previous != int.MinValue) text.Append(Continues(block) && index == previous + 1 ? "\n" : "\n\n");
                 text.Append(Words(block));
                 previous = index;
@@ -323,11 +210,11 @@ public sealed partial class MarkdownPreview
         if (!(e.KeyModifiers.HasFlag(KeyModifiers.Meta) || e.KeyModifiers.HasFlag(KeyModifiers.Control))) return;
         if (e.Key == Key.A)
         {
-            foreach (var block in Selectable()) block.SelectAll();
+            selection.SelectAll();
             e.Handled = true;
         }
         // Every copy goes through the document's own text, so links and images copy as their words.
-        else if (e.Key == Key.C && selectedBlocks.Any(Visible))
+        else if (e.Key == Key.C && selection.Selected.Any(Visible))
         {
             _ = CopyAsync(SelectedText);
             e.Handled = true;

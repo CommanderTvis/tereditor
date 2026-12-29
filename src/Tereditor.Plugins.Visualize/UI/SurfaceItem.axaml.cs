@@ -95,8 +95,7 @@ internal sealed partial class SurfaceItem : PaneItem
     /// <summary>
     /// Tells the agents what the user selected in the drawn surface, as they hear of a selection in a file. The host keeps the surface's
     /// text in a file and the selection is reported against it, on the lines of the text blocks it touches; an empty selection, a patch
-    /// that rewrote the selected text, the source view and a closed surface report none. Selection stays inside one text component or
-    /// table cell at a time.
+    /// that rewrote the selected text, the source view and a closed surface report none.
     /// </summary>
     internal override void ReportSelection()
     {

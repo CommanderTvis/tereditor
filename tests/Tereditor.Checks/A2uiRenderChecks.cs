@@ -45,6 +45,7 @@ internal static class A2uiRenderChecks
         TextTables();
         TextCode();
         TextCodeSelection();
+        SurfaceSelection();
         TextMermaid();
         Hostile();
         Theme();
@@ -450,6 +451,114 @@ internal static class A2uiRenderChecks
             }
         }
         finally { Ui.Apply(original); }
+    }
+
+    // One drag selects across text components, headings, lists, tables, code, cards and columns, in reading order; Select All
+    // takes the whole surface; copy and the reported selection hold the same lines. Buttons and inputs keep their own input.
+    private static void SurfaceSelection()
+    {
+        var session = new A2uiSession();
+        session.Process([Create("all"), Components("all",
+            Node("""{"id":"root","component":"Column","children":["title","row","card","field","go"]}"""),
+            Node("""{"id":"title","component":"Text","text":"# Heading"}"""),
+            Node("""{"id":"row","component":"Row","children":["left","right"]}"""),
+            Node("""{"id":"left","component":"Column","weight":1,"children":["l1","l2"]}"""),
+            Node("""{"id":"right","component":"Column","weight":1,"children":["r1"]}"""),
+            Node("""{"id":"l1","component":"Text","text":"Left one"}"""),
+            Node("""{"id":"l2","component":"Text","text":"Left two"}"""),
+            Node("""{"id":"r1","component":"Text","text":"Right one"}"""),
+            Node("""{"id":"card","component":"Card","child":"body"}"""),
+            new JsonObject { ["id"] = "body", ["component"] = "Text", ["text"] = "- item\n\n| a | b |\n|---|---|\n| c | d |\n\n```sh\nls `x`\n```\n\nLast words" },
+            Node("""{"id":"field","component":"TextField","label":"Name","value":{"@path":"/name"}}"""),
+            Node("""{"id":"go","component":"Button","child":"goText","action":{"event":{"name":"go"}}}"""),
+            Node("""{"id":"goText","component":"Text","text":"Press"}""")),
+            Data("all", "/name", "typed")]);
+        const string All = "Heading\nLeft one\nLeft two\nRight one\n• item\na\nb\nc\nd\nls `x`\nLast words";
+        var host = new FakeHost();
+        var (window, view) = Show(session, "all", host, 480, 700);
+        SelectableTextBlock Block(string text) => view.GetVisualDescendants().OfType<SelectableTextBlock>()
+            .Single(block => (block.Inlines is { Count: > 0 } inlines ? inlines.Text : block.Text) == text);
+        Point At(SelectableTextBlock block, int index, double right = 1)
+        {
+            var cell = block.TextLayout.HitTestTextPosition(index);
+            return block.TranslatePoint(new Point(cell.X + right, cell.Y + cell.Height / 2), window)!.Value;
+        }
+        void Drag(Point from, Point to)
+        {
+            window.MouseDown(from, MouseButton.Left);
+            window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(to, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
+        void Key(PhysicalKey key)
+        {
+            window.KeyPressQwerty(key, RawInputModifiers.Control);
+            window.KeyReleaseQwerty(key, RawInputModifiers.Control);
+            Dispatcher.UIThread.RunJobs();
+        }
+        string? Clipboard() => window.Clipboard!.TryGetTextAsync().GetAwaiter().GetResult()?.ReplaceLineEndings("\n");
+
+        var (title, last) = (Block("Heading"), Block("Last words"));
+        Drag(At(title, 0), At(last, 4));
+        var selection = view.ReadSelection();
+        Require(selection.Text == All[..^6], $"A drag selects every block between, in reading order, got '{selection.Text}'.");
+        Require(selection.StartLine == 1 && selection.EndLine == 11, $"The reported lines cover the blocks, got {selection.StartLine}-{selection.EndLine}.");
+        Key(PhysicalKey.C);
+        Until(() => Clipboard() == All[..^6]);
+
+        // Backwards, from the right column into the left one.
+        Drag(At(Block("Right one"), 5), At(Block("Left one"), 5));
+        Require(view.ReadSelection().Text == "one\nLeft two\nRight", $"A backward drag across columns selects in reading order, got '{view.ReadSelection().Text}'.");
+
+        // Into the left column's second block, though the right column's block above it comes later in reading order.
+        Drag(At(title, 0), At(Block("Left two"), 4));
+        Require(view.ReadSelection().Text == "Heading\nLeft one\nLeft", $"The block under the pointer ends the selection, got '{view.ReadSelection().Text}'.");
+
+        // Shift+click extends from where the selection began.
+        var there = At(Block("Right one"), 5);
+        window.MouseDown(there, MouseButton.Left, RawInputModifiers.Shift);
+        window.MouseUp(there, MouseButton.Left, RawInputModifiers.Shift);
+        Dispatcher.UIThread.RunJobs();
+        Require(view.ReadSelection().Text == "Heading\nLeft one\nLeft two\nRight", $"Shift+click extends the selection, got '{view.ReadSelection().Text}'.");
+
+        // Select All from a focused text block takes the surface, not the words of the button or the input.
+        Key(PhysicalKey.A);
+        Require(view.ReadSelection().Text == All, $"Select All takes the whole surface, got '{view.ReadSelection().Text}'.");
+        Require(Block("Press").SelectionStart == Block("Press").SelectionEnd, "A button's words are not selected.");
+        Key(PhysicalKey.C);
+        Until(() => Clipboard() == All);
+
+        // The block's own menu Copy copies the whole selection too.
+        Block("Left two").Copy();
+        Dispatcher.UIThread.RunJobs();
+        Until(() => Clipboard() == All);
+
+        // A click beside the words clears the selection, and Select All there selects again.
+        var beside = view.TranslatePoint(new Point(view.Bounds.Width - 3, view.Bounds.Height - 3), window)!.Value;
+        window.MouseDown(beside, MouseButton.Left);
+        window.MouseUp(beside, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Require(view.ReadSelection().Text.Length == 0, $"A click beside the text clears it, got '{view.ReadSelection().Text}'.");
+        Key(PhysicalKey.A);
+        Require(view.ReadSelection().Text == All, "Select All works from beside the words.");
+
+        // An input keeps its own Select All and typing, and focus moving there keeps one selection whole.
+        var box = view.GetVisualDescendants().OfType<TextBox>().Single(input => input.IsEffectivelyVisible);
+        Drag(At(title, 0), At(Block("Left one"), 4));
+        box.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Require(view.ReadSelection().Text == "Heading\nLeft", $"The selection outlives focus, got '{view.ReadSelection().Text}'.");
+        Key(PhysicalKey.A);
+        Require(box.SelectedText == "typed" && view.ReadSelection().Text == "Heading\nLeft", "Select All in an input selects the input's text.");
+
+        // The button still answers a click.
+        var button = view.GetVisualDescendants().OfType<Button>().Single(control => control.IsEffectivelyVisible && control.Classes.Contains("a2ui-button"));
+        var press = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(press, MouseButton.Left);
+        window.MouseUp(press, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Require(host.Sent.Count == 1, $"The button still acts, sent {host.Sent.Count}.");
+        window.Close();
     }
 
     // Selecting over inline code paints like selecting ordinary words: the selection covers the code's fill on every line the

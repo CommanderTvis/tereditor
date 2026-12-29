@@ -86,6 +86,7 @@ public sealed partial class A2uiSurfaceView : Grid
         };
         Children.Add(overlay);
         Children.Add(linkBar);
+        WireSelection();
         KeyDown += (_, args) =>
         {
             if (args.Key == Key.Escape && openModal is not null) { CloseModal(); args.Handled = true; }

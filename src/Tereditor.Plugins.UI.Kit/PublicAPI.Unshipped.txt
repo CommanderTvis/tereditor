@@ -953,3 +953,4 @@ static Tereditor.Plugins.UI.Kit.FilledTextBlock.GetFill(Avalonia.Controls.Docume
 static Tereditor.Plugins.UI.Kit.FilledTextBlock.SetFill(Avalonia.Controls.Documents.Run! run, Avalonia.Media.IBrush? fill) -> void
 Tereditor.Plugins.UI.Kit.FilledTextBlock
 Tereditor.Plugins.UI.Kit.FilledTextBlock.FilledTextBlock() -> void
+override Tereditor.Plugins.UI.Kit.FilledTextBlock.OnLostFocus(Avalonia.Input.FocusChangedEventArgs! e) -> void

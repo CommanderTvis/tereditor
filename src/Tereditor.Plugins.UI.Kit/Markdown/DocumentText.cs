@@ -10,7 +10,7 @@ using Avalonia.Media.TextFormatting;
 namespace Tereditor.Plugins.UI.Kit;
 
 /// <summary>
-/// Selectable document text that behaves like an editor's: its selection outlives focus, and links and other controls
+/// Selectable document text: links and other controls
 /// inside it count as their words, highlighted, copied and reported with the text around them.
 /// </summary>
 internal sealed class DocumentText : FilledTextBlock
@@ -52,9 +52,6 @@ internal sealed class DocumentText : FilledTextBlock
         InvalidateTextLayout();
     }
 
-    /// <summary>True while focus loss clears and this block restores its selection; the change is not a real one.</summary>
-    internal bool Restoring { get; private set; }
-
     /// <summary>The selected text, with each embedded control (a link, an image) standing in as its own words.</summary>
     internal string Selection
     {
@@ -67,18 +64,6 @@ internal sealed class DocumentText : FilledTextBlock
             return string.Concat(selected.Select(character => character != Placeholder ? character.ToString()
                 : index < controls.Length ? Words(controls[index++]) : ""));
         }
-    }
-
-    protected override void OnLostFocus(FocusChangedEventArgs e)
-    {
-        var (start, end) = (SelectionStart, SelectionEnd);
-        Restoring = true;
-        try
-        {
-            base.OnLostFocus(e);
-            SelectionStart = start; SelectionEnd = end;
-        }
-        finally { Restoring = false; }
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

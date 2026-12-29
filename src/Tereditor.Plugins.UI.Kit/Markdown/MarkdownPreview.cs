@@ -97,7 +97,7 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
         CollapseMargins(body);
         Content = body.Children.Count > VirtualizeAbove || chunked || rest is not null ? new MarkdownBlockList(body, lastBottom) : body;
         WireSelection();
-        Selectable();
+        selection.Refresh();
         if (rest is not null) Dispatcher.UIThread.Post(() => RenderMore(rest), DispatcherPriority.Background);
         else RenderComplete = true;
     }
@@ -150,7 +150,7 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
     private void SelectionMoved(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (sender is not SelectableTextBlock text || (e.Property != SelectableTextBlock.SelectionStartProperty && e.Property != SelectableTextBlock.SelectionEndProperty)) return;
-        TrackSelection(text);
+        selection.Track(text);
         if (e.Property != SelectableTextBlock.SelectionEndProperty || text is DocumentText { Restoring: true }) return;
         SelectionChanged?.Invoke(Words(text));
     }
@@ -187,10 +187,10 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
 
     internal void RevealBlock(Control control)
     {
-        if (control is SelectableTextBlock block && !selectableIndexes.ContainsKey(block))
+        if (control is SelectableTextBlock block && selection.IndexOf(block) == int.MaxValue)
         {
             selectionCatalog = null;
-            Selectable();
+            selection.Refresh();
         }
         (Content as MarkdownBlockList)?.Reveal(control);
     }

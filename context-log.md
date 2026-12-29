@@ -11,6 +11,12 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — One selection across the text of an A2UI surface
+
+`DocumentSelection` (UI.Kit) is the Markdown preview's cross-block selection, now also the surface view's: drag, Shift+click,
+Select All, Copy and the reported selection, joined by newlines. Button and input words take no part. No auto-scroll while
+dragging past the edge. Checked headless on Linux (`--a2ui-render`); not seen on macOS or inside a live chat.
+
 ## 2026-12-29 — Selection shows over inline code (A2UI) and diff marks (Markdown preview)
 
 The framework paints the selection under run backgrounds, so those hid it. Runs now use `FilledTextBlock.SetFill`, never

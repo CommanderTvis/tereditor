@@ -10,6 +10,7 @@
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="TextMateSharp" />
     <PackageReference Include="TextMateSharp.Grammars" />
+    <InternalsVisibleTo Include="Tereditor.A2ui.Avalonia" />
     <InternalsVisibleTo Include="Tereditor.Checks" />
     <InternalsVisibleTo Include="Tereditor.UI" />
     <InternalsVisibleTo Include="Tereditor.Plugins.Chat.UI" />

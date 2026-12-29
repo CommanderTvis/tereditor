@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Input;
 using Avalonia.Media;
 
 namespace Tereditor.Plugins.UI.Kit;
@@ -10,12 +11,28 @@ namespace Tereditor.Plugins.UI.Kit;
 /// <see cref="FillProperty"/>, never <c>Run.Background</c>: the framework paints the selection first and the text layout,
 /// run backgrounds included, over it, so a background hides the selection. This block paints the fills first and leaves the
 /// selected characters without one: a selection color can be translucent, and a fill under it would tint it.
+/// As in an editor, the selection outlives focus: one selection can span several of these blocks, and only one holds focus.
 /// </summary>
 public class FilledTextBlock : SelectableTextBlock
 {
     public static readonly AttachedProperty<IBrush?> FillProperty = AvaloniaProperty.RegisterAttached<FilledTextBlock, Run, IBrush?>("Fill");
 
     protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
+
+    /// <summary>True while focus loss clears and this block restores its selection; the change is not a real one.</summary>
+    internal bool Restoring { get; private set; }
+
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        var (start, end) = (SelectionStart, SelectionEnd);
+        Restoring = true;
+        try
+        {
+            base.OnLostFocus(e);
+            SelectionStart = start; SelectionEnd = end;
+        }
+        finally { Restoring = false; }
+    }
 
     public static IBrush? GetFill(Run run) => run.GetValue(FillProperty);
 
