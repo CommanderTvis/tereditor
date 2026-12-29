@@ -12,11 +12,17 @@ public sealed class OptionCard(string id, string label, string? description = nu
     public string Id { get; } = id;
     public string Label { get; } = label;
     public string? Description { get; } = description;
+
+    /// <summary>
+    /// Draws the choice in place of the description line, such as sample icons; null from it leaves only the title. The description
+    /// stays as the card's tooltip and accessible help text. Each card built calls it once: a control has one parent.
+    /// </summary>
+    public Func<Control?>? Preview { get; init; }
 }
 
 /// <summary>
 /// A vertical group of bordered cards where exactly one is selected, the look of the Appearance theme choices: title,
-/// one-line description, and an accent background, border and check mark on the selected card. Each card is a radio
+/// one-line description (or a <see cref="OptionCard.Preview"/>), and an accent background, border and check mark on the selected card. Each card is a radio
 /// item (arrow keys move the choice, Space and Enter pick the focused card).
 /// </summary>
 public sealed class OptionCards : StackPanel
@@ -53,7 +59,7 @@ public sealed class OptionCards : StackPanel
         Children.Clear();
         cards.Clear();
         foreach (var option in Options)
-            cards.Add(Card(CardName(option.Id), option.Label, option.Description, option.Id == selected, () => Pick(option.Id), this));
+            cards.Add(Card(CardName(option.Id), option.Label, option.Description, option.Preview, option.Id == selected, () => Pick(option.Id), this));
         if (Columns <= 1)
         {
             foreach (var card in cards) Children.Add(card);
@@ -97,11 +103,11 @@ public sealed class OptionCards : StackPanel
     /// One card button: the label, the description under it and a check mark at the right while `active`. The kit's
     /// Settings pages build their own cards with it, so every card looks the same.
     /// </summary>
-    public static Button Card(string name, string label, string? description, bool active, Action select) => Card(name, label, description, active, select, null);
+    public static Button Card(string name, string label, string? description, bool active, Action select) => Card(name, label, description, null, active, select, null);
 
-    private static Button Card(string name, string label, string? description, bool active, Action select, OptionCards? group)
+    private static Button Card(string name, string label, string? description, Func<Control?>? preview, bool active, Action select, OptionCards? group)
     {
-        var button = new CardButton(label, description) { Name = name };
+        var button = new CardButton(label, description, preview) { Name = name };
         button.Click += (_, _) => select();
         if (group is not null)
             button.KeyDown += (_, e) =>
@@ -128,7 +134,7 @@ public sealed class OptionCards : StackPanel
         private readonly Grid row;
         private readonly bool described;
 
-        public CardButton(string label, string? description)
+        public CardButton(string label, string? description, Func<Control?>? preview)
         {
             described = description is not null;
             Padding = new(12, 8);
@@ -140,9 +146,10 @@ public sealed class OptionCards : StackPanel
             row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto") };
             title = Ui.Text(label, Ui.TextBrush);
             row.Children.Add(title);
-            if (description is not null)
+            if (preview is not null && description is not null) ToolTip.SetTip(this, description);
+            var detail = preview is not null ? preview() : description is not null ? Ui.Text(description, Ui.Muted, 12) : null;
+            if (detail is not null)
             {
-                var detail = Ui.Text(description, Ui.Muted, 12);
                 Grid.SetRow(detail, 1);
                 row.Children.Add(detail);
             }

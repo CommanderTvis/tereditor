@@ -1,6 +1,7 @@
 using System.Net;
 
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -215,6 +216,7 @@ internal static partial class FileIconsChecks
         void Pick(string name) => app.Click(Styles().GetLogicalChildren().OfType<Button>().Single(card => card.Name == "FileTypeIconChoices_" + name));
         Until(() => Styles().IsEnabled);
         Require(app.Workbench.State.Current.Settings is { FileTypeIconsEnabled: true, FileTypeIconStyle: "" }, "Core file-type icons are on and plain by default.");
+        CardSamples(app, settings, Styles);
         Pick("none");
         Until(() => !app.Workbench.State.Current.Settings.FileTypeIconsEnabled);
         Until(() => !app.FileRow("README.md").GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "FileTypeIcon"));
@@ -279,6 +281,61 @@ internal static partial class FileIconsChecks
         settings.Close();
         Loaded(app.FileRow("README.md"), "readme");
         Loaded(app.Tab("README.md"), "readme");
+    }
+
+    // Each File type icons card shows the same kinds as the tree draws them in that choice, in place of its description.
+    private static void CardSamples(E2eWorkspace app, Control settings, Func<OptionCards> styles)
+    {
+        Button Card(string choice) => styles().GetLogicalChildren().OfType<Button>().Single(card => card.Name == "FileTypeIconChoices_" + choice);
+        Control[] Samples(string choice) => [.. Card(choice).GetLogicalDescendants().OfType<StackPanel>().Single(row => row.Name == "FileIconSamples").Children];
+        foreach (var (choice, description, tags) in new (string, string, string[])[]
+        {
+            ("plain", "Single-color icons that follow the text color", ["folder", "file-type:csharp", "file-type:markdown", "file-type:json", "file-type:image"]),
+            ("colored", "The same icons tinted by file kind with the theme’s colors", ["folder", "file-type:colored/csharp", "file-type:colored/markdown", "file-type:colored/json", "file-type:colored/image"]),
+            ("material", "Material Icon Theme in its own colors", ["file-type:material/folder", "file-type:material/csharp", "file-type:material/markdown", "file-type:material/json", "file-type:material/image"]),
+            ("none", "Generic file glyphs only", ["folder", "file", "file", "file", "file"]),
+            ("hidden", "No icons beside file names", [])
+        })
+        {
+            var card = Card(choice);
+            var texts = card.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Text).ToArray();
+            Require(texts.Length == 1 && texts[0] != description, $"The {choice} card shows its title and no description line: {string.Join(" / ", texts)}.");
+            Require(AutomationProperties.GetName(card) == texts[0] && AutomationProperties.GetHelpText(card) == description && Equals(ToolTip.GetTip(card), description),
+                $"The {choice} card keeps its name, and its description as help text and tooltip.");
+            if (tags.Length == 0)
+            {
+                Require(!card.GetLogicalDescendants().OfType<StackPanel>().Any(row => row.Name == "FileIconSamples"), "The Hidden card shows nothing under its title.");
+                continue;
+            }
+            Require(Samples(choice).Select(sample => sample.Tag as string).SequenceEqual(tags), $"The {choice} samples: {string.Join(", ", Samples(choice).Select(sample => sample.Tag))}.");
+        }
+        // The Markdown sample: its Material original differs from the tinted icon, which C# (no original) does not.
+        byte[] Markdown(string choice)
+        {
+            var sample = Samples(choice)[2];
+            // Room on both sides keeps it clear of the faded edges of the scrolled page.
+            sample.BringIntoView(new Rect(0, -100, sample.Bounds.Width, sample.Bounds.Height + 200));
+            Until(() => sample.IsEffectivelyVisible && sample.GetLogicalDescendants().OfType<SvgAsset>().Single().Source is not null);
+            Settle(50);
+            return Raster(app.Window, sample);
+        }
+        var text = ((ISolidColorBrush)Ui.TextBrush).Color;
+        var markup = ((ISolidColorBrush)Ui.FileIconMarkup).Color;
+        var plain = Markdown("plain");
+        Require(Has(plain, text) && !Has(plain, markup), "The Plain sample is drawn in the text color.");
+        var colored = Markdown("colored");
+        Require(Has(colored, markup) && !Has(colored, text), "The Colored sample is tinted by file kind.");
+        var material = Markdown("material");
+        Require(!Has(material, markup) && !Has(material, text), "The Material sample keeps its own colors.");
+        var theme = Ui.Theme;
+        var colors = theme.Colors.ToDictionary();
+        colors["text"] = Color.Parse("#ff3366");
+        Ui.Apply(theme with { Id = theme.Id + "-file-samples", Colors = colors });
+        Until(() => Has(Markdown("plain"), Color.Parse("#ff3366")));
+        Ui.Apply(theme);
+        var agents = settings.GetLogicalDescendants().OfType<OptionCards>().Single(control => control.Name == "AgentIconChoices");
+        Require(agents.GetLogicalChildren().OfType<Button>().All(card => card.GetLogicalDescendants().OfType<TextBlock>().Count() == 2 && ToolTip.GetTip(card) is null),
+            "Other option cards keep their description line.");
     }
 
     // Hidden: no icon element in the tree or the tab, and the text starts where the icon was rather than after a blank slot.

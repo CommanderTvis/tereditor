@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
 
 using Tereditor.Plugins.Api.UI;
@@ -25,6 +26,30 @@ public sealed partial class WorkbenchWindow
     {
         if (icon.PluginId.Length > 0) return PluginIcons.Resolve(icon.Icon, Plugins.Entry(icon.PluginId), color, size, "file");
         return CoreFileIcon(icon.Icon["file-type:".Length..], color, size);
+    }
+
+    /// <summary>The glyph a row draws when no file-type icon answers for it.</summary>
+    private static Control GenericFileIcon(string glyph, IBrush? color = null)
+    {
+        var icon = Ui.Icon(glyph, color, 14);
+        icon.Tag = glyph;
+        return icon;
+    }
+
+    /// <summary>
+    /// A row of sample icons as the file tree draws them in a File type icons choice, or null for Hidden, which draws none. Plugins' own
+    /// icons are left out: they are the same in every choice. Reads only embedded resources, like the tree.
+    /// </summary>
+    internal static Control? FileIconSamples(string choice)
+    {
+        if (choice == "hidden") return null;
+        var row = new StackPanel { Name = "FileIconSamples", Orientation = Orientation.Horizontal, Spacing = 8, Margin = new(0, 4, 0, 0) };
+        foreach (var (path, directory) in new[] { ("src", true), ("Program.cs", false), ("notes.md", false), ("data.json", false), ("photo.png", false) })
+        {
+            var key = choice == "none" ? "" : FileTypeIcons.Key(choice, path, directory);
+            row.Children.Add(key.Length > 0 ? CoreFileIcon(key) : GenericFileIcon(directory ? "folder" : "file"));
+        }
+        return row;
     }
 
     internal static Control CoreFileIcon(string name, IBrush? color = null, double size = 14)

@@ -626,7 +626,7 @@ public sealed partial class SettingsView : UserControl
         {
             // A host below protocol 20 rejects the hidden style, so Hidden is offered only by one that keeps it.
             var offered = state.Supports(HostProtocol.FileTypeIconsHidden) ? fileIconStyles.Length : fileIconStyles.Length - 1;
-            if (fileIcons.Options.Count != offered) fileIcons.SetOptions(fileIconStyles.Take(offered).Select(style => new OptionCard(style.Item1, style.Item2, style.Item3)), CurrentFileIcons());
+            if (fileIcons.Options.Count != offered) fileIcons.SetOptions(fileIconStyles.Take(offered).Select(style => new OptionCard(style.Item1, style.Item2, style.Item3) { Preview = () => WorkbenchWindow.FileIconSamples(style.Item1) }), CurrentFileIcons());
             else fileIcons.Show(CurrentFileIcons());
             fileIcons.IsEnabled = state.Supports(HostProtocol.FileTypeIconStyle);
         }

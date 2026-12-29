@@ -11,6 +11,13 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — File type icon cards show sample icons
+
+Each card in Settings > Appearance draws folder, C#, Markdown, JSON and image icons through the tree's code
+(`WorkbenchWindow.FileIconSamples`), in place of the description, which is now the tooltip and help text. Hidden shows only its title.
+Plugins' own file icons are left out of the samples. `OptionCard.Preview` is the kit's new property. Checked headless on Linux
+(`--file-icons`, one screenshot, full suite); not seen on macOS.
+
 ## 2026-12-29 — ACP Account section is laid out like Claude Code's
 
 `AcpSignInSection` draws signed-in ways as account rows, then the provider, and folds absent logins and variables under "Other ways

@@ -298,9 +298,7 @@ public sealed partial class WorkbenchWindow
         if (FileIconsHidden) return null;
         if (FileIconAnswer(path, directory) is { } icon)
             return ResolveFileIcon(icon, color);
-        var fallback = Ui.Icon(directory ? glyph : "file", color, 14);
-        fallback.Tag = directory ? glyph : "file";
-        return fallback;
+        return GenericFileIcon(directory ? glyph : "file", color);
     }
 
     // Rebuilding tabs closes menus and drops focus, so only a change in what decorations and icon slots answer rebuilds

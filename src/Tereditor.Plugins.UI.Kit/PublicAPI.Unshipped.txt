@@ -4,6 +4,8 @@ Tereditor.Plugins.UI.Kit.OptionCard.Description.get -> string?
 Tereditor.Plugins.UI.Kit.OptionCard.Id.get -> string!
 Tereditor.Plugins.UI.Kit.OptionCard.Label.get -> string!
 Tereditor.Plugins.UI.Kit.OptionCard.OptionCard(string! id, string! label, string? description = null) -> void
+Tereditor.Plugins.UI.Kit.OptionCard.Preview.get -> System.Func<Avalonia.Controls.Control?>?
+Tereditor.Plugins.UI.Kit.OptionCard.Preview.init -> void
 Tereditor.Plugins.UI.Kit.OptionCards
 Tereditor.Plugins.UI.Kit.OptionCards.Columns.get -> int
 Tereditor.Plugins.UI.Kit.OptionCards.Columns.set -> void
