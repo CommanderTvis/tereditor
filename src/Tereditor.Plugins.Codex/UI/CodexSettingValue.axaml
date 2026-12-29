@@ -1,18 +1,19 @@
-<Panel xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-       xmlns:kit="using:Tereditor.Plugins.UI.Kit"
-       x:Class="Tereditor.Plugins.Codex.UI.CodexSettingValue" x:ClassModifier="internal">
-  <Panel.Styles>
+<StackPanel xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:kit="using:Tereditor.Plugins.UI.Kit"
+            x:Class="Tereditor.Plugins.Codex.UI.CodexSettingValue" x:ClassModifier="internal"
+            Spacing="2">
+  <StackPanel.Styles>
     <Style Selector="TextBlock.value">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="Foreground" Value="{x:Static kit:Ui.TextBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />
-      <Setter Property="MaxLines" Value="4" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="MaxLines" Value="2" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-  </Panel.Styles>
-  <Button x:Name="CodexSettingChange" Padding="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+  </StackPanel.Styles>
+  <Button x:Name="CodexSettingChange" Classes="quiet value-link" Padding="0" MinHeight="0" Background="Transparent" BorderThickness="0"
           HorizontalContentAlignment="Left" VerticalAlignment="Top" Cursor="Hand" ToolTip.Tip="Edit">
     <TextBlock x:Name="ChangeText" Classes="value" Foreground="{x:Static kit:Ui.Accent}" TextDecorations="Underline" />
   </Button>
-  <TextBlock x:Name="StaticValue" Classes="value" />
-</Panel>
+</StackPanel>

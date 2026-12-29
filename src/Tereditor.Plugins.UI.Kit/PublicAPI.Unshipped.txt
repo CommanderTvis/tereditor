@@ -973,3 +973,15 @@ Tereditor.Plugins.UI.Kit.Visualization.PictureDecode
 static Tereditor.Plugins.UI.Kit.Visualization.MermaidDialog.Show(Avalonia.Controls.Window! owner, Tereditor.Plugins.UI.Kit.Visualization.PictureContent! picture, string? title = null, System.Action? onClosed = null) -> void
 static Tereditor.Plugins.UI.Kit.Visualization.PictureDecode.DecodeAsync(byte[]! bytes, string? mimeType, string? url, int maxWidth, System.Threading.CancellationToken token) -> System.Threading.Tasks.Task<Tereditor.Plugins.UI.Kit.Visualization.PictureContent?>!
 static Tereditor.Plugins.UI.Kit.Visualization.PictureDecode.DecodeSvgAsync(string! rawSvg, System.Threading.CancellationToken token) -> System.Threading.Tasks.Task<Tereditor.Plugins.UI.Kit.Visualization.PictureContent?>!
+Tereditor.Plugins.UI.Kit.TrimmedText
+Tereditor.Plugins.UI.Kit.TrimmedText.FullText.get -> string!
+Tereditor.Plugins.UI.Kit.TrimmedText.IsExpanded.get -> bool
+Tereditor.Plugins.UI.Kit.TrimmedText.IsExpanded.set -> void
+Tereditor.Plugins.UI.Kit.TrimmedText.IsTrimmed.get -> bool
+Tereditor.Plugins.UI.Kit.TrimmedText.Toggle() -> void
+Tereditor.Plugins.UI.Kit.TrimmedText.TrimmedText(string! text, Avalonia.Media.IBrush? color = null, double size = 12, bool code = false, bool italic = false, int maxLines = 2, string? tooltip = null, Avalonia.Media.TextDecorationCollection? decorations = null) -> void
+const Tereditor.Plugins.UI.Kit.ScopedSetting.MaxCollapsedItems = 5 -> int
+const Tereditor.Plugins.UI.Kit.ScopedSetting.MaxCollapsedLines = 2 -> int
+const Tereditor.Plugins.UI.Kit.TrimmedText.DefaultMaxLines = 2 -> int
+static Tereditor.Plugins.UI.Kit.ScopedSetting.AttachTrimToggle(Avalonia.Controls.Panel! host, Avalonia.Controls.TextBlock! text, string! fullText, int maxLines = 2) -> void
+static Tereditor.Plugins.UI.Kit.ScopedSetting.IsMultiline(System.Text.Json.JsonElement value) -> bool

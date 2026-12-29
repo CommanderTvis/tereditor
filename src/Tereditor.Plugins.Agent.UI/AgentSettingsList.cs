@@ -43,8 +43,7 @@ public sealed class AgentSettingsList : StackPanel
     /// <param name="path">The file it comes from, if any.</param>
     public static SettingEntry Entry(string key, string? title, string value, string scope = "", string? path = null)
     {
-        var text = Ui.Note(value, Ui.TextBrush, 12);
-        ToolTip.SetTip(text, value);
+        var text = new TrimmedText(value, Ui.TextBrush, 12, tooltip: value);
         return new(key, text, new(scope, path)) { Title = title, RawValue = value, Words = value };
     }
 

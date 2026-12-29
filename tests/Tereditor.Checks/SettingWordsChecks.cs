@@ -134,12 +134,14 @@ internal static class SettingWordsChecks
             Unset();
             MenuOpens();
             NarrowestFits();
+            LongValues();
             Renders("claude", () => ClaudeSurface(new Host()));
+            Renders("claude-trimmed", () => LongClaudeSurface(new Host()));
             Renders("claude-unset-mcp", () => ClaudeSurface(new Host { Query = "mcp" }));
             Renders("codex", CodexSurface);
         }
         finally { ScopedSetting.HostHome = home; }
-        Console.WriteLine("PASS Setting words: plain titles and values, key families as blocks, raw keys still found, renders in both themes");
+        Console.WriteLine("PASS Setting words: plain titles and values, key families as blocks, long values trimmed and lazily expanded, raw keys still found, renders in both themes");
     }
 
     /// <summary>The word helpers: titles from identifiers, closed-set values, numbers, plain values and model names.</summary>
@@ -408,6 +410,282 @@ internal static class SettingWordsChecks
         var filter = All(view).OfType<TextBox>().Single(box => box.Name == "CodexSettingFilter");
         Type(filter, "projects.\"" + Home + "/work/app\".trust_level");
         Require(All(view).Count(control => control.Name == "CodexSetting") == 1, "The exact Codex key finds its line.");
+    }
+
+    private static string[] SampleEnvironmentEntries() =>
+    [
+        .. Enumerable.Range(1, 25).Select(i => i == 2
+            ? $"Rule {i:00}: first line of a multi-line note\nSecond line describing the sandbox boundary\nThird line listing allowed fixture hosts\nFourth line with extra detail for entry {i:00}"
+            : $"Rule {i:00}: Sample workspace environment description for fictional service alpha-{i:00} running inside an isolated development container with synthetic hostnames, fake endpoints and extended guidance spanning multiple lines when wrapped in a narrow pane.")
+    ];
+
+    private static Control LongClaudeSurface(Host host)
+    {
+        var entries = SampleEnvironmentEntries();
+        var longSingle = "Run the synthetic helper script --profile sandbox --region sample-west-1 --endpoint https://fixtures.example.invalid/v2/tokens/exchange --retry-policy exponential --timeout-seconds 45 --audit-tag workspace-preview";
+        var nestedObjectJson = JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["region"] = "sample-west-1",
+            ["endpoint"] = "https://fixtures.example.invalid/v2/very/long/synthetic/path/for/nested/object/trimming/check/alpha/beta/gamma/delta",
+            ["nested"] = Enumerable.Range(1, 8).ToDictionary(i => $"subKey{i:00}", i => $"Synthetic nested value {i:00} with plenty of made-up words so it wraps beyond two lines at narrow widths."),
+            ["items"] = Enumerable.Range(1, 7).Select(i => $"Nested list item {i:00}: made-up text long enough to wrap past two lines inside an indented nested list.").ToArray(),
+            ["alpha"] = "one",
+            ["beta"] = "two",
+            ["gamma"] = "three",
+            ["delta"] = "four",
+            ["epsilon"] = "five"
+        });
+        var settings = new[]
+        {
+            S(User, ClaudeConfigScope.User, JsonSerializer.Serialize(entries), "autoMode", "environment"),
+            S(User, ClaudeConfigScope.User, JsonSerializer.Serialize(longSingle), "apiKeyHelper"),
+            S(User, ClaudeConfigScope.User, nestedObjectJson, "zzSampleNested"),
+            S(User, ClaudeConfigScope.User, "\"low\"", "effortLevel")
+        };
+        return ClaudeSettingsSurface.Create(host, new("w", Home + "/work/app", [], settings, [], [], [], ClaudeSettingsReference.Keys));
+    }
+
+    /// <summary>
+    /// Long lists, long single strings and nested objects trim to two lines per entry and five entries per list/object,
+    /// build hidden entries lazily on expand, expand and collapse on click, and keep full text for editing, copying,
+    /// filtering and tooltips across Claude Code, Codex, Pi and AgentSettingsList.
+    /// </summary>
+    private static void LongValues()
+    {
+        static void Pump(Window window)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+        static void PointerClick(Window window, Control target)
+        {
+            var point = target.TranslatePoint(new Point(Math.Min(12, Math.Max(1, target.Bounds.Width / 2)), Math.Min(8, Math.Max(1, target.Bounds.Height / 2))), window)!.Value;
+            window.MouseDown(point, Avalonia.Input.MouseButton.Left);
+            window.MouseUp(point, Avalonia.Input.MouseButton.Left);
+            Pump(window);
+        }
+
+        // 1. Claude Code: 25-entry list of long strings, long editable single string, nested object.
+        var host = new Host();
+        var view = LongClaudeSurface(host);
+        var window = new Window
+        {
+            Width = 330,
+            Height = 900,
+            Content = new ScrollViewer { Content = view, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }
+        };
+        window.Show();
+        try
+        {
+            Pump(window);
+            var envRow = Line(view, "autoMode.environment");
+            var entriesBefore = All(envRow).OfType<TrimmedText>().ToArray();
+            Require(entriesBefore.Length == ScopedSetting.MaxCollapsedItems,
+                $"A 25-entry list must build only {ScopedSetting.MaxCollapsedItems} entries before expansion, found {entriesBefore.Length}.");
+            var listToggle = All(envRow).OfType<Button>().Single(button => button.Name == "SettingListToggle");
+            Require(Texts(listToggle).Single() == "Show 20 more", "List toggle says how many entries are hidden: " + string.Join("|", Texts(listToggle)));
+
+            // Each visible long string is trimmed to at most 2 lines with full text in its tooltip.
+            var first = entriesBefore[0];
+            var multiLine = entriesBefore[1];
+            Require(first.IsTrimmed && !first.IsExpanded && first.MaxLines == 2 && first.TextLayout.TextLines.Count <= 2 &&
+                ToolTip.GetTip(first) as string == first.FullText && first.Focusable && first.Cursor is not null,
+                $"First list entry must trim to 2 lines with full tooltip: trimmed={first.IsTrimmed}, lines={first.TextLayout.TextLines.Count}");
+            Require(multiLine.IsTrimmed && multiLine.Text!.EndsWith('\u2026') && multiLine.FullText.Contains("Fourth line", StringComparison.Ordinal) &&
+                ToolTip.GetTip(multiLine) as string == multiLine.FullText,
+                "An explicit multi-line string shows a trailing ellipsis when collapsed and keeps all lines in FullText and tooltip.");
+
+            // Clicking an entry expands it in place; clicking again collapses it back.
+            var collapsedHeight = first.Bounds.Height;
+            PointerClick(window, first);
+            Require(first.IsExpanded && first.MaxLines == 0 && first.TextLayout.TextLines.Count > 2 && first.Bounds.Height > collapsedHeight,
+                $"Clicking a trimmed entry expands it: expanded={first.IsExpanded}, lines={first.TextLayout.TextLines.Count}, before={collapsedHeight}, after={first.Bounds.Height}");
+            Require(!entriesBefore[2].IsExpanded, "Expanding one entry leaves sibling entries collapsed.");
+            PointerClick(window, first);
+            Require(!first.IsExpanded && first.MaxLines == 2 && first.TextLayout.TextLines.Count <= 2 && Math.Abs(first.Bounds.Height - collapsedHeight) < 1,
+                "Clicking an expanded entry collapses it back to 2 lines.");
+
+            // Clicking an explicit multi-line entry shows all lines with no synthetic ellipsis, then collapses back.
+            multiLine.Toggle();
+            Pump(window);
+            Require(multiLine.IsExpanded && multiLine.Text == multiLine.FullText && !multiLine.Text!.EndsWith('\u2026'),
+                "Expanding a multi-line entry restores its exact original text.");
+            multiLine.Toggle();
+            Pump(window);
+            Require(!multiLine.IsExpanded && multiLine.Text!.EndsWith('\u2026'), "Collapsing restores the ellipsis.");
+
+            // At the narrowest pane (240 px), even a multi-line entry whose first line wraps to two visual lines keeps a visible ellipsis.
+            window.Width = 240;
+            Pump(window);
+            Require(multiLine.TextLayout.TextLines.Count <= 2 && multiLine.Text!.EndsWith('\u2026'),
+                "At 240 px a multi-line entry still shows at most 2 lines and ends with an ellipsis: " + multiLine.Text);
+
+            // A first line that wraps onto both lines drops the explicit break, so the ellipsis still shows.
+            var wrapped = new TrimmedText("Rule 99: a first line long enough to wrap onto a second line in a narrow pane with no room left\nSecond line\nThird line");
+            var wrapWindow = new Window { Width = 240, Height = 200, Content = wrapped };
+            wrapWindow.Show();
+            try
+            {
+                Pump(wrapWindow);
+                Require(wrapped.TextLayout.TextLines.Count == 2 && wrapped.Text!.EndsWith('\u2026') && (wrapped.TextLayout.TextLines[^1].HasCollapsed || !wrapped.Text.Contains('\n')) && wrapped.IsTrimmed && wrapped.FullText.Contains("Third line", StringComparison.Ordinal),
+                    $"A first line that wraps past both lines shows an ellipsis and keeps the full text: lines={wrapped.TextLayout.TextLines.Count}, text={wrapped.Text}");
+            }
+            finally { wrapWindow.Close(); }
+            window.Width = 330;
+            Pump(window);
+            Require(multiLine.Text!.Contains('\n') && multiLine.Text.EndsWith('\u2026'),
+                $"Widening back to 330 px restores the second line with its ellipsis (window={window.Bounds.Width}, text={multiLine.Bounds.Width}, value={multiLine.Text}).");
+
+            // Clicking "Show 20 more" lazily builds the hidden 20 entries and flips to "Show less"; clicking again collapses back to 5.
+            Click(listToggle);
+            Pump(window);
+            var entriesExpanded = All(envRow).OfType<TrimmedText>().ToArray();
+            Require(entriesExpanded.Length == 25 && Texts(listToggle).Single() == "Show less" &&
+                entriesExpanded[24].IsTrimmed && entriesExpanded[24].FullText.StartsWith("Rule 25:", StringComparison.Ordinal),
+                $"Expanding the list reveals all 25 entries, each trimmed: count={entriesExpanded.Length}, label={Texts(listToggle).Single()}");
+            Click(listToggle);
+            Pump(window);
+            Require(All(envRow).OfType<TrimmedText>().Count() == ScopedSetting.MaxCollapsedItems && Texts(listToggle).Single() == "Show 20 more",
+                "Collapsing the list returns to 5 visible entries and restores Show 20 more.");
+
+            // Editing, copying and filtering keep all 25 entries in full.
+            Click(All(envRow).OfType<Button>().Single(button => button.Name == "ClaudeSettingEditList"));
+            Menu(envRow, "SettingCopyValue");
+            Require(host.Composed.Last().Key == "autoMode.environment" && host.Composed.Last().Value?.GetArrayLength() == 25 &&
+                host.Composed.Last().Value?[24].GetString()?.StartsWith("Rule 25:", StringComparison.Ordinal) == true &&
+                host.Copied.Last().Contains("Rule 25:", StringComparison.Ordinal),
+                "Editing and copying keep all 25 entries and their full untrimmed text.");
+
+            // Long editable single string: trimmed to 2 lines with "Show more" / "Show less"; short scalar has no toggle.
+            var helperRow = Line(view, "apiKeyHelper");
+            var helperText = All(helperRow).OfType<TextBlock>().Single(text => text.Name == "ClaudeSettingValueLink");
+            var helperChange = All(helperRow).OfType<Button>().Single(button => button.Name == "ClaudeSettingChange");
+            var helperToggle = All(helperRow).OfType<Button>().Single(button => button.Name == "SettingValueToggle");
+            Require(helperText.MaxLines == 2 && helperText.TextLayout.TextLines.Count <= 2 && Texts(helperToggle).Single() == "Show more" &&
+                (ToolTip.GetTip(helperChange) as string)?.Contains("--audit-tag workspace-preview", StringComparison.Ordinal) == true,
+                "A long editable string trims to 2 lines, offers Show more, and keeps the full value in its tooltip.");
+            Click(helperToggle);
+            Pump(window);
+            Require(helperText.MaxLines == 0 && helperText.TextLayout.TextLines.Count > 2 && Texts(helperToggle).Single() == "Show less",
+                "Show more expands the long editable string in place.");
+            Click(helperToggle);
+            Pump(window);
+            Require(helperText.MaxLines == 2 && helperText.TextLayout.TextLines.Count <= 2 && Texts(helperToggle).Single() == "Show more",
+                "Show less collapses the long editable string back to 2 lines.");
+            Click(helperChange);
+            Menu(helperRow, "SettingCopyValue");
+            Require(host.Composed.Last().Value?.GetString()?.EndsWith("--audit-tag workspace-preview", StringComparison.Ordinal) == true &&
+                host.Copied.Last().Contains("--audit-tag workspace-preview", StringComparison.Ordinal),
+                "Editing and copying a trimmed single string keep its full text.");
+            var shortRow = Line(view, "effortLevel");
+            Require(!All(shortRow).OfType<Button>().Any(button => button.Name == "SettingValueToggle"),
+                "A short editable string does not allocate or show a Show more toggle.");
+
+            // Nested objects and nested lists: lazily folded at every level.
+            var nestedRow = Line(view, "zzSampleNested");
+            var nestedToggles = All(nestedRow).OfType<Button>().Where(button => button.Name == "SettingListToggle").ToArray();
+            var toggleLabels = nestedToggles.Select(button => Texts(button).Single()).ToArray();
+            Require(toggleLabels.SequenceEqual(["Show 3 more", "Show 2 more", "Show 4 more"]),
+                "Nested object (8 -> 3 more), nested list (7 -> 2 more) and outer object (9 -> 4 more) each fold after 5 entries: " + string.Join(", ", toggleLabels));
+            Require(!Texts(nestedRow).Contains("subKey08") && !Texts(nestedRow).Contains("epsilon"),
+                "Hidden properties of both the outer and nested objects are not built before expansion.");
+            Click(nestedToggles[0]); // Expand inner nested object
+            Click(nestedToggles[2]); // Expand outer object
+            Pump(window);
+            Require(Texts(nestedRow).Contains("subKey08") && Texts(nestedRow).Contains("epsilon"),
+                "Expanding the nested and outer objects builds and shows their hidden properties.");
+            Click(nestedToggles[0]);
+            Click(nestedToggles[2]);
+            Pump(window);
+            Require(!Texts(nestedRow).Contains("subKey08") && !Texts(nestedRow).Contains("epsilon"),
+                "Collapsing them hides the extra properties again.");
+
+            // Filtering still matches text in hidden entries.
+            var filter = All(view).OfType<TextBox>().Single(box => box.Name == "ClaudeSettingFilter");
+            Type(filter, "alpha-25");
+            Require(All(view).Where(control => control.Name == "ClaudeSetting").Select(control => (string)control.Tag!).SequenceEqual(["autoMode.environment"]),
+                "Filtering finds a row by text inside its hidden list entries.");
+        }
+        finally { window.Close(); }
+
+        // 2. Disposed JsonDocument safety: lazy expansion still works after the caller disposes JsonDocument.
+        Control lazyView;
+        using (var doc = JsonDocument.Parse(JsonSerializer.Serialize(SampleEnvironmentEntries())))
+            lazyView = ScopedSetting.ValueView(doc.RootElement);
+        var lazyToggle = All(lazyView).OfType<Button>().Single(button => button.Name == "SettingListToggle");
+        Require(All(lazyView).OfType<TrimmedText>().Count() == 5, "Only 5 entries exist before expansion.");
+        Click(lazyToggle);
+        Require(All(lazyView).OfType<TrimmedText>().Count() == 25, "Expanding after JsonDocument disposal succeeds and reveals all 25 entries.");
+
+        // 3. Shared control parity in Codex, Pi and AgentSettingsList (used by omp and ACP).
+        var codexList = SampleEnvironmentEntries().Take(12).ToArray();
+        var codexLongString = "Synthetic Codex instruction path /workspace/fixtures/long-path/segment-one/segment-two/segment-three/segment-four/instructions.md";
+        var codexView = CodexSettingsSurface.Create(true,
+        [
+            new("sandbox_workspace_write.writable_roots", ["sandbox_workspace_write", "writable_roots"], J(JsonSerializer.Serialize(codexList)), CodexScope.User, Home + "/.codex/config.toml", []),
+            new("model_instructions_file", ["model_instructions_file"], J(JsonSerializer.Serialize(codexLongString)), CodexScope.User, Home + "/.codex/config.toml", [])
+        ], (_, _, _) => { }, _ => { });
+        var codexWindow = new Window
+        {
+            Width = 330,
+            Height = 800,
+            Content = new ScrollViewer { Content = codexView, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }
+        };
+        codexWindow.Show();
+        try
+        {
+            Pump(codexWindow);
+            var listRow = Line(codexView, "sandbox_workspace_write.writable_roots");
+            var listToggle = All(listRow).OfType<Button>().Single(button => button.Name == "SettingListToggle");
+            Require(All(listRow).OfType<TrimmedText>().Count() == 5 && Texts(listToggle).Single() == "Show 7 more" &&
+                All(listRow).OfType<Button>().Any(button => button.Name == "CodexSettingEditList"),
+                "Codex trims editable lists with the shared control (5 shown + Show 7 more) and offers Edit like Claude Code.");
+            Click(listToggle);
+            Pump(codexWindow);
+            Require(All(listRow).OfType<TrimmedText>().Count() == 12 && Texts(listToggle).Single() == "Show less",
+                "Expanding a Codex list shows all 12 entries.");
+            var strRow = Line(codexView, "model_instructions_file");
+            var strToggle = All(strRow).OfType<Button>().Single(button => button.Name == "SettingValueToggle");
+            Require(Texts(strToggle).Single() == "Show more", "Codex trims long editable single strings with Show more.");
+        }
+        finally { codexWindow.Close(); }
+
+        // Pi: host keeps full JSON (no 120-char truncation) and UI renders via shared ValueView.
+        var piDir = Path.Combine(CheckRoot.Root, "pi-long-settings");
+        var piAgent = Path.Combine(piDir, "agent");
+        var piWork = Path.Combine(piDir, "work");
+        Directory.CreateDirectory(piAgent);
+        Directory.CreateDirectory(piWork);
+        var piEntries = SampleEnvironmentEntries().Take(8).ToArray();
+        File.WriteAllText(Path.Combine(piAgent, "settings.json"), JsonSerializer.Serialize(new Dictionary<string, object> { ["sampleList"] = piEntries }));
+        var piRead = Tereditor.Plugins.Pi.Host.PiConfigReader.Read(new(piAgent, piDir, piWork), [], false);
+        var piRaw = piRead.Settings.Single(setting => setting.Key == "sampleList").Value;
+        Require(piRaw.Contains("Rule 08:", StringComparison.Ordinal) && !piRaw.EndsWith('\u2026'),
+            "PiConfigReader keeps the full JSON value so the UI can trim, expand and copy it whole.");
+        var piCopied = new List<string>();
+        var piList = new Tereditor.Plugins.Pi.UI.PiConfigPanel(null!, "workspace").SettingsSurface(piRead);
+        var piRow = All(piList).Single(control => control.Name == "PiConfigSetting" && Equals(control.Tag, "sampleList"));
+        var piToggle = All(piRow).OfType<Button>().Single(button => button.Name == "SettingListToggle");
+        Require(All(piRow).OfType<TrimmedText>().Count() == 5 && Texts(piToggle).Single() == "Show 3 more",
+            "Pi renders JSON list settings through the shared trimmed control.");
+        Click(piToggle);
+        Require(All(piRow).OfType<TrimmedText>().Count() == 8 && Texts(piToggle).Single() == "Show less",
+            "Expanding a Pi list shows all 8 entries.");
+
+        // AgentSettingsList (shared by omp and ACP): long plain strings use TrimmedText.
+        var sharedList = new Tereditor.Plugins.Agent.UI.AgentSettingsList("Sample", "Intro", piCopied.Add);
+        var longPlain = "First synthetic sentence explaining a long setting value in an ACP or omp pane.\nSecond line of detail.\nThird line that triggers trimming.";
+        sharedList.Show([Tereditor.Plugins.Agent.UI.AgentSettingsList.Entry("sampleKey", "Sample", longPlain)]);
+        var sharedRow = All(sharedList).Single(control => control.Name == "SampleSetting");
+        var sharedText = All(sharedRow).OfType<TrimmedText>().Single();
+        Require(sharedText.IsTrimmed && sharedText.Text!.EndsWith('\u2026') && ToolTip.GetTip(sharedText) as string == longPlain,
+            "AgentSettingsList trims long strings with TrimmedText and preserves the full tooltip.");
+        Menu(sharedRow, "SettingCopyValue");
+        Require(piCopied.Single() == longPlain, "Copying from AgentSettingsList copies the full untrimmed text.");
+        sharedText.Toggle();
+        Require(sharedText.IsExpanded && sharedText.Text == longPlain, "Clicking expands the AgentSettingsList entry to full text.");
     }
 
     private static void Renders(string pane, Func<Control> build)

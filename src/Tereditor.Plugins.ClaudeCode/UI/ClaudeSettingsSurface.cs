@@ -158,12 +158,7 @@ internal static class ClaudeSettingsSurface
             Title = place.Title,
             Detail = place.Detail,
             CodeTitle = place.CodeTitle,
-            ValueBelow = entry.Value.ValueKind switch
-            {
-                JsonValueKind.Array => entry.Value.GetArrayLength() > 1 || entry.Value.EnumerateArray().Any(item => item.ValueKind is JsonValueKind.Object or JsonValueKind.Array),
-                JsonValueKind.Object => entry.Value.EnumerateObject().Any(),
-                _ => false
-            },
+            ValueBelow = ScopedSetting.IsMultiline(entry.Value),
             Shadowed = [.. entry.Shadowed.Select(shadow => new ScopedSettingShadow(shadow.Origin.Scope.Name(), shadow.Origin.Path, SettingWords.Plain(shadow.Value, words)))],
             Actions = actions,
             OverrideTip = ClaudeLaunchOverrides.For(entry.Key) is null ? null : ClaudeLaunchOverrides.Tooltip,
@@ -173,15 +168,13 @@ internal static class ClaudeSettingsSurface
         };
     }
 
-    /// <summary>A value that opens the editor: its words, underlined in the link color with a hand cursor; the exact value is the tip.</summary>
+    /// <summary>A value that opens the editor: its words, underlined in the link color with a hand cursor; the exact value is the tip. Long values trim to two lines with Show more/less.</summary>
     private static Control ValueLink(ClaudeSettingValue entry, Func<string, string>? words, Action onClick)
     {
         var code = ClaudeSettingWords.IsCode(entry);
-        var text = Ui.Text(SettingWords.Plain(entry.Value, words), Ui.Accent, 12);
+        var plain = SettingWords.Plain(entry.Value, words);
+        var text = Ui.Text(plain, Ui.Accent, 12);
         if (code) text.FontFamily = Ui.CodeFont;
-        text.TextWrapping = TextWrapping.Wrap;
-        text.TextTrimming = TextTrimming.CharacterEllipsis;
-        text.MaxLines = 4;
         text.TextDecorations = TextDecorations.Underline;
         text.Name = "ClaudeSettingValueLink";
         if (entry.Value.ValueKind == JsonValueKind.String && entry.Value.GetString()!.Length == 0) text.FontStyle = FontStyle.Italic;
@@ -200,9 +193,12 @@ internal static class ClaudeSettingsSurface
         change.Classes.Add("quiet");
         change.Classes.Add("value-link");
         Avalonia.Controls.ToolTip.SetTip(change, "Change · " + Json(entry.Value));
-        Avalonia.Automation.AutomationProperties.SetName(change, "Change " + SettingWords.Plain(entry.Value, words));
+        Avalonia.Automation.AutomationProperties.SetName(change, "Change " + plain);
         change.Click += (_, _) => onClick();
-        return change;
+        var host = new StackPanel { Spacing = 2 };
+        host.Children.Add(change);
+        ScopedSetting.AttachTrimToggle(host, text, plain);
+        return host;
     }
 
     /// <summary>

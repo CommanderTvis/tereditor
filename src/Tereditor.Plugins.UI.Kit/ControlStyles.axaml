@@ -166,6 +166,22 @@
     <Setter Property="Foreground" Value="{x:Static kit:Ui.Accent}" />
     <Setter Property="TextDecorations" Value="Underline" />
   </Style>
+  <Style Selector="TextBlock.trimmed-value">
+    <Setter Property="Foreground" Value="{x:Static kit:Ui.TextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.trimmed-value.trimmed-hint">
+    <Setter Property="Foreground" Value="{x:Static kit:Ui.Hint}" />
+  </Style>
+  <Style Selector="TextBlock.trimmed-value.expandable:pointerover">
+    <Setter Property="Foreground" Value="{x:Static kit:Ui.Accent}" />
+  </Style>
+  <Style Selector="Button.setting-more TextBlock">
+    <Setter Property="Foreground" Value="{x:Static kit:Ui.Accent}" />
+  </Style>
+  <Style Selector="Button.setting-more:pointerover TextBlock">
+    <Setter Property="Foreground" Value="{x:Static kit:Ui.Accent}" />
+    <Setter Property="TextDecorations" Value="Underline" />
+  </Style>
   <Style Selector=":is(Border).pane-separator > Border">
     <Setter Property="Background" Value="{x:Static kit:Ui.BorderBrush}" />
   </Style>

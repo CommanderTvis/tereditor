@@ -205,32 +205,22 @@ public static class CodexSettingsSurface
         {
             var cell = new CodexSettingValue();
             var change = cell.FindControl<Button>("CodexSettingChange")!;
-            var text = cell.FindControl<TextBlock>("StaticValue")!;
             var words = ValueWords(setting);
-            var plain = setting.Value.ValueKind == JsonValueKind.Array && setting.Value.EnumerateArray().All(item => item.ValueKind != JsonValueKind.Object)
-                ? string.Join("\n", setting.Value.EnumerateArray().Select(item => SettingWords.Plain(item, words))) : SettingWords.Plain(setting.Value, words);
-            if (setting.Scope != CodexScope.System && SettingValueDialog.ShapeOf(setting.Value) is not null)
+            var shape = SettingValueDialog.ShapeOf(setting.Value);
+            if (setting.Scope != CodexScope.System && shape is not null && shape != ValueShape.List)
             {
-                cell.Children.Remove(text);
+                var plain = SettingWords.Plain(setting.Value, words);
                 var shown = cell.FindControl<TextBlock>("ChangeText")!;
-                shown.Text = plain;
                 if (IsCode(setting)) shown.FontFamily = Ui.CodeFont;
                 ToolTip.SetTip(change, "Change · " + Show(setting.Value));
                 Avalonia.Automation.AutomationProperties.SetName(change, $"Edit {setting.Key}");
                 change.Click += (_, _) => _ = Compose(change, setting.Key, setting.KeyPath, setting.Value);
-            }
-            else if (setting.Value.ValueKind is JsonValueKind.Array or JsonValueKind.Object)
-            {
-                cell.Children.Remove(change);
-                cell.Children.Remove(text);
-                cell.Children.Add(ScopedSetting.ValueView(setting.Value, words, IsCode(setting)));
+                ScopedSetting.AttachTrimToggle(cell, shown, plain);
             }
             else
             {
                 cell.Children.Remove(change);
-                text.Text = plain;
-                if (IsCode(setting)) text.FontFamily = Ui.CodeFont;
-                ToolTip.SetTip(text, Show(setting.Value));
+                cell.Children.Add(ScopedSetting.ValueView(setting.Value, words, IsCode(setting)));
             }
             return cell;
         }
@@ -239,7 +229,10 @@ public static class CodexSettingsSurface
         {
             if (setting.Scope == CodexScope.System) return null;
             var actions = new CodexSettingActions();
-            if (SettingValueDialog.ShapeOf(setting.Value) is not null) actions.Children.Remove(actions.FindControl<TextBlock>("EditAsFile")!);
+            var shape = SettingValueDialog.ShapeOf(setting.Value);
+            if (shape is not null) actions.Children.Remove(actions.FindControl<TextBlock>("EditAsFile")!);
+            if (shape == ValueShape.List)
+                actions.Children.Insert(0, ScopedSetting.RowAction("CodexSettingEditList", "Edit", () => _ = Compose(actions, setting.Key, setting.KeyPath, setting.Value)));
             var scope = setting.Scope == CodexScope.Project ? CodexWritableScope.Project : CodexWritableScope.User;
             actions.FindControl<ContentControl>("Remove")!.Content = ScopedSetting.RowAction("CodexSettingRemove", "Remove", () => onSave(scope, setting.KeyPath, null), danger: true);
             return actions;
@@ -251,12 +244,7 @@ public static class CodexSettingsSurface
                 Title = place.Title,
                 Detail = place.Detail is { Length: > 0 } detail ? detail : null,
                 CodeTitle = place.Code,
-                ValueBelow = setting.Value.ValueKind switch
-                {
-                    JsonValueKind.Array => setting.Value.GetArrayLength() > 1 || setting.Value.EnumerateArray().Any(item => item.ValueKind is JsonValueKind.Object or JsonValueKind.Array),
-                    JsonValueKind.Object => setting.Value.EnumerateObject().Any(),
-                    _ => false
-                },
+                ValueBelow = ScopedSetting.IsMultiline(setting.Value),
                 Shadowed = [.. setting.Shadowed.Select(shadow => new ScopedSettingShadow(shadow.Scope.ToString().ToLowerInvariant(), shadow.Path, SettingWords.Plain(shadow.Value, ValueWords(setting))))],
                 Actions = Actions(setting) is { } actions ? [actions] : [],
                 DocsUrl = CodexConfigDocs.DocsUrl(DocumentedKey(setting)),

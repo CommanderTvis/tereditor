@@ -10,6 +10,12 @@ Rules for adding to it: one short entry per landed task (heading `## 2026-12-29 
 button under the list. It now subtracts what sits above, and the floor is 300 (was 360) so the smallest card fits.
 Checked headless on macOS (`--providers-ui`, `--acp`); not seen in the running app.
 
+## 2026-12-29 — Agent settings trim long values
+
+Agent settings values show at most 2 lines per entry and 5 list entries, with "Show N more" / "Show more" to expand. Edit, copy and the
+tooltip keep the full text. One shared control (`TrimmedText`, `ScopedSetting` list helpers) serves Claude Code, Codex, Pi, omp and ACP
+(`AgentSettingsList.Entry`). Checked headless on macOS (`--setting-words`, format); not seen in the running app.
+
 ## 2026-12-29 — A2UI and Visualize pictures zoom like Mermaid
 
 Image components in A2UI surfaces (feature and header variants, not icons, avatars or images inside buttons) and the Visualize pane draw

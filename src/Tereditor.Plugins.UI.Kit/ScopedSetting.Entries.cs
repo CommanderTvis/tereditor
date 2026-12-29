@@ -56,9 +56,25 @@ public sealed record SettingGroupInfo(string Key, string? Title)
 
 public static partial class ScopedSetting
 {
+    /// <summary>Maximum number of items a list or object shows before folding the rest behind "Show N more".</summary>
+    public const int MaxCollapsedItems = 5;
+
+    /// <summary>Maximum number of lines a single setting value shows before trimming with an ellipsis.</summary>
+    public const int MaxCollapsedLines = TrimmedText.DefaultMaxLines;
+
+    /// <summary>Whether a JSON value reads on several lines (a multi-item list, a list containing maps/lists, or a non-empty map) and so belongs under its title at full width.</summary>
+    public static bool IsMultiline(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Array => value.GetArrayLength() > 1 || value.EnumerateArray().Any(item => item.ValueKind is JsonValueKind.Object or JsonValueKind.Array),
+        JsonValueKind.Object => value.EnumerateObject().Any(),
+        _ => false
+    };
+
     /// <summary>
     /// A value as people read it: text as written, On and Off, numbers with separators, a list as one item per line, a
     /// map as name and value pairs (nested maps indented), nothing as "None". No quotes, brackets or braces.
+    /// Long strings show at most <see cref="MaxCollapsedLines"/> lines with an ellipsis and expand on click; lists and
+    /// maps show at most <see cref="MaxCollapsedItems"/> entries with "Show N more", building hidden entries only on expand.
     /// <paramref name="words"/> turns a text value into its word (a closed-set choice, a model's name); <paramref name="code"/>
     /// draws text in the code font, for commands, paths and rules people type exactly.
     /// </summary>
@@ -75,57 +91,196 @@ public static partial class ScopedSetting
         return view;
     }
 
-    private static TextBlock Scalar(JsonElement value, Func<string, string>? words, bool code, IBrush brush)
+    private static TrimmedText Scalar(JsonElement value, Func<string, string>? words, bool code, IBrush brush)
     {
         var plain = SettingWords.Plain(value, words);
         var empty = value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined || value.ValueKind == JsonValueKind.String && value.GetString()!.Length == 0
             || value.ValueKind is JsonValueKind.Array or JsonValueKind.Object;
-        var text = Ui.Text(plain, empty ? Ui.Hint : brush, 12);
-        if (empty) text.FontStyle = FontStyle.Italic;
-        else if (code && value.ValueKind == JsonValueKind.String) text.FontFamily = Ui.CodeFont;
-        text.TextWrapping = TextWrapping.Wrap;
-        text.TextTrimming = TextTrimming.CharacterEllipsis;
-        text.MaxLines = 4;
-        // Four lines can cut a long value: the whole of it is the tip.
-        if (plain.Length > 80) ToolTip.SetTip(text, plain);
-        return text;
+        return new TrimmedText(plain, empty ? Ui.Hint : brush, 12, code: !empty && code && value.ValueKind == JsonValueKind.String, italic: empty);
     }
 
     private static StackPanel List(JsonElement value, Func<string, string>? words, bool code, IBrush brush)
     {
+        var count = value.GetArrayLength();
         // Maps in a list sit apart, so their pairs do not run together.
-        var list = new StackPanel { Spacing = value.EnumerateArray().Any(item => item.ValueKind == JsonValueKind.Object) ? 8 : 2 };
+        var hasObjects = false;
+        var head = new JsonElement[Math.Min(count, MaxCollapsedItems)];
+        var index = 0;
         foreach (var item in value.EnumerateArray())
-            list.Children.Add(item.ValueKind == JsonValueKind.Object
-                ? Pairs(item.EnumerateObject().Select(member => (member.Name, member.Value)), words, code, brush)
-                : Scalar(item, words, code, brush));
-        return list;
+        {
+            if (item.ValueKind == JsonValueKind.Object) hasObjects = true;
+            if (index < head.Length) head[index] = item.Clone();
+            index++;
+        }
+        // Hidden items are never turned into controls until expanded; clone once so expanding stays valid after a caller disposes its JsonDocument.
+        JsonElement? remainingSource = count > MaxCollapsedItems ? value.Clone() : null;
+        JsonElement[]? tail = null;
+        Control BuildItem(int i)
+        {
+            JsonElement item;
+            if (i < head.Length) item = head[i];
+            else
+            {
+                tail ??= [.. remainingSource!.Value.EnumerateArray().Skip(head.Length)];
+                item = tail[i - head.Length];
+            }
+            return item.ValueKind switch
+            {
+                JsonValueKind.Object => Pairs(item.EnumerateObject().Select(member => (member.Name, member.Value)), words, code, brush),
+                JsonValueKind.Array when item.GetArrayLength() > 0 => ValueView(item, words, code, brush, "SettingValuePart"),
+                _ => Scalar(item, words, code, brush)
+            };
+        }
+        return CollapsibleList(count, hasObjects ? 8 : 2, BuildItem);
     }
 
     /// <summary>Name and value pairs, the name muted and the value after it; a nested map or list sits indented under its name.</summary>
     public static Control Pairs(IEnumerable<(string Name, JsonElement Value)> pairs, Func<string, string>? words = null, bool code = false, IBrush? color = null)
     {
         var brush = color ?? Ui.TextBrush;
-        var panel = new StackPanel { Spacing = 2 };
-        foreach (var (name, value) in pairs)
+        var all = pairs.Select(pair => (pair.Name, Value: pair.Value.Clone())).ToArray();
+        Control BuildPair(int i)
         {
+            var (name, value) = all[i];
             var label = Ui.Text(name, Ui.Muted, 12);
             label.Margin = new Thickness(0, 0, 8, 0);
             label.VerticalAlignment = VerticalAlignment.Top;
-            if (value.ValueKind is JsonValueKind.Object or JsonValueKind.Array && (value.ValueKind == JsonValueKind.Object ? value.EnumerateObject().Any() : value.GetArrayLength() > 0))
+            if (value.ValueKind is JsonValueKind.Object or JsonValueKind.Array &&
+                (value.ValueKind == JsonValueKind.Object ? value.EnumerateObject().Any() : value.GetArrayLength() > 0))
             {
-                panel.Children.Add(label);
+                var block = new StackPanel { Spacing = 2 };
+                block.Children.Add(label);
                 var nested = ValueView(value, words, code, brush, "SettingValuePart");
                 nested.Margin = new Thickness(12, 0, 0, 0);
-                panel.Children.Add(nested);
-                continue;
+                block.Children.Add(nested);
+                return block;
             }
             var line = new WrapPanel { Orientation = Orientation.Horizontal };
             line.Children.Add(label);
             line.Children.Add(Scalar(value, words, code, brush));
-            panel.Children.Add(line);
+            return line;
         }
+        return CollapsibleList(all.Length, 2, BuildPair);
+    }
+
+    /// <summary>
+    /// Trims an editable setting value's <paramref name="text"/> to <paramref name="maxLines"/> lines with an ellipsis and
+    /// attaches a quiet "Show more" / "Show less" button to <paramref name="host"/> only while the text overflows at the
+    /// current width (or is expanded), so clicking the link still opens the editor while short values allocate no extra button.
+    /// </summary>
+    public static void AttachTrimToggle(Panel host, TextBlock text, string fullText, int maxLines = MaxCollapsedLines)
+    {
+        var limit = Math.Max(1, maxLines);
+        var collapsed = TrimmedText.CollapseLines(fullText, limit, out var hasExtraLines);
+        text.TextWrapping = TextWrapping.Wrap;
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.MaxLines = limit;
+        text.Text = collapsed;
+        var expanded = false;
+        Button? toggle = null;
+        TextBlock? label = null;
+        void ShowToggle(bool visible)
+        {
+            if (visible)
+            {
+                if (toggle is null)
+                {
+                    (toggle, label) = MoreButton("SettingValueToggle", "Show more", () =>
+                    {
+                        expanded = !expanded;
+                        text.MaxLines = expanded ? 0 : limit;
+                        text.TextTrimming = expanded ? TextTrimming.None : TextTrimming.CharacterEllipsis;
+                        text.Text = expanded ? fullText : collapsed;
+                        label!.Text = expanded ? "Show less" : "Show more";
+                        AutomationProperties.SetName(toggle!, label.Text);
+                        Refresh();
+                    });
+                }
+                if (!host.Children.Contains(toggle)) host.Children.Add(toggle);
+            }
+            else if (toggle is not null)
+            {
+                host.Children.Remove(toggle);
+            }
+        }
+        var lastWidth = double.NaN;
+        void Refresh()
+        {
+            if (expanded) { ShowToggle(true); return; }
+            var width = text.Bounds.Width;
+            if (width > 0)
+            {
+                if (!double.IsNaN(lastWidth) && Math.Abs(width - lastWidth) > 0.5 && text.Text != collapsed)
+                    text.Text = collapsed;
+                lastWidth = width;
+                if (TrimmedText.ClipAtNewlineWithEllipsis(text, text.Text ?? "") is { } clipped)
+                    text.Text = clipped;
+            }
+            var overflow = hasExtraLines || (width > 0 && (TrimmedText.IsTruncated(text) || text.Text != fullText));
+            ShowToggle(overflow);
+        }
+        if (hasExtraLines) ShowToggle(true);
+        text.PropertyChanged += (_, e) => { if (e.Property == Visual.BoundsProperty) Refresh(); };
+    }
+
+    private static StackPanel CollapsibleList(int count, double spacing, Func<int, Control> buildItem, int limit = MaxCollapsedItems)
+    {
+        var panel = new StackPanel { Spacing = spacing };
+        var initial = Math.Min(count, limit);
+        for (var i = 0; i < initial; i++) panel.Children.Add(buildItem(i));
+        if (count <= limit) return panel;
+        var hidden = count - limit;
+        var expanded = false;
+        StackPanel? rest = null;
+        Button toggle = null!;
+        TextBlock label = null!;
+        (toggle, label) = MoreButton("SettingListToggle", $"Show {hidden} more", () =>
+        {
+            expanded = !expanded;
+            if (expanded)
+            {
+                if (rest is null)
+                {
+                    rest = new StackPanel { Name = "SettingListRest", Spacing = spacing };
+                    for (var i = limit; i < count; i++) rest.Children.Add(buildItem(i));
+                }
+                panel.Children.Insert(panel.Children.Count - 1, rest);
+                label.Text = "Show less";
+            }
+            else
+            {
+                if (rest is not null) panel.Children.Remove(rest);
+                label.Text = $"Show {hidden} more";
+            }
+            AutomationProperties.SetName(toggle, label.Text);
+        });
+        panel.Children.Add(toggle);
         return panel;
+    }
+
+    private static (Button Button, TextBlock Label) MoreButton(string name, string text, Action onClick)
+    {
+        var label = Ui.Text(text, Ui.Accent, 11);
+        label.TextTrimming = TextTrimming.None;
+        var button = new Button
+        {
+            Name = name,
+            Content = label,
+            Padding = new Thickness(0, 2),
+            MinHeight = 0,
+            MinWidth = 0,
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Cursor = new Cursor(StandardCursorType.Hand)
+        };
+        button.Classes.Add("quiet");
+        button.Classes.Add("setting-more");
+        label.ClearValue(TextBlock.ForegroundProperty);
+        AutomationProperties.SetName(button, text);
+        button.Click += (_, _) => onClick();
+        return (button, label);
     }
 
     /// <summary>
@@ -243,11 +398,7 @@ public static partial class ScopedSetting
         chip.VerticalAlignment = VerticalAlignment.Top;
         DockPanel.SetDock(chip, Dock.Right);
         line.Children.Add(chip);
-        var text = Ui.Text(shadow.ValueText, Ui.Hint, 12);
-        text.TextDecorations = TextDecorations.Strikethrough;
-        text.TextWrapping = TextWrapping.Wrap;
-        text.MaxLines = 3;
-        ToolTip.SetTip(text, shadow.Path ?? shadow.ValueText);
+        var text = new TrimmedText(shadow.ValueText, Ui.Hint, 12, tooltip: shadow.Path ?? shadow.ValueText, decorations: TextDecorations.Strikethrough);
         AutomationProperties.SetName(text, "Overridden: " + shadow.ValueText);
         line.Children.Add(text);
         return line;

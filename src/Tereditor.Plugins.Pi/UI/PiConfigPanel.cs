@@ -235,17 +235,31 @@ internal sealed class PiConfigPanel : AgentConfigPane
             + "Change the settings below with /settings in a Pi chat. tereditor's own Pi settings are in Settings, Pi.";
         settingsList.Show([.. current.Settings.Select(setting =>
         {
-            // The host sends the value as JSON text, cut at 120 characters; a whole value reads in words, a cut one as sent.
-            var words = setting.Value;
-            try { using var json = System.Text.Json.JsonDocument.Parse(setting.Value); words = SettingWords.Plain(json.RootElement); }
-            catch (System.Text.Json.JsonException) { }
             // No hand-written titles for Pi's keys: the exact key is the heading.
-            return AgentSettingsList.Entry(setting.Key, null, words, setting.Scope, SettingsFile(current, setting.Scope == PiScopes.Project)) with
+            var path = SettingsFile(current, setting.Scope == PiScopes.Project);
+            var description = setting.Loaded ? null : "Not loaded until the project is trusted.";
+            try
             {
-                RawValue = setting.Value,
-                Description = setting.Loaded ? null : "Not loaded until the project is trusted.",
-                OnOpen = path => OpenFile(context, path)
-            };
+                using var json = System.Text.Json.JsonDocument.Parse(setting.Value);
+                var root = json.RootElement;
+                return new SettingEntry(setting.Key, ScopedSetting.ValueView(root), new(setting.Scope, path))
+                {
+                    ValueBelow = ScopedSetting.IsMultiline(root),
+                    RawValue = setting.Value,
+                    Words = SettingWords.Plain(root),
+                    Description = description,
+                    OnOpen = file => OpenFile(context, file)
+                };
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return AgentSettingsList.Entry(setting.Key, null, setting.Value, setting.Scope, path) with
+                {
+                    RawValue = setting.Value,
+                    Description = description,
+                    OnOpen = file => OpenFile(context, file)
+                };
+            }
         })]);
         return settingsList;
     }

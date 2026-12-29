@@ -135,8 +135,7 @@ internal static class PiConfigReader
                                 items.Add(new(PiConfigKinds.Package, scope, source, file, loaded, loaded ? "" : NotLoaded(trust)));
                     continue;
                 }
-                var text = property.Value.GetRawText();
-                settings.Add(new(property.Name, scope, text.Length > 120 ? text[..120] + "…" : text, loaded));
+                settings.Add(new(property.Name, scope, property.Value.GetRawText(), loaded));
             }
         }
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
