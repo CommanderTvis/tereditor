@@ -9,7 +9,7 @@
       <row><cell>GitHub</cell><cell>Issues, Pull requests, Actions, Discussions, Releases, Contributors, Deployments, Packages, Settings</cell></row>
       <row><cell>Gitea, Forgejo</cell><cell>Issues, Pull requests, Actions, Releases, Milestones, Labels, Notifications, Settings</cell></row>
     </table>
-    <fact>Inside these tabs, a link to another issue or pull request of the repository opens in tereditor too. Most tabs have Open in browser for the same page on the web. Servers without <c>https</c> do not get it.</fact>
+    <fact>Inside these tabs, a link to another issue or pull request of the repository opens in tereditor too. Most tabs have Open in browser for the same page on the web. This also works for a server on plain <c>http</c>.</fact>
   </topic>
   <topic id="forge-sign-in" name="Sign in">
     <say>GitHub needs the <c>gh</c> command-line tool, Gitea and Forgejo need <c>tea</c>, and tereditor stores no password or token.</say>

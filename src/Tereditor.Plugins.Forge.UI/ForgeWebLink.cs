@@ -10,7 +10,7 @@ namespace Tereditor.Plugins.Forge.UI;
 
 /// <summary>
 /// The one "Open in browser" button every Forge document shows. It opens the forge's page of the same thing through
-/// <see cref="ForgeSite.Open"/> (system browser, off the UI thread, only https pages on the site's web host). The address is in <c>Tag</c>.
+/// <see cref="ForgeSite.Open"/> (system browser, off the UI thread, only pages <see cref="ForgeSite.Allows"/> accepts). The address is in <c>Tag</c>.
 /// </summary>
 public static class ForgeWebLink
 {

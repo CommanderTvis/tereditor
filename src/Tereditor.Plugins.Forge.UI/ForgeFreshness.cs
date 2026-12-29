@@ -75,7 +75,7 @@ internal sealed class ForgeFreshness : Grid
         else Show($"Showing saved data from {Ago(note.FetchedAt)}. {note.Reason}".TrimEnd(), true);
     }
 
-    /// <summary>The forge's page of what this tab shows; empty, or a page the site would not open (a server on plain http), hides the Open in browser button.</summary>
+    /// <summary>The forge's page of what this tab shows; empty, or a page the site would not open (<see cref="ForgeSite.Allows"/>), hides the Open in browser button.</summary>
     public string Url
     {
         get => (string)(web.Tag ?? "");

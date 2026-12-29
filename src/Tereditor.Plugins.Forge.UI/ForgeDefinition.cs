@@ -218,28 +218,35 @@ public sealed record ForgeSite(ForgeDefinition Forge, string Remote, string WebH
     /// <summary>A key for state kept per forge, remote and workspace (drafts, open forms).</summary>
     public string Key(string workspace) => Forge.Scheme + "|" + Remote + "|" + workspace;
 
-    /// <summary>Whether an address may open in the browser from this site: https, the default port, no user info, on the site's web host. With a
-    /// <see cref="Root"/>, the address must also be on its port and under its path.</summary>
+    /// <summary>
+    /// Whether an address may open in the browser from this site: on the site's web host, without user info. Without a <see cref="Root"/> it
+    /// must be https on the default port. With one it must have the root's scheme (https, or http for a server used that way), its port and
+    /// its path, so an https site never opens a plain http page. This rule is for the browser only: nothing here sends a request or a token.
+    /// </summary>
     public bool Allows(string url)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || uri.UserInfo.Length > 0
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.UserInfo.Length > 0
             || !string.Equals(uri.Host, WebHost, StringComparison.OrdinalIgnoreCase)) return false;
-        if (Root.Length == 0) return uri.IsDefaultPort;
-        if (!Uri.TryCreate(WebRoot, UriKind.Absolute, out var root) || root.Scheme != Uri.UriSchemeHttps || root.Port != uri.Port
+        if (Root.Length == 0) return uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort;
+        if (!Uri.TryCreate(WebRoot, UriKind.Absolute, out var root) || (root.Scheme != Uri.UriSchemeHttps && root.Scheme != Uri.UriSchemeHttp)
+            || uri.Scheme != root.Scheme || root.Port != uri.Port
             || !string.Equals(root.Host, uri.Host, StringComparison.OrdinalIgnoreCase)) return false;
         var prefix = root.AbsolutePath.TrimEnd('/');
         return prefix.Length == 0 || uri.AbsolutePath.Equals(prefix, StringComparison.OrdinalIgnoreCase) || uri.AbsolutePath.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>The system browser, replaceable by checks.</summary>
+    internal static Action<string> Launch { get; set; } = url =>
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { }
+    };
+
     /// <summary>Opens an address in the system browser, off the UI thread, when <see cref="Allows"/> says so; any other address is ignored.</summary>
     public void Open(string url)
     {
         if (!Allows(url)) return;
-        _ = Task.Run(() =>
-        {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
-            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { }
-        });
+        _ = Task.Run(() => Launch(url));
     }
 
     /// <summary>The document id of a shared or own tab on this site: the id itself for the project's origin, else <c>id@remote</c>, for a submodule <c>id@path:remote</c>.</summary>

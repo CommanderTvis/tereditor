@@ -11,6 +11,12 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — Forge: Open in browser works on plain http
+
+`ForgeSite.Allows` takes http when the site's own root is http (same host, port and path, no user info); an https root still refuses it.
+This covers the button, the tab menu and the web links inside Forge tabs. The graph's CI badge, the host's pull request address and
+compare page for Gitea stay https only. Checked on Linux (`--gitea`, fake tea, launcher replaced); no real browser or app run.
+
 ## 2026-12-29 — ACP Account section is laid out like Claude Code's
 
 `AcpSignInSection` draws signed-in ways as account rows, then the provider, and folds absent logins and variables under "Other ways

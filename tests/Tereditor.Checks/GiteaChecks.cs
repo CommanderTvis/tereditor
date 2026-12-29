@@ -28,7 +28,7 @@ internal sealed class FakeTea
     public string Origin { get; set; } = "http://alice:secret@127.0.0.1:3300/alice/demo.git";
     public bool Installed { get; set; } = true;
 
-    /// <summary>Serves the recorded server as if it ran on https under a path (<c>https://git.example.com:8443/code</c>), for what only https gets.</summary>
+    /// <summary>Serves the recorded server as if it ran on https under a path (<c>https://git.example.com:8443/code</c>).</summary>
     public bool Https { get; set; }
 
     private string Served(string text) => Https ? text.Replace("http://127.0.0.1:3300", "https://git.example.com:8443/code", StringComparison.Ordinal).Replace("127.0.0.1", "git.example.com", StringComparison.Ordinal) : text;
@@ -412,6 +412,7 @@ internal static class GiteaChecks
     internal static void RunUi()
     {
         Tea.OfflineOverride = false;
+        BrowserRules();
         try { RunUiOnline(); }
         finally { Tea.OfflineOverride = null; }
     }
@@ -438,7 +439,7 @@ internal static class GiteaChecks
         foreach (var chip in new[] { "Label", "Milestone", "Poster", "Assignee", "Sort" })
             Require(said.Any(w => w.StartsWith(chip, StringComparison.Ordinal)), "The filter bar has " + chip + ": " + string.Join(" | ", said.Take(40)));
         NoGitHub(issues, "The issue list");
-        Require(ForgeChecks.Named(issues, "ForgeOpenInBrowser") is { IsVisible: false }, "A server on plain http offers no Open in browser");
+        OpenOnHttp(issues);
         Save(window, "issues");
 
         var pulls = Document(proxy, "changes");
@@ -484,7 +485,50 @@ internal static class GiteaChecks
         Require(((TextBlock)ForgeChecks.Named(compare, "GiteaPullProblem")!).Text!.Contains("already exists", StringComparison.Ordinal), "An existing pull request is named");
         window.Close();
         HttpsScreens();
-        Console.WriteLine("PASS Gitea screens: Gitea's tabs, filter bar and row wording, the merge box with its confirm step, files changed, runs, milestones, the compare form, and on https Open in browser and links under the server's root");
+        Console.WriteLine("PASS Gitea screens: Gitea's tabs, filter bar and row wording, the merge box with its confirm step, files changed, runs, milestones, the compare form, Open in browser on plain http and https, and links under the server's root");
+    }
+
+    /// <summary>A server used over plain http: the button and the tab menu open its pages, and the address carries no credentials.</summary>
+    private static void OpenOnHttp(Control issues)
+    {
+        const string page = "http://127.0.0.1:3300/alice/demo/issues";
+        var launched = new ConcurrentQueue<string>();
+        var system = ForgeSite.Launch;
+        ForgeSite.Launch = launched.Enqueue;
+        try
+        {
+            ForgeChecks.Pump(() => ForgeChecks.Named(issues, "ForgeOpenInBrowser") is { IsVisible: true }, "Open in browser on a plain http server");
+            var button = (Button)ForgeChecks.Named(issues, "ForgeOpenInBrowser")!;
+            Require((string?)button.Tag == page, "Open in browser goes to the http page, without the remote's credentials: " + button.Tag);
+            Click(button);
+            ForgeChecks.Pump(() => launched.Count == 1, "the browser from the button");
+            var props = new PluginDocumentProps("w", "issues", "");
+            Require(GiteaUI.OpenInBrowser.Visible!(props), "The tab menu offers Open in browser on plain http");
+            _ = GiteaUI.OpenInBrowser.Run(props);
+            ForgeChecks.Pump(() => launched.Count == 2, "the browser from the tab menu");
+            Require(launched.All(url => url == page), "Both open the same page: " + string.Join(", ", launched));
+        }
+        finally { ForgeSite.Launch = system; }
+    }
+
+    /// <summary>Which addresses a site hands to the browser.</summary>
+    private static void BrowserRules()
+    {
+        static ForgeSite Rooted(string root) => new(GiteaUI.Definition, "", "git.lan") { Root = root };
+        var plain = Rooted("http://git.lan:3000/code");
+        var port80 = Rooted("http://git.lan");
+        var secure = Rooted("https://git.lan");
+        var bare = Rooted("");
+        Require(plain.Allows("http://git.lan:3000/code/a/b") && port80.Allows("http://git.lan/a/b") && secure.Allows("https://git.lan/a/b") && bare.Allows("https://git.lan/a/b"),
+            "A site opens pages with its root's scheme");
+        foreach (var (site, url) in new[]
+        {
+            (plain, "https://git.lan:3000/code/a/b"), (plain, "http://git.lan/code/a/b"), (plain, "http://git.lan:3000/codex/a/b"), (plain, "http://other.lan:3000/code/a/b"),
+            (plain, "http://alice:secret@git.lan:3000/code/a/b"), (plain, "http://alice@git.lan:3000/code/a/b"), (plain, "ftp://git.lan:3000/code/a/b"),
+            (plain, "file:///code/a/b"), (plain, "javascript:alert(1)"), (secure, "http://git.lan/a/b"), (secure, "http://git.lan:443/a/b"),
+            (bare, "http://git.lan/a/b"), (port80, "http://alice:secret@git.lan/a/b"), (Rooted("ftp://git.lan"), "ftp://git.lan/a/b")
+        })
+            Require(!site.Allows(url), site.WebRoot + " does not open " + url);
     }
 
     /// <summary>On https under a path, pages open in the browser and Gitea's links open as tabs; a link outside the root does neither.</summary>
