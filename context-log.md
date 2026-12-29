@@ -109,6 +109,14 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — Git window check opens Changes and runs in CI
+
+`GitUiChecks` timed out since 042a7cb5 (2026-10-21), which moved the Changes tab into Files as its Changed switch. The app was right,
+the check was old: it now opens Files, then Changed. It hid because it needed `TEREDITOR_TEST_GIT_SOURCE` and the folder the `projects`
+case left behind, which runs in another CI shard. Both cases now make their own clone (`GitCloneFixture`), of a small generated
+repository without the variable. Full suite passed on Linux with and without the variable. The other cases that need the variable
+(Changes, scopes, diffs, rendered diff, live refresh, workspace tabs, branch graph) still skip in CI: about five minutes in all.
+
 ## 2026-12-29 — ACP Account section is laid out like Claude Code's
 
 `AcpSignInSection` draws signed-in ways as account rows, then the provider, and folds absent logins and variables under "Other ways
