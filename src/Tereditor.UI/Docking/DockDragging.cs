@@ -19,6 +19,7 @@ public sealed partial class DockSurface
     private DropTarget? drop;
     private IPointer? capturedPointer;
     private WindowBase? dragWindow;
+    private IPointer? lastPressed;
     private bool dragging;
     public bool IsDragging => dragging;
     /// <summary>Raised when a tab drag starts or ends.</summary>
@@ -42,6 +43,7 @@ public sealed partial class DockSurface
             if (dragWindow is not null) dragWindow.Deactivated -= OnWindowDeactivated;
             dragWindow = null;
         };
+        AddHandler(PointerPressedEvent, (_, e) => lastPressed = e.Pointer, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerMovedEvent, (_, e) =>
         {
             if (draft is null || draft.Epoch != Session.Epoch || draft.Pointer != e.Pointer) return;

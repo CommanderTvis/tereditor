@@ -11,6 +11,13 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — Start button clicks survive another tab's agent starting
+
+The random `antigravity-ui` failure was an app bug. When the host recognized an agent in some terminal, `DockSurface.RefreshChrome` drew the
+strips again and took the start button out of the tree. A press in progress then lost its click, and an open menu closed. The redraw now waits
+for the release or the menu. A layout change (a tab opening) in the middle of a press still redraws at once. Checked headless on Linux:
+`--antigravity` forces the three cases. Not checked on macOS or Windows.
+
 ## 2026-12-29 — ACP Account section is laid out like Claude Code's
 
 `AcpSignInSection` draws signed-in ways as account rows, then the provider, and folds absent logins and variables under "Other ways

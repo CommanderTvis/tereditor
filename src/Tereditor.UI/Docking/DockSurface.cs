@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -140,6 +141,7 @@ public sealed partial class DockSurface : Grid
     }
     private bool refreshPending;
     private bool rebuildPending;
+    private bool chromePending;
     private CenterTabsMode? renderedMode;
     private IReadOnlyList<DockToolInfo> renderedTools = [];
     // What the last rebuild drew, so a change that keeps the layout's structure, such as a workspace switch,
@@ -354,12 +356,41 @@ public sealed partial class DockSurface : Grid
 
     /// <summary>
     /// Draws every tab strip again for a change outside the layout, such as a plugin's tab icon, keeping each group's
-    /// body mounted; only a change the groups cannot take in place redraws the whole surface.
+    /// body mounted; only a change the groups cannot take in place redraws the whole surface. The change comes whenever a
+    /// program in some terminal is recognized, so it waits while a strip is in use: a redraw takes every strip control out of
+    /// the tree, which loses the click (or right click) of a pressed one and closes the menu open on one.
     /// </summary>
     public void RefreshChrome()
     {
-        if (!Retarget(chrome: true)) Rebuild();
+        // One wait at a time; it draws whatever is current when it ends.
+        if (chromePending) return;
+        var controls = groupHeaders.Values.SelectMany(header => header.GetSelfAndLogicalDescendants()).OfType<Control>().ToArray();
+        // A press captures the pointer until its release, whichever button it is; the control also loses it when something else removes it.
+        if (lastPressed?.Captured is InputElement held && groupHeaders.Values.Any(header => header.IsVisualAncestorOf(held)))
+        {
+            chromePending = true;
+            held.PointerCaptureLost += Released;
+            void Released(object? sender, PointerCaptureLostEventArgs change)
+            {
+                held.PointerCaptureLost -= Released;
+                ResumeChrome();
+            }
+        }
+        else if (controls.Select(control => control.ContextMenu).FirstOrDefault(menu => menu?.IsOpen == true) is { } open)
+        {
+            chromePending = true;
+            open.Closed += Closed;
+            void Closed(object? sender, EventArgs change)
+            {
+                open.Closed -= Closed;
+                ResumeChrome();
+            }
+        }
+        else if (!Retarget(chrome: true)) Rebuild();
     }
+
+    // Posted, so the click or menu that ends the wait is handled before its control leaves the tree.
+    private void ResumeChrome() => Dispatcher.UIThread.Post(() => { chromePending = false; RefreshChrome(); });
 
     private bool Retarget(bool chrome = false)
     {
