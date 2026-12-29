@@ -886,14 +886,19 @@ internal static class LanguageChecks
         E2E.E2eWorkspace.Until(() => open.IsCompleted); open.GetAwaiter().GetResult();
         var view = app.Window.GetVisualDescendants().OfType<Tereditor.UI.Editor.CodeDocumentView>().Single();
         var menu = view.Editor.ContextMenu!;
+        // A menu with no items stays closed, and a request made while the last one still reads is dropped. An item of the check's own makes
+        // the menu open after every read, so each state waits for its read to be applied, not only started. It goes in as the menu is asked
+        // to open, after the file actions have rebuilt the menu.
+        var marker = new MenuItem { Header = "Always here" };
+        menu.Opening += (_, _) => { if (!menu.Items.Contains(marker)) menu.Items.Add(marker); };
         foreach (var state in new[] { "idle", "ready", "stopped", "disabled", "unsupported", "unavailable", "initializing" })
         {
             serverState = state;
             var before = statuses;
             view.Editor.RaiseEvent(new Avalonia.Input.ContextRequestedEventArgs());
-            E2E.E2eWorkspace.Until(() => statuses > before);
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            E2E.E2eWorkspace.Until(() => menu.Items.OfType<Control>().Any(item => Equals(item.Tag, "lsp")) == (state is "ready" or "initializing"));
+            E2E.E2eWorkspace.Until(() => menu.IsOpen);
+            Require(statuses > before, "The menu opened without asking for the server's status.");
+            Require(menu.Items.OfType<Control>().Any(item => Equals(item.Tag, "lsp")) == (state is "ready" or "initializing"), "Wrong language menu items for a server that is " + state);
             menu.Close();
         }
         Console.WriteLine("PASS editor language menu follows file-specific running server status");
