@@ -155,6 +155,7 @@
       <row><cell><c>ProjectReveal.cs</c>, <c>RailEdgePill.cs</c>, <c>WorkspaceUnread.cs</c></cell><cell>Which project the rail expands, the edge pill for a focused row scrolled away, unread workspaces.</cell></row>
       <row><cell><c>AgentPaneHost.cs</c>, <c>ForgePaneHost.cs</c>, <c>LanguagePanel.cs</c></cell><cell>The Agent, Forge and Language panes' controls in this window.</cell></row>
       <row><cell><c>ResumeOffers.cs</c>, <c>EmigrationPrompts.cs</c>, <c>OwnedProcessNotices.cs</c>, <c>GuardNotices.cs</c></cell><cell>In-tab agent resume offers, <c>workspace_emigrate</c> prompts, reported owned processes, the memory guard's banner.</cell></row>
+      <row><cell><c>GlobalTabs.cs</c>, <c>Docking/GlobalTabStrip.axaml.cs</c></cell><cell>Terminals and agent chats above all projects, in the home folder, which never opens as a workspace.</cell></row>
       <row><cell><c>UndoClose.cs</c>, <c>TereditorExclude.cs</c>, <c>Onboarding.cs</c></cell><cell>Reopening a closed tab within the host's timeout; the offer to exclude <c>.tereditor</c>; the first-run guide.</cell></row>
       <row><cell><c>UnifiedChromeWindow.cs</c>, <c>LinuxWindowChrome.cs</c>, <c>CaptionBar.cs</c></cell><cell>The window without a top bar; whether Linux draws its own frame; Android's system caption bar.</cell></row>
       <row><cell><c>PerformanceMilestones.cs</c></cell><cell>Workspace-switch timing lines with <c>TEREDITOR_PERFORMANCE=1</c>.</cell></row>

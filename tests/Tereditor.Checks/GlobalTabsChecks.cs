@@ -23,10 +23,9 @@ using Tereditor.Plugins.Isolation;
 using Tereditor.Plugins.UI.Kit;
 using Tereditor.UI.Docking;
 
+using static Tereditor.Checks.E2E.E2eWorkspace;
 
 using PluginDisposer = Tereditor.Plugins.Api.Host.PluginDisposer;
-
-using static Tereditor.Checks.E2E.E2eWorkspace;
 
 namespace Tereditor.Checks;
 

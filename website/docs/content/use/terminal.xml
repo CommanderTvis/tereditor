@@ -12,6 +12,22 @@
       <image src="../../images/terminal-group-menu.png" alt="The terminal tab menu with Group with" />
       <fact>Choose whether a new pair opens as columns or rows in Settings › Layout, under Tabs shown together open as. In a group, the tab menu also has Stack this group or Put this group in columns, and Ungroup. Drag the divider to resize. To put a terminal in a side area, use Split in its menu, or Move to pane.</fact>
     </topic>
+    <topic id="terminal-global">
+      <say>A strip above all projects can hold terminals and agent chats that stay put when you switch projects.</say>
+      <fact>The strip is off by default. Turn it on in Settings › Layout › Global tabs. It sits on top of the main column and is named Global. Its buttons open a new terminal or an agent.</fact>
+      <fact>Everything there starts in your home folder, <c>~</c>, on the host computer. The strip holds no files or diffs. The side panels keep showing your project.</fact>
+      <topic id="terminal-global-use">
+        <say>Click a global tab to use it. Click a project tab, a workspace or a project to go back.</say>
+        <fact>Only the active tab is marked, so you can see where your typing goes. While a global tab is active, the tab shortcuts and <key mac="⌘W">Ctrl+W</key> act on the global tabs. In a terminal on Windows and Linux, <key>Ctrl+W</key> goes to the shell. Undo close works too.</fact>
+        <fact>The tabs come back after a restart, as project tabs do. Nothing starts in one until you pick it.</fact>
+      </topic>
+      <topic id="terminal-global-home">
+        <say>Tereditor never treats your home folder as a project because of a global tab.</say>
+        <fact>It does not scan, watch or index the folder, and plugins get no access to it. Agents there do not see your open project or selection. They get no workspace or code intelligence tools from tereditor. Their own permission and trust questions stay.</fact>
+        <fact>A file path in a global terminal opens only when the file is in the open project.</fact>
+      </topic>
+      <fact id="terminal-global-off">Turning the setting off closes the global tabs on every device and ends what runs in them. Tereditor asks first. Cancel keeps everything. The phone layout does not show global tabs.</fact>
+    </topic>
   </topic>
   <topic id="terminal-copy" name="Clipboard">
     <say>Copy and paste with <key mac="⌘C">Ctrl+Shift+C</key> and <key mac="⌘V">Ctrl+Shift+V</key>.</say>

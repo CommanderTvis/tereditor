@@ -81,7 +81,7 @@
 <fact>Right-click a pane for Hide pane, New pane before and New pane after.</fact>
 </topic>
 <topic id="fit-layout-settings">
-<say>Settings › Layout sets columns or rows for tabs shown together, preview tabs and the side group limit.</say>
+<say>Settings › Layout sets columns or rows for tabs shown together, <see ref="terminal-global">global tabs</see>, preview tabs and the side group limit.</say>
 <fact>With Preview tabs on, a single click opens a file in one reusable tab, and a double click keeps it. The side group limit is 6 by default and applies to new groups.</fact>
 </topic>
 <topic id="fit-windows">

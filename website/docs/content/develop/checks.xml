@@ -212,6 +212,7 @@
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
         <row><cell><c>--vertical-tabs</c></cell><cell>Projects-only tab projection and interactions.</cell></row>
+        <row><cell><c>--global-tabs</c></cell><cell>Tabs above all projects: state and restore, the strip, keyboard, project switches and two remote clients; proof that the home folder reaches no plugin, sandbox, workspace event, environment step or workspace tool.</cell></row>
         <row><cell><c>--rail</c></cell><cell>Retained Projects controls and geometry.</cell></row>
         <row><cell><c>--keymap</c></cell><cell>Keymap model, preset changes over local and WebSocket hosts, the Settings › Keymap page, a simulated browser tab and plugin keymap actions. Headless.</cell></row>
         <row><cell><c>--about</c></cell><cell>About screen: version fallback, runtime and copy text, links, application menu (About, Settings), the frog in the real About dialog (whole at 48 px, inside its clipping ancestors, the other dialog buttons 32 px, a press on its top edge and Enter show the bubble; <c>TEREDITOR_ABOUT_CAPTURE=&lt;file.png&gt;</c> saves the dialog), Escape.</cell></row>

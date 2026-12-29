@@ -44,6 +44,13 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into the code, `website/docs` or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-29 — Global tabs above all projects
+
+`global-tabs` (off by default) shows a strip on the main column for terminals and agent chats in the host's home folder (`GlobalTabs.cs`).
+Terminals live in the host's terminal catalog under `global-terminal:` keys, chats in `HostState.GlobalChats`; protocol 37. `~` stays no
+project (`HostState.OnlyGlobal` and the guards that use it). File links open only inside the open project, redo close does not cover
+global tabs, and the phone layout has no strip. Checked headless on Linux (`--global-tabs`); not seen on macOS or with real agent CLIs.
+
 ## 2026-12-28 — AI chat: file tool rows open their file
 
 The file name in a Read, Edit, Write or notebook row (also Pi's and ACP's, and the steps of an opened activity group) opens the file, at
@@ -201,3 +208,8 @@ Chat: composer footer, stop buttons glued to task chips, agent-team rows, Code M
 ## 2026-12-14 — Junie icon is colored
 
 Registry icons are monochrome; `AcpBrandIcons` gives Junie an approximated green (#21D789) in Colored mode. `--acp` covers it. Not verified: rendering; the official brand color.
+
+
+## 2026-12-14 — Freehand agent
+
+New builtin plugin Freehand (early support, off by default, needs ACP): terminal launcher, ACP chat, tereditor MCP tools and instructions, agent page, model source, managed `freehand-ai` 0.1.5 through uv after a click. It uses its own home under `~/.tereditor/freehand`. A provider key stays in Freehand's process environment. Checked in the cloud: `--freehand` and related modes, real freehand-ai against a fake endpoint. Not verified: full suite on the final commit, its terminal UI, the C# install against real uv, macOS, NativeAOT, Android, Browser.
