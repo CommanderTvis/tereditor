@@ -192,7 +192,8 @@ internal static class AcpCapabilitiesChecks
 
             var both = Show(new("copilot", "GitHub Copilot", "/opt/copilot") { TereditorSupport = "both" });
             Until(() => Opened(both));
-            Require(Texts(both, "AcpAgentSupport").Single() == AcpEntryText.SupportLine("both"), "The foot of the tab has the line the settings page shows.");
+            Require(!both.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text?.Contains("Gets tereditor's tools and instructions", StringComparison.Ordinal) == true)
+                && Texts(both, "AcpAgentSupport").All(text => text.Length == 0), "The Capabilities tab does not repeat the line the tools row above gives.");
             Require(Label(Named<Button>(both, TereditorToolsRow.OpenName)) == "5 tools…" && Texts(both, "TereditorToolsName").Single() == TereditorToolsRow.Title && Texts(both, "TereditorToolsList").Count == 0, "The tab shows the shared tereditor tools row with the count line: " + Label(Named<Button>(both, TereditorToolsRow.OpenName)));
             Require(both.GetLogicalDescendants().OfType<Border>().Count(row => row.Classes.Contains(TereditorToolsRow.RowClass)) == 1, "The tab has the one shared tereditor tools row.");
             Require(Texts(both, "TereditorToolToolName").Count == 0 && Texts(both, "TereditorToolToolText").Count == 0, "The tab itself lists no tool and no description.");

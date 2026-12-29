@@ -32,7 +32,8 @@ internal sealed class AcpCapabilitiesView : AcpTab
     // Where each skill tereditor added came from, by its SKILL.md.
     private IReadOnlyDictionary<string, string> origins = new Dictionary<string, string>();
 
-    private static string Support(AcpAgentEntry entry) => entry.Origin != "terminal" ? AcpEntryText.SupportLine(entry.TereditorSupport)
+    // An agent that gets both gets no line here: the tereditor tools row above already says what it gets. The settings page keeps its line.
+    private static string Support(AcpAgentEntry entry) => entry.Origin != "terminal" ? (entry.TereditorSupport == "both" ? "" : AcpEntryText.SupportLine(entry.TereditorSupport))
         : entry.TereditorSupport == "both" ? "Sessions that tereditor starts get its tools and instructions."
         : $"Sessions get neither tereditor's tools nor its instructions. {entry.Name}'s settings say why.";
 
@@ -51,7 +52,9 @@ internal sealed class AcpCapabilitiesView : AcpTab
         ]));
         Children.Add(list);
         Children.Add(sections);
-        support = AgentCapabilities.Hint(Support(entry), "AcpAgentSupport");
+        var supportLine = Support(entry);
+        support = AgentCapabilities.Hint(supportLine, "AcpAgentSupport");
+        support.IsVisible = supportLine.Length > 0;
         Children.Add(support);
         Children.Add(applies);
         Children.Add(foot);
@@ -134,6 +137,7 @@ internal sealed class AcpCapabilitiesView : AcpTab
         {
             Entry = Entry with { TereditorSupport = current };
             support.Text = Support(Entry);
+            support.IsVisible = support.Text.Length > 0;
         }
         if (Entry.TereditorSupport is "instructions" or "none") { list.Content = NoTools(); return; }
         if (read.Error.Length > 0) { list.Content = TereditorToolsRow.Create(TereditorToolsState.Unavailable, [], read.Error); return; }
