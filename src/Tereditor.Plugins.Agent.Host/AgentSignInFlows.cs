@@ -146,7 +146,13 @@ internal sealed partial class AgentSignInFlows(Func<AgentSignInParams, AgentSign
         catch (OperationCanceledException)
         {
             state = AgentSignIn.Canceled;
-            if (process is not null) Stop(process);
+            if (process is not null)
+            {
+                Stop(process);
+                // A kill returns before the program is gone. Until then it could still save a login that the read below would miss.
+                try { await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5)); }
+                catch (TimeoutException) { }
+            }
         }
         catch (Exception error) when (error is Win32Exception) { message = "The program was not found or could not start. Check its launch command in Settings."; }
         catch (InvalidOperationException error) { message = error.Message; }
