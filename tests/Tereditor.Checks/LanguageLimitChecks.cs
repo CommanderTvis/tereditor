@@ -265,10 +265,15 @@ internal static class LanguageLimitChecks
         try
         {
             var workspace = Workspace(root, "ui");
+            var other = Workspace(root, "ui-other");
             Task.Run(async () =>
             {
-                await state.Languages.ExecuteAsync(new(workspace, "code.ts", "status"));
-                await Until(async () => (await state.Languages.ExecuteAsync(new(workspace, Operation: "servers"))).Servers.Single(row => row.Id == "typescript").State == "ready", "the UI check's server");
+                foreach (var started in new[] { workspace, other })
+                {
+                    await state.Languages.ExecuteAsync(new(started, "code.ts", "status"));
+                    await Until(async () => (await state.Languages.ExecuteAsync(new(started, Operation: "servers"))).Servers.Single(row => row.Id == "typescript").State == "ready", "the UI check's server");
+                }
+                Require((await state.Languages.ExecuteAsync(new(workspace, Operation: "running"))).Servers.Count == 2, "The host listing lost a workspace's server.");
             }).GetAwaiter().GetResult();
             state.Languages.MemoryOf = (_, _, _) => 300L << 20;
             IProjectServices host = new LocalProjectAdapter(new ProjectServices(workspace, state));
@@ -286,10 +291,20 @@ internal static class LanguageLimitChecks
             {
                 E2E.E2eWorkspace.Until(() => running.IsVisible, "The Running servers list stayed hidden while a server runs.");
                 var rows = running.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "RunningServers");
-                E2E.E2eWorkspace.Until(() => rows.Children.Count == 2);
-                var text = string.Join(" ", rows.Children.OfType<TextBlock>().Concat(rows.Children.OfType<Grid>().SelectMany(row => row.Children.OfType<TextBlock>())).Select(block => block.Text));
-                Require(text.Contains("ui", StringComparison.Ordinal) && text.Contains("300\u00A0MiB", StringComparison.Ordinal), "The running rows lack their workspace or memory: " + text);
-                Require(running.GetVisualDescendants().OfType<Button>().Any(button => button.Content as string is { } label && label.Contains("Running servers · 1 · ", StringComparison.Ordinal)), "The Running servers summary lacks the count.");
+                E2E.E2eWorkspace.Until(() => rows.Children.Count == 1);
+                string Text() => string.Join(" ", rows.Children.OfType<Grid>().SelectMany(row => row.Children.OfType<TextBlock>()).Select(block => block.Text));
+                bool Summary(string expected) => running.GetVisualDescendants().OfType<Button>().Any(button => button.Content as string is { } label && label.EndsWith(expected, StringComparison.Ordinal));
+                string StopName() => Avalonia.Automation.AutomationProperties.GetName(rows.Children.OfType<Grid>().Single().Children.OfType<Button>().Single())!;
+                Require(Text().Contains("300\u00A0MiB", StringComparison.Ordinal), "The running row lacks its memory: " + Text());
+                Require(Summary("Running servers · 1 · 300\u00A0MiB"), "The summary counts or sums another workspace's server.");
+                Require(StopName().EndsWith(" in " + workspace, StringComparison.Ordinal), "The row is another workspace's server: " + StopName());
+                // A retarget filters the last listing at once, without waiting for the next poll.
+                running.Workspace = other;
+                Require(StopName().EndsWith(" in " + other, StringComparison.Ordinal), "A retarget kept the old workspace's server: " + StopName());
+                running.Workspace = Path.Combine(root, "ui-none");
+                Require(!running.IsVisible && rows.Children.Count == 0, "A workspace with no server still lists another's.");
+                running.Workspace = workspace;
+                Require(running.IsVisible && rows.Children.Count == 1, "Retargeting back did not list the server.");
                 Require(view.FindControl<TextBlock>("LimitsSummary")!.Text!.Contains("budget", StringComparison.Ordinal), "The summary lacks the budget.");
                 var idle = view.FindControl<Tereditor.Plugins.CodeIntelligence.UI.OptionalNumberRow>("LimitsIdle")!;
                 var budget = view.FindControl<Tereditor.Plugins.CodeIntelligence.UI.OptionalNumberRow>("LimitsBudget")!;
@@ -332,7 +347,7 @@ internal static class LanguageLimitChecks
                 var stop = rows.Children.OfType<Grid>().Single().Children.OfType<Button>().Single();
                 stop.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 E2E.E2eWorkspace.Until(() => rows.Children.Count == 0);
-                Console.WriteLine("PASS language limits UI: Running section with workspace and memory and Stop, limits saved through host state");
+                Console.WriteLine("PASS language limits UI: Running section of the pane's own workspace with memory and Stop, limits saved through host state");
             }
             finally { window.Close(); }
         }

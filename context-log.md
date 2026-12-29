@@ -11,6 +11,12 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — Running servers lists only the shown workspace
+
+The Code Intelligence pane's Running servers section filters the host-wide `running` listing in the view (rows, count, MiB; no
+workspace heading; applied at once on a retarget). The Processes view and the Settings memory budget stay host-wide. Checked by
+`--lsp-limits`; not seen in the running app.
+
 ## 2026-12-29 — Forge pane no longer keeps a stale answer after tea changes
 
 A forced read of tea's logins joined a run already under way (the file watcher starts one), so a removed or changed tea could

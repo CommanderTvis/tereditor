@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json.Nodes;
 
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -12,8 +11,9 @@ using Tereditor.Plugins.UI.Kit;
 namespace Tereditor.UI.Panels;
 
 /// <summary>
-/// The Running section of the Code Intelligence tool window: every running language server on the host grouped by workspace (the current one first)
-/// with its state, memory and idle time, each with a Stop. Collapsible; it starts collapsed when more than a handful of servers run.
+/// The Running section of the Code Intelligence tool window: the running language servers of the pane's workspace, with their state, memory and
+/// idle time, each with a Stop. Servers of other workspaces are left out of the list, the count and the memory total; the host's own
+/// listing and totals stay host-wide. Collapsible; it starts collapsed when more than a handful of servers run.
 /// </summary>
 internal sealed class LanguageRunningView : UserControl
 {
@@ -28,13 +28,16 @@ internal sealed class LanguageRunningView : UserControl
     private int count;
     private bool failed;
     private bool suppressed;
+    private string workspace;
+    // The last host-wide listing, so a retarget filters it for the new workspace without waiting for the next poll.
+    private LanguageResult? listed;
 
     /// <summary>Hides the list while language services are off, whatever the last poll found.</summary>
     internal bool Suppressed { get => suppressed; set { if (suppressed == value) return; suppressed = value; Render(); } }
 
     internal LanguageRunningView(IProjectServices host, string workspace)
     {
-        this.host = host; Workspace = workspace;
+        this.host = host; this.workspace = workspace;
         AutomationProperties.SetName(body, "Running language servers");
         header.Click += (_, _) => { open = !IsOpen; Render(); };
         Content = new StackPanel { Spacing = 4, Children = { header, body, message } };
@@ -44,8 +47,17 @@ internal sealed class LanguageRunningView : UserControl
         DetachedFromVisualTree += (_, _) => { lifetime?.Cancel(); lifetime?.Dispose(); lifetime = null; };
     }
 
-    /// <summary>The pane's current workspace, listed first.</summary>
-    internal string Workspace { get; set; }
+    /// <summary>The pane's current workspace, the only one whose servers show.</summary>
+    internal string Workspace
+    {
+        get => workspace;
+        set
+        {
+            if (workspace == value) return;
+            workspace = value; message.Text = "";
+            if (listed is not null) Show(listed);
+        }
+    }
 
     private bool IsOpen => open ?? count <= ExpandedRows;
 
@@ -61,7 +73,7 @@ internal sealed class LanguageRunningView : UserControl
                 await Task.Delay(TimeSpan.FromSeconds(5), token);
             }
             catch (OperationCanceledException) { return; }
-            catch (Exception error) { summary = "unavailable: " + error.Message; count = 0; failed = true; body.Children.Clear(); Render(); return; }
+            catch (Exception error) { summary = "unavailable: " + error.Message; count = 0; failed = true; listed = null; body.Children.Clear(); Render(); return; }
         }
     }
 
@@ -82,19 +94,14 @@ internal sealed class LanguageRunningView : UserControl
 
     internal void Show(LanguageResult result)
     {
-        var total = result.Configuration.Length > 0 && JsonNode.Parse(result.Configuration) is JsonObject json ? json["totalBytes"]?.GetValue<long>() ?? 0 : 0;
-        count = result.Servers.Count; failed = false;
-        summary = $"{count} · {Mib(total)}";
+        listed = result;
+        // The host stores roots without a trailing separator; its paths are not resolved here, since the host may be remote.
+        var root = Path.TrimEndingDirectorySeparator(Workspace);
+        var servers = result.Servers.Where(server => server.Workspace == root).OrderByDescending(server => server.MemoryBytes).ToArray();
+        count = servers.Length; failed = false;
+        summary = $"{count} · {Mib(servers.Sum(server => server.MemoryBytes))}";
         body.Children.Clear();
-        foreach (var group in result.Servers.GroupBy(server => server.Workspace)
-                     .OrderByDescending(group => group.Key == Workspace).ThenBy(group => Path.GetFileName(group.Key), StringComparer.OrdinalIgnoreCase))
-        {
-            var title = new TextBlock { Text = Path.GetFileName(group.Key), FontWeight = FontWeight.SemiBold, FontSize = 12, Margin = new(0, 8, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
-            ToolTip.SetTip(title, group.Key);
-            body.Children.Add(title);
-            foreach (var server in group.OrderByDescending(server => server.MemoryBytes))
-                body.Children.Add(Row(server));
-        }
+        foreach (var server in servers) body.Children.Add(Row(server));
         Render();
     }
 

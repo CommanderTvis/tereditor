@@ -44,7 +44,7 @@ internal static class SectionHeaderAlignmentChecks
             Avalonia.Threading.Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
             if (!running.IsVisible || running.GetVisualDescendants().OfType<Button>().First().Content is not string label || !label.StartsWith("▾ Running servers · 1 · ", StringComparison.Ordinal)) throw new InvalidOperationException("The Running servers list is not shown with its title, count and memory.");
             var header = running.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("link"));
-            var title = running.GetVisualDescendants().OfType<StackPanel>().First(panel => panel.Name == "RunningServers").Children.OfType<TextBlock>().First();
+            var title = running.GetVisualDescendants().OfType<StackPanel>().First(panel => panel.Name == "RunningServers").Children.OfType<Grid>().First().Children.OfType<TextBlock>().First();
             Aligned("Running section", Left(header.GetVisualDescendants().OfType<TextBlock>().First(), window), Left(title, window));
             var chevron = expander.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().First(path => path.Classes.Contains("expander-chevron"));
             Aligned("Expander", Left(chevron, window), Left(content, window));
