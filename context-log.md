@@ -11,6 +11,12 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — Docs site: plain scrolling no longer changes detail
+
+The wheel over a sentence zoomed it without a key, by design until now. Only Ctrl/⌘ wheel and pinches zoom (`website/docs/src/gestures.ts`),
+Safari's gesture events included. `bun run check` runs `gestures.test.ts`. Checked in WebKitGTK and Chromium on Linux, not in real Safari
+(its pinch events there were made by hand). Not deployed: `pages.yml` is dispatched by hand.
+
 ## 2026-12-28 — AI chat: Chrome tools, and the Agent pane sees chats
 
 A Claude chat passes `--chrome` when tereditor's setting or Claude Code's own `claudeInChromeDefaultEnabled` is on, and `--no-chrome` for a
@@ -181,7 +187,3 @@ Chat: composer footer, stop buttons glued to task chips, agent-team rows, Code M
 ## 2026-12-14 — Junie icon is colored
 
 Registry icons are monochrome; `AcpBrandIcons` gives Junie an approximated green (#21D789) in Colored mode. `--acp` covers it. Not verified: rendering; the official brand color.
-
-## 2026-12-14 — Freehand agent
-
-New builtin plugin Freehand (early support, off by default, needs ACP): terminal launcher, ACP chat, tereditor MCP tools and instructions, agent page, model source, managed `freehand-ai` 0.1.5 through uv after a click. It uses its own home under `~/.tereditor/freehand`. A provider key stays in Freehand's process environment. Checked in the cloud: `--freehand` and related modes, real freehand-ai against a fake endpoint. Not verified: full suite on the final commit, its terminal UI, the C# install against real uv, macOS, NativeAOT, Android, Browser.

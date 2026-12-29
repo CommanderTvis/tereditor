@@ -1,9 +1,9 @@
 # Zoomable documentation
 
-The page at https://commandertvis.github.io/tereditor/docs/ starts as one sentence. Clicking a sentence, or turning the wheel or pinching over it, shows its details under it, as a tree. The slider at the top leads back, and beside it the page names the chapter that the reader is in.
+The page at https://commandertvis.github.io/tereditor/docs/ starts as one sentence. Clicking a sentence, pinching over it, or turning the wheel over it with Ctrl or ⌘, shows its details under it, as a tree. Scrolling alone never changes what is open. The slider at the top leads back, and beside it the page names the chapter that the reader is in.
 
 - `bun install`, then `bun run dev`: http://localhost:4400/, rebuilt at every change.
-- `bun run check`: types and content. `bun run build`: the static site in `artifacts/docs-site`.
+- `bun run check`: types, gestures and content. `bun run build`: the static site in `artifacts/docs-site`.
 - `content/`: the documentation. `images/`: PNG screenshots. `read.ts`: the format. `src/`: the page.
 
 ## The format

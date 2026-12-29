@@ -1,5 +1,6 @@
 import { type ReactNode, createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Arrow, type Block, type Inline, parts, plain, type Topic, zooms } from "../model.ts";
+import { watchGestures } from "./gestures.ts";
 import { MapView } from "./Map.tsx";
 import { Meaning } from "./Meaning.tsx";
 
@@ -84,7 +85,7 @@ export function App({ root, terms, agents }: { root: Topic; terms: Record<string
     return () => clearTimeout(timer);
   }, [target]);
 
-  useGestures(page, topics, latest, zoom);
+  useEffect(() => watchGestures(page.current!, topics, latest, zoom), [topics, zoom]);
 
   const context = useMemo(() => ({ open, actions }), [open, actions]);
   return (
@@ -184,7 +185,7 @@ function Figure({ alt, children }: { alt: string; children: ReactNode }) {
   useEffect(() => { if (large) dialog.current?.showModal(); }, [large]);
   return <>
     <button type="button" className="figure" aria-label={"Enlarge: " + alt} onClick={() => setLarge(true)}>{children}</button>
-    {large && <dialog ref={dialog} className="large" aria-label={alt} onClick={() => dialog.current?.close()} onClose={() => setLarge(false)} onWheel={event => event.stopPropagation()}>
+    {large && <dialog ref={dialog} className="large" aria-label={alt} onClick={() => dialog.current?.close()} onClose={() => setLarge(false)}>
       <button type="button" aria-label="Close">×</button>
       {children}
     </dialog>}
@@ -278,80 +279,6 @@ function Slider({ names, at, hold, release }: { names: string[]; at: number; hol
     </div>
     {moving && <span className="level">{names[at]}</span>}
   </>;
-}
-
-/**
- * Turning the wheel over a sentence zooms it, pinching zooms the topic under the pointer or between the fingers. A gesture is
- * either a zoom or a scroll from its start to its end, so scrolling never opens what happens to pass under the pointer.
- */
-function useGestures(page: React.RefObject<HTMLElement | null>, topics: Map<string, { topic: Topic; path: Topic[] }>, open: React.RefObject<Open>, zoom: (topic: Topic, open: boolean) => void) {
-  useEffect(() => {
-    const element = page.current!;
-    let kind: "zoom" | "scroll" | undefined, topic: Topic | undefined, turned = 0, last = 0;
-    const pause = 180, first = 24, next = 420, pinchStep = 24;
-
-    // The innermost topic at a point that can still move that way; zooming out goes on with the topics around it.
-    const at = (from: Element, by: number, inside: boolean): Topic | undefined => {
-      const id = from.closest<HTMLElement>("[data-topic]")?.dataset.topic;
-      const found = id ? topics.get(id) : undefined;
-      if (!found) return;
-      const chain = by < 0 || inside ? [found.topic, ...found.path.toReversed()] : [found.topic];
-      return chain.find(item => zooms(item) && open.current.has(item.id) === by < 0);
-    };
-    const wheel = (event: WheelEvent) => {
-      const pinch = event.ctrlKey || event.metaKey;
-      const by = pinch ? -event.deltaY : event.deltaY;
-      if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.deltaY === 0) return;
-      if (event.timeStamp - last > pause) { kind = undefined; turned = 0; }
-      last = event.timeStamp;
-      const target = event.target as Element;
-      if (!kind) {
-        const line = target.closest("[data-line]");
-        // Turning back over the page's text scrolls up first and zooms out once the page is at its top.
-        const free = pinch || (line !== null && (by > 0 || scrollY <= 0));
-        topic = free ? at(target, by, pinch) : undefined;
-        kind = pinch || topic ? "zoom" : "scroll";
-        turned = 0;
-      }
-      if (kind === "scroll") return;
-      event.preventDefault();
-      const before = turned;
-      turned += by;
-      const count = (distance: number) => { const far = Math.abs(distance), one = pinch ? pinchStep : first, more = pinch ? pinchStep * 2 : next; return far < one ? 0 : 1 + Math.floor((far - one) / more); };
-      if (count(turned) > count(before)) {
-        const now = at(target, by, pinch) ?? topic;
-        if (now) zoom(now, by > 0);
-      }
-    };
-    let apart = 0, between: Element | undefined;
-    const distance = (event: TouchEvent) => Math.hypot(event.touches[0]!.clientX - event.touches[1]!.clientX, event.touches[0]!.clientY - event.touches[1]!.clientY);
-    const start = (event: TouchEvent) => {
-      if (event.touches.length !== 2) return;
-      event.preventDefault();
-      apart = distance(event);
-      between = document.elementFromPoint((event.touches[0]!.clientX + event.touches[1]!.clientX) / 2, (event.touches[0]!.clientY + event.touches[1]!.clientY) / 2) ?? undefined;
-    };
-    const move = (event: TouchEvent) => {
-      if (event.touches.length !== 2 || !between) return;
-      event.preventDefault();
-      const ratio = distance(event) / apart;
-      if (ratio > 0.75 && ratio < 1.35) return;
-      const by = ratio > 1 ? 1 : -1, now = at(between, by, true);
-      if (now) zoom(now, by > 0);
-      apart = distance(event);
-    };
-    const end = () => { between = undefined; };
-    element.addEventListener("wheel", wheel, { passive: false });
-    element.addEventListener("touchstart", start, { passive: false });
-    element.addEventListener("touchmove", move, { passive: false });
-    element.addEventListener("touchend", end);
-    return () => {
-      element.removeEventListener("wheel", wheel);
-      element.removeEventListener("touchstart", start);
-      element.removeEventListener("touchmove", move);
-      element.removeEventListener("touchend", end);
-    };
-  }, [page, topics, open, zoom]);
 }
 
 /** Every sentence at its most detailed, for readers without JavaScript and for search engines. */
