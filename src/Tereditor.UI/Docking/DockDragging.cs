@@ -18,16 +18,34 @@ public sealed partial class DockSurface
     private DragDraft? draft;
     private DropTarget? drop;
     private IPointer? capturedPointer;
+    private WindowBase? dragWindow;
     private bool dragging;
     public bool IsDragging => dragging;
     /// <summary>Raised when a tab drag starts or ends.</summary>
     public event Action? DraggingChanged;
 
+    private bool IsWindowActive() => dragWindow is not { IsActive: false } && TopLevel.GetTopLevel(this) is not WindowBase { IsActive: false };
+
+    private void OnWindowDeactivated(object? sender, EventArgs e) => CancelDrag();
+
     private void InstallPointerGestures()
     {
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (dragWindow is not null) dragWindow.Deactivated -= OnWindowDeactivated;
+            dragWindow = TopLevel.GetTopLevel(this) as WindowBase;
+            if (dragWindow is not null) dragWindow.Deactivated += OnWindowDeactivated;
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            CancelDrag();
+            if (dragWindow is not null) dragWindow.Deactivated -= OnWindowDeactivated;
+            dragWindow = null;
+        };
         AddHandler(PointerMovedEvent, (_, e) =>
         {
             if (draft is null || draft.Epoch != Session.Epoch || draft.Pointer != e.Pointer) return;
+            if (!IsWindowActive()) { CancelDrag(); return; }
             var position = e.GetPosition(this);
             if (!dragging)
             {
@@ -45,8 +63,9 @@ public sealed partial class DockSurface
             if (draft is not null && draft.Pointer != e.Pointer) return;
             if (!dragging) { draft = null; FlushRefresh(); return; }
             var origin = draft; var destination = drop;
+            var active = IsWindowActive();
             CancelDrag();
-            if (origin is not null && destination is not null && origin.Epoch == Session.Epoch)
+            if (active && origin is not null && destination is not null && origin.Epoch == Session.Epoch)
             {
                 if (destination.Boundary >= 0) Session.MoveToNewGroupAt(origin.Tab, origin.Source, destination.Region, destination.Boundary);
                 else if (destination.PaneWith.Length > 0) Session.GroupTabs(destination.Group, origin.Tab, destination.PaneWith, destination.Direction);
@@ -55,7 +74,7 @@ public sealed partial class DockSurface
             }
             e.Handled = true;
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
-        PointerCaptureLost += (_, _) => { if (dragging) CancelDrag(); };
+        PointerCaptureLost += (_, _) => { if (draft is not null || dragging) CancelDrag(); };
         AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.Key == Key.Escape && draft is not null) { CancelDrag(); e.Handled = true; }
@@ -80,6 +99,8 @@ public sealed partial class DockSurface
 
     private void ArmDrag(PointerPressedEventArgs e, string tab, string source)
     {
+        if (!IsWindowActive()) return;
+        if (e.Pointer.Type == PointerType.Mouse && e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed) return;
         dropValidity.Clear();
         // A touch must be held first: one that moves earlier drops the draft, so a finger can still scroll Projects.
         draft = new(tab, source, e.GetPosition(this), Session.Epoch, e.Pointer,

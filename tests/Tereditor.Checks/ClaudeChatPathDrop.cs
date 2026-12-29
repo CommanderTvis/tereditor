@@ -71,6 +71,27 @@ internal static partial class ClaudeChatUiChecks
             app.Click(project);
             Until(() => window.AtProjectHome);
             Require(seen.Count == 2, "A plain click after a drag opens the row and starts no drag.");
+            // Deactivation, Escape, and missed releases cancel rail drags so screenshot gestures never paste paths.
+            var worktreeButton = WorkspaceFixture.Select(app, worktree);
+            var atWorktree = Center(worktreeButton);
+            var platform = window.PlatformImpl!;
+            ((Action)platform.GetType().GetProperty("Deactivated")!.GetValue(platform)!)();
+            Dispatcher.UIThread.RunJobs();
+            window.MouseMove(atWorktree); Dispatcher.UIThread.RunJobs();
+            window.MouseDown(atWorktree, MouseButton.Left);
+            window.MouseMove(new Point(atWorktree.X + 30, atWorktree.Y), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(new Point(atWorktree.X + 30, atWorktree.Y), MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Require(seen.Count == 2, "Dragging a rail row on an inactive window must start no path drag.");
+            ((Action)platform.GetType().GetProperty("Activated")!.GetValue(platform)!)();
+            Dispatcher.UIThread.RunJobs();
+            window.MouseMove(atWorktree); Dispatcher.UIThread.RunJobs();
+            window.MouseDown(atWorktree, MouseButton.Left);
+            window.MouseMove(new Point(atWorktree.X + 2, atWorktree.Y), RawInputModifiers.None);
+            window.MouseMove(new Point(atWorktree.X + 30, atWorktree.Y), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(new Point(atWorktree.X + 30, atWorktree.Y), MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Require(seen.Count == 2, "Seeing the left button up after a rail press must cancel the pending drag.");
             // The Files tree is no target for a path: it neither moves nor imports the workspace.
             app.Click(WorkspaceFixture.Select(app, worktree));
             Until(() => !window.AtProjectHome && window.WorkspaceRoot == worktree);

@@ -12,7 +12,7 @@ namespace Tereditor.UI;
 public sealed partial class WorkbenchWindow
 {
     /// <summary>A dragged rail row's path as the host sees it, and the workbench that owns the rail.</summary>
-    internal sealed record WorkspacePathDrag(Workbench Owner, string Path);
+    internal sealed record WorkspacePathDrag(Workbench Owner, string Path, FileDragSession? Session = null);
 
     /// <summary>
     /// A format of its own, so no Files tree, license window or other file target mistakes a workspace for a file to move or import.
@@ -41,26 +41,70 @@ public sealed partial class WorkbenchWindow
     private Func<bool> WirePathDragSource(Button button, Func<string?> path)
     {
         PointerPressedEventArgs? pressed = null;
+        FileDragSession? activeSession = null;
         Point origin = default;
         var dragged = false;
+        void Cancel()
+        {
+            pressed = null;
+            activeSession?.End();
+            activeSession = null;
+        }
+        void OnDeactivated(object? sender, EventArgs e) => Cancel();
+        void OnKeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Escape || (pressed is null && activeSession is null)) return;
+            Cancel();
+            e.Handled = true;
+        }
+        button.AttachedToVisualTree += (_, _) =>
+        {
+            Deactivated -= OnDeactivated;
+            Deactivated += OnDeactivated;
+            RemoveHandler(KeyDownEvent, OnKeyDown);
+            AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
+        };
+        button.DetachedFromVisualTree += (_, _) =>
+        {
+            Deactivated -= OnDeactivated;
+            RemoveHandler(KeyDownEvent, OnKeyDown);
+            Cancel();
+        };
         button.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
         {
             dragged = false;
-            pressed = e.GetCurrentPoint(button).Properties.IsLeftButtonPressed && e.Pointer.Type == PointerType.Mouse ? e : null;
+            Cancel();
+            var properties = e.GetCurrentPoint(button).Properties;
+            pressed = IsActive && e.Pointer.Type == PointerType.Mouse &&
+                properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed && properties.IsLeftButtonPressed ? e : null;
             origin = e.GetPosition(button);
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
-        button.AddHandler(InputElement.PointerReleasedEvent, (_, _) => pressed = null, RoutingStrategies.Tunnel, handledEventsToo: true);
+        button.AddHandler(InputElement.PointerReleasedEvent, (_, e) =>
+        {
+            if (pressed is not null && ReferenceEquals(pressed.Pointer, e.Pointer)) pressed = null;
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        button.PointerCaptureLost += (_, e) =>
+        {
+            if (pressed is not null && ReferenceEquals(pressed.Pointer, e.Pointer)) pressed = null;
+        };
         button.AddHandler(InputElement.PointerMovedEvent, async (_, e) =>
         {
-            if (pressed is null || dragged || !button.IsEnabled || !e.GetCurrentPoint(button).Properties.IsLeftButtonPressed) return;
+            if (pressed is null || dragged || !ReferenceEquals(e.Pointer, pressed.Pointer)) return;
+            if (!IsActive || !button.IsEnabled || !e.GetCurrentPoint(button).Properties.IsLeftButtonPressed)
+            {
+                pressed = null;
+                return;
+            }
             var at = e.GetPosition(button);
             if (Math.Abs(at.X - origin.X) < PathDragDistance && Math.Abs(at.Y - origin.Y) < PathDragDistance) return;
-            if (path() is not { Length: > 0 } dragPath || !WorkspaceMounted) return;
+            if (path() is not { Length: > 0 } dragPath || !WorkspaceMounted) { pressed = null; return; }
             var trigger = pressed;
             dragged = true; pressed = null;
+            var session = new FileDragSession(() => !IsActive);
+            activeSession = session;
             try
             {
-                var source = new WorkspacePathDrag(workbench, dragPath);
+                var source = new WorkspacePathDrag(workbench, dragPath, session);
                 if (StartPathDrag is { } start) await start(trigger, source);
                 else
                 {
@@ -70,6 +114,11 @@ public sealed partial class WorkbenchWindow
             }
             catch (OperationCanceledException) { }
             catch (Exception error) { Report(error); }
+            finally
+            {
+                session.End();
+                if (ReferenceEquals(activeSession, session)) activeSession = null;
+            }
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         return () => { var was = dragged; dragged = false; return was; };
     }
@@ -77,8 +126,10 @@ public sealed partial class WorkbenchWindow
     /// <summary>The host path a drag carries into a terminal or chat: a rail row, or a Files pane entry, both from this workbench.</summary>
     internal string? DraggedHostPath(IDataTransfer data)
     {
-        if (data.TryGetValue(WorkspacePathFormat) is { } row) return ReferenceEquals(row.Owner, workbench) ? row.Path : null;
-        if (data.TryGetValue(WorkspaceFileFormat) is { } file) return ReferenceEquals(file.Owner, workbench) ? Path.Combine(file.Root, file.Path) : null;
+        if (data.TryGetValue(WorkspacePathFormat) is { } row)
+            return ReferenceEquals(row.Owner, workbench) && row.Session is not { IsLive: false } ? row.Path : null;
+        if (data.TryGetValue(WorkspaceFileFormat) is { } file)
+            return ReferenceEquals(file.Owner, workbench) && file.Session is not { IsLive: false } ? Path.Combine(file.Root, file.Path) : null;
         return null;
     }
 

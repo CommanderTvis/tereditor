@@ -443,6 +443,18 @@ internal static class UiChecks
         window.MouseUp(point + new Vector(30, 40), MouseButton.Left);
         Require(!surface.IsDragging && window.Layout.Epoch == epoch &&
             window.Layout.Group(originalGroup).Tools.Any(tab => tab.Id == "files"), "Escape changed the source.");
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseMove(point + new Vector(30, 40));
+        Dispatcher.UIThread.RunJobs();
+        Require(surface.IsDragging, "Pointer drag did not restart before deactivation check.");
+        var dockPlatform = window.PlatformImpl!;
+        ((Action)dockPlatform.GetType().GetProperty("Deactivated")!.GetValue(dockPlatform)!)();
+        Dispatcher.UIThread.RunJobs();
+        window.MouseUp(point + new Vector(30, 40), MouseButton.Left);
+        Require(!surface.IsDragging && window.Layout.Epoch == epoch &&
+            window.Layout.Group(originalGroup).Tools.Any(tab => tab.Id == "files"), "Window deactivation must cancel an active tab drag.");
+        ((Action)dockPlatform.GetType().GetProperty("Activated")!.GetValue(dockPlatform)!)();
+        Dispatcher.UIThread.RunJobs();
 
         // Move a tool to the Projects tab strip, then verify a single canonical placement.
         source = Find<Button>(window, "Tab_files");

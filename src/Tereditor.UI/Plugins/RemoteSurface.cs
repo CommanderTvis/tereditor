@@ -497,7 +497,7 @@ internal sealed class RemoteSurface : Decorator
 
     private void Rescaled(object? sender, EventArgs e) => InvalidateArrange();
 
-    private void Deactivated(object? sender, EventArgs e) => Dismiss();
+    private void Deactivated(object? sender, EventArgs e) { held = null; Dismiss(); }
 
     // A press anywhere in the app outside this surface and its popups dismisses them, and still reaches what it pressed.
     private void PressedAnywhere(object? sender, PointerPressedEventArgs e)
