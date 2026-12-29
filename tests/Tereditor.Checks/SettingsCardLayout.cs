@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.VisualTree;
 
+using Tereditor.Plugins.UI.Kit;
+
 namespace Tereditor.Checks;
 
 // A page that fills the settings body (SettingsBody.FillHeight) as SettingsView shows it: a padded scroller, the section heading, then the page.
@@ -26,31 +28,36 @@ internal static class SettingsCardLayout
         {
             if (!condition) throw new InvalidOperationException(name + " at a settings body of " + window.Height + ": " + message + " (page " + page.Bounds.Height + ", extent " + body.Extent.Height + ", viewport " + body.Viewport.Height + ")");
         }
+        void Verify(double height, bool expectFitWithoutScroll)
+        {
+            window.Height = height;
+            body.Offset = default;
+            Layout();
+            var button = page.GetVisualDescendants().OfType<Button>().First(candidate => candidate.Name == buttonName || candidate.Content is TextBlock { Text: var text } && text == buttonName);
+            var presenter = body.GetVisualDescendants().OfType<ScrollContentPresenter>().First();
+            bool Shown() => button.TranslatePoint(default, presenter) is { } at && at.Y >= -0.5 && at.Y + button.Bounds.Height <= presenter.Bounds.Height + 0.5;
+            Require(button.IsEffectivelyEnabled && button.Opacity == 1, "the button under the list is enabled");
+            var rail = page.GetVisualDescendants().OfType<ListBox>().First(list => list.Name == railName);
+            Require(rail.Bounds.Height >= 60, "the list keeps room for a row, got " + rail.Bounds.Height);
+            if (!expectFitWithoutScroll || body.Extent.Height > body.Viewport.Height + 1)
+            {
+                if (expectFitWithoutScroll) Require(false, "the heading and the page fit without an outer scroll bar");
+                body.ScrollToEnd();
+                Layout();
+                Require(Shown(), "scrolling to the end shows the whole button under the list");
+            }
+            else
+                Require(Shown(), "the button under the list is whole without scrolling");
+        }
         try
         {
             foreach (var height in new[] { 516, MinimumCardBody, 516, ShortBody })
-            {
-                window.Height = height;
-                body.Offset = default;
-                Layout();
-                var button = page.GetVisualDescendants().OfType<Button>().First(candidate => candidate.Name == buttonName || candidate.Content is TextBlock { Text: var text } && text == buttonName);
-                var presenter = body.GetVisualDescendants().OfType<ScrollContentPresenter>().First();
-                bool Shown() => button.TranslatePoint(default, presenter) is { } at && at.Y >= -0.5 && at.Y + button.Bounds.Height <= presenter.Bounds.Height + 0.5;
-                Require(button.IsEffectivelyEnabled && button.Opacity == 1, "the button under the list is enabled");
-                var rail = page.GetVisualDescendants().OfType<ListBox>().First(list => list.Name == railName);
-                Require(rail.Bounds.Height >= 60, "the list keeps room for a row, got " + rail.Bounds.Height);
-                if (height == ShortBody)
-                {
-                    body.ScrollToEnd();
-                    Layout();
-                    Require(Shown(), "scrolling to the end shows the whole button under the list");
-                }
-                else
-                {
-                    Require(body.Extent.Height <= body.Viewport.Height + 1, "the heading and the page fit without an outer scroll bar");
-                    Require(Shown(), "the button under the list is whole without scrolling");
-                }
-            }
+                Verify(height, expectFitWithoutScroll: height != ShortBody);
+            // A wider font (like Linux's DejaVu Sans) wraps the prose above the list onto extra lines; the list still keeps room
+            // for a row and scrolling to the end still reaches the whole button under it.
+            window.FontFamily = Ui.CodeFont;
+            foreach (var height in new[] { ShortBody, MinimumCardBody, 516 })
+                Verify(height, expectFitWithoutScroll: height == 516);
         }
         finally
         {

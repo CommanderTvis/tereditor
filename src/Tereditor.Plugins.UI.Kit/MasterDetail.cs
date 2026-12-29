@@ -98,10 +98,24 @@ public sealed class MasterDetail : Grid
         return true;
     }
 
+    private const double RailRowSpacing = 8;
+
+    /// <summary>The shortest height the list keeps when its page is squeezed, so at least one row stays visible.</summary>
+    internal const double MinimumRailHeight = 62;
+
     /// <summary>Header and Footer keep their size and the list takes the rest and scrolls on its own, so the page around it does not move.</summary>
     private Grid RailColumn()
     {
-        var column = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), RowSpacing = 8 };
+        var column = new Grid
+        {
+            RowDefinitions = new RowDefinitions
+            {
+                new(GridLength.Auto),
+                new(GridLength.Star) { MinHeight = MinimumRailHeight },
+                new(GridLength.Auto)
+            },
+            RowSpacing = RailRowSpacing
+        };
         Grid.SetRow(Rail, 1);
         Grid.SetRow(Footer, 2);
         column.Children.Add(Header);
@@ -109,6 +123,10 @@ public sealed class MasterDetail : Grid
         column.Children.Add(Footer);
         return column;
     }
+
+    // Header and Footer sit in Auto rows, so their DesiredSize stays their true height even while the page is squeezed; adding
+    // MinimumRailHeight gives the shortest height this MasterDetail can take without crushing the list or clipping the footer.
+    internal double MinimumHeight => Header.DesiredSize.Height + Footer.DesiredSize.Height + RailRowSpacing * 2 + MinimumRailHeight;
 
     public ListBox Rail { get; }
 
