@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 
 namespace Tereditor.UI.Docking;
@@ -112,6 +113,12 @@ public sealed partial class DockSurface : Grid
     private readonly List<(Control Control, string Group, bool Header)> sites = [];
     private readonly Grid shell = new();
     private readonly Border centerRegion = new() { Name = "CenterRegion" };
+    // The main column: the global tabs' strip over the project's center, which the shown global tab covers. Both bodies live as long as
+    // the surface, so neither a rebuild nor a project switch detaches what the global tab shows.
+    private readonly Grid centerStack = new() { RowDefinitions = new RowDefinitions("Auto,*") };
+    private readonly Border globalStrip = new() { Name = "TabStrip_global", IsVisible = false };
+    private readonly Border centerBody = new() { Name = "CenterBody" };
+    private readonly DockPanel globalBody = new() { Name = "GlobalBody", IsVisible = false };
     private readonly Dictionary<string, Border> auxiliaryRegions = new[] { "left", "right" }
         .ToDictionary(region => region, region => new Border { Name = "AuxiliaryRegion_" + region });
     private readonly Canvas overlay = new() { IsHitTestVisible = false };
@@ -155,6 +162,8 @@ public sealed partial class DockSurface : Grid
         ColumnDefinitions = new ColumnDefinitions($"{RailWidth},*,{RailWidth}");
         Grid.SetColumn(shell, 1); Grid.SetColumnSpan(overlay, 3);
         Children.Add(shell); Children.Add(overlay);
+        Ui.Place(centerStack, globalStrip); Ui.Place(centerStack, centerBody, 1); Ui.Place(centerStack, globalBody, 1);
+        centerRegion.Child = centerStack;
         Grid.SetColumn(centerRegion, 2); shell.Children.Add(centerRegion);
         foreach (var region in auxiliaryRegions.Values) shell.Children.Add(region);
         InstallPointerGestures();
@@ -177,6 +186,38 @@ public sealed partial class DockSurface : Grid
         };
         if (build) Rebuild();
     }
+
+    /// <summary>The global tabs' strip on top of the main column; null when they are off.</summary>
+    internal Control? GlobalStrip
+    {
+        get => globalStrip.Child;
+        set
+        {
+            if (ReferenceEquals(globalStrip.Child, value)) return;
+            globalStrip.Child = value; globalStrip.IsVisible = value is not null;
+            if (topRightReserve.Width > 0 && Children.Count > 0 && !Drawers) Rebuild();
+        }
+    }
+
+    /// <summary>Whether a global tab covers the project's center, whose tabs then do not take the keyboard.</summary>
+    internal bool GlobalShown => globalBody.IsVisible;
+
+    /// <summary>Shows a global tab's content over the project's center, or the project's center again (null). The side panels stay as they are.</summary>
+    internal void ShowGlobal(Control? content)
+    {
+        if (content is not null) { globalBody.Background = Ui.Surface; globalBody.Mount(() => ReferenceEquals(content.Parent, globalBody) ? content : Adopt(content), keep: true); }
+        else globalBody.Child = null;
+        var shown = content is not null;
+        if (globalBody.IsVisible == shown) return;
+        globalBody.IsVisible = shown; centerBody.IsVisible = !shown;
+        foreach (var update in activeTabUpdates.Values) update();
+    }
+
+    /// <summary>Whether the keyboard is in the shown global tab or its strip.</summary>
+    internal bool GlobalFocused => globalBody.IsKeyboardFocusWithin || globalStrip.IsKeyboardFocusWithin;
+
+    /// <summary>Whether a control sits in a side panel, so keys that act on tabs mean that panel's.</summary>
+    internal bool InSidePanel(Visual control) => auxiliaryRegions.Values.Any(region => region.IsVisualAncestorOf(control));
 
     private bool CancelForLayoutChange()
     {
@@ -235,7 +276,7 @@ public sealed partial class DockSurface : Grid
         renderedMode = CenterTabs?.Invoke();
         foreach (var control in shell.Children.Where(control => control != centerRegion && !auxiliaryRegions.Values.Contains(control)).ToArray())
             shell.Children.Remove(control);
-        centerRegion.Child = null;
+        centerBody.Child = null;
         foreach (var region in auxiliaryRegions.Values)
         {
             region.Child = null; region.IsVisible = false;
@@ -255,7 +296,7 @@ public sealed partial class DockSurface : Grid
         shell.ColumnDefinitions.Add(new(new GridLength(right ? 1 : 0)));
         shell.ColumnDefinitions.Add(new(right ? new GridLength(widths.Right, GridUnitType.Star) : new GridLength(0)));
         shell.RowDefinitions.Add(new(new GridLength(1, GridUnitType.Star)));
-        centerRegion.Child = BuildCenter(state.Center);
+        centerBody.Child = BuildCenter(state.Center);
         if (left) PlaceAuxiliary(Home ? BuildHomePane() : BuildAuxiliary("left"), "left", 0, 1);
         if (right) PlaceAuxiliary(BuildAuxiliary("right"), "right", 4, 1);
         if (left) OuterSeparator("left", 1, 1);
@@ -270,9 +311,17 @@ public sealed partial class DockSurface : Grid
     private void ReserveTopRight(bool right)
     {
         topRightStrip = null;
-        centerRegion.Margin = default;
+        centerRegion.Margin = default; globalStrip.MinHeight = 0; globalStrip.Padding = default;
         foreach (var region in auxiliaryRegions.Values) region.Margin = default;
         if (topRightReserve.Width <= 0) return;
+        if (!right && globalStrip.Child is not null)
+        {
+            // The global strip is the top right then: it takes the row, and its controls stop before the window's.
+            globalStrip.MinHeight = topRightReserve.Height; globalStrip.Padding = new Thickness(0, 0, topRightReserve.Width, 0);
+            globalStrip.Background = Ui.Elevated;
+            topRightStrip = globalStrip;
+            return;
+        }
         if (!right) { centerRegion.Margin = new Thickness(0, topRightReserve.Height, 0, 0); return; }
         var side = auxiliaryRegions["right"];
         if (side.GetLogicalDescendants().OfType<Border>().FirstOrDefault(border => border.Name?.StartsWith("TabStrip_", StringComparison.Ordinal) == true) is { } strip)
@@ -291,7 +340,7 @@ public sealed partial class DockSurface : Grid
     {
         foreach (var width in new[] { 0d, 0, 1, 0, 0 }) shell.ColumnDefinitions.Add(new(new GridLength(width, width > 0 ? GridUnitType.Star : GridUnitType.Pixel)));
         shell.RowDefinitions.Add(new(new GridLength(1, GridUnitType.Star)));
-        centerRegion.Child = BuildCenter(state.Center);
+        centerBody.Child = BuildCenter(state.Center);
         pageBodies.Clear();
         foreach (var frame in auxiliaryRegions.Values)
         {

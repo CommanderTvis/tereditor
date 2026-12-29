@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Tereditor.UI.Docking.GlobalTabItem"
+             MinWidth="96" MaxWidth="192">
+  <Border x:Name="Frame" BorderThickness="0,0,1,0">
+    <Grid ColumnDefinitions="*,Auto">
+      <Button x:Name="GlobalTab" Classes="dock-tab-button" Background="Transparent" BorderThickness="0" CornerRadius="0"
+              Padding="8,4,0,4" Height="28" MinWidth="0" MinHeight="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+              VerticalAlignment="Center" AutomationProperties.ControlTypeOverride="TabItem">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+          <ContentControl x:Name="TabIcon" VerticalAlignment="Center" />
+          <TextBlock x:Name="TabTitle" Grid.Column="1" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <ContentControl x:Name="TabMark" Grid.Column="2" VerticalAlignment="Center" />
+        </Grid>
+      </Button>
+      <ContentControl x:Name="CloseHost" Grid.Column="1" Margin="6,0,6,0" VerticalAlignment="Center" />
+      <Border x:Name="ActiveGlobalTab" Grid.ColumnSpan="2" Height="2" CornerRadius="1" VerticalAlignment="Bottom" IsHitTestVisible="False" />
+    </Grid>
+  </Border>
+</UserControl>

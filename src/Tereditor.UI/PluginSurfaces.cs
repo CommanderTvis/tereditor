@@ -347,7 +347,7 @@ public sealed partial class WorkbenchWindow
     private void RefreshPluginDocuments()
     {
         var stale = documentContent.Where(pair => pair.Value is ContentControl { Name: { } name } && name.StartsWith("PluginMount_", StringComparison.Ordinal) &&
-            Layout.State.Workspaces.Values.SelectMany(view => view.Documents.Values.SelectMany(tabs => tabs)).Any(tab => tab.Kind == PluginDocumentKind && pair.Key.EndsWith(tab.Id, StringComparison.Ordinal) &&
+            Layout.State.Workspaces.Values.SelectMany(view => view.Documents.Values.SelectMany(tabs => tabs)).Concat(globalTabs).Any(tab => tab.Kind == PluginDocumentKind && pair.Key.EndsWith(tab.Id, StringComparison.Ordinal) &&
             Plugins.Document(tab.Path.Split(':')[0]) is null)).Select(pair => pair.Key).ToArray();
         foreach (var key in stale) DropDocumentContent(key);
         // The center is rebuilt only when a plugin document needs it: one whose plugin went away, or one waiting on a plugin that is back.
@@ -368,7 +368,8 @@ public sealed partial class WorkbenchWindow
         var result = await Panels.Dialogs.Prompt(this, "Rename " + tab.Title, ("Name", tab.Title));
         if (result is not [var raw] || raw.Trim() is not { Length: > 0 } title || title == tab.Title) return;
         var id = tab.Path[(tab.Path.IndexOf(':') + 1)..];
-        Layout.Retitle(workspace, tab.Id, title);
+        if (IsGlobalTab(workspace, tab.Id)) globalChatTitles[tab.Id] = title;
+        else Layout.Retitle(workspace, tab.Id, title);
         try { rename(new PluginDocumentProps(workspace, id, title), title); }
         catch (Exception error) { Report(error); }
         // The host holds the name as the user's, so an agent's set_title does not replace it.
@@ -394,6 +395,7 @@ public sealed partial class WorkbenchWindow
 
     internal Task OpenPluginDocumentAsync(string workspace, string scheme, string id, string title)
     {
+        if (OpensGlobally(workspace, tabId: AttentionNotification.DocumentTabKey(scheme, id))) return OpenGlobalChatAsync(scheme, id, title);
         if (!WorkspaceMounted || workspace != workspaceRoot || Plugins.Document(scheme) is null) return Task.CompletedTask;
         Layout.Open(new(AttentionNotification.DocumentTabKey(scheme, id), title, PluginDocumentKind, $"{scheme}:{id}"), keep: true);
         // Known from the open, so closing a tab that was never shown still reaches its owner.
@@ -409,6 +411,8 @@ public sealed partial class WorkbenchWindow
     {
         foreach (var key in pluginDocuments.Keys.Where(key => live is null || !live.Contains(key)).ToArray())
         {
+            // Another window still shows the global tabs: closing this one ends none of their chats.
+            if (globalDocuments.Contains(key)) { ForgetGlobalChat(key, ends: live is null && !workbench.Windows.Any(window => window != this)); continue; }
             var (registration, props) = pluginDocuments[key];
             pluginDocuments.Remove(key);
             widthSavers.Remove(CompanionKey(new CompanionHost(props.WorkspaceId, props.Id)));
@@ -419,12 +423,12 @@ public sealed partial class WorkbenchWindow
     }
 
     // A plugin document is not a file: nothing is read, and the control exists only while its plugin is live.
-    private Control PluginDocumentContent(DockTab tab, string key)
+    private Control PluginDocumentContent(DockTab tab, string key, string? workspace = null)
     {
         var split = tab.Path.IndexOf(':');
         var scheme = split < 0 ? tab.Path : tab.Path[..split];
         if (Plugins.Document(scheme) is not { } owner) return Ui.Text($"This document needs the plugin that owns \"{scheme}\".", Ui.Muted, 12);
-        var props = new PluginDocumentProps(workspaceRoot, split < 0 ? "" : tab.Path[(split + 1)..], tab.Title);
+        var props = new PluginDocumentProps(workspace ?? workspaceRoot, split < 0 ? "" : tab.Path[(split + 1)..], tab.Title);
         var content = Mount(owner.PluginId, () => owner.Value.Create(props));
         WirePathDrop(content);
         pluginDocuments[key] = (owner.Value, props);
@@ -454,6 +458,7 @@ public sealed partial class WorkbenchWindow
 
     /// <summary>Whether a tab of this window is a document that hosts companions with this workspace and id.</summary>
     internal bool HoldsCompanionDocument(CompanionHost host) =>
+        host.WorkspaceId == GlobalHome && globalTabs.Any(tab => tab.Kind == PluginDocumentKind && tab.Path.EndsWith(":" + host.TabKey, StringComparison.Ordinal)) ||
         Layout.State.Workspaces.GetValueOrDefault(host.WorkspaceId)?.Documents.Values.SelectMany(tabs => tabs)
             .Any(tab => tab.Kind == PluginDocumentKind && PluginDocumentOwner(tab) is { Value.HostsCompanions: true } && tab.Path.EndsWith(":" + host.TabKey, StringComparison.Ordinal)) == true;
 
@@ -715,6 +720,8 @@ public sealed partial class WorkbenchWindow
 
     internal IEnumerable<(string Workspace, IReadOnlyList<DockTab> Tabs, IReadOnlyList<string> Shown)> TerminalTabs()
     {
+        if (GlobalHome is { } home && globalTabs.Where(tab => tab.Kind == "terminal").ToArray() is { Length: > 0 } global)
+            yield return (home, global, activeGlobal is { } active && global.Any(tab => tab.Id == active) ? [active] : []);
         foreach (var (workspace, view) in Layout.State.Workspaces)
         {
             if (workspace.StartsWith("home:", StringComparison.Ordinal)) continue;
@@ -834,6 +841,7 @@ public sealed partial class WorkbenchWindow
 
     internal async Task<string> OpenPluginTerminalAsync(string workspace, TerminalOpenOptions options)
     {
+        if (OpensGlobally(workspace, options.GroupId, options.TabKey)) return await OpenGlobalTerminalAsync(options);
         if (options.Command is not null)
         {
             try { await Host.LanguageAsync(new(workspace, Operation: "prepareAgent")); }
@@ -858,11 +866,14 @@ public sealed partial class WorkbenchWindow
 
     /// <summary>Whether this window has a plugin document's tab open in the workspace, shown or not; reads the layout only.</summary>
     internal bool HoldsDocument(string workspace, string tabKey) =>
-        tabKey.StartsWith("plugin:", StringComparison.Ordinal) && Layout.State.Workspaces.TryGetValue(workspace, out var view) &&
+        tabKey.StartsWith("plugin:", StringComparison.Ordinal) && IsGlobalTab(workspace, tabKey) || tabKey.StartsWith("plugin:", StringComparison.Ordinal) && Layout.State.Workspaces.TryGetValue(workspace, out var view) &&
         view.Documents.Values.Any(tabs => tabs.Any(tab => tab.Id == tabKey && tab.Kind == PluginDocumentKind));
 
     internal async Task RevealTerminalAsync(string workspace, string tabKey)
     {
+        if (IsGlobalTab(workspace, tabKey)) { ShowGlobalTab(tabKey); return; }
+        // The home folder is no workspace to open, whatever once pointed there.
+        if (state.Current.OnlyGlobal(workspace) && workspaceRoot != workspace) return;
         if (!WorkspaceMounted || atHome || workspace != workspaceRoot) await OpenWorkspaceAsync(workspace, false);
         if (!WorkspaceMounted || atHome || workspace != workspaceRoot) return;
         // A plugin document (an agent's chat) is placed with the workspace: select its tab where it is.

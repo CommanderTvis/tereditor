@@ -113,6 +113,7 @@ public sealed partial class WorkbenchWindow
 
     private void ShowWelcome()
     {
+        ShowProject();
         RememberGitSelection(); RememberFilesTree();
         projectRequest++; switching.Cancel(); gitRefresh?.Cancel(); StopWatching();
         switchingWorkspace = false;

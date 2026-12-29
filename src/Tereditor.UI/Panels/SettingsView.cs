@@ -1050,6 +1050,14 @@ public sealed partial class SettingsView : UserControl
             }
         }
         RenderTabs();
+        // The phone layout has no strip, so it does not offer the switch either.
+        foreach (var name in new[] { "GlobalTabsHeading", "GlobalTabsDetail", "GlobalTabsRow" }) PageControl<Control>(panel, name).IsVisible = !window.Workbench.Compact;
+        var global = PageControl<Switch>(panel, "GlobalTabsEnabled");
+        global.IsChecked = state.Current.Settings.GlobalTabs;
+        global.IsEnabled = state.Supports(HostProtocol.GlobalTabs);
+        // The window asks before it closes open tabs; the switch follows the setting when the user keeps them.
+        async Task SetGlobalTabs(bool on) { if (!await window.SetGlobalTabsAsync(on)) global.IsChecked = state.Current.Settings.GlobalTabs; }
+        global.CheckedChange += on => _ = SetGlobalTabs(on);
         var preview = PageControl<CheckBox>(panel, "PreviewTabs");
         preview.IsChecked = state.Preferences.PreviewTabs;
         preview.IsCheckedChanged += (_, _) => { state.Preferences.PreviewTabs = preview.IsChecked == true; Save(); };

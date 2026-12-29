@@ -256,14 +256,14 @@ public sealed partial class DockSurface
                 Background = Ui.Accent,
                 CornerRadius = new CornerRadius(1),
                 IsHitTestVisible = false,
-                IsVisible = tab.Id == selected?.Id && (!nested || Session.View.FocusedCenter == group.Id)
+                IsVisible = tab.Id == selected?.Id && (!nested || Session.View.FocusedCenter == group.Id && !GlobalShown)
             };
             if (vertical) { underline.Width = 2; underline.HorizontalAlignment = nested ? HorizontalAlignment.Right : HorizontalAlignment.Left; }
             else { underline.Height = 2; underline.VerticalAlignment = VerticalAlignment.Bottom; }
             Ui.Place(chrome, underline);
             if (TabOverlay?.Invoke(tab) is { } overlay) Ui.Place(chrome, overlay);
             void UpdateActiveMarker() => underline.IsVisible = Session.Selected(group.Id)?.Id == tab.Id &&
-                (!nested || Session.View.FocusedCenter == group.Id);
+                (!nested || Session.View.FocusedCenter == group.Id && !GlobalShown);
             activeUpdates.Add(() => { UpdateActiveMarker(); UpdateBackground(); });
             void SelectTab() { Session.Select(group.Id, tab.Id); FocusGroup(group.Id, focusContent: true); }
             var button = new DockTabButton(tabs, tab.Id, SelectTab)

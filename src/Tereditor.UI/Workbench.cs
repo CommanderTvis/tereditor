@@ -214,7 +214,12 @@ public sealed class Workbench : IDisposable
         foreach (var window in windows) window.NoteTabActivity(notification.WorkspaceId, notification.TabKey);
         // A result the user is not looking at leaves its workspace unread for every window and client (ThinkRail #770).
         if (notification.Reason != "failed") Signals.ClearFailed(notification.WorkspaceId, notification.TabKey);
-        if (!windows.Any(window => window.IsActive && window.ShowsWorkspace(notification.WorkspaceId)))
+        // A global tab is in no workspace to mark: its own tab carries the failure until it is shown.
+        if (InGlobalTab(notification.WorkspaceId, notification.TabKey))
+        {
+            if (notification.Reason == "failed" && !windows.Any(window => window.IsActive && window.ActiveGlobalTab == notification.TabKey)) Signals.SetFailed(notification.WorkspaceId, notification.TabKey);
+        }
+        else if (!windows.Any(window => window.IsActive && window.ShowsWorkspace(notification.WorkspaceId)))
         {
             if (notification.Reason == "failed") Signals.SetFailed(notification.WorkspaceId, notification.TabKey);
             _ = MarkUnreadAsync(notification.WorkspaceId, notification.Reason is "blocked" or "failed" ? notification.Reason : "done");
@@ -222,6 +227,8 @@ public sealed class Workbench : IDisposable
         if (Notifier is null) return;
         (attention ??= new(this, Notifier, NotificationWindow)).Request(notification);
     }
+
+    internal bool InGlobalTab(string workspace, string tabKey) => State.Current.OnlyGlobal(workspace) || windows.Any(window => window.IsGlobalTab(workspace, tabKey));
 
     private async Task MarkUnreadAsync(string workspace, string reason)
     {

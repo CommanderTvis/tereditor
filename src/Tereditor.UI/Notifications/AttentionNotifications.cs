@@ -63,9 +63,10 @@ internal sealed class AttentionNotifications
         var latest = batch[^1];
         var id = batch.Length == 1 ? BatchId + ":" + latest.WorkspaceId + "\n" + latest.TabKey : BatchId;
         targets[id] = (latest.WorkspaceId, latest.TabKey);
+        var place = workbench.InGlobalTab(latest.WorkspaceId, latest.TabKey) ? "Global tabs" : workbench.State.Label(latest.WorkspaceId);
         notifier.Show(batch.Length == 1
             // A program's notification names its terminal: the tab's title and its workspace.
-            ? new(id, latest.Title, tabs.TryGetValue(latest, out var tab) ? tab + " — " + workbench.State.Label(latest.WorkspaceId) : workbench.State.Label(latest.WorkspaceId), latest.Body)
+            ? new(id, latest.Title, tabs.TryGetValue(latest, out var tab) ? tab + " — " + place : place, latest.Body)
             : new(id, "tereditor", null, $"{batch.Length} terminals need your attention"));
     }
 

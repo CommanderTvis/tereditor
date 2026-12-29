@@ -329,6 +329,14 @@
           <StackPanel x:Name="PaneDirections" Orientation="Horizontal" Spacing="4" />
         </Border>
         <TextBlock x:Name="PaneDirectionDetail" Classes="settings-description" />
+        <TextBlock x:Name="GlobalTabsHeading" Text="Global tabs" Classes="settings-heading" Margin="0,16,0,0" />
+        <TextBlock x:Name="GlobalTabsDetail" Text="Show a strip above all projects for terminals and agent chats. They start in your home folder and stay open when you switch projects. Turning it off closes them, after asking. Shared by every client of this host." Classes="settings-description" TextWrapping="Wrap" />
+        <Border x:Name="GlobalTabsRow" Classes="settings-row">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock Text="Global tabs" Classes="settings-label" />
+            <rendering:Switch x:Name="GlobalTabsEnabled" Grid.Column="1" Label="Global tabs" />
+          </Grid>
+        </Border>
         <Border Classes="settings-row">
           <StackPanel Spacing="4">
             <CheckBox x:Name="PreviewTabs" Content="Preview tabs" />

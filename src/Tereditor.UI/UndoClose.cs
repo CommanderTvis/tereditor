@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 
+using Tereditor.Plugins.Api;
 using Tereditor.UI.Docking;
 using Tereditor.UI.State;
 
@@ -52,7 +53,7 @@ public sealed partial class WorkbenchWindow
         if (closed.Tab.Kind == "terminal")
         {
             // Only a host-shared terminal whose shell still runs can come back with its process.
-            if (!sharedWorkspaces.Contains(closed.Workspace) ||
+            if (closed.GroupId != GlobalTabs.Group && !sharedWorkspaces.Contains(closed.Workspace) ||
                 documentContent.GetValueOrDefault(key) is Terminal.TerminalView { IsExited: true } or Terminal.TerminalView { IsFailed: true }) return;
             undoableTerminalCloses.Add(key);
         }
@@ -72,12 +73,15 @@ public sealed partial class WorkbenchWindow
         }
     }
 
-    /// <summary>Whether undo would reopen a tab of the shown workspace now.</summary>
+    /// <summary>Whether undo would reopen a tab of the shown workspace or a global tab now.</summary>
     internal bool CanUndoClose()
     {
         PruneUndoCloses();
-        return undoCloses.Any(entry => entry.Tab.Workspace == Layout.State.ActiveWorkspace);
+        return undoCloses.Any(entry => Undoable(entry.Tab));
     }
+
+    // The tabs of the shown workspace, and the global tabs, which every workspace shows.
+    private bool Undoable(ClosedTab closed) => closed.GroupId == GlobalTabs.Group ? GlobalHome == closed.Workspace : closed.Workspace == Layout.State.ActiveWorkspace;
 
     internal bool CanRedoClose() => redoCloses.Any(closed => closed.Workspace == Layout.State.ActiveWorkspace && Layout.GroupOf(closed.Tab.Id) is not null);
 
@@ -85,12 +89,13 @@ public sealed partial class WorkbenchWindow
     internal void UndoClose(ClosedTab? only = null)
     {
         PruneUndoCloses();
-        var entry = undoCloses.LastOrDefault(entry => only is null ? entry.Tab.Workspace == Layout.State.ActiveWorkspace : entry.Tab == only);
+        var entry = undoCloses.LastOrDefault(entry => only is null ? Undoable(entry.Tab) : entry.Tab == only);
         if (entry is null) return;
         undoCloses.Remove(entry);
         Toasts.Dismiss(entry.Toast);
         // Reserving the tab again restores it on the host; its view then attaches to the session it left.
-        if (Layout.Reopen(entry.Tab)) redoCloses.Add(entry.Tab);
+        if (entry.Tab.GroupId == GlobalTabs.Group) ReopenGlobal(entry.Tab);
+        else if (Layout.Reopen(entry.Tab)) redoCloses.Add(entry.Tab);
         undoableTerminalCloses.Remove(entry.Tab.Workspace + ":" + entry.Tab.Tab.Id);
     }
 

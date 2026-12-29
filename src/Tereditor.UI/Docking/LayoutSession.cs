@@ -15,6 +15,8 @@ public sealed partial class LayoutSession
     public event Action<string>? SelectionChanged;
     public event Action<string>? Navigating;
     public event Action? Focused;
+    /// <summary>A center tab was picked, opened or created, or the shown one picked again: whoever covers the center makes way for it.</summary>
+    public event Action? CenterPicked;
     /// <summary>Whether the left side is the fixed Projects rail (see <see cref="UnifiedChrome"/>): no other tool lives there and it is always shown.</summary>
     public bool FixedLeft { get; }
 
@@ -280,6 +282,7 @@ public sealed partial class LayoutSession
     public void Select(string groupId, string tabId)
     {
         if (!CanSelect(groupId, tabId)) return;
+        if (Group(groupId).Region == "center") CenterPicked?.Invoke();
         Navigating?.Invoke(groupId);
         if (Selected(groupId)?.Id == tabId)
         {
@@ -300,6 +303,7 @@ public sealed partial class LayoutSession
     public void Open(DockTab tab, bool keep, string? groupId = null, bool claimPreview = false, bool activate = true)
     {
         if (tab.IsTool && !IsToolAvailable(tab.Id)) return;
+        if (activate) CenterPicked?.Invoke();
         Change(state =>
         {
             var view = Active(state);
@@ -386,7 +390,13 @@ public sealed partial class LayoutSession
     public string? TakeTerminalSource(string workspace, string tabId) => terminalSources.Remove((workspace, tabId), out var source) ? source : null;
 
     /// <summary>Adds a terminal to a group; from a tool pane it creates a tool-free pane directly below and places it there.</summary>
-    public void NewTerminal(string groupId, string? id = null) => Change(state =>
+    public void NewTerminal(string groupId, string? id = null)
+    {
+        if (State.Groups.Any(group => group.Id == groupId && group.Region == "center")) CenterPicked?.Invoke();
+        AddTerminal(groupId, id);
+    }
+
+    private void AddTerminal(string groupId, string? id = null) => Change(state =>
     {
         var group = state.Groups.Single(item => item.Id == groupId);
         var view = Active(state);

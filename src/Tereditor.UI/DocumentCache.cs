@@ -12,7 +12,7 @@ public sealed partial class WorkbenchWindow
     private readonly Dictionary<string, HashSet<string>> documentWorkspaces = [];
 
     private HashSet<string> LiveDocuments() => Layout.State.Workspaces.SelectMany(workspace =>
-        workspace.Value.Documents.Values.SelectMany(tabs => tabs).Select(tab => workspace.Key + ":" + tab.Id)).ToHashSet();
+        workspace.Value.Documents.Values.SelectMany(tabs => tabs).Select(tab => workspace.Key + ":" + tab.Id)).Concat(GlobalDocumentKeys()).ToHashSet();
 
     private void PruneDocuments()
     {
@@ -61,7 +61,7 @@ public sealed partial class WorkbenchWindow
         {
             var prefix = workspace + ":";
             foreach (var key in documents.Keys.Where(key => key.StartsWith(prefix, StringComparison.Ordinal)).ToArray()) documents.Remove(key);
-            foreach (var key in documentContent.Keys.Where(key => key.StartsWith(prefix, StringComparison.Ordinal)).ToArray()) DropDocumentContent(key);
+            foreach (var key in documentContent.Keys.Where(key => key.StartsWith(prefix, StringComparison.Ordinal) && !globalDocuments.Contains(key)).ToArray()) DropDocumentContent(key);
             deletedDocuments.RemoveWhere(key => key.StartsWith(prefix, StringComparison.Ordinal));
             selectionHistory.Remove(workspace);
         }

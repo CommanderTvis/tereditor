@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Tereditor.UI.Docking.GlobalTabStrip">
+  <!-- The strip above all projects: its name tells it from the project's own tabs, and the line below it closes it off. -->
+  <Border x:Name="Frame" BorderThickness="0,0,0,1">
+    <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="31">
+      <TextBlock x:Name="GlobalLabel" Text="Global" FontSize="12" Margin="12,0,8,0" VerticalAlignment="Center"
+                 ToolTip.Tip="Terminals and agent chats above all projects. They start in your home folder." />
+      <ScrollViewer x:Name="GlobalScroll" Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="GlobalItems" Orientation="Horizontal" AutomationProperties.ControlTypeOverride="Tab" AutomationProperties.Name="Global tabs" />
+      </ScrollViewer>
+      <StackPanel x:Name="GlobalActions" Grid.Column="2" Orientation="Horizontal" />
+    </Grid>
+  </Border>
+</UserControl>

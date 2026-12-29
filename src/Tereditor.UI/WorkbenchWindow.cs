@@ -64,13 +64,18 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
     private ContextMenu viewMenu = new() { Placement = PlacementMode.Pointer };
     /// <summary>The View menu as the header's context menu opens it.</summary>
     internal ContextMenu ViewMenu => viewMenu;
-    internal bool RequestClose() => surface.RequestClose();
+    internal bool RequestClose()
+    {
+        if (!ClosesGlobalTab()) return surface.RequestClose();
+        _ = CloseGlobalTabAsync(activeGlobal!);
+        return true;
+    }
 
     /// <summary>Whether Settings or a dialog holds the window: the commands behind it (Close Tab, the menus' key equivalents) stay out of reach.</summary>
     internal bool ModalOpen => openSettings is not null || dialogsOpen > 0;
 
-    /// <summary>Selects the nth document tab (1 to 9), or the next or previous one by <paramref name="step"/>, of the center group.</summary>
-    internal bool SelectTab(int number = 0, int step = 0) => surface.SelectTab(number, step);
+    /// <summary>Selects the nth document tab (1 to 9), or the next or previous one by <paramref name="step"/>, of the center group, or of the global tabs while one shows.</summary>
+    internal bool SelectTab(int number = 0, int step = 0) => activeGlobal is null ? surface.SelectTab(number, step) : SelectGlobalTab(number, step);
     private readonly Grid root;
     private long projectRequest;
     private bool switchingWorkspace;
@@ -165,6 +170,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         WireTerminalCatalog();
         WireUndoClose();
         WirePlugins();
+        WireGlobalTabs();
         ApplyAppearance(); appearanceFontSize = Preferences.FontSize;
         ActualThemeVariantChanged += (_, _) => ApplyTheme();
         Opened += async (_, _) => { StartupPhases.Mark("window-opened"); KeepOnScreen(); MacWindowChrome.Apply(this); MacDockIcon.Apply(); await StartAsync(); };
@@ -537,6 +543,8 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
 
     private async Task OpenWorkspaceAsync(string path, bool project, bool home = false, Action<Exception>? failed = null)
     {
+        // Whoever opens a project or workspace wants to see it: a global tab makes way and keeps running.
+        ShowProject();
         // The workspace already shown and settled is not remounted; a pending or failed mount still opens again.
         if (WorkspaceMounted && !switchingWorkspace && atHome == home && path == (home ? projectRoot : workspaceRoot)) return;
         RememberGitSelection(); RememberFilesTree();
@@ -770,7 +778,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
 
     /// <summary>Whether this window shows a terminal tab on screen, and with <paramref name="focused"/> also focuses it.</summary>
     internal bool ShowsTerminal(string workspace, string tabId, bool focused = false) =>
-        workspace == workspaceRoot && WorkspaceMounted && !atHome &&
+        (IsGlobalTab(workspace, tabId) || workspace == workspaceRoot && WorkspaceMounted && !atHome) &&
         documentContent.GetValueOrDefault(workspace + ":" + tabId) is Terminal.TerminalView { IsEffectivelyVisible: true } view &&
         TopLevel.GetTopLevel(view) == this && (!focused || view.IsKeyboardFocusWithin);
 
@@ -849,16 +857,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         if (tab.Kind == "terminal")
         {
             if (!TerminalMayAttach(workspaceRoot, tab.Id)) return Ui.Text("Loading terminal…");
-            var terminal = new Terminal.TerminalView(terminals, LaunchTerminal(workspaceRoot, tab.Id)) { Name = "TerminalSurface_" + tab.Id.Replace(':', '_') };
-            documentContent[key] = terminal;
-            var workspace = workspaceRoot;
-            terminal.Output += () => NoteTabActivity(workspace, tab.Id);
-            // Ghostty clears a surface's bell when it gains focus.
-            terminal.GotFocus += (_, _) => workbench.Signals.ClearBell(terminal.Launch.SessionId);
-            AttachPluginTerminal(terminal);
-            ApplyResumeOffer(terminal, state.Current);
-            ApplyGuardNotice(terminal, state.Current);
-            return terminal;
+            return TerminalContent(workspaceRoot, tab, key);
         }
         if (tab.Kind == "plugin") return PluginDocumentContent(tab, key);
         if (tab.Kind == ProposedDiffKind) return ProposedDiffContent(tab, key);
@@ -872,6 +871,19 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         var loading = Ui.Text("Loading document…");
         if (WorkspaceMounted && restoringDocuments.Add(key)) _ = RestoreDocumentAsync(tab, key);
         return loading;
+    }
+
+    private Terminal.TerminalView TerminalContent(string workspace, DockTab tab, string key)
+    {
+        var terminal = new Terminal.TerminalView(terminals, LaunchTerminal(workspace, tab.Id)) { Name = "TerminalSurface_" + tab.Id.Replace(':', '_') };
+        documentContent[key] = terminal;
+        terminal.Output += () => NoteTabActivity(workspace, tab.Id);
+        // Ghostty clears a surface's bell when it gains focus.
+        terminal.GotFocus += (_, _) => workbench.Signals.ClearBell(terminal.Launch.SessionId);
+        AttachPluginTerminal(terminal);
+        ApplyResumeOffer(terminal, state.Current);
+        ApplyGuardNotice(terminal, state.Current);
+        return terminal;
     }
 
     private async Task RestoreDocumentAsync(DockTab tab, string key)
@@ -1145,6 +1157,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         toolContent.Clear();
         foreach (var (id, control) in keep) toolContent[id] = control;
         surface.RefreshContents();
+        RenderGlobal();
     }
 
     /// <summary>

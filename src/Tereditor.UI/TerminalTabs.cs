@@ -70,8 +70,9 @@ public sealed partial class WorkbenchWindow
             Yield = !ownTerminals.Remove(workspace + ":" + tabId),
             Program = terminalCommands.Remove(workspace + ":" + tabId, out var program) ? program : null,
             DirectoryFrom = terminalSources.Remove(workspace + ":" + tabId, out var source) ? source : null,
-            ResolveCommitLinks = (text, token) => ResolveTerminalCommits(workspace, text, token),
-            OpenFileLink = link => OpenTerminalLinkAsync(workspace, link)
+            // A global terminal has no repository of its own, and its links open in the project that is open.
+            ResolveCommitLinks = (text, token) => IsGlobalTab(workspace, tabId) ? Task.FromResult<IReadOnlyList<Ghostty.Avalonia.TerminalLink>>([]) : ResolveTerminalCommits(workspace, text, token),
+            OpenFileLink = link => IsGlobalTab(workspace, tabId) ? OpenGlobalLinkAsync(link) : OpenTerminalLinkAsync(workspace, link)
         };
 
     /// <summary>A terminal view of a tab's session for a plugin surface: it yields to any holder and never starts a program.</summary>
@@ -202,7 +203,7 @@ public sealed partial class WorkbenchWindow
                 if (!catalog.Workspaces.TryGetValue(workspace, out var tabs)) continue;
                 var prefix = workspace + ":";
                 if (terminalWorkspaces.Add(workspace)) ready = workspace;
-                Layout.ReconcileTerminals(workspace, tabs, reservingTerminals.Where(key => key.StartsWith(prefix, StringComparison.Ordinal))
+                Layout.ReconcileTerminals(workspace, [.. tabs.Where(tab => !GlobalTabs.IsTerminal(tab.Key))], reservingTerminals.Where(key => key.StartsWith(prefix, StringComparison.Ordinal))
                     .Select(key => key[prefix.Length..]).ToHashSet(), state.Current.TerminalTitles
                         .Where(title => title.Terminal.WorkspaceId == workspace).ToDictionary(title => title.Terminal.TabKey, title => title.Title));
             }
