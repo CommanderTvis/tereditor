@@ -13,10 +13,11 @@ namespace Tereditor.Plugins.UI.Kit;
 /// Selectable document text that behaves like an editor's: its selection outlives focus, and links and other controls
 /// inside it count as their words, highlighted, copied and reported with the text around them.
 /// </summary>
-internal sealed class DocumentText : SelectableTextBlock
+internal sealed class DocumentText : FilledTextBlock
 {
     private const char Placeholder = '￼';
     private readonly Dictionary<Control, IBrush?> restingFills = [];
+    private readonly Dictionary<AvaloniaObject, IBrush?> restingWashes = [];
     private TextRunCache? shapedText;
     private InlineCollection? watchedInlines;
     private HashSet<Inline>? watchedElements;
@@ -32,8 +33,6 @@ internal sealed class DocumentText : SelectableTextBlock
             if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(Selection);
         };
     }
-
-    protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -152,11 +151,28 @@ internal sealed class DocumentText : SelectableTextBlock
                 var inside = position >= from && position < to;
                 if (!restingFills.ContainsKey(child)) restingFills[child] = Fill(child);
                 SetFill(child, inside ? SelectionBrush : restingFills[child]);
+                CoverWashes(child, inside);
                 position++;
             }
             else if (inline is Run run) position += run.Text?.Length ?? 0;
             else if (inline is LineBreak) position += Environment.NewLine.Length;
         }
+    }
+
+    // A diff mark's wash on a link label lies over the link's selection fill, so a selected link drops it.
+    private void CoverWashes(Control child, bool selected)
+    {
+        foreach (var label in child.GetLogicalDescendants().OfType<TextBlock>())
+        {
+            Cover(label, TextBlock.BackgroundProperty, selected);
+            foreach (var run in Flatten(label.Inlines).OfType<Run>()) Cover(run, TextElement.BackgroundProperty, selected);
+        }
+    }
+
+    private void Cover(AvaloniaObject target, StyledProperty<IBrush?> property, bool selected)
+    {
+        if (!restingWashes.TryGetValue(target, out var resting)) restingWashes[target] = resting = target.GetValue(property);
+        if (resting is not null) target.SetValue(property, selected ? null : resting);
     }
 
     private IEnumerable<Control> Embedded() =>

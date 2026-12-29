@@ -11,6 +11,12 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — Selection shows over inline code (A2UI) and diff marks (Markdown preview)
+
+The framework paints the selection under run backgrounds, so those hid it. Runs now use `FilledTextBlock.SetFill`, never
+`Run.Background`, in selectable text; selected characters take no fill. Checked headless on Linux (`--a2ui-render`,
+`--drawn-rendering`); not seen on macOS. Chat draws its own text and has no run fills.
+
 ## 2026-12-29 — Skia is the only terminal renderer the app starts
 
 The renderer setting and its stored preference are gone. Metal stays for checks and benchmarks behind `MetalTerminals` (nothing in the

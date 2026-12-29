@@ -447,6 +447,9 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
         var outer = diffMark;
         AddInline(label.Inlines!, link, weight, style, false);
         diffMark = outer;
+        // A link's label is a plain text block, which paints a run's background and not its fill. The selection
+        // clears that background while the link is selected (DocumentText).
+        foreach (var run in label.Inlines!.OfType<Run>()) run.Background = FilledTextBlock.GetFill(run);
         return label;
     }
 
@@ -470,7 +473,7 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
         if (diffMark is null) return run;
         run.Classes.Add(diffMark);
         run.Foreground = diffMark == "ins" ? Ui.Success : Ui.Danger;
-        run.Background = diffMark == "ins" ? Ui.SuccessWash : Ui.DangerWash;
+        FilledTextBlock.SetFill(run, diffMark == "ins" ? Ui.SuccessWash : Ui.DangerWash);
         if (diffMark == "del") run.TextDecorations = TextDecorations.Strikethrough;
         return run;
     }

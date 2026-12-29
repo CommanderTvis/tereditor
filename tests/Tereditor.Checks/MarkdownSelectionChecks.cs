@@ -9,6 +9,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
+using Tereditor.Plugins.UI.Kit;
 using Tereditor.UI.Rendering;
 
 namespace Tereditor.Checks;
@@ -22,7 +23,36 @@ internal static class MarkdownSelectionChecks
         StableScrollExtent();
         VirtualDrag();
         ShapedSelection();
+        DiffMarkSelection();
         Console.WriteLine("PASS large Markdown reverse/shrinking/offscreen selections, copy and shaped-text invalidation under every theme");
+    }
+
+    // A diff mark's wash lies under the selection: selected marked words and a selected marked link label show the
+    // selection color, and take their wash back when the selection goes.
+    private static void DiffMarkSelection()
+    {
+        var merged = MarkdownDiff.Merge("Keep the old words and [the old guide](a.md) here.", "Keep the new words and [the new guide](a.md) here.");
+        using var preview = new MarkdownPreview(merged, "README.md",
+            new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 100, false));
+        var window = new Window { Width = 600, Height = 200, Content = preview, Background = Ui.Surface };
+        window.Show();
+        try
+        {
+            Frame(window);
+            var paragraph = preview.GetVisualDescendants().OfType<SelectableTextBlock>().Single();
+            var marked = paragraph.Inlines!.OfType<Run>().Where(run => run.Classes.Count > 0).ToArray();
+            Require(marked.Length == 2 && marked.All(run => run.Background is null && FilledTextBlock.GetFill(run) is not null),
+                "A diff mark fills its words under the selection, not over it.");
+            var label = (TextBlock)paragraph.Inlines!.OfType<InlineUIContainer>().Select(inline => inline.Child).OfType<MarkdownLink>().Single().Content!;
+            var washed = label.Inlines!.OfType<Run>().Where(run => run.Background is not null).ToArray();
+            Require(washed.Length == 2, "A link label marks its changed words.");
+            var washes = washed.Select(run => run.Background).ToArray();
+            paragraph.SelectAll();
+            Require(washed.All(run => run.Background is null), "A selected link drops its label's washes, which would hide the selection.");
+            paragraph.ClearSelection();
+            Require(washed.Select(run => run.Background).SequenceEqual(washes), "The washes return with the selection gone.");
+        }
+        finally { window.Close(); }
     }
 
     internal static void LinkDiffLayout()

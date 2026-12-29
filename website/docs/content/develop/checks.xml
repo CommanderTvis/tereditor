@@ -302,7 +302,7 @@
       <table>
         <row><cell>Mode</cell><cell>Covers</cell></row>
         <row><cell><c>--a2ui-conformance</c></cell><cell>The A2UI 1.0 engine against the official conformance cases vendored in <c>Fixtures/a2ui</c> (function evaluation, <c>formatString</c> parsing, message processing with resolved surfaces, checks and renderer errors; three composition-constraint cases skipped with their reason) and the 43 basic-catalog examples, which must process with no error and resolve every component.</cell></row>
-        <row><cell><c>--a2ui-render</c></cell><cell>The A2UI Avalonia renderer, headless: every basic component and function, focus, links and hostile trees. <c>TEREDITOR_A2UI_GALLERY=&lt;folder&gt;</c> saves pictures.</cell></row>
+        <row><cell><c>--a2ui-render</c></cell><cell>The A2UI Avalonia renderer, headless: every basic component and function, focus, links, selection over inline code and hostile trees. <c>TEREDITOR_A2UI_GALLERY=&lt;folder&gt;</c> saves pictures.</cell></row>
         <row><cell><c>--a2ui-plugin</c></cell><cell>Surfaces in the Visualize plugin: the <c>a2ui</c> and <c>a2ui_read</c> tools, actions, persistence, patches and turning the plugin off and on.</cell></row>
         <row><cell><c>--a2ui-submit</c></cell><cell>A surface button press no call waits for is sent only when the agent is idle with an empty prompt, else held or added to the draft.</cell></row>
         <row><cell><c>--blueprint</c></cell><cell>Blueprint format, host and UI: words of every A2UI component, byte-exact changes, hostile files, concurrent writers, live components in the pane, author terminal and companion, staged prose, confirm, raw source, find, narrow layout, start, large ideas and recovery.</cell></row>

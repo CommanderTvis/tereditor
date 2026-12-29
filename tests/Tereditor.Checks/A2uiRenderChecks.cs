@@ -44,6 +44,7 @@ internal static class A2uiRenderChecks
         TabHeaders();
         TextTables();
         TextCode();
+        TextCodeSelection();
         TextMermaid();
         Hostile();
         Theme();
@@ -449,6 +450,93 @@ internal static class A2uiRenderChecks
             }
         }
         finally { Ui.Apply(original); }
+    }
+
+    // Selecting over inline code paints like selecting ordinary words: the selection covers the code's fill on every line the
+    // code wraps to, and the selected, copied and reported text keep the code's characters without the backticks.
+    private static void TextCodeSelection()
+    {
+        const string Code = "cd ~/Projects/agents/antigravity-remote && agy --remote-agent --workspace /srv/checkouts/tereditor";
+        const string Shown = "Run " + Code + " and then wait.";
+        var session = new A2uiSession();
+        session.Process([Create("ts"), Components("ts", Node("""{"id":"root","component":"Column","children":["body"]}"""),
+            new JsonObject { ["id"] = "body", ["component"] = "Text", ["text"] = "Run `" + Code + "` and then wait." })]);
+        var original = Ui.Theme;
+        try
+        {
+            foreach (var theme in Tereditor.UI.Rendering.Themes.All)
+            {
+                Ui.Apply(theme);
+                var (window, view) = Show(session, "ts", new FakeHost(), 260, 500);
+                var block = view.GetVisualDescendants().OfType<SelectableTextBlock>().Single(text => text.Classes.Contains("a2ui-text"));
+                var lines = block.TextLayout.HitTestTextRange(4, Code.Length).Count();
+                Require(lines > 2, $"{theme.Id}: the sample's code wraps over several lines, got {lines}.");
+                var plain = Backgrounds(window, block, Shown.Length);
+
+                // A drag from the words before the code to the words after it.
+                Point At(int index)
+                {
+                    var cell = block.TextLayout.HitTestTextPosition(index);
+                    return block.TranslatePoint(new Point(cell.X + 1, cell.Y + cell.Height / 2), window)!.Value;
+                }
+                var (from, to) = (1, Shown.Length - 3);
+                window.MouseDown(At(from), MouseButton.Left);
+                window.MouseMove(At(to), RawInputModifiers.LeftMouseButton);
+                window.MouseUp(At(to), MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                var expected = Shown[from..to];
+                Require(block.SelectedText == expected, $"{theme.Id}: the drag selects across the code, got '{block.SelectedText}'.");
+                Require(view.ReadSelection() is { StartLine: 1, EndLine: 1 } selection && selection.Text == expected && selection.Transcript == Shown + "\n",
+                    $"{theme.Id}: the reported selection is the shown text, got '{view.ReadSelection().Text}'.");
+                block.Copy();
+                Dispatcher.UIThread.RunJobs();
+                Require(window.Clipboard!.TryGetTextAsync().GetAwaiter().GetResult() == expected, $"{theme.Id}: copy takes the selected characters.");
+
+                var marked = Backgrounds(window, block, Shown.Length);
+                var ordinary = marked[2];
+                Require(ordinary != plain[2], $"{theme.Id}: selected ordinary text changes color.");
+                for (var index = from; index < to; index++)
+                    Require(Shown[index] == ' ' && (index < 4 || index >= 4 + Code.Length) || marked[index] == ordinary,
+                        $"{theme.Id}: selected character {index} '{Shown[index]}' shows {marked[index]}, not the selection color {ordinary}.");
+                Require(marked[to] == plain[to], $"{theme.Id}: text after the selection stays as it was.");
+
+                // Half of the code: the rest keeps the code's own fill.
+                block.SelectionStart = 4;
+                block.SelectionEnd = 4 + Code.Length / 2;
+                Dispatcher.UIThread.RunJobs();
+                var half = Backgrounds(window, block, Shown.Length);
+                Require(half[4] == ordinary && half[^2] == plain[^2], $"{theme.Id}: a part of the code takes the selection color.");
+                Require(half[4 + Code.Length - 1] == plain[4 + Code.Length - 1] && plain[4] != plain[0], $"{theme.Id}: code that is not selected keeps its fill.");
+                window.Close();
+            }
+        }
+        finally { Ui.Apply(original); }
+    }
+
+    // The color behind each character of a text block: the most common one in the strip above the glyphs of the character's
+    // cell in the rendered frame.
+    private static List<(int R, int G, int B)> Backgrounds(Window window, SelectableTextBlock block, int length)
+    {
+        using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("The window did not render.");
+        using var buffer = frame.Lock();
+        var origin = block.TranslatePoint(default, window)!.Value;
+        var rgba = buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888;
+        var colors = new List<(int, int, int)>(length);
+        var bytes = new byte[4];
+        for (var index = 0; index < length; index++)
+        {
+            var cell = block.TextLayout.HitTestTextRange(index, 1).First().Translate(new Vector(origin.X, origin.Y));
+            var seen = new Dictionary<(int, int, int), int>();
+            for (var y = (int)Math.Ceiling(cell.Top); y < (int)Math.Ceiling(cell.Top) + 2; y++)
+                for (var x = (int)Math.Ceiling(cell.Left) + 1; x < (int)cell.Right - 1; x++)
+                {
+                    System.Runtime.InteropServices.Marshal.Copy(buffer.Address + y * buffer.RowBytes + x * 4, bytes, 0, 4);
+                    var color = rgba ? (bytes[0], bytes[1], bytes[2]) : ((int)bytes[2], (int)bytes[1], (int)bytes[0]);
+                    seen[color] = seen.GetValueOrDefault(color) + 1;
+                }
+            colors.Add(seen.Count == 0 ? default : seen.MaxBy(pair => pair.Value).Key);
+        }
+        return colors;
     }
 
     // A ```mermaid block in Text draws as a diagram through the app's own renderer (no network), fitted to a narrow pane, with zoom and

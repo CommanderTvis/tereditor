@@ -215,7 +215,7 @@ internal static class A2uiText
                 FontStyle = italic ? FontStyle.Italic : FontStyle.Normal
             };
             if (size is { } fontSize) piece.FontSize = fontSize;
-            if (code) { piece.FontFamily = Ui.CodeFont; piece.Background = Ui.ChipFill; }
+            if (code) { piece.FontFamily = Ui.CodeFont; FilledTextBlock.SetFill(piece, Ui.ChipFill); }
             inlines.Add(piece);
             plain.Append(run);
             run.Clear();

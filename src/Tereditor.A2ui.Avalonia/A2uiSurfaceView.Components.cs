@@ -434,7 +434,7 @@ public sealed partial class A2uiSurfaceView
 
     private SelectableTextBlock TextProse(A2uiText.Prose prose, out string plain)
     {
-        var block = new SelectableTextBlock { Classes = { "a2ui-text" }, TextWrapping = TextWrapping.Wrap };
+        var block = new FilledTextBlock { Classes = { "a2ui-text" }, TextWrapping = TextWrapping.Wrap };
         WireTextLinks(block);
         plain = A2uiText.Fill(block, prose.Text);
         return block;
@@ -490,7 +490,7 @@ public sealed partial class A2uiSurfaceView
             var controls = new List<Control>();
             for (var column = 0; column < cells.row.Count; column++)
             {
-                var block = new SelectableTextBlock { Classes = { "a2ui-text", "a2ui-table-cell" }, TextWrapping = TextWrapping.Wrap, TextAlignment = table.Alignments[column] };
+                var block = new FilledTextBlock { Classes = { "a2ui-text", "a2ui-table-cell" }, TextWrapping = TextWrapping.Wrap, TextAlignment = table.Alignments[column] };
                 WireTextLinks(block);
                 A2uiText.Fill(block, cells.row[column], cells.header ? FontWeight.SemiBold : null);
                 controls.Add(block);
