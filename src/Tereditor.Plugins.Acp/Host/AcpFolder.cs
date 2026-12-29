@@ -14,6 +14,19 @@ internal sealed partial class AcpFolder
     private readonly List<ChatItem> items = [];
     private readonly Dictionary<string, int> index = [];
     private readonly Dictionary<string, string> full = [];
+
+    /// <summary>Under the session's gate: what this conversation keeps, for the memory log.</summary>
+    internal void Measure(ref ChatMemoryTally tally)
+    {
+        foreach (var item in items) tally.Add(item);
+        foreach (var text in full.Values)
+        {
+            var bytes = ChatMemoryTally.Text(text);
+            tally.Bytes += bytes;
+            tally.ToolBytes += bytes;
+        }
+    }
+
     private readonly HashSet<string> changed = [];
     private readonly List<string> removed = [];
     private long seq;

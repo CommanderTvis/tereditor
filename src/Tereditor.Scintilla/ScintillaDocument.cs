@@ -48,6 +48,9 @@ internal sealed class ScintillaDocument : IDisposable
         }
     }
 
+    /// <summary>Estimated bytes of the text with its styles, and of the undo history; zeros once disposed.</summary>
+    internal (long Text, long Undo) RetainedBytes => editor is { } open ? (2L * open.Document.Length, open.Document.UndoBytes) : default;
+
     internal nint Send(ScintillaMessage message, nint w = 0, nint l = 0) => Editor.Send(message, w, l);
 
     /// <summary>Sends a message whose lParam is a string and whose wParam is <paramref name="w"/>.</summary>

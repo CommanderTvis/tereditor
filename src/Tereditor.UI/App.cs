@@ -143,6 +143,7 @@ public sealed partial class App : Application
             else StartDesktop(desktop, null);
             UiErrorGuard.Shared.InstallDispatcherHook();
             MemoryCounters.Start();
+            MemoryLog.Start();
             IdleMemoryTrim.Start();
             ScrollTooltipGate.Start();
             UiLagWatchdog.Start();

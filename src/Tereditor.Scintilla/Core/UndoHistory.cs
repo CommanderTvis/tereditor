@@ -30,6 +30,17 @@ internal sealed class UndoHistory
 
     internal int Current => currentAction;
 
+    /// <summary>Estimated bytes the recorded actions keep, redo included.</summary>
+    internal long Bytes
+    {
+        get
+        {
+            long bytes = 0;
+            for (var index = 0; index < actions.Count; index++) bytes += 48 + (actions[index].Data?.Length ?? 0);
+            return bytes;
+        }
+    }
+
     internal int UndoSequenceDepth => undoSequenceDepth;
 
     /// <summary>Records an action; <paramref name="startSequence"/> is true when it starts a new undo step rather

@@ -17,6 +17,16 @@ internal sealed partial class PastedTexts
     private readonly Dictionary<int, string> texts = [];
     private int last;
 
+    internal long Bytes
+    {
+        get
+        {
+            long bytes = 0;
+            foreach (var text in texts.Values) bytes += ChatMemoryTally.Text(text);
+            return bytes;
+        }
+    }
+
     /// <summary>The lines of a paste; one line break at the very end does not start another.</summary>
     internal static int Lines(string text)
     {

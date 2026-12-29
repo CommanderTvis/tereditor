@@ -10,8 +10,13 @@ namespace Tereditor.Plugins.Acp.Host;
 /// The agent is untrusted: everything it asks the client for goes through <see cref="IAcpClientMethods"/>. Its <see cref="ChatLifecycle"/>
 /// holds the connection and every task; pushes are posted under the gate and leave outside it, in order.
 /// </summary>
-internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
+internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler, IChatMemory
 {
+    void IChatMemory.Measure(ref ChatMemoryTally tally)
+    {
+        lock (gate) folder.Measure(ref tally);
+    }
+
     private static readonly TimeSpan FlushInterval = TimeSpan.FromMilliseconds(16);
 
     private readonly Lock gate = new();
@@ -87,6 +92,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         this.signIn = signIn;
         this.workspaceId = workspaceId;
         this.chatId = chatId;
+        ChatMemory.Sessions.Add(this, null);
         this.cwd = cwd;
         this.connect = connect;
         this.publish = publish;

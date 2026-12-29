@@ -52,6 +52,9 @@ internal sealed partial class DiffView : Grid, IDisposable
     // An added or deleted file: drawn inline unless the reader chose otherwise, since one half would be empty.
     private bool singleSided;
     private string text;
+
+    /// <summary>Estimated bytes of the diff text itself; its editors are counted on their own.</summary>
+    internal long RetainedTextBytes => text.Length * 2L;
     private readonly DiffTriage? triage;
     private bool naturalHeight;
     private readonly bool embedded;

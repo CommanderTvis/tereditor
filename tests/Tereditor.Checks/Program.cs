@@ -79,6 +79,14 @@ internal static class Program
             finally { Directory.Delete(root, true); }
             return;
         }
+        if (args.SequenceEqual(["--memory-log"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            try { MemoryLogChecks.Run(root); }
+            finally { Directory.Delete(root, true); }
+            return;
+        }
         if (args is ["--rendering-bench", var surface])
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2533,6 +2541,7 @@ internal static class Program
         Gate.Case("plugin-sandbox", () => Task.Run(() => PluginSandboxChecks.Run(root)).GetAwaiter().GetResult());
         Gate.Case("global-tabs", () => Task.Run(() => GlobalTabsChecks.RunHost(Path.Combine(root, "global-tabs"))).GetAwaiter().GetResult());
         Gate.Case("global-tabs-ui", () => GlobalTabsChecks.RunUi(Path.Combine(root, "global-tabs-ui")));
+        Gate.Case("memory-log", () => MemoryLogChecks.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

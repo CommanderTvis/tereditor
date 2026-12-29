@@ -23,6 +23,8 @@ internal sealed class CellBuffer
 
     internal int Length => substance.Length;
 
+    internal long UndoBytes => uh.Bytes;
+
     internal int Lines => lineStarts.Partitions;
 
     internal byte CharAt(int position) => substance.ValueAt(position);

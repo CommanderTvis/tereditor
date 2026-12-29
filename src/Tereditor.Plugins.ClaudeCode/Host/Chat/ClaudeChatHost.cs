@@ -65,7 +65,12 @@ internal sealed class ClaudeChatHost
     private ClaudeChatSession Create(ChatRecord record) =>
         sessions.AddOrUpdate((record.WorkspaceId, record.ChatId), _ => Build(record), (_, existing) => existing);
 
-    private ClaudeChatSession Build(ChatRecord record) => new(record, new ChatDeps(Launch, Publish, status, SaveRecord, message => context.Log.Warn(message), ShellOf, mcpStates));
+    private ClaudeChatSession Build(ChatRecord record)
+    {
+        var session = new ClaudeChatSession(record, new ChatDeps(Launch, Publish, status, SaveRecord, message => context.Log.Warn(message), ShellOf, mcpStates));
+        ChatMemory.Sessions.Add(session, null);
+        return session;
+    }
 
     // A push the wire refuses is logged, never allowed to take the session's flush down with it.
     private void Publish(ChatPush push)

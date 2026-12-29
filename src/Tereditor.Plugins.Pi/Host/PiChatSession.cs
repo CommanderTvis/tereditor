@@ -41,8 +41,13 @@ internal sealed record PiSpawn(string Command, string Cwd)
 /// responses come back on stdout (https://github.com/earendil-works/pi, docs/rpc.md); everything is asynchronous. Its
 /// <see cref="ChatLifecycle"/> holds the child and every task; pushes are posted under the gate and leave outside it, in order.
 /// </summary>
-internal sealed partial class PiChatSession : IAsyncDisposable
+internal sealed partial class PiChatSession : IAsyncDisposable, IChatMemory
 {
+    void IChatMemory.Measure(ref ChatMemoryTally tally)
+    {
+        lock (gate) folder.Measure(ref tally);
+    }
+
     private static readonly TimeSpan FlushInterval = TimeSpan.FromMilliseconds(16);
     private static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan DialogsTimeout = TimeSpan.FromSeconds(1);
@@ -70,6 +75,7 @@ internal sealed partial class PiChatSession : IAsyncDisposable
         this.log = log;
         this.remember = remember;
         life = new ChatLifecycle(log);
+        ChatMemory.Sessions.Add(this, null);
     }
 
     /// <summary>One running Pi: its link, the writes to it and the commands that wait for its replies.</summary>

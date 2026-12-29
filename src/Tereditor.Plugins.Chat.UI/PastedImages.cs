@@ -18,6 +18,16 @@ internal sealed partial class PastedImages
     private readonly Dictionary<int, ChatAttachment> items = [];
     private int last;
 
+    internal long Bytes
+    {
+        get
+        {
+            long bytes = 0;
+            foreach (var item in items.Values) bytes += ChatMemoryTally.Attachment(item);
+            return bytes;
+        }
+    }
+
     internal static string Token(int number) => $"[Image #{number}]";
 
     internal static string Name(int number) => $"Image #{number}";

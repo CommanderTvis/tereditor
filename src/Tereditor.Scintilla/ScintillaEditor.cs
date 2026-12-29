@@ -241,6 +241,9 @@ public sealed partial class ScintillaEditor : Control, IDisposable
     }
     internal ScintillaDocument Document => document;
 
+    /// <summary>Estimated bytes this editor's document keeps: text with styles, and undo history. For memory diagnostics, on the UI thread.</summary>
+    public (long Text, long Undo) RetainedBytes => document.RetainedBytes;
+
     /// <summary>Display lines that one document line occupies after wrapping.</summary>
     public int WrapCount(int line) => checked((int)document.Send(ScintillaMessage.WrapCount, line));
     public void MarkSaved() { document.Send(ScintillaMessage.SetSavePoint); InvalidateVisual(); }

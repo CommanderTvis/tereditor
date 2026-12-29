@@ -66,6 +66,8 @@ internal sealed class Document
 
     internal int Length => cb.Length;
 
+    internal long UndoBytes => cb.UndoBytes;
+
     internal int LinesTotal => cb.Lines;
 
     internal bool ReadOnly

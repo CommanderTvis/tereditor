@@ -365,3 +365,4 @@ agent-skills
 plugin-sandbox
 global-tabs
 global-tabs-ui
+memory-log

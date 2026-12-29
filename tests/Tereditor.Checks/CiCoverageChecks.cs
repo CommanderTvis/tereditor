@@ -194,6 +194,7 @@ internal static partial class CiCoverageChecks
         ["--native-scroll"] = new Exempt("opens a real window and takes focus; the repo runs it on macOS by hand, never on a developer machine or in the gate (website/docs/content/develop/checks.xml, .github/workflows/slow.yml)"),
         ["--native-skia"] = new Exempt("opens a real window and takes focus; the repo runs it on macOS by hand, never on a developer machine or in the gate (website/docs/content/develop/checks.xml, .github/workflows/slow.yml)"),
         ["--memory-switches"] = Cases("memory-switches"),
+        ["--memory-log"] = Cases("memory-log"),
         ["--memory-leaks"] = Cases("memory-leaks"),
         ["--memory-soak"] = new Exempt("Measurement: a long headless soak of a workbench day that prints the heap per round and idle CPU (website/docs/content/develop/checks.xml: \"Measurement\"); takes many minutes"),
         ["--memory-workload"] = new Exempt("Measurement of managed allocations on a headless workload (website/docs/content/develop/checks.xml: \"Measurement\"); asserts only that it could measure"),

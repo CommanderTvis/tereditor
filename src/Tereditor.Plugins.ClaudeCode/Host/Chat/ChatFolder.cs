@@ -30,6 +30,18 @@ internal sealed partial class ChatFolder
     private long sequence;
     private bool headerDirty;
 
+    /// <summary>Under the session's gate: what this conversation keeps, for the memory log.</summary>
+    internal void Measure(ref ChatMemoryTally tally)
+    {
+        foreach (var item in items.Values) tally.Add(item);
+        foreach (var text in fullText.Values)
+        {
+            var bytes = ChatMemoryTally.Text(text);
+            tally.Bytes += bytes;
+            tally.ToolBytes += bytes;
+        }
+    }
+
     public ChatHeader Header { get; private set; } = new(ChatStatus.Starting);
 
     /// <summary>The CLI's context size after the latest top-level assistant message, for the usage chip.</summary>

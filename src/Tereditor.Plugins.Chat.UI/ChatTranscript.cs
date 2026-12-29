@@ -58,8 +58,22 @@ internal sealed record ChatRow(ChatItem Item, int Depth, int Revision, bool Expa
 /// The conversation as the view shows it: items by id, flattened into rows with subagent children nested under their
 /// tool call. Every change touches only the rows it concerns, so the list control sees a replace or an insert, never a rebuild.
 /// </summary>
-internal sealed class ChatTranscript
+internal sealed class ChatTranscript : IChatMemory
 {
+    public ChatTranscript() => ChatMemory.Views.Add(this, null);
+
+    void IChatMemory.Measure(ref ChatMemoryTally tally)
+    {
+        foreach (var item in items.Values) tally.Add(item);
+        // Outputs fetched whole on demand, beside the truncated ones in the items.
+        foreach (var text in full.Values)
+        {
+            var bytes = ChatMemoryTally.Text(text);
+            tally.Bytes += bytes;
+            tally.ToolBytes += bytes;
+        }
+    }
+
     private readonly Dictionary<string, ChatItem> items = [];
     private readonly Dictionary<string, List<string>> children = [];
     private readonly Dictionary<string, ChatRow> rowsById = [];

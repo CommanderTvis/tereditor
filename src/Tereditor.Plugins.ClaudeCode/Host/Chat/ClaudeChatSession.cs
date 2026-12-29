@@ -48,8 +48,13 @@ internal sealed record ChatDeps(
 /// holds the child and every task; pushes and status reports are posted under the lock and run outside it, in order. The chat's record is
 /// saved under the lock, not with the pushes: a save queued behind them could miss a host that is stopping.
 /// </summary>
-internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
+internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps) : IChatMemory
 {
+    void IChatMemory.Measure(ref ChatMemoryTally tally)
+    {
+        lock (gate) folder.Measure(ref tally);
+    }
+
     private static readonly TimeSpan ControlTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan FlushInterval = TimeSpan.FromMilliseconds(16);
 

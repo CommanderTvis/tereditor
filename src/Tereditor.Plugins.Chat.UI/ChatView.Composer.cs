@@ -35,6 +35,43 @@ internal sealed partial class ChatView
     internal static long RecalledImageBudget = 64L * 1024 * 1024;
     private static long sentOrder;
 
+    private static readonly ComposerMemory Measured = ComposerMemory.Register();
+
+    // The drafts, histories and pastes above, for the memory log. Their images of one recalled message can be counted twice.
+    private sealed class ComposerMemory : IChatMemory
+    {
+        internal static ComposerMemory Register()
+        {
+            var memory = new ComposerMemory();
+            ChatMemory.Composers.Add(memory, null);
+            return memory;
+        }
+
+        void IChatMemory.Measure(ref ChatMemoryTally tally)
+        {
+            foreach (var draft in Drafts.Values) Count(ref tally, ChatMemoryTally.Text(draft));
+            foreach (var sync in DraftSyncs.Values) tally.Bytes += ChatMemoryTally.Text(sync.Base);
+            foreach (var history in Histories.Values)
+                for (var index = 0; index < history.Count; index++)
+                {
+                    var bytes = ChatMemoryTally.Text(history[index].Text);
+                    for (var image = 0; image < history[index].Images.Count; image++) bytes += ChatMemoryTally.Attachment(history[index].Images[image].Item);
+                    Count(ref tally, bytes);
+                }
+            foreach (var history in ShellHistories.Values)
+                for (var index = 0; index < history.Count; index++) Count(ref tally, ChatMemoryTally.Text(history[index]));
+            foreach (var pastes in Pastes.Values) Count(ref tally, pastes.Bytes);
+            foreach (var images in ImagePastes.Values) Count(ref tally, images.Bytes);
+            foreach (var stash in DraftImageStash.Values) Count(ref tally, stash?.Bytes ?? 0);
+        }
+
+        private static void Count(ref ChatMemoryTally tally, long bytes)
+        {
+            tally.Entries++;
+            tally.Bytes += bytes;
+        }
+    }
+
     private TextBox input = null!;
     private Button send = null!;
     private Popup menu = null!;

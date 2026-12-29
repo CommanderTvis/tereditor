@@ -11,6 +11,13 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — Instrumented build logs its own memory; heap report with type names
+
+`instrumented-native` writes `~/.tereditor/logs/memory.log` by itself (`MemoryLog`, owners in `MemoryOwners` and `ChatMemory`);
+`scripts/mise run heap-report` names a NativeAOT heap by type, statics owner and root paths. Linux now keeps symbols in the
+instrumented build. Checked on Linux: `--memory-log`, the report on a test binary and on the headless host, an instrumented publish.
+Not checked: macOS (footprint and graphics values, vmmap load address, Mach-O symbols), the app's log in a real run.
+
 ## 2026-12-29 — Agent pane gear opens Plugins at the Agents group
 
 The gear after the agent chips opens Settings › Plugins scrolled so the Agents heading is at the top (`UiPages.PluginGroup`, the page id
