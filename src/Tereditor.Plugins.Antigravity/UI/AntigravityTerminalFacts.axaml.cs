@@ -10,14 +10,14 @@ using Tereditor.Plugins.UI.Kit;
 namespace Tereditor.Plugins.Antigravity.UI;
 
 /// <summary>
-/// The row of a terminal running <c>agy</c>: the model and effort it last reported (a click opens its own /model picker), its tokens, the IDE
-/// context switch and the attach button. It also registers the terminal as a place other parts of tereditor may send a prompt to. Other
-/// terminals show nothing. The row is rebuilt only when what it shows changes.
+/// The row of a terminal running <c>agy</c>: its tokens, the IDE context switch and the attach button. It has no model chip: Antigravity's own
+/// screen shows the model. It also registers the terminal as a place other parts of tereditor may send a prompt to. Other terminals show
+/// nothing. The row is rebuilt only when what it shows changes.
 /// </summary>
 internal sealed partial class AntigravityTerminalFacts : ContentControl
 {
     private const string Agent = AntigravityManifest.ShortName;
-    private static readonly IReadOnlyList<TerminalChipKind> ChipKinds = TerminalFacts.Kinds("model", "usage", "ide", "attach");
+    private static readonly IReadOnlyList<TerminalChipKind> ChipKinds = TerminalFacts.Kinds("usage", "ide", "attach");
 
     private readonly IPluginUIContext context;
     private readonly AntigravityStore store;
@@ -90,7 +90,7 @@ internal sealed partial class AntigravityTerminalFacts : ContentControl
         notice.IsVisible = runs && Record(context.Host())?.LaunchedByUi == false;
         var report = Report;
         var ideState = ide.State(terminal.WorkspaceId, terminal.TabKey);
-        var signature = runs ? string.Join("\n", report?.Model, report?.Effort, report?.Tokens, report?.Activity == AntigravityActivity.Running, ideState?.Connected, ideState?.Enabled) : "";
+        var signature = runs ? string.Join("\n", report?.Tokens, report?.Activity == AntigravityActivity.Running, ideState?.Connected, ideState?.Enabled) : "";
         if (signature == shown) return;
         shown = signature;
         row.IsVisible = runs;
@@ -102,10 +102,6 @@ internal sealed partial class AntigravityTerminalFacts : ContentControl
         {
             if (chip is not null) facts.Children.Add(TerminalChips.Tag(new ContentControl { Content = chip }, kind));
         }
-        var known = string.Join(" · ", new[] { report?.Model, report?.Effort }.Where(text => text is { Length: > 0 }));
-        Add("model", TerminalFacts.OpenerChip("model", known.Length > 0 ? known : "model",
-            known.Length > 0 ? $"Change the model (/model); {known} as last reported by {Agent}" : $"Change the model (/model); {Agent} has not reported it yet",
-            report?.Activity == AntigravityActivity.Running, Agent, Agent, "/model", "model", () => _ = OpenModelsAsync()));
         Add("usage", report?.Tokens is { } tokens ? TerminalFacts.UsageChip(Agent, new(tokens.Input, tokens.Output, tokens.CacheRead, tokens.CacheWrite)) : null);
         Add("ide", IdeChip(ideState));
         Add("attach", TerminalFacts.AttachButton($"Put a file or folder's path in front of {Agent}", async () => await context.PickFileAsync(),
@@ -132,24 +128,5 @@ internal sealed partial class AntigravityTerminalFacts : ContentControl
     {
         try { await ide.SendAsync(terminal.WorkspaceId, terminal.TabKey, enabled); }
         finally { pending = false; }
-    }
-
-    // The click only opens Antigravity's own picker, and only over an empty prompt that is not working or asking.
-    private async Task OpenModelsAsync()
-    {
-        if (AntigravityPrompt.Status(Report?.Activity) is AgentInputStatus.Busy or AgentInputStatus.Dialog) return;
-        var tab = terminal.TabKey;
-        try
-        {
-            if (!await PromptGuard.MayTypeAsync(terminal.ReadScreenTailAsync, AntigravityPrompt.Read, () => runs && terminal.TabKey == tab, text => context.Notify(PluginNotificationKind.Info, text))) return;
-            using (terminal.HoldInput())
-            {
-                terminal.Write("/model");
-                await Task.Delay(TerminalPromptTarget.EnterDelay);
-                terminal.Write("\r");
-            }
-            terminal.Focus();
-        }
-        catch (Exception) { context.Notify(PluginNotificationKind.Error, "Couldn't open the model picker"); }
     }
 }

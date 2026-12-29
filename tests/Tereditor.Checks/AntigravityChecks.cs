@@ -389,6 +389,12 @@ internal static class AntigravityChecks
             E2eWorkspace.Until(() => Chip() is { Tag: false });
             Require(Hook("{\"invocationNum\":0}") == "{}", "a switched-off tab adds nothing");
 
+            // The row has no model chip: Antigravity's own screen shows the model. Its gear lists the chips that stay.
+            var row = Chip().GetLogicalAncestors().OfType<Tereditor.UI.Terminal.TerminalView>().First();
+            var kinds = row.ChipKinds().Select(kind => kind.Id).ToList();
+            Require(new[] { "usage", "ide", "attach" }.All(kinds.Contains) && !kinds.Contains("model"), "the Antigravity row lists usage, IDE context and attach, and no model: " + string.Join(", ", kinds));
+            Require(!row.GetLogicalDescendants().OfType<Control>().Any(control => control.GetValue(Tereditor.Plugins.UI.Kit.TerminalChips.IdProperty) == "model"), "no model chip is in the row");
+
             // The pane serves the terminal as it serves the chat, and Settings leads to this plugin's page.
             app.Window.RevealToolFor(app.Window.WorkspaceRoot, "agent");
             AgentPaneChecks.Tab(app, "capabilities");
