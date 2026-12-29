@@ -106,20 +106,11 @@ winget install --id CommanderTvis.Tereditor --exact --source commandertvis --sco
 **Android**: the APK, a [client](https://commandertvis.github.io/tereditor/docs/#remote-android) for tereditor on another computer.
 tereditor updates often, so you can add its F-Droid repository instead and get updates in the app:
 
-<table>
-<tr>
-<td valign="top">
-
 ```
 https://commandertvis.github.io/fdroid/repo?fingerprint=09060D15137A4CA578EBB01435F5A9C4837A3CE2B241821F1F285AB644AD69D6
 ```
 
-</td>
-<td valign="top">
 <img src="website/docs/images/fdroid-qr.png" alt="QR code for the tereditor F-Droid repository URL" width="160">
-</td>
-</tr>
-</table>
 
 Inspired by ThinkRail.
 
