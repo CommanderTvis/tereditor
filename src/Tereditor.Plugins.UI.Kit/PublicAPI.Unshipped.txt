@@ -39,6 +39,12 @@ override Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.ToString() -> string!
 override Tereditor.Plugins.UI.Kit.Markdown.SpecIdentity.Equals(object? obj) -> bool
 override Tereditor.Plugins.UI.Kit.Markdown.SpecIdentity.GetHashCode() -> int
 override Tereditor.Plugins.UI.Kit.Markdown.SpecIdentity.ToString() -> string!
+Tereditor.Plugins.UI.Kit.SyntaxStyle
+Tereditor.Plugins.UI.Kit.SyntaxStyle.Bold = 1 -> Tereditor.Plugins.UI.Kit.SyntaxStyle
+Tereditor.Plugins.UI.Kit.SyntaxStyle.Italic = 2 -> Tereditor.Plugins.UI.Kit.SyntaxStyle
+Tereditor.Plugins.UI.Kit.SyntaxStyle.None = 0 -> Tereditor.Plugins.UI.Kit.SyntaxStyle
+Tereditor.Plugins.UI.Kit.SyntaxStyle.Strikethrough = 8 -> Tereditor.Plugins.UI.Kit.SyntaxStyle
+Tereditor.Plugins.UI.Kit.SyntaxStyle.Underline = 4 -> Tereditor.Plugins.UI.Kit.SyntaxStyle
 override Tereditor.Plugins.UI.Kit.ThemeManifest.Equals(object? obj) -> bool
 override Tereditor.Plugins.UI.Kit.ThemeManifest.GetHashCode() -> int
 override Tereditor.Plugins.UI.Kit.ThemeManifest.ToString() -> string!
@@ -474,6 +480,8 @@ static readonly Tereditor.Plugins.UI.Kit.Ui.Workspace -> Avalonia.Media.SolidCol
 Tereditor.Plugins.UI.Kit.ThemeManifest.Deconstruct(out string! Id, out string! Label, out int Order, out string! Appearance, out string! Contrast, out System.Collections.Generic.IReadOnlyDictionary<string!, Avalonia.Media.Color?>! Colors, out System.Collections.Generic.IReadOnlyList<Avalonia.Media.Color>! Ansi, out System.Collections.Generic.IReadOnlyDictionary<string!, Avalonia.Media.Color>! Syntax) -> void
 Tereditor.Plugins.UI.Kit.ThemeManifest.Syntax.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Avalonia.Media.Color>!
 Tereditor.Plugins.UI.Kit.ThemeManifest.Syntax.init -> void
+Tereditor.Plugins.UI.Kit.ThemeManifest.SyntaxStyles.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Tereditor.Plugins.UI.Kit.SyntaxStyle>!
+Tereditor.Plugins.UI.Kit.ThemeManifest.SyntaxStyles.init -> void
 Tereditor.Plugins.UI.Kit.ThemeManifest.ThemeManifest(string! Id, string! Label, int Order, string! Appearance, string! Contrast, System.Collections.Generic.IReadOnlyDictionary<string!, Avalonia.Media.Color?>! Colors, System.Collections.Generic.IReadOnlyList<Avalonia.Media.Color>! Ansi, System.Collections.Generic.IReadOnlyDictionary<string!, Avalonia.Media.Color>! Syntax) -> void
 static Tereditor.Plugins.UI.Kit.Markdown.MarkdownDiff.Sequence(string![]! a, string![]! b, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.List<(int Side, string! Value)>!
 static Tereditor.Plugins.UI.Kit.Ui.FollowEnabled(Avalonia.Controls.Button! button) -> void

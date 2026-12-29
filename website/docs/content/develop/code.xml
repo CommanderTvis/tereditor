@@ -198,6 +198,8 @@
       <fact>On macOS, Ghostty Metal textures are composed into the Skia view without copying frames to the CPU. Text files open in Scintilla, and Markdown source shares its dirty, save and conflict lifecycle.</fact>
       <fact>Merman is a native Rust renderer that shows vector SVGs.</fact>
       <fact>Theme manifests are in <c>src/Tereditor.UI/Assets/Themes</c>. <c>Rendering/Themes.cs</c> owns them. <c>Ui.Apply</c> writes shared brushes and then raises <c>Ui.ThemeChanged</c> for surfaces that bake colors (Mermaid, Scintilla, Ghostty).</fact>
+      <fact>A <c>syntax</c> role in a theme manifest is a color string, or an object with a <c>color</c> and any of <c>bold</c>, <c>italic</c>, <c>underline</c> and <c>strikethrough</c>. The roles <c>markupHeading</c>, <c>markupBold</c>, <c>markupItalic</c> and <c>link</c> may be left out. They then take the plain color of <c>keyword</c>, <c>type</c>, <c>string</c> and <c>string</c>. <c>Assets/theme.schema.json</c> describes the format. Editors and diffs apply the font styles. Chat code blocks and result previews use the colors only.</fact>
+      <fact><c>TextMateHighlighter</c> maps TextMate scopes to roles, so a custom grammar gets the same styles from the same scope names, such as <c>markup.bold</c> or <c>markup.strikethrough</c>.</fact>
     </topic>
   </topic>
   <topic id="develop-code-platforms" name="Android and browser">

@@ -17,7 +17,12 @@ public sealed record SyntaxLine(int PrefixLength, bool Old, bool New, bool Reset
 internal sealed class TextMateHighlighter
 {
     internal static readonly string[] Roles = ["foreground", "comment", "commentDoc", "keyword", "string", "number", "regexp",
-        "annotation", "tag", "attributeName", "attributeValue", "property", "function", "type", "variable", "constant", "operator", "punctuation"];
+        "annotation", "tag", "attributeName", "attributeValue", "property", "function", "type", "variable", "constant", "operator", "punctuation",
+        "markupHeading", "markupBold", "markupItalic", BoldItalic, "link", "deleted"];
+    /// <summary>Bold inside italic or the reverse: no theme key, it takes the bold color and both roles' font styles.</summary>
+    internal const string BoldItalic = "markupBoldItalic";
+    /// <summary>The theme key whose color a role takes.</summary>
+    internal static string ThemeKey(int role) => Roles[role] == BoldItalic ? "markupBold" : Roles[role];
     /// <summary>The language choice that forces plain text, because an empty choice means "detect".</summary>
     internal const string PlainText = "plain";
     internal const int MaximumCharacters = 1_048_576;
@@ -219,18 +224,22 @@ internal sealed class TextMateHighlighter
         return new(line, state, result.RuleStack, styles);
     }
 
-    private static byte Role(IEnumerable<string> scopes)
+    private static byte Role(IReadOnlyList<string> scopes)
     {
-        foreach (var scope in scopes.Reverse())
+        for (var index = scopes.Count - 1; index >= 0; index--)
         {
+            var scope = scopes[index];
             var role = scope switch
             {
                 _ when scope.StartsWith("markup.inserted", StringComparison.Ordinal) => "string",
-                _ when scope.StartsWith("markup.deleted", StringComparison.Ordinal) => "annotation",
+                _ when scope.StartsWith("markup.deleted", StringComparison.Ordinal) || scope.StartsWith("markup.strikethrough", StringComparison.Ordinal) => "deleted",
                 _ when scope.StartsWith("markup.changed", StringComparison.Ordinal) || scope.StartsWith("meta.diff.header", StringComparison.Ordinal) => "keyword",
-                _ when scope.StartsWith("markup.heading", StringComparison.Ordinal) => "keyword",
-                _ when scope.StartsWith("markup.bold", StringComparison.Ordinal) => "type",
-                _ when scope.StartsWith("markup.italic", StringComparison.Ordinal) || scope.StartsWith("markup.inline.raw", StringComparison.Ordinal) => "string",
+                _ when scope.StartsWith("markup.heading", StringComparison.Ordinal) => "markupHeading",
+                _ when scope.StartsWith("markup.bold", StringComparison.Ordinal) => Within(scopes, index, "markup.italic") ? BoldItalic : "markupBold",
+                _ when scope.StartsWith("markup.italic", StringComparison.Ordinal) => Within(scopes, index, "markup.bold") ? BoldItalic : "markupItalic",
+                _ when scope.StartsWith("markup.inline.raw", StringComparison.Ordinal) => "string",
+                // Only the address itself: a link's title and brackets keep their own colors.
+                _ when scope.StartsWith("markup.underline.link", StringComparison.Ordinal) => "link",
                 _ when scope.StartsWith("comment.block.documentation", StringComparison.Ordinal) => "commentDoc",
                 _ when scope.StartsWith("comment", StringComparison.Ordinal) => "comment",
                 _ when scope.StartsWith("string.regexp", StringComparison.Ordinal) => "regexp",
@@ -253,6 +262,13 @@ internal sealed class TextMateHighlighter
             if (role is not null) return (byte)Array.IndexOf(Roles, role);
         }
         return 0;
+    }
+
+    private static bool Within(IReadOnlyList<string> scopes, int before, string prefix)
+    {
+        for (var index = 0; index < before; index++)
+            if (scopes[index].StartsWith(prefix, StringComparison.Ordinal)) return true;
+        return false;
     }
 
     private static List<(string Text, string Ending)> SplitLines(string text)
@@ -306,6 +322,20 @@ internal sealed class TextMateHighlighter
         grammar["repository"] = flattened;
     }
 
+    // The bundled Markdown grammar has no rule for ~~struck~~ text. Two tildes only, so a lone ~ (as in ~/path) never starts one.
+    private static void AddStrikethrough(Raw grammar)
+    {
+        var inline = (IList)((Raw)((Raw)grammar["repository"])["inline"])["patterns"];
+        var tildes = new Raw { ["name"] = "punctuation.definition.strikethrough.markdown" };
+        var rule = new Raw
+        {
+            ["name"] = "markup.strikethrough.markdown",
+            ["match"] = @"(?<!~)(~~)(?![\s~])(?:[^~]|~(?!~))+?(?<![\s~])(~~)(?!~)",
+            ["captures"] = new Raw { ["1"] = tildes, ["2"] = tildes },
+        };
+        inline.Add(rule);
+    }
+
     internal sealed class Options(CustomGrammar[]? custom = null) : IRegistryOptions
     {
         internal readonly RegistryOptions Bundled = new(ThemeName.DarkPlus);
@@ -322,6 +352,7 @@ internal sealed class TextMateHighlighter
             {
                 var bundled = Bundled.GetGrammar(scopeName);
                 if (scopeName == "source.swift" && bundled is Raw raw) FlattenRepositories(raw);
+                if (scopeName == "text.html.markdown" && bundled is Raw markdown) AddStrikethrough(markdown);
                 return bundled;
             }
             using var stream = typeof(TextMateHighlighter).Assembly.GetManifestResourceStream($"Tereditor.Plugins.UI.Kit.Editor.Grammars.{file}.json")!;

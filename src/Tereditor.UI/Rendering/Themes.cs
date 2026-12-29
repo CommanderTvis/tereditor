@@ -42,7 +42,20 @@ public static class Themes
     [
         "foreground", "comment", "commentDoc", "keyword", "string", "number", "regexp", "annotation", "tag", "attributeName",
         "attributeValue", "property", "function", "type", "variable", "constant", "operator", "punctuation", "inserted", "deleted",
-        "changed"
+        "changed", "markupHeading", "markupBold", "markupItalic", "link"
+    ];
+    /// <summary>Syntax roles a manifest may leave out, each with the role whose color it then takes.</summary>
+    public static IReadOnlyDictionary<string, string> OptionalSyntaxKeys { get; } = new Dictionary<string, string>
+    {
+        ["markupHeading"] = "keyword",
+        ["markupBold"] = "type",
+        ["markupItalic"] = "string",
+        ["link"] = "string"
+    };
+    private static readonly (string Key, SyntaxStyle Style)[] FontStyleKeys =
+    [
+        ("bold", SyntaxStyle.Bold), ("italic", SyntaxStyle.Italic), ("underline", SyntaxStyle.Underline),
+        ("strikethrough", SyntaxStyle.Strikethrough)
     ];
     private static readonly string[] RootKeys =
         ["$schema", "schemaVersion", "id", "label", "order", "appearance", "contrast", "colors", "ansi", "syntax"];
@@ -133,19 +146,21 @@ public static class Themes
     /// </summary>
     public static void RequireSchemaAgreement(JsonElement schema)
     {
-        static void Same(JsonElement section, IEnumerable<string> keys, string name)
+        static void Same(JsonElement section, IEnumerable<string> keys, string name, IEnumerable<string>? optional = null)
         {
             var required = section.GetProperty("required").EnumerateArray().Select(key => key.GetString()!).ToArray();
             var properties = section.GetProperty("properties").EnumerateObject().Select(property => property.Name)
                 .Where(property => property != "$schema").ToArray();
-            if (!required.SequenceEqual(keys) || !properties.SequenceEqual(required) || section.GetProperty("additionalProperties").GetBoolean())
+            if (!required.SequenceEqual(keys.Except(optional ?? [])) || !properties.SequenceEqual(keys) || section.GetProperty("additionalProperties").GetBoolean())
                 throw new InvalidDataException($"theme.schema.json disagrees with the manifest parser on {name}.");
         }
         var definitions = schema.GetProperty("$defs");
         Same(schema, RootKeys.Skip(1), "the manifest's properties");
         Same(definitions.GetProperty("colors"), ColorKeys, "colors");
         Same(definitions.GetProperty("ansi"), AnsiKeys, "ansi");
-        Same(definitions.GetProperty("syntax"), SyntaxKeys, "syntax");
+        Same(definitions.GetProperty("syntax"), SyntaxKeys, "syntax", OptionalSyntaxKeys.Keys);
+        var textStyle = definitions.GetProperty("textStyle");
+        Same(textStyle, ["color", .. FontStyleKeys.Select(style => style.Key)], "text styles", FontStyleKeys.Select(style => style.Key));
         var nullable = definitions.GetProperty("colors").GetProperty("properties").EnumerateObject()
             .Where(property => property.Value.TryGetProperty("oneOf", out _)).Select(property => property.Name);
         if (!nullable.SequenceEqual(NullableKeys) || definitions.GetProperty("hexColor").GetProperty("pattern").GetString() != HexPattern ||
@@ -184,9 +199,28 @@ public static class Themes
         Known(ansi, AnsiKeys, "ansi.");
         var syntax = root.GetProperty("syntax");
         Known(syntax, SyntaxKeys, "syntax.");
+        var colorsByRole = new Dictionary<string, Color>();
+        var stylesByRole = new Dictionary<string, SyntaxStyle>();
+        // A role is a color string, or an object with a color and the font styles to add to it.
+        void Role(string key, JsonElement value)
+        {
+            var field = $"{source}: syntax.{key}";
+            if (value.ValueKind != JsonValueKind.Object) { colorsByRole[key] = Hex(value.GetString(), field); return; }
+            Known(value, ["color", .. FontStyleKeys.Select(style => style.Key)], $"syntax.{key}.");
+            colorsByRole[key] = Hex(value.GetProperty("color").GetString(), field + ".color");
+            var font = SyntaxStyle.None;
+            foreach (var (name, flag) in FontStyleKeys)
+                if (value.TryGetProperty(name, out var on) && on.GetBoolean()) font |= flag;
+            if (font != SyntaxStyle.None) stylesByRole[key] = font;
+        }
+        foreach (var key in SyntaxKeys.Where(key => !OptionalSyntaxKeys.ContainsKey(key))) Role(key, syntax.GetProperty(key));
+        foreach (var (key, fallback) in OptionalSyntaxKeys)
+            if (syntax.TryGetProperty(key, out var value)) Role(key, value);
+            else colorsByRole[key] = colorsByRole[fallback];
         return new(id, Text("label"), root.GetProperty("order").GetInt32(), appearance, contrast, palette,
             [.. AnsiKeys.Select(key => Hex(ansi.GetProperty(key).GetString(), $"{source}: ansi.{key}"))],
-            SyntaxKeys.ToDictionary(key => key, key => Hex(syntax.GetProperty(key).GetString(), $"{source}: syntax.{key}")));
+            colorsByRole)
+        { SyntaxStyles = stylesByRole };
     }
 
     /// <summary>Canonical lowercase #rrggbb or #rrggbbaa; Avalonia's own parser reads eight digits as #aarrggbb.</summary>

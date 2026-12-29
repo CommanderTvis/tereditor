@@ -45,8 +45,10 @@ internal static class SyntaxHighlightChecks
         Task.Run(IncrementalTokenizing).GetAwaiter().GetResult();
         Task.Run(TomlIncremental).GetAwaiter().GetResult();
         Task.Run(Detection).GetAwaiter().GetResult();
+        Task.Run(Markup).GetAwaiter().GetResult();
+        Styles();
         if (OperatingSystem.IsMacOS()) { Editor(); Typing(); Documents(); LanguagePicker(); Diffs(); SingleSidedDiffs(); Settings(); }
-        Console.WriteLine("PASS TextMate language coverage, edits, Unicode, lifecycle, themes and diffs");
+        Console.WriteLine("PASS TextMate language coverage, markup, font styles, edits, Unicode, lifecycle, themes and diffs");
     }
 
     private static void Grammars()
@@ -249,6 +251,111 @@ internal static class SyntaxHighlightChecks
             var syntax = Themes.Resolve(id).Syntax;
             Require(syntax["property"] != syntax["string"] && syntax["property"] != syntax["type"] && syntax["string"] != syntax["comment"],
                 $"TOML keys, strings and comments share a color in {id}.");
+        }
+    }
+
+    private const string MarkdownSample = "# Title\n\nsome **heavy** and *slanted* and ***both*** words\n\n~~gone~~ [text](https://example.org/page)\n\n`raw`\n";
+
+    private static void Markup()
+    {
+        var highlighter = new TextMateHighlighter();
+        static void Is(byte[] styles, string text, string fragment, string role) =>
+            Require(At(styles, text, fragment) == Role(role), $"Markup '{fragment}' should be {role}, was {TextMateHighlighter.Roles[At(styles, text, fragment)]}.");
+        var markdown = highlighter.Highlight(MarkdownSample, "a.md", null, default);
+        Is(markdown, MarkdownSample, "Title", "markupHeading");
+        Is(markdown, MarkdownSample, "heavy", "markupBold");
+        Is(markdown, MarkdownSample, "slanted", "markupItalic");
+        Is(markdown, MarkdownSample, "both", TextMateHighlighter.BoldItalic);
+        Is(markdown, MarkdownSample, "gone", "deleted");
+        Is(markdown, MarkdownSample, "https", "link");
+        Is(markdown, MarkdownSample, "raw", "string");
+        Require(At(markdown, MarkdownSample, "text](") != Role("link"), "A link's title was underlined like its address.");
+        const string patch = "--- a/file\n+++ b/file\n@@ -1 +1 @@\n-old\n+new";
+        var changes = highlighter.Highlight(patch, "a.patch", null, default);
+        Is(changes, patch, "-old", "punctuation");
+        Is(changes, patch, "old", "deleted");
+        Is(changes, patch, "new", "string");
+        // Callers outside an editor look a run's role up in the theme, which has no key for the combined one.
+        var keys = Themes.SyntaxKeys;
+        foreach (var run in SyntaxRuns.Of(MarkdownSample, "a.md"))
+            Require(keys.Contains(run.Role), $"Run role '{run.Role}' is not a theme key.");
+
+        // A custom grammar takes the same font styles from the same scope names.
+        var grammar = CustomHighlighting.Import("""{"name":"Notes","scopeName":"text.notes","patterns":[{"match":"!\\w+","name":"markup.bold.notes"},{"match":"~\\w+","name":"markup.strikethrough.notes"}]}""", "*.notes");
+        var custom = CustomHighlighting.Current;
+        CustomHighlighting.Apply([grammar]);
+        try
+        {
+            const string notes = "plain !loud ~old";
+            var styles = highlighter.Highlight(notes, "a.notes", null, default);
+            Is(styles, notes, "!loud", "markupBold");
+            Is(styles, notes, "~old", "deleted");
+        }
+        finally { CustomHighlighting.Apply(custom); }
+    }
+
+    private static (bool Bold, bool Italic, bool Underline, bool Strikethrough) Face(ScintillaEditor editor, string fragment)
+    {
+        var style = NativeStyle(editor, fragment);
+        bool On(ScintillaMessage message) => editor.Document.Send(message, style) == 1;
+        return (On(ScintillaMessage.StyleGetBold), On(ScintillaMessage.StyleGetItalic), On(ScintillaMessage.StyleGetUnderline), On(ScintillaMessage.StyleGetStrikethrough));
+    }
+
+    // The builtin themes' font styles reach the editor's own styles, in a file and in a diff, and follow a theme change.
+    private static void Styles()
+    {
+        foreach (var theme in Themes.All)
+        {
+            foreach (var (role, style) in new[] { ("comment", SyntaxStyle.Italic), ("commentDoc", SyntaxStyle.Italic), ("markupHeading", SyntaxStyle.Bold),
+                ("markupBold", SyntaxStyle.Bold), ("markupItalic", SyntaxStyle.Italic), ("link", SyntaxStyle.Underline), ("deleted", SyntaxStyle.Strikethrough) })
+                Require(theme.SyntaxStyles.GetValueOrDefault(role) == style, $"{theme.Id}: {role} should be {style}.");
+            Require(theme.SyntaxStyles.Count == 7, $"{theme.Id}: font styles are used with restraint, got {theme.SyntaxStyles.Count} roles.");
+        }
+        var synchronization = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(null);
+        var previous = Ui.Theme;
+        var frame = new EditorFrame(MarkdownSample, "StyledEditor");
+        frame.Highlight("a.md");
+        var window = new Window { Width = 640, Height = 300, Content = frame };
+        window.Show();
+        try
+        {
+            Ui.Apply(Themes.Resolve("dark"));
+            Until(() => NativeStyle(frame.Editor, "Title") >= 40);
+            var plain = (false, false, false, false);
+            Require(Face(frame.Editor, "some") == plain, "Plain Markdown text took a font style.");
+            Require(Face(frame.Editor, "Title") == (true, false, false, false), "Headings are bold.");
+            Require(Face(frame.Editor, "heavy") == (true, false, false, false), "Bold markup is bold.");
+            Require(Face(frame.Editor, "slanted") == (false, true, false, false), "Italic markup is italic.");
+            Require(Face(frame.Editor, "both") == (true, true, false, false), "Bold italic markup keeps both.");
+            Require(Face(frame.Editor, "gone") == (false, false, false, true), "Struck text is struck through.");
+            Require(Face(frame.Editor, "https") == (false, false, true, false), "A link's address is underlined.");
+            var colorsOnly = Ui.Theme with { SyntaxStyles = new Dictionary<string, SyntaxStyle>() };
+            Ui.Apply(colorsOnly); Pump();
+            foreach (var word in new[] { "Title", "heavy", "slanted", "both", "gone", "https" })
+                Require(Face(frame.Editor, word) == plain, $"A theme without font styles left one on '{word}'.");
+        }
+        finally { window.Close(); Pump(); }
+
+        const string diff = "diff --git a/a.cs b/a.cs\n--- a/a.cs\n+++ b/a.cs\n@@ -1 +1 @@\n-var a = 1; // before\n+var a = 2; // after\n";
+        using var view = new DiffView(diff, "a.cs", double.PositiveInfinity);
+        var diffWindow = new Window { Width = 600, Height = 300, Content = view };
+        diffWindow.Show();
+        try
+        {
+            Ui.Apply(Themes.Resolve("dark"));
+            Pump();
+            var inline = view.GetVisualDescendants().OfType<ScintillaEditor>().Single(editor => editor.Name == "DiffInlineText");
+            Until(() => NativeStyle(inline, "after") >= 40);
+            foreach (var word in new[] { "before", "after" })
+                Require(Face(inline, word) == (false, true, false, false), $"The comment '{word}' in a diff should be italic.");
+            Require(!Face(inline, "var").Italic, "Code in a diff took the comment's italic.");
+        }
+        finally
+        {
+            diffWindow.Close();
+            Ui.Apply(previous);
+            SynchronizationContext.SetSynchronizationContext(synchronization);
         }
     }
 

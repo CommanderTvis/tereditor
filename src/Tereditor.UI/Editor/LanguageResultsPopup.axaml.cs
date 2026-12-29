@@ -282,7 +282,7 @@ internal sealed partial class LanguageResultsPopup : Popup
             var matched = start >= matchStart && start < matchEnd;
             var end = start + 1;
             while (end < bytes.Length && end < row.Styles.Length && row.Styles[end] == role && (end >= matchStart && end < matchEnd) == matched) end++;
-            var roleName = TextMateHighlighter.Roles[Math.Min(role, TextMateHighlighter.Roles.Length - 1)];
+            var roleName = TextMateHighlighter.ThemeKey(Math.Min(role, TextMateHighlighter.Roles.Length - 1));
             preview.Inlines.Add(new Run(Encoding.UTF8.GetString(bytes, start, end - start)) { Foreground = Ui.SyntaxBrush(roleName), FontWeight = matched ? Avalonia.Media.FontWeight.Bold : Avalonia.Media.FontWeight.Normal });
             start = end;
         }

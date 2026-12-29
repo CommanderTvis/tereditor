@@ -45,6 +45,7 @@
     <fact>Settings › Editor has the font and its size, line height, Indent with, Indent size, line numbers, soft wrap and line width.</fact>
     <fact>A <c>.editorconfig</c> file wins over your indentation settings. A file's own clear indentation also wins, unless you turn that off.</fact>
     <fact>Wrong colors? Click the language name below the editor and pick another one, or Plain text. Add colors for your own language in Settings › Highlighting with a TextMate grammar.</fact>
+    <fact>Editors and diffs show comments in italic. Markdown headings and bold text are bold, italic text is italic, and struck text is struck through. Link addresses in Markdown are underlined, and removed lines in patch files are struck through.</fact>
     <fact>Select lines and right-click to <see ref="context">mention them to Claude Code</see>.</fact>
   </topic>
 

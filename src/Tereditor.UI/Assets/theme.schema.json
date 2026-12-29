@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "https://thinkrail.dev/schemas/theme-manifest-v1.json",
 	"title": "ThinkRail theme manifest",
-	"description": "A complete, declarative ThinkRail UI, terminal, and syntax palette. Selected-text foreground overrides may be null to retain native behavior.",
+	"description": "A complete, declarative ThinkRail UI, terminal, and syntax palette. A syntax role is a color, or a color with font styles. Selected-text foreground overrides may be null to retain native behavior.",
 	"type": "object",
 	"additionalProperties": false,
 	"required": [
@@ -157,6 +157,21 @@
 				"brightWhite": { "$ref": "#/$defs/hexColor" }
 			}
 		},
+		"syntaxRole": {
+			"oneOf": [{ "$ref": "#/$defs/hexColor" }, { "$ref": "#/$defs/textStyle" }]
+		},
+		"textStyle": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["color"],
+			"properties": {
+				"color": { "$ref": "#/$defs/hexColor" },
+				"bold": { "type": "boolean" },
+				"italic": { "type": "boolean" },
+				"underline": { "type": "boolean" },
+				"strikethrough": { "type": "boolean" }
+			}
+		},
 		"syntax": {
 			"type": "object",
 			"additionalProperties": false,
@@ -184,27 +199,31 @@
 				"changed"
 			],
 			"properties": {
-				"foreground": { "$ref": "#/$defs/hexColor" },
-				"comment": { "$ref": "#/$defs/hexColor" },
-				"commentDoc": { "$ref": "#/$defs/hexColor" },
-				"keyword": { "$ref": "#/$defs/hexColor" },
-				"string": { "$ref": "#/$defs/hexColor" },
-				"number": { "$ref": "#/$defs/hexColor" },
-				"regexp": { "$ref": "#/$defs/hexColor" },
-				"annotation": { "$ref": "#/$defs/hexColor" },
-				"tag": { "$ref": "#/$defs/hexColor" },
-				"attributeName": { "$ref": "#/$defs/hexColor" },
-				"attributeValue": { "$ref": "#/$defs/hexColor" },
-				"property": { "$ref": "#/$defs/hexColor" },
-				"function": { "$ref": "#/$defs/hexColor" },
-				"type": { "$ref": "#/$defs/hexColor" },
-				"variable": { "$ref": "#/$defs/hexColor" },
-				"constant": { "$ref": "#/$defs/hexColor" },
-				"operator": { "$ref": "#/$defs/hexColor" },
-				"punctuation": { "$ref": "#/$defs/hexColor" },
-				"inserted": { "$ref": "#/$defs/hexColor" },
-				"deleted": { "$ref": "#/$defs/hexColor" },
-				"changed": { "$ref": "#/$defs/hexColor" }
+				"foreground": { "$ref": "#/$defs/syntaxRole" },
+				"comment": { "$ref": "#/$defs/syntaxRole" },
+				"commentDoc": { "$ref": "#/$defs/syntaxRole" },
+				"keyword": { "$ref": "#/$defs/syntaxRole" },
+				"string": { "$ref": "#/$defs/syntaxRole" },
+				"number": { "$ref": "#/$defs/syntaxRole" },
+				"regexp": { "$ref": "#/$defs/syntaxRole" },
+				"annotation": { "$ref": "#/$defs/syntaxRole" },
+				"tag": { "$ref": "#/$defs/syntaxRole" },
+				"attributeName": { "$ref": "#/$defs/syntaxRole" },
+				"attributeValue": { "$ref": "#/$defs/syntaxRole" },
+				"property": { "$ref": "#/$defs/syntaxRole" },
+				"function": { "$ref": "#/$defs/syntaxRole" },
+				"type": { "$ref": "#/$defs/syntaxRole" },
+				"variable": { "$ref": "#/$defs/syntaxRole" },
+				"constant": { "$ref": "#/$defs/syntaxRole" },
+				"operator": { "$ref": "#/$defs/syntaxRole" },
+				"punctuation": { "$ref": "#/$defs/syntaxRole" },
+				"inserted": { "$ref": "#/$defs/syntaxRole" },
+				"deleted": { "$ref": "#/$defs/syntaxRole" },
+				"changed": { "$ref": "#/$defs/syntaxRole" },
+				"markupHeading": { "$ref": "#/$defs/syntaxRole" },
+				"markupBold": { "$ref": "#/$defs/syntaxRole" },
+				"markupItalic": { "$ref": "#/$defs/syntaxRole" },
+				"link": { "$ref": "#/$defs/syntaxRole" }
 			}
 		}
 	}

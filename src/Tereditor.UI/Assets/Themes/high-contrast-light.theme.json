@@ -53,8 +53,8 @@
 	},
 	"syntax": {
 		"foreground": "#292929",
-		"comment": "#515151",
-		"commentDoc": "#515151",
+		"comment": { "color": "#515151", "italic": true },
+		"commentDoc": { "color": "#515151", "italic": true },
 		"keyword": "#a0111f",
 		"string": "#032563",
 		"number": "#023b95",
@@ -71,7 +71,11 @@
 		"operator": "#a0111f",
 		"punctuation": "#292929",
 		"inserted": "#024c1a",
-		"deleted": "#a0111f",
-		"changed": "#744500"
+		"deleted": { "color": "#a0111f", "strikethrough": true },
+		"changed": "#744500",
+		"markupHeading": { "color": "#a0111f", "bold": true },
+		"markupBold": { "color": "#702c00", "bold": true },
+		"markupItalic": { "color": "#032563", "italic": true },
+		"link": { "color": "#032563", "underline": true }
 	}
 }

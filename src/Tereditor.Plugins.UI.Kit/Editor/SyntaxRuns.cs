@@ -25,7 +25,7 @@ public static class SyntaxRuns
             var role = bytes < styles.Length ? styles[bytes] % TextMateHighlighter.Roles.Length : 0;
             if (role != runRole)
             {
-                if (runRole != 0) runs.Add(new(runStart, index - runStart, TextMateHighlighter.Roles[runRole]));
+                if (runRole != 0) runs.Add(new(runStart, index - runStart, TextMateHighlighter.ThemeKey(runRole)));
                 runStart = index;
                 runRole = role;
             }
@@ -33,7 +33,7 @@ public static class SyntaxRuns
             bytes += Encoding.UTF8.GetByteCount(text.AsSpan(index, surrogate ? 2 : 1));
             if (surrogate) index++;
         }
-        if (runRole != 0) runs.Add(new(runStart, text.Length - runStart, TextMateHighlighter.Roles[runRole]));
+        if (runRole != 0) runs.Add(new(runStart, text.Length - runStart, TextMateHighlighter.ThemeKey(runRole)));
         return runs;
     }
 }

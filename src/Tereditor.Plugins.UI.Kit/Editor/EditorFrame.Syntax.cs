@@ -68,12 +68,16 @@ public sealed partial class EditorFrame
         Editor.ByteLength / 3 > TextMateHighlighter.MaximumCharacters
         || (Editor.ByteLength > TextMateHighlighter.MaximumCharacters && Editor.Text.Length > TextMateHighlighter.MaximumCharacters);
 
+    // Style numbers from 40 up are free for text styles, and the default lines take one set of roles of their own.
+    private static readonly int MaximumHighlightedLineStyles = (256 - 40) / TextMateHighlighter.Roles.Length - 1;
+
     /// <summary>Enables background TextMate highlighting, optionally projecting diff rows and their whole-line styles.</summary>
     public void Highlight(string path, IReadOnlyList<SyntaxLine>? lines = null, IReadOnlyList<int>? lineStyles = null)
     {
         if (lineStyles is not null && lineStyles.Any(style => style < -1 || style >= Editor.LineStyles.Count))
             throw new ArgumentException("Line style index is outside the editor palette.", nameof(lineStyles));
-        if (lineStyles is not null) ArgumentOutOfRangeException.ThrowIfGreaterThan(Editor.LineStyles.Count, 11);
+        // Every line style repeats the syntax roles in the editor's palette, which has a fixed size.
+        if (lineStyles is not null) ArgumentOutOfRangeException.ThrowIfGreaterThan(Editor.LineStyles.Count, MaximumHighlightedLineStyles);
         if (lines is not null && lines.Any(line => line.PrefixLength < 0))
             throw new ArgumentException("Source prefix length cannot be negative.", nameof(lines));
         // A large text shows at once and takes its colors as they come; a small one waits for them to avoid a flash of plain text.
@@ -213,11 +217,21 @@ public sealed partial class EditorFrame
         for (var kind = -1; kind < (syntaxLineStyles is null ? 0 : Editor.LineStyles.Count); kind++)
         {
             var line = kind < 0 ? null : Editor.LineStyles[kind];
-            foreach (var role in TextMateHighlighter.Roles)
+            for (var index = 0; index < TextMateHighlighter.Roles.Length; index++)
             {
+                var role = TextMateHighlighter.Roles[index];
+                var key = TextMateHighlighter.ThemeKey(index);
                 var foreground = role == "foreground" && line is not null ? line.Foreground
-                    : Ui.Theme.Syntax.GetValueOrDefault(role, Ui.TextBrush.Color);
-                palette.Add(new(foreground, line?.Background));
+                    : Ui.Theme.Syntax.GetValueOrDefault(key, Ui.TextBrush.Color);
+                var font = Ui.Theme.SyntaxStyles.GetValueOrDefault(key);
+                if (role == TextMateHighlighter.BoldItalic) font |= Ui.Theme.SyntaxStyles.GetValueOrDefault("markupItalic");
+                palette.Add(new(foreground, line?.Background)
+                {
+                    Bold = font.HasFlag(SyntaxStyle.Bold),
+                    Italic = font.HasFlag(SyntaxStyle.Italic),
+                    Underline = font.HasFlag(SyntaxStyle.Underline),
+                    Strikethrough = font.HasFlag(SyntaxStyle.Strikethrough),
+                });
             }
         }
         if (semanticStyles is not null && syntaxLineStyles is null)

@@ -80,6 +80,23 @@ internal static class ThemeGates
         if (!Rejected(theme => theme["colors"]!["text"] = null)) failures.Add("The manifest parser accepted null for a required color.");
         if (!Rejected(theme => theme["id"] = "Not A Slug")) failures.Add("The manifest parser accepted an id that is not a slug.");
 
+        // A syntax role is a color string or a color with font styles; the markup roles may be left out.
+        if (Rejected(theme =>
+        {
+            var syntax = theme["syntax"]!.AsObject();
+            foreach (var (key, value) in syntax.ToArray())
+                if (value is JsonObject styled) syntax[key] = styled["color"]!.GetValue<string>();
+            foreach (var key in Themes.OptionalSyntaxKeys.Keys) syntax.Remove(key);
+        })) failures.Add("The manifest parser rejected a color-only manifest.");
+        foreach (var (what, value) in new (string, string)[]
+        {
+            ("a style without a color", """{ "bold": true }"""),
+            ("an unknown font style", """{ "color": "#000000", "blink": true }"""),
+            ("a font style that is not a boolean", """{ "color": "#000000", "bold": "yes" }"""),
+            ("a non-hex color in a styled role", """{ "color": "red", "bold": true }""")
+        })
+            if (!Rejected(theme => theme["syntax"]!["keyword"] = JsonNode.Parse(value))) failures.Add($"The manifest parser accepted {what}.");
+
         using var schemaStream = AssetLoader.Open(new Uri("avares://Tereditor.UI/Assets/theme.schema.json"));
         var schema = JsonNode.Parse(schemaStream)!;
         schema["$defs"]!["syntax"]!["required"]!.AsArray().RemoveAt(0);
