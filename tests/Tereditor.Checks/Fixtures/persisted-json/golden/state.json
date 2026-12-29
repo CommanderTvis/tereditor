@@ -48,6 +48,7 @@
     "GroupWorkspacesUnderCreator": false,
     "DeveloperMode": false,
     "ExtraPath": "",
+    "GlobalTabs": false,
     "SettleIdleDays": 14,
     "FutureSetting": {
       "nested": [
@@ -219,6 +220,7 @@
       "Source": 0
     }
   ],
+  "GlobalChats": [],
   "WorkspaceCreators": {
     "$ROOT/project-ws": {
       "WorkspaceId": "$ROOT/project",

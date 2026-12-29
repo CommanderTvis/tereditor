@@ -614,6 +614,14 @@ internal static class Program
             E2E.BottomPanelE2E.Run(Path.Combine(root, "upstream-e2e"));
             return;
         }
+        if (args.SequenceEqual(["--global-tabs"]))
+        {
+            Task.Run(() => GlobalTabsChecks.RunHost(Path.Combine(root, "global-tabs"))).GetAwaiter().GetResult();
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            GlobalTabsChecks.RunUi(Path.Combine(root, "global-tabs-ui"));
+            return;
+        }
         if (args.SequenceEqual(["--project-close"]))
         {
             TerminalHostChecks.Run(root).GetAwaiter().GetResult();
@@ -2523,6 +2531,8 @@ internal static class Program
         Gate.Case("agent-sign-in", () => { RunPumped(AgentSignInChecks.RunHost); AgentSignInChecks.RunUi(); });
         Gate.Case("agent-skills", () => { RunPumped(() => AgentSkillChecks.RunHost(Path.Combine(root, "agent-skills"))); AgentSkillChecks.RunUi(Path.Combine(root, "agent-skills-ui")); });
         Gate.Case("plugin-sandbox", () => Task.Run(() => PluginSandboxChecks.Run(root)).GetAwaiter().GetResult());
+        Gate.Case("global-tabs", () => Task.Run(() => GlobalTabsChecks.RunHost(Path.Combine(root, "global-tabs"))).GetAwaiter().GetResult());
+        Gate.Case("global-tabs-ui", () => GlobalTabsChecks.RunUi(Path.Combine(root, "global-tabs-ui")));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

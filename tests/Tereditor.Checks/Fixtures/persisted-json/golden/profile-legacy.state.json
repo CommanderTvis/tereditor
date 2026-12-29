@@ -47,7 +47,8 @@
     "TerminalHiddenChips": "",
     "GroupWorkspacesUnderCreator": true,
     "DeveloperMode": false,
-    "ExtraPath": ""
+    "ExtraPath": "",
+    "GlobalTabs": false
   },
   "KeymapPresets": [],
   "Projects": [
@@ -89,5 +90,6 @@
   "PluginGrants": {},
   "TerminalAgents": [],
   "TerminalTitles": [],
+  "GlobalChats": [],
   "WorkspaceCreators": {}
 }

@@ -235,6 +235,7 @@ internal static partial class CiCoverageChecks
         ["--onboarding"] = Cases("onboarding"),
         ["--process"] = Cases("process"),
         ["--processes"] = Cases("processes", "ProcessesPaneChecks", "processes-settings-ui"),
+        ["--global-tabs"] = Cases("global-tabs", "global-tabs-ui"),
         ["--project-close"] = Cases("terminal-hosts", "ProjectContextE2E", "ProjectPinE2E"),
         ["--project-host"] = Cases("projects"),
         ["--project-language-file"] = Cases("project-language-file"),

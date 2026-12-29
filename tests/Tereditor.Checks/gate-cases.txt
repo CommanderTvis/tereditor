@@ -363,3 +363,5 @@ submodules-ui
 agent-sign-in
 agent-skills
 plugin-sandbox
+global-tabs
+global-tabs-ui

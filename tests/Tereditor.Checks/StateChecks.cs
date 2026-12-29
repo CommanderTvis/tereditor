@@ -33,7 +33,8 @@ internal static class StateChecks
         string.Join(",", state.WorkspaceBases.OrderBy(entry => entry.Key).Select(entry => entry.Key + "=" + entry.Value)),
         string.Join(",", state.WorkspaceDiffBases.OrderBy(entry => entry.Key).Select(entry => entry.Key + "=" + entry.Value)),
         string.Join(",", state.PluginSettings.OrderBy(entry => entry.Key).Select(entry => entry.Key + "=" + entry.Value.GetRawText())),
-        string.Join(",", state.PluginPaths), state.Platform.ToString(), state.HomeDirectory);
+        string.Join(",", state.PluginPaths), state.Platform.ToString(), state.HomeDirectory,
+        string.Join(",", state.GlobalChats.Select(chat => chat.Key + "=" + chat.Title)));
 
     internal static async Task Run(string root)
     {
@@ -165,7 +166,7 @@ internal static class StateChecks
             HostStateChange.Setting("system-light", "light"), HostStateChange.Setting("system-dark", "high-contrast-dark"),
             HostStateChange.Setting("accent", "#3b82f6"), HostStateChange.Setting("markdown-width", "80"), HostStateChange.Setting("file-bounded", "false"),
             HostStateChange.Setting("notifications", "false"), HostStateChange.Setting("window-decorations", "client"), HostStateChange.Setting("file-type-icons", "false"), HostStateChange.Setting("file-type-icon-style", "material"), HostStateChange.Setting("terminal-notifications", "false"), HostStateChange.Setting("bell-features", "title, system"),
-            HostStateChange.Setting("terminal-hidden-chips", "model, env/env-mise,model"), HostStateChange.Setting("group-workspaces-under-creator", "true"), HostStateChange.Setting("agent-icons-colored", "true"),
+            HostStateChange.Setting("terminal-hidden-chips", "model, env/env-mise,model"), HostStateChange.Setting("group-workspaces-under-creator", "true"), HostStateChange.Setting("agent-icons-colored", "true"), HostStateChange.Setting("global-tabs", "true"), HostStateChange.OpenGlobalChat("claude", "chat", "Global chat"),
             HostStateChange.Setting("vertical-tabs", "true"), HostStateChange.Setting("tabs-in-projects", "false"),
             HostStateChange.Setting("editor-indent-tabs", "true"), HostStateChange.Setting("editor-detect-indent", "false"), HostStateChange.Setting("editor-zoom-gestures", "false"),
             HostStateChange.Setting("editor-soft-wrap", "true"), HostStateChange.Setting("diff-soft-wrap", "true"),
@@ -291,7 +292,7 @@ internal static class StateChecks
         Require(state.Settings is
         {
             Theme: "light", ThemeMode: "system", SystemDark: "high-contrast-dark", Accent: "#3b82f6", MarkdownLineWidth: 80, FileLineWidthBounded: false, NotificationsEnabled: false, FileTypeIconsEnabled: false, FileTypeIconStyle: "material", WindowDecorations: "client", TerminalNotificationsEnabled: false, BellFeatures: "system,title",
-            EditorIndentWithTabs: true, EditorDetectIndent: false, EditorZoomGestures: false, EditorSoftWrap: true, DiffSoftWrap: true, EditorFontFamily: "Fira Code", EditorLineHeight: 15, TerminalHiddenChips: "env/env-mise,model", GroupWorkspacesUnderCreator: true, AgentIconsColored: true, OnboardingDone: true, DefaultAgent: "codex", ChangesOutlineWidth: 340
+            EditorIndentWithTabs: true, EditorDetectIndent: false, EditorZoomGestures: false, EditorSoftWrap: true, DiffSoftWrap: true, EditorFontFamily: "Fira Code", EditorLineHeight: 15, TerminalHiddenChips: "env/env-mise,model", GroupWorkspacesUnderCreator: true, AgentIconsColored: true, GlobalTabs: true, OnboardingDone: true, DefaultAgent: "codex", ChangesOutlineWidth: 340
         } && state.Settings.ExtraPath == ExtraPath &&
             state.Projects.SequenceEqual([project]) && state.RecentProjects.SequenceEqual([other]),
             "Changes apply in order: closing moves a project to the recents.");
