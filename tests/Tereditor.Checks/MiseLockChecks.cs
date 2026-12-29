@@ -6,6 +6,8 @@ namespace Tereditor.Checks;
 /// Fails when a committed mise lock file (mise.lock, mise.android.lock, mise.browser.lock) is incomplete: `mise lock` run on a copy of the
 /// manifests would add or change an entry. mise writes every missing platform entry on its next install, so an incomplete lock shows up as
 /// a changed file in every checkout that installs a tool. The copy keeps the check from touching the checkout, and `mise lock` needs no network for a lock that is complete.
+/// The locks are written by the pinned mise (scripts/mise-pinned), not by a mise on the machine: a newer one lists fewer platforms for
+/// a tool limited to one OS and records `unsupported_platforms`, so it never reproduces the committed files.
 /// </summary>
 internal static class MiseLockChecks
 {
@@ -31,9 +33,18 @@ internal static class MiseLockChecks
         foreach (var file in new[] { "mise.toml", "mise.android.toml", "mise.browser.toml" }.Concat(Locks.Select(l => l.Lock)))
             File.Copy(Path.Combine(root, file), Path.Combine(work, file));
         var stale = new List<string>();
+        var mise = Path.Combine(root, "scripts", OperatingSystem.IsWindows() ? "mise-pinned.cmd" : "mise-pinned");
+        // The first call downloads the pinned release when this machine has none; the lock runs below have no network.
+        using (var bootstrap = Process.Start(new ProcessStartInfo(mise, "--version") { WorkingDirectory = work, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false }) ?? throw new InvalidOperationException("Cannot start scripts/mise-pinned."))
+        {
+            var bootstrapOutput = bootstrap.StandardOutput.ReadToEndAsync();
+            var bootstrapError = bootstrap.StandardError.ReadToEndAsync();
+            if (!bootstrap.WaitForExit(300_000)) { bootstrap.Kill(true); throw new InvalidOperationException("The pinned mise did not download in five minutes."); }
+            if (bootstrap.ExitCode != 0) throw new InvalidOperationException($"scripts/mise-pinned failed with exit code {bootstrap.ExitCode}: {bootstrapError.Result}{bootstrapOutput.Result}");
+        }
         foreach (var (environment, lockFile) in Locks)
         {
-            var info = new ProcessStartInfo(Path.Combine(root, "scripts", OperatingSystem.IsWindows() ? "mise.cmd" : "mise"), "lock") { WorkingDirectory = work, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            var info = new ProcessStartInfo(mise, "lock") { WorkingDirectory = work, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
             info.Environment["MISE_ENV"] = environment;
             info.Environment["MISE_LOCKED"] = "0"; // refreshing is the point: the result is compared with the committed file
             info.Environment["MISE_TRUSTED_CONFIG_PATHS"] = work;
@@ -47,7 +58,7 @@ internal static class MiseLockChecks
         }
         foreach (var (_, lockFile) in Locks)
             if (!Entries(Path.Combine(root, lockFile)).SetEquals(Entries(Path.Combine(work, lockFile)))) stale.Add(lockFile);
-        if (stale.Count > 0) throw new InvalidOperationException($"{string.Join(", ", stale)} is incomplete: run scripts/mise lock (MISE_ENV=android or browser for the other two) and commit the result.");
+        if (stale.Count > 0) throw new InvalidOperationException($"{string.Join(", ", stale)} is incomplete: run MISE_LOCKED=0 scripts/mise-pinned lock (MISE_ENV=android or browser for the other two) and commit the result.");
         Console.WriteLine("PASS mise-lock: every committed mise lock file is complete");
     }
 }
