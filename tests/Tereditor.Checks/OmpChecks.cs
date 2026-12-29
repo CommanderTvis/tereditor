@@ -56,7 +56,7 @@ internal static class OmpChecks
             "if [ \"$4\" = get ] && [ \"$5\" = startup.setupWizard ]; then cat \"$d/wizard\" 2>/dev/null || echo true; exit 0; fi; " +
             "if [ \"$4\" = get ] && [ \"$5\" = setupVersion ]; then cat \"$d/version\" 2>/dev/null || echo 0; exit 0; fi; " +
             "if [ \"$4\" = set ] && [ \"$5\" = startup.setupWizard ]; then echo \"$6\" > \"$d/wizard\"; exit 0; fi; exit 2; fi\n" +
-            "printf '%s\\n' \"$@\" > \"" + Path.Combine(directory, "argv.txt") + "\"\nprintf '%s' \"$TEREDITOR_OMP_IDE_URL\" > \"" + Path.Combine(directory, "ide-url.txt") + "\"\nsleep 120\n");
+            "printf '%s\\n' \"$@\" > \"" + Path.Combine(directory, "argv.txt") + "\"\nprintf '%s' \"$TEREDITOR_OMP_IDE_URL\" > \"" + Path.Combine(directory, "ide-url.txt") + "\"\n" + FixtureProcess.Hold(directory, "omp"));
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return path;
     }

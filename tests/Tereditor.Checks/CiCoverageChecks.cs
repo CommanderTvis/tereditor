@@ -106,6 +106,7 @@ internal static partial class CiCoverageChecks
         ["--environment"] = Cases("environment"),
         ["--epub"] = Cases("epub-reader"),
         ["--fake-agent-launch"] = new Exempt("Fixture, not a check: a fake agent that sleeps 30 s for the agent-launch checks to start"),
+        ["--fake-agent-hold"] = new Exempt("Fixture, not a check: a fake agent that waits for the omp and Antigravity UI checks to find it by name"),
         ["--fake-lsp"] = new Exempt("Fixture, not a check: the fake language server the language checks start"),
         ["--fake-lsp-push"] = new Exempt("Fixture, not a check: the fake language server that pushes diagnostics"),
         ["--fake-stderr-flood"] = new Exempt("Fixture, not a check: the language server that floods stderr for language-exit"),

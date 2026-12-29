@@ -54,7 +54,7 @@ internal static class AntigravityChecks
         File.WriteAllText(path, "#!/bin/sh\nif [ \"$1\" = --version ]; then echo " + version + "; exit 0; fi\n" +
             "if [ \"$1\" = usage ]; then printf 'Gemini Models\\tWeekly Limit Remaining\\t92%%\\t\\n'; exit 0; fi\n" +
             $"cd_=$(pwd); cd '{directory}'\nprintf '%s' \"$TEREDITOR_ANTIGRAVITY_DIR\" > dir.txt\nprintf '%s' \"$TEREDITOR_UI_LAUNCH\" > marker.txt\nprintf '%s' \"$cd_\" > cwd.txt\n" +
-            "printf '%s\\n' \"$@\" > argv.tmp; mv argv.tmp argv.txt\nsleep 300\n");
+            "printf '%s\\n' \"$@\" > argv.tmp; mv argv.tmp argv.txt\n" + FixtureProcess.Hold(directory, "agy"));
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return path;
     }
