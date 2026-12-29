@@ -21,7 +21,7 @@ namespace Tereditor.Plugins.Antigravity.UI;
 public sealed class AntigravityUI : PluginUIModule
 {
     /// <summary>Said when a chat is asked for and ACP has no Antigravity agent.</summary>
-    internal const string NoChatAgent = "No Antigravity agent is set up for chats. Add Google Antigravity in Settings › ACP, or choose Terminal in Settings › Google Antigravity.";
+    internal const string NoChatAgent = "No Antigravity agent is set up for chats. Install it or choose Terminal in Settings › Google Antigravity.";
 
     private const string PermissionPreset = "permission-";
     // The menu's "Antigravity's default": leave the mode to Antigravity for this run. Not "default", which is a mode its chat lists.

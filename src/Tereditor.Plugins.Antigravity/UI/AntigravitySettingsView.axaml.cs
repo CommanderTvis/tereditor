@@ -11,8 +11,8 @@ using Tereditor.Plugins.UI.Kit;
 namespace Tereditor.Plugins.Antigravity.UI;
 
 /// <summary>
-/// Settings › Google Antigravity: the presentation first (Antigravity takes no Model source from tereditor), then what a terminal start runs. The
-/// chat's own launch settings are ACP's.
+/// Settings › Google Antigravity: the presentation first (Antigravity takes no Model source from tereditor), then the shared ACP chat
+/// settings, then the terminal settings.
 /// </summary>
 internal sealed partial class AntigravitySettingsView : StackPanel
 {
@@ -20,12 +20,14 @@ internal sealed partial class AntigravitySettingsView : StackPanel
     private readonly Func<AntigravityStatus?> status;
     private readonly TextBlock version, note, extras;
     private readonly ContentControl install;
+    private readonly StackPanel chatSection, chatHost;
     private readonly PresentationChoice presentation;
     private readonly TextBox command, model;
     private readonly EffortPicker effort;
     private readonly ComboBox mode;
     private readonly TextBlock modeNote;
     private readonly CheckBox mcp;
+    private Control? chatView;
     private IDisposable? subscription;
 
     /// <param name="status">The plugin's last read of the program's state.</param>
@@ -42,6 +44,8 @@ internal sealed partial class AntigravitySettingsView : StackPanel
         note = this.FindControl<TextBlock>("AntigravityPresentationNote")!;
         extras = this.FindControl<TextBlock>("AntigravityExtras")!;
         install = this.FindControl<ContentControl>("AntigravityInstall")!;
+        chatSection = this.FindControl<StackPanel>("AntigravityChatSection")!;
+        chatHost = this.FindControl<StackPanel>("AntigravityChatHost")!;
         command = this.FindControl<TextBox>("AntigravityCommand")!;
         model = this.FindControl<TextBox>("AntigravityModel")!;
         effort = this.FindControl<EffortPicker>("AntigravityEffort")!;
@@ -64,22 +68,40 @@ internal sealed partial class AntigravitySettingsView : StackPanel
         mcp.Click += (_, _) => Save(settings => settings with { Mcp = mcp.IsChecked == true });
         Bind(command, settings => settings.Command, (settings, value) => settings with { Command = value }, AntigravityLaunch.Program);
         Bind(model, settings => settings.Model, (settings, value) => settings with { Model = value }, "");
+        EnsureChatView();
         Show();
         AttachedToVisualTree += (_, _) =>
         {
+            EnsureChatView();
             Show();
             watch(Show);
-            AgentChats.Changed += Show;
+            AgentChats.Changed += OnChatsChanged;
             subscription ??= context.OnSettings<AntigravitySettings>(_ => Show());
             read();
         };
         DetachedFromVisualTree += (_, _) =>
         {
             unwatch(Show);
-            AgentChats.Changed -= Show;
+            AgentChats.Changed -= OnChatsChanged;
             subscription?.Dispose();
             subscription = null;
         };
+    }
+
+    private void OnChatsChanged()
+    {
+        EnsureChatView();
+        Show();
+    }
+
+    private void EnsureChatView()
+    {
+        if (chatView is null && AgentChats.CreateSettings(AntigravityManifest.Id) is { } created)
+        {
+            chatView = created;
+            chatHost.Children.Add(created);
+        }
+        chatSection.IsVisible = chatView is { IsVisible: true };
     }
 
     private void Show()
@@ -87,7 +109,7 @@ internal sealed partial class AntigravitySettingsView : StackPanel
         var settings = context.Settings<AntigravitySettings>();
         var state = status();
         presentation.Show(!settings.InTerminal);
-        note.Text = settings.InTerminal || AgentChats.Find(AntigravityManifest.Id) is not null ? "" : "No Antigravity agent is set up for chats yet. Add Google Antigravity in Settings › ACP.";
+        note.Text = settings.InTerminal || AgentChats.Find(AntigravityManifest.Id) is not null ? "" : "No Antigravity agent is set up for chats yet. Install or enable it under Chat below.";
         note.IsVisible = note.Text.Length > 0;
         if (!command.IsKeyboardFocusWithin) command.Text = settings.Command;
         if (!model.IsKeyboardFocusWithin) model.Text = settings.Model;

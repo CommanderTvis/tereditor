@@ -13,6 +13,8 @@ internal sealed partial class FreehandSettingsView : AgentSettingsPage<FreehandS
 {
     private readonly TextBox model;
     private readonly TextBlock unavailable;
+    private readonly StackPanel chatSection, chatHost;
+    private Control? chatView;
 
     internal FreehandSettingsView(IPluginUIContext context, Func<FreehandStatus?> status, Action<FreehandStatus> update) : base(context, "Freehand", FreehandContract.Status, status, update)
     {
@@ -20,17 +22,33 @@ internal sealed partial class FreehandSettingsView : AgentSettingsPage<FreehandS
         this.FindControl<StackPanel>("ModelSourceHost")!.Children.Add(UiSlots.ModelSourceView(context, FreehandManifest.Id));
         model = this.FindControl<TextBox>("FreehandModel")!;
         unavailable = this.FindControl<TextBlock>("FreehandUnavailable")!;
+        chatSection = this.FindControl<StackPanel>("FreehandChatSection")!;
+        chatHost = this.FindControl<StackPanel>("FreehandChatHost")!;
         if (FreehandLaunch.Unsupported(context.Host().HostPlatform == HostPlatform.Windows) is { } reason)
         {
             unavailable.Text = reason;
             unavailable.IsVisible = true;
         }
         BindText(model, () => model.Text, settings => settings.Model, (settings, value) => settings with { Model = value });
+        EnsureChatView();
+        AttachedToVisualTree += (_, _) => { EnsureChatView(); AgentChats.Changed += EnsureChatView; };
+        DetachedFromVisualTree += (_, _) => AgentChats.Changed -= EnsureChatView;
         Start(
         [
             new OptionCard(FreehandSources.Managed, "Managed, pinned", $"Run Freehand {FreehandLaunch.PinnedVersion} that tereditor downloads with uv from Runtimes."),
             new OptionCard(FreehandSources.System, "System command", "Run the freehand on your PATH.")
         ], "Launch command", "Freehand launch command", FreehandContract.Install, FreehandContract.CancelInstall, FreehandContract.Remove);
+    }
+
+    private void EnsureChatView()
+    {
+        if (chatView is null && AgentChats.CreateSettings(FreehandManifest.Id, new() { ManagesLaunch = true, ManagedEnvironment = FreehandLaunch.OwnedVariables }) is { } created)
+        {
+            chatView = created;
+            created.PropertyChanged += (_, change) => { if (change.Property == IsVisibleProperty) chatSection.IsVisible = created.IsVisible; };
+            chatHost.Children.Add(created);
+        }
+        chatSection.IsVisible = chatView is { IsVisible: true };
     }
 
     protected override string DownloadStarting => "Looking for uv…";
