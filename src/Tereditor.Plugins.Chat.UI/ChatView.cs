@@ -1039,7 +1039,9 @@ internal sealed partial class ChatView : Grid, IChatRowActions
     private async Task CheckFile(string text)
     {
         (string Root, string Path)? found = null;
-        try { found = await Task.Run(() => FindFile(text)); }
+        // Never inline, even when the search ends before it is awaited: a row is being laid out around this call, and it would be kept
+        // without the link after the refresh below had already passed.
+        try { found = await Task.Run(() => FindFile(text)).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.ForceYielding); }
         catch (Exception error) when (error is not OperationCanceledException) { }
         fileChecks.Remove(text);
         fileAnswers[text] = (found?.Root, found?.Path, Environment.TickCount64);
