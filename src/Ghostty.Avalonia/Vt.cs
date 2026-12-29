@@ -43,7 +43,11 @@ internal unsafe struct Frame
     public uint* Text;
 }
 
-/// <summary>One libghostty-vt terminal. Not thread-safe: use it from the thread that created it.</summary>
+/// <summary>
+/// One libghostty-vt terminal. <see cref="Write"/> may run on any thread, so program output is parsed off the UI thread;
+/// everything else belongs to the UI thread. Every native call holds one lock, which a writer takes for a short slice at a
+/// time and no callback runs under: replies and copied text are delivered once it is released.
+/// </summary>
 internal sealed unsafe class Vt : IDisposable
 {
     private const string Library = "GhosttyAvaloniaVt";
@@ -51,6 +55,14 @@ internal sealed unsafe class Vt : IDisposable
     private readonly byte[] scratch = new byte[4096];
     private GCHandle self;
     private nint handle;
+    // Parsed in one hold of the lock, so the UI thread never waits longer than one slice.
+    private const int Slice = 4096;
+    private readonly Lock gate = new();
+    private int waiting;
+    private bool abandoned;
+    // A macOS clipboard prompt runs on the UI thread while the writer holds the lock, so the UI must not wait for it.
+    private volatile bool prompting;
+    private List<(bool Clipboard, byte[] Data)>? pending;
 
     /// <param name="copy">Receives text a program copies with OSC 52; null leaves it to the native clipboard bridge.</param>
     internal Vt(int columns, int rows, int scrollbackBytes, Action<ReadOnlySpan<byte>> reply, Action<string>? copy = null)
@@ -62,6 +74,7 @@ internal sealed unsafe class Vt : IDisposable
         {
             handle = gav_vt_new((ushort)columns, (ushort)rows, (nuint)scrollbackBytes, (nint)(delegate* unmanaged<nint, byte*, nuint, void>)&OnWrite, GCHandle.ToIntPtr(self));
             if (handle == 0) throw new InvalidOperationException("libghostty-vt could not create a terminal.");
+            gav_vt_set_prompt(handle, (nint)(delegate* unmanaged<nint, byte, void>)&OnPrompt);
             if (copy is not null) gav_vt_set_clipboard_write(handle, (nint)(delegate* unmanaged<nint, byte*, nuint, void>)&OnCopy);
         }
         catch
@@ -78,32 +91,131 @@ internal sealed unsafe class Vt : IDisposable
     [UnmanagedCallersOnly]
     private static void OnWrite(nint context, byte* data, nuint length)
     {
-        if (GCHandle.FromIntPtr(context).Target is Vt vt) vt.Reply(new ReadOnlySpan<byte>(data, (int)length));
+        if (GCHandle.FromIntPtr(context).Target is Vt vt) (vt.pending ??= []).Add((false, new ReadOnlySpan<byte>(data, (int)length).ToArray()));
     }
 
     [UnmanagedCallersOnly]
     private static void OnCopy(nint context, byte* data, nuint length)
     {
-        if (GCHandle.FromIntPtr(context).Target is not Vt vt) return;
-        // Invalid UTF-8 is ignored, as the native bridge does.
-        try { vt.Copy?.Invoke(StrictUtf8.GetString(data, (int)length)); }
-        catch (DecoderFallbackException) { }
+        if (GCHandle.FromIntPtr(context).Target is Vt vt) (vt.pending ??= []).Add((true, new ReadOnlySpan<byte>(data, (int)length).ToArray()));
     }
 
-    internal void Write(ReadOnlySpan<byte> data) { fixed (byte* bytes = data) gav_vt_write(handle, bytes, (nuint)data.Length); }
-    internal void Resize(int columns, int rows, int cellWidth, int cellHeight) =>
-        gav_vt_resize(handle, (ushort)columns, (ushort)rows, (uint)cellWidth, (uint)cellHeight);
-    internal void SetColors(TerminalColors colors) { fixed (uint* values = colors.Vt()) gav_vt_set_colors(handle, values); }
-    internal bool OptionAsAlt { set => gav_vt_set_option_as_alt(handle, value); }
-    internal bool Snapshot(out Frame frame) { fixed (Frame* pointer = &frame) return gav_vt_snapshot(handle, pointer); }
-    internal void Scroll(long rows) => gav_vt_scroll(handle, rows);
+    [UnmanagedCallersOnly]
+    private static void OnPrompt(nint context, byte active)
+    {
+        if (GCHandle.FromIntPtr(context).Target is Vt vt) vt.prompting = active != 0;
+    }
+
+    private readonly ref struct Held(Vt? vt)
+    {
+        internal bool Ok => vt is not null;
+        public void Dispose() => vt?.gate.Exit();
+    }
+
+    // The UI thread's way in. It gets nothing while a clipboard prompt holds the terminal, and after disposal.
+    private Held Enter()
+    {
+        Interlocked.Increment(ref waiting);
+        try
+        {
+            while (!gate.TryEnter(5))
+                if (prompting) return new(null);
+        }
+        finally { Interlocked.Decrement(ref waiting); }
+        if (handle != 0 && !abandoned) return new(this);
+        gate.Exit();
+        return new(null);
+    }
+
+    private void Deliver(List<(bool Clipboard, byte[] Data)>? produced)
+    {
+        foreach (var (clipboard, data) in produced ?? [])
+        {
+            if (!clipboard) Reply(data);
+            // Invalid UTF-8 is ignored, as the native bridge does.
+            else try { Copy?.Invoke(StrictUtf8.GetString(data)); }
+                catch (DecoderFallbackException) { }
+        }
+    }
+
+    // Under the lock: what the call that just ran produced.
+    private List<(bool, byte[])>? Take()
+    {
+        var produced = pending;
+        pending = null;
+        return produced;
+    }
+
+    internal void Write(ReadOnlySpan<byte> data)
+    {
+        for (var offset = 0; offset < data.Length; offset += Slice)
+        {
+            var slice = data.Slice(offset, Math.Min(Slice, data.Length - offset));
+            // The UI thread goes first: a flood must not keep it off the lock.
+            while (Volatile.Read(ref waiting) != 0) Thread.Yield();
+            List<(bool, byte[])>? produced;
+            lock (gate)
+            {
+                if (handle == 0) return;
+                fixed (byte* bytes = slice) gav_vt_write(handle, bytes, (nuint)slice.Length);
+                produced = Take();
+                if (abandoned) { Free(); return; }
+            }
+            Deliver(produced);
+        }
+    }
+
+    internal void Resize(int columns, int rows, int cellWidth, int cellHeight)
+    {
+        List<(bool, byte[])>? produced;
+        using (var held = Enter())
+        {
+            if (!held.Ok) return;
+            gav_vt_resize(handle, (ushort)columns, (ushort)rows, (uint)cellWidth, (uint)cellHeight);
+            produced = Take();
+        }
+        Deliver(produced);
+    }
+
+    internal void SetColors(TerminalColors colors)
+    {
+        List<(bool, byte[])>? produced;
+        using (var held = Enter())
+        {
+            if (!held.Ok) return;
+            fixed (uint* values = colors.Vt()) gav_vt_set_colors(handle, values);
+            produced = Take();
+        }
+        Deliver(produced);
+    }
+
+    internal bool OptionAsAlt { set { using var held = Enter(); if (held.Ok) gav_vt_set_option_as_alt(handle, value); } }
+
+    internal bool Snapshot(out Frame frame)
+    {
+        frame = default;
+        using var held = Enter();
+        // The frame's arrays are the render state's own, which parsing leaves alone until the next snapshot.
+        fixed (Frame* pointer = &frame) return held.Ok && gav_vt_snapshot(handle, pointer);
+    }
+
+    internal void Scroll(long rows) { using var held = Enter(); if (held.Ok) gav_vt_scroll(handle, rows); }
+
     /// <summary>A selection press, drag or release. True when a press extended the selection instead of starting one.</summary>
-    internal bool Select(int kind, double x, double y, ulong nanoseconds, SelectFlags flags = 0) => gav_vt_select(handle, kind, x, y, nanoseconds, (int)flags);
-    internal void SelectAll() => gav_vt_select_all(handle);
-    internal bool JumpToPrompt(int delta) => gav_vt_jump_to_prompt(handle, delta);
+    internal bool Select(int kind, double x, double y, ulong nanoseconds, SelectFlags flags = 0)
+    {
+        using var held = Enter();
+        return held.Ok && gav_vt_select(handle, kind, x, y, nanoseconds, (int)flags);
+    }
+
+    internal void SelectAll() { using var held = Enter(); if (held.Ok) gav_vt_select_all(handle); }
+    internal bool JumpToPrompt(int delta) { using var held = Enter(); return held.Ok && gav_vt_jump_to_prompt(handle, delta); }
+
     // The arrow keys that move the shell's cursor to a clicked input cell, or nothing when the click is not at a prompt.
     internal ReadOnlySpan<byte> PromptClick(double x, double y)
     {
+        using var held = Enter();
+        if (!held.Ok) return default;
         fixed (byte* output = scratch) return scratch.AsSpan(0, (int)gav_vt_prompt_click(handle, x, y, output, (nuint)scratch.Length));
     }
 
@@ -112,15 +224,19 @@ internal sealed unsafe class Vt : IDisposable
     // Viewport rows whose command exited non-zero.
     internal ReadOnlySpan<ushort> FailedRows()
     {
+        using var held = Enter();
+        if (!held.Ok) return default;
         fixed (ushort* rows = failedRows) return failedRows.AsSpan(0, (int)gav_vt_failed_rows(handle, rows, (nuint)failedRows.Length));
     }
 
-    internal bool TripleClickSelectsOutput { set => gav_vt_set_triple_output(handle, value); }
+    internal bool TripleClickSelectsOutput { set { using var held = Enter(); if (held.Ok) gav_vt_set_triple_output(handle, value); } }
 
-    internal void ClearSelection() => gav_vt_clear_selection(handle);
+    internal void ClearSelection() { using var held = Enter(); if (held.Ok) gav_vt_clear_selection(handle); }
 
     internal ReadOnlySpan<byte> Key(int action, int key, ushort mods, ushort consumed, string? text, uint unshifted)
     {
+        using var held = Enter();
+        if (!held.Ok) return default;
         fixed (byte* output = scratch)
             return scratch.AsSpan(0, (int)gav_vt_key(handle, action, key, mods, consumed, text, unshifted, output, (nuint)scratch.Length));
     }
@@ -128,6 +244,9 @@ internal sealed unsafe class Vt : IDisposable
     // Null when the terminal does not track the mouse.
     internal ReadOnlySpan<byte> Mouse(int action, int button, ushort mods, float x, float y, out bool tracked)
     {
+        tracked = false;
+        using var held = Enter();
+        if (!held.Ok) return default;
         fixed (byte* output = scratch)
         {
             tracked = gav_vt_mouse(handle, action, button, mods, x, y, output, (nuint)scratch.Length, out var written);
@@ -140,6 +259,8 @@ internal sealed unsafe class Vt : IDisposable
         var bytes = Encoding.UTF8.GetBytes(text);
         // Bracketing adds 12 bytes; unsafe control characters are replaced one for one.
         var output = new byte[bytes.Length + 16];
+        using var held = Enter();
+        if (!held.Ok) return [];
         fixed (byte* input = bytes)
         fixed (byte* encoded = output)
             return output.AsSpan(0, (int)gav_vt_paste(handle, input, (nuint)bytes.Length, encoded, (nuint)output.Length)).ToArray();
@@ -147,12 +268,16 @@ internal sealed unsafe class Vt : IDisposable
 
     internal ReadOnlySpan<byte> Focus(bool gained)
     {
+        using var held = Enter();
+        if (!held.Ok) return default;
         fixed (byte* output = scratch) return scratch.AsSpan(0, (int)gav_vt_focus(handle, gained, output, (nuint)scratch.Length));
     }
 
     /// <summary>The OSC 8 URI of a viewport cell from the last snapshot; null without one or for invalid UTF-8.</summary>
     internal string? Hyperlink(int column, int row)
     {
+        using var held = Enter();
+        if (!held.Ok) return null;
         var length = (int)gav_vt_hyperlink(handle, (ushort)column, (ushort)row, null, 0);
         if (length == 0) return null;
         var buffer = new byte[length];
@@ -162,13 +287,23 @@ internal sealed unsafe class Vt : IDisposable
     }
 
     /// <summary>The pointer shape the program asked for with OSC 22, as Ghostty's mouse shape number.</summary>
-    internal int MouseShape => gav_vt_mouse_shape(handle);
+    internal int MouseShape
+    {
+        get
+        {
+            using var held = Enter();
+            // GHOSTTY_MOUSE_SHAPE_TEXT, the terminal's own default.
+            return held.Ok ? gav_vt_mouse_shape(handle) : 8;
+        }
+    }
 
     internal string SelectionText() => Text(true);
     internal string ScreenText() => Text(false);
 
     private string Text(bool selection)
     {
+        using var held = Enter();
+        if (!held.Ok) return "";
         var length = (int)Read(null, 0);
         if (length == 0) return "";
         var buffer = new byte[length];
@@ -179,7 +314,14 @@ internal sealed unsafe class Vt : IDisposable
 
     public void Dispose()
     {
-        if (handle == 0) return;
+        using var held = Enter();
+        // A writer holding the lock for a clipboard prompt frees the terminal when it comes back.
+        if (held.Ok) Free();
+        else if (handle != 0) abandoned = true;
+    }
+
+    private void Free()
+    {
         gav_vt_free(handle);
         handle = 0;
         self.Free();
@@ -213,6 +355,7 @@ internal sealed unsafe class Vt : IDisposable
     [DllImport(Library)] private static extern nint gav_vt_new(ushort columns, ushort rows, nuint scrollbackBytes, nint write, nint context);
     [DllImport(Library)] private static extern void gav_vt_free(nint vt);
     [DllImport(Library)] private static extern void gav_vt_set_clipboard_write(nint vt, nint copy);
+    [DllImport(Library)] private static extern void gav_vt_set_prompt(nint vt, nint prompt);
     [DllImport(Library)] private static extern void gav_vt_write(nint vt, byte* data, nuint length);
     [DllImport(Library)] private static extern void gav_vt_resize(nint vt, ushort columns, ushort rows, uint cellWidth, uint cellHeight);
     [DllImport(Library)] private static extern void gav_vt_set_colors(nint vt, uint* colors);

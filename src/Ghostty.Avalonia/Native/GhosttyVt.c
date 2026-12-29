@@ -1,6 +1,7 @@
 // A small, blittable C ABI over libghostty-vt for the Skia renderer. libghostty-vt's own API uses
 // sized structs and opaque iterators that change between unreleased revisions; this file is the only
-// code that tracks them. Every function runs on the caller's UI thread.
+// code that tracks them. The managed side holds one lock around every call: writes come from the parsing thread,
+// everything else from the UI thread.
 #include <stdlib.h>
 #include <string.h>
 #include <ghostty/vt.h>
@@ -88,6 +89,7 @@ typedef struct {
     GhosttySelectionGestureEvent gesture_events[3];
     gav_vt_write_cb write;
     gav_vt_write_cb copy;
+    void (*prompt)(void *context, uint8_t active);
     void *context;
     uint32_t cell_width, cell_height;
     gav_vt_cell *cells;
@@ -112,6 +114,14 @@ static uint32_t resolve(GhosttyStyleColor color, const GhosttyRenderStateColors 
         case GHOSTTY_STYLE_COLOR_PALETTE: return argb(colors->palette[color.value.palette]);
         default: return 0;
     }
+}
+
+GAV_API void gav_vt_set_prompt(gav_vt *vt, void (*prompt)(void *context, uint8_t active)) { vt->prompt = prompt; }
+
+// Marks the time a clipboard prompt keeps the parsing thread inside a write; userdata is the terminal's own.
+void gav_vt_prompting(void *userdata, bool active) {
+    gav_vt *vt = userdata;
+    if (vt->prompt) vt->prompt(vt->context, active);
 }
 
 static void write_pty(GhosttyTerminal terminal, void *userdata, const uint8_t *data, size_t len) {

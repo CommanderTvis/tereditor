@@ -22,13 +22,22 @@ internal static class SkiaOutputChecks
             using var backend = TerminalBackends.Ghostty(source)
                 (new(root, "output-check", root, "client"));
             var view = (GhosttySkiaView)((Border)backend.View).Child!;
-            var interleaved = false;
+            bool interleaved = false, parsedOnUi = false;
+            using var looked = new ManualResetEventSlim();
             var window = new Window { Width = 640, Height = 320, Content = backend.View };
-            view.Input += (_, _) => Dispatcher.UIThread.Post(() =>
+            // The reply to the query comes from the parsing thread, which is held here until the UI thread has read the
+            // screen: that shows the parser is elsewhere and the UI is served in the middle of the flood.
+            view.Input += (_, _) =>
             {
-                interleaved = !view.ReadScreen().Contains(live ? "LIVE_END" : "REPLAY_END", StringComparison.Ordinal);
-                if (cancel) backend.Dispose();
-            }, DispatcherPriority.Input);
+                if (Dispatcher.UIThread.CheckAccess()) { parsedOnUi = true; return; }
+                Dispatcher.UIThread.Post(() =>
+                {
+                    interleaved = !view.ReadScreen().Contains(live ? "LIVE_END" : "REPLAY_END", StringComparison.Ordinal);
+                    if (cancel) backend.Dispose();
+                    looked.Set();
+                }, DispatcherPriority.Input);
+                looked.Wait(TimeSpan.FromSeconds(20));
+            };
             var exitObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             if (!cancel) _ = ObserveExit();
             window.Show();
@@ -42,6 +51,7 @@ internal static class SkiaOutputChecks
                     AvaloniaHeadlessPlatform.ForceRenderTimerTick();
                     Thread.Sleep(1);
                 }
+                if (parsedOnUi) throw new InvalidOperationException("Terminal output was parsed on the UI thread.");
                 if (!interleaved) throw new InvalidOperationException("Replay monopolized the UI thread.");
                 if (cancel)
                 {
@@ -69,7 +79,7 @@ internal static class SkiaOutputChecks
         }
         WatchResize(root);
         WatchReplay(root);
-        Console.WriteLine("PASS Skia output: replay and live floods yield to input, disposal cancels the producer and draining, UTF-8 and final output precede exit");
+        Console.WriteLine("PASS Skia output: replay and live floods are parsed off the UI thread, which is served meanwhile, disposal cancels the producer and draining, UTF-8 and final output precede exit");
     }
 
     private static void WatchReplay(string root)

@@ -68,7 +68,7 @@ only the Skia control.
 var terminal = new GhosttySkiaView { FontFamily = "Menlo", FontSize = 13 };
 terminal.Input += (_, bytes) => QueuePtyWrite(bytes);
 terminal.GridResized += (_, size) => ResizePty(size.Columns, size.Rows);
-// Feed output on the UI thread; the control copies it into Ghostty's terminal state.
+// Feed output from your reader thread; it is parsed there and the control redraws on the UI thread.
 terminal.Write(output.Span);
 ```
 
@@ -83,7 +83,8 @@ Wait for layout before starting the PTY at `Size`. Set `FixedGrid` to show a pro
 whose size another viewer decides: the control then measures to exactly that grid
 instead of fitting one, so its parent scrolls or clips it. Use `FocusTerminal()` when
 activating a tab. Dispose the control on the UI thread when releasing the view.
-`Write`, appearance changes and input operations also belong on the UI thread.
+Appearance changes and input operations also belong on the UI thread. `Write` may be called from
+any one thread at a time: `Input` then raises the terminal's replies on that thread.
 A supplied `SKTypeface` remains caller-owned and must outlive the control.
 
 `Colors` supplies background, foreground, 16 ANSI colors, cursor, selection and
@@ -280,12 +281,13 @@ Text blobs are cached up to 4096 entries and explicitly disposed on eviction or
 font disposal. A recorded picture retains its native drawing resources, so cache
 eviction cannot invalidate a queued frame.
 
-tereditor's Skia adapter coalesces live output from a bounded read-ahead queue (at most
-128 pieces of 8 KiB). Each UI dispatch drains up to 256 KiB or approximately 2 ms, with
-redraw invalidations coalesced within that dispatch. Replay processes up to 8 KiB in
-1 KiB pieces under the same time budget. A single piece can exceed the budget. Exit
-follows the last processed byte; cancellation stops both the reader and UI drain.
-VT processing remains on the UI thread to preserve its ownership contract.
+Parsing runs off the UI thread. tereditor's Skia adapter reads the session on a background task and
+parses each read there, so a slow parser backpressures the host and no output queue is kept. One lock
+guards the terminal: `Write` takes it for 4 KiB at a time and lets a waiting UI thread go first, and
+no callback runs under it. The UI thread waits at most for one slice, or for a Kitty image the slice
+carries. One redraw is queued at a time. Exit follows the last parsed byte. A macOS clipboard-read
+prompt is the exception to the lock: the UI thread then leaves the terminal alone and keeps showing its
+last rows.
 Single ASCII glyphs use a separate, bounded style-indexed blob cache owned by the
 font set, avoiding per-cell string allocation when adjacent colors differ.
 In the browser, plain ASCII rows pass their VT cells and font-owned glyph handles through

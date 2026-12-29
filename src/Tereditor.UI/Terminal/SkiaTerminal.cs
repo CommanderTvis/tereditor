@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Threading.Channels;
 
 using Avalonia.Controls;
@@ -109,8 +108,22 @@ internal sealed class SkiaTerminal : Border, ITerminalBackend, ITerminalResumeHi
         if (disposed) { await attached.DisposeAsync(); throw new ObjectDisposedException(nameof(SkiaTerminal)); }
         session = attached;
         Yielded = launch.Yield && attached.Detached.IsCompleted;
-        if (attached.Watching) Watch(attached.Grid);
-        await WriteOutput(attached.Replay);
+        if (attached.Watching)
+        {
+            Watch(attached.Grid);
+            // The layout pass that applies the holder's grid runs before the replay, which is positioned on it.
+            await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
+        }
+        await Task.Run(() =>
+        {
+            // In pieces, so that closing the pane stops a long replay.
+            for (var offset = 0; offset < attached.Replay.Length; offset += 64 * 1024)
+            {
+                lifetime.Token.ThrowIfCancellationRequested();
+                terminal.Write(attached.Replay.Span.Slice(offset, Math.Min(64 * 1024, attached.Replay.Length - offset)));
+            }
+        }, lifetime.Token);
+        lifetime.Token.ThrowIfCancellationRequested();
         if (!Watching && terminal.Size != size) _ = Resize(attached, terminal.Size);
         _ = Task.Run(() => Pump(attached));
         _ = Task.Run(() => Send(attached));
@@ -158,67 +171,32 @@ internal sealed class SkiaTerminal : Border, ITerminalBackend, ITerminalResumeHi
         {
             // A revived agent's command is typed once the shell has printed something, so it never lands before the prompt.
             var prefill = attached.Prefill;
-            using var reading = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-            // Read ahead independently of UI dispatches. Bounded pieces keep at most 1 MiB queued,
-            // with no dropped bytes; a slow renderer backpressures the host through the reader.
-            var output = Channel.CreateBounded<(ReadOnlyMemory<byte> Data, (int Columns, int Rows) Grid)>(
-                new BoundedChannelOptions(128) { SingleReader = true, SingleWriter = true });
             var grid = attached.Grid;
-            var reader = ReadOutput();
-            try
+            // Bytes are parsed here, off the UI thread, as they are read: a slow parser backpressures the host.
+            await foreach (var chunk in attached.ReadAsync(lifetime.Token))
             {
-                while (await output.Reader.WaitToReadAsync(lifetime.Token))
+                lifetime.Token.ThrowIfCancellationRequested();
+                // A holder's resize stays ordered with the bytes it describes, including empty updates.
+                if (Watching && attached.Grid != grid)
                 {
-                    var received = false;
-                    // The terminal's state belongs to the UI thread, so bytes are parsed there, in one bounded turn per redraw.
+                    grid = attached.Grid;
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
                         lifetime.Token.ThrowIfCancellationRequested();
-                        var started = Stopwatch.GetTimestamp();
-                        var bytes = 0;
-                        while (output.Reader.TryRead(out var item))
-                        {
-                            // Resizes stay ordered with the bytes they describe, including empty updates.
-                            if (Watching && item.Grid != grid)
-                            {
-                                grid = item.Grid;
-                                terminal.FixedGrid = new(grid.Columns, grid.Rows);
-                                terminal.UpdateLayout();
-                                if (OperatingSystem.IsAndroid()) FitWatchedFont();
-                            }
-                            terminal.Write(item.Data.Span);
-                            received |= !item.Data.IsEmpty;
-                            bytes += item.Data.Length;
-                            if (bytes >= 256 * 1024 || Stopwatch.GetElapsedTime(started).TotalMilliseconds >= 2) break;
-                        }
-                        if (received) Output?.Invoke();
+                        terminal.FixedGrid = new(grid.Columns, grid.Rows);
+                        terminal.UpdateLayout();
+                        if (OperatingSystem.IsAndroid()) FitWatchedFont();
                     }, DispatcherPriority.Background);
-                    if (prefill is not null && received && !Watching)
-                    {
-                        await attached.WriteAsync(System.Text.Encoding.UTF8.GetBytes(prefill.Text + (prefill.Submit ? "\r" : "")), lifetime.Token);
-                        ResumeHint.Delivered(prefill);
-                        prefill = null;
-                    }
                 }
-            }
-            finally { reading.Cancel(); await reader; }
-
-            async Task ReadOutput()
-            {
-                try
+                if (chunk.IsEmpty) continue;
+                terminal.Write(chunk.Span);
+                AnnounceOutput();
+                if (prefill is not null && !Watching)
                 {
-                    await foreach (var pooled in attached.ReadAsync(reading.Token))
-                    {
-                        // The queue outlives the chunk, which is valid only until the next read.
-                        ReadOnlyMemory<byte> chunk = pooled.ToArray();
-                        var size = attached.Grid;
-                        if (chunk.IsEmpty) await output.Writer.WriteAsync((chunk, size), reading.Token);
-                        for (var offset = 0; offset < chunk.Length; offset += 8 * 1024)
-                            await output.Writer.WriteAsync((chunk.Slice(offset, Math.Min(8 * 1024, chunk.Length - offset)), size), reading.Token);
-                    }
-                    output.Writer.TryComplete();
+                    await attached.WriteAsync(System.Text.Encoding.UTF8.GetBytes(prefill.Text + (prefill.Submit ? "\r" : "")), lifetime.Token);
+                    ResumeHint.Delivered(prefill);
+                    prefill = null;
                 }
-                catch (Exception error) { output.Writer.TryComplete(error); }
             }
             if (attached.Detached.IsCompleted) { detached.TrySetResult(); return; }
             exited.TrySetResult(await attached.Exit);
@@ -231,28 +209,17 @@ internal sealed class SkiaTerminal : Border, ITerminalBackend, ITerminalResumeHi
         }
     }
 
-    // RoyalTerminal's bounded output slices inspired this drain. See Ghostty.Avalonia/README.md.
-    // Replay yields between slices; live output is coalesced by the bounded read-ahead queue above.
-    private async Task WriteOutput(ReadOnlyMemory<byte> bytes)
+    private int outputAnnounced;
+
+    // Listeners live on the UI thread; a flood queues one call, not one for each read.
+    private void AnnounceOutput()
     {
-        var offset = 0;
-        while (offset < bytes.Length)
+        if (Output is null || Interlocked.Exchange(ref outputAnnounced, 1) != 0) return;
+        Dispatcher.UIThread.Post(() =>
         {
-            lifetime.Token.ThrowIfCancellationRequested();
-            await Dispatcher.UIThread.InvokeAsync(() =>
-            {
-                lifetime.Token.ThrowIfCancellationRequested();
-                var started = Stopwatch.GetTimestamp();
-                var end = Math.Min(bytes.Length, offset + 8 * 1024);
-                do
-                {
-                    var length = Math.Min(1024, end - offset);
-                    terminal.Write(bytes.Span.Slice(offset, length));
-                    offset += length;
-                }
-                while (offset < end && Stopwatch.GetElapsedTime(started).TotalMilliseconds < 2);
-            }, DispatcherPriority.Background);
-        }
+            Volatile.Write(ref outputAnnounced, 0);
+            if (!disposed) Output?.Invoke();
+        }, DispatcherPriority.Background);
     }
 
     private async Task Send(ITerminalSession attached)

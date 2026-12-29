@@ -21,7 +21,7 @@ public readonly record struct TerminalSize(int Columns, int Rows);
 /// screen, scrollback, modes and selection; this control draws cells, shapes text with the system fonts and
 /// encodes keyboard, mouse, focus and paste input. It runs no process: feed output with <see cref="Write"/>
 /// and send <see cref="Input"/> to the program, telling it about <see cref="GridResized"/>.
-/// Use it from the UI thread.
+/// Use it from the UI thread, except <see cref="Write"/>, which parses on whatever thread calls it.
 /// </summary>
 public sealed partial class GhosttySkiaView : Control, IDisposable
 {
@@ -57,7 +57,8 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
     public static long LiveSurfaceBytes => TerminalFramebuffer.LiveBytes;
     /// <summary>10 MB of screen and history for each terminal.</summary>
     public const int DefaultScrollbackBytes = 10_000_000;
-    private bool stale = true, snapshotNeeded = true, cursorOn = true, disposed;
+    private bool stale = true, snapshotNeeded = true, cursorOn = true;
+    private volatile bool disposed;
     private Frame last;
     private readonly bool batchAscii = OperatingSystem.IsBrowser();
 
@@ -68,7 +69,7 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
         ClipToBounds = true;
         releaseTimer = new(_ => Dispatcher.UIThread.Post(ReleaseIfHidden), null, Timeout.Infinite, Timeout.Infinite);
         Cursor = new Cursor(StandardCursorType.Ibeam);
-        vt = new Vt(Size.Columns, Size.Rows, scrollbackBytes, Reply, OperatingSystem.IsMacOS() ? null : text => _ = CopyAsync(text));
+        vt = new Vt(Size.Columns, Size.Rows, scrollbackBytes, Reply, OperatingSystem.IsMacOS() ? null : text => OnUi(() => _ = CopyAsync(text)));
         vt.SetColors(colors);
         if (OperatingSystem.IsBrowser()) OptionAsAlt = MacKeyboard;
         settle = new(InvalidateArrange);
@@ -141,13 +142,31 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
     /// <summary>Whether the viewport shows the newest output rather than scrollback.</summary>
     public bool IsAtBottom => last.ScrollOffset + last.ScrollLength >= last.ScrollTotal;
 
-    /// <summary>Feeds program output to the terminal.</summary>
+    /// <summary>
+    /// Feeds program output to the terminal. It may be called from any one thread at a time, so output is parsed off the
+    /// UI thread; <see cref="Input"/> then raises its replies on that thread.
+    /// </summary>
     public void Write(ReadOnlySpan<byte> output)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         if (output.IsEmpty) return;
         vt.Write(output);
-        Redraw();
+        if (Dispatcher.UIThread.CheckAccess()) Redraw();
+        // One redraw is queued at a time, however fast the output comes.
+        else if (Interlocked.Exchange(ref redrawQueued, 1) == 0)
+            Dispatcher.UIThread.Post(() =>
+            {
+                Volatile.Write(ref redrawQueued, 0);
+                if (!disposed) Redraw();
+            }, DispatcherPriority.Background);
+    }
+
+    private int redrawQueued;
+
+    private static void OnUi(Action action)
+    {
+        if (Dispatcher.UIThread.CheckAccess()) action();
+        else Dispatcher.UIThread.Post(action);
     }
 
     /// <summary>The screen and scrollback as plain text.</summary>
@@ -308,7 +327,12 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
         if (stale || rowLayout != (cells, colors, Bounds.Size, Padding))
         {
             var frame = last;
-            if (snapshotNeeded && !vt.Snapshot(out frame)) return;
+            if (snapshotNeeded && !vt.Snapshot(out frame))
+            {
+                // A clipboard prompt holds the terminal: keep showing the rows there are.
+                if (rows.Length > 0 && rows.All(row => row is not null)) context.Custom(new RowOperation(new Rect(Bounds.Size), rows, framebuffer, fontKey.Scale));
+                return;
+            }
             if (snapshotNeeded) failedRows = [.. vt.FailedRows().ToArray().Select(row => (int)row)];
             UpdateBlink(frame);
             var invalidate = rowLayout != (cells, colors, Bounds.Size, Padding);
