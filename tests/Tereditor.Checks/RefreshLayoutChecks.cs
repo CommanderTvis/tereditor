@@ -89,7 +89,8 @@ internal static class RefreshLayoutChecks
         Tabbed("omp", omp, omp.ShowTab, width, theme, button: true);
         var requests = new List<string>();
         var acp = AcpChildrenChecks.Pane(AcpChildrenChecks.UiContext(requests, new Dictionary<string, Func<object>>()), AcpChildrenChecks.Listed(child: false), "plain", AgentPaneTab.Context);
-        Tabbed("acp", acp, acp.ShowTab, width, theme, button: false);
+        // Without a usage, the Account tab's button is at the Account heading and checks the sign-in again.
+        Tabbed("acp", acp, acp.ShowTab, width, theme, button: false, account: true);
 
         // An ACP agent with a usage has Claude Code's button at that heading, on the Account tab only.
         var usage = new AcpChildUsage { Windows = [new("Session (5 hr)") { PercentUsed = 30, ResetsAt = DateTimeOffset.UtcNow.AddHours(3) }], FetchedAt = DateTimeOffset.UtcNow };
@@ -144,14 +145,14 @@ internal static class RefreshLayoutChecks
         return new ClaudeConfigPanel(context, new ClaudeGlyph(context), "ws");
     }
 
-    private static void Tabbed(string name, Control pane, Action<AgentPaneTab> show, double width, string theme, bool button)
+    private static void Tabbed(string name, Control pane, Action<AgentPaneTab> show, double width, string theme, bool button, bool? account = null)
     {
         using var shown = new Shown(pane, width);
         foreach (var (tab, tabName) in Tabs)
         {
             show(tab);
             shown.Settle();
-            Check(shown, pane, $"{name} {tabName} at {width}", button);
+            Check(shown, pane, $"{name} {tabName} at {width}", tab == AgentPaneTab.Account ? account ?? button : button);
             shown.Capture($"{name}-{tabName}-{theme}-{width}");
         }
     }

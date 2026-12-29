@@ -16,6 +16,7 @@ namespace Tereditor.Plugins.Acp.UI;
 internal sealed class AcpAccountTab : AcpTab
 {
     private readonly AcpSignInSection logins;
+    private readonly StackPanel account;
     // Whether the tab was on screen before: coming back checks the sign-in again.
     private bool seen;
     private readonly StackPanel surface;
@@ -39,7 +40,7 @@ internal sealed class AcpAccountTab : AcpTab
         Name = "AcpAccount";
         // A terminal session signs in inside the agent's own interface: ACP has no connection to run its sign-in on.
         logins = new AcpSignInSection(context, entry.Id, detect: entry.Origin != "terminal", child: childLabel is not null, () => AskUsage(AcpUsageAsk.Refresh));
-        var account = Agent.UI.Account.Section("Account", logins);
+        account = Agent.UI.Account.Section("Account", logins);
         account.Name = Prefix + "View";
         // The refresh button is at the Account heading until there is a usage, as on Claude Code's tab.
         RefreshSlot.Claim(account);
@@ -106,6 +107,12 @@ internal sealed class AcpAccountTab : AcpTab
         RefreshSlot.Claim(usageSection);
         // Usage sits between the account and the program, as on the other agents' tabs. Its heading takes the refresh button.
         surface.Children.Insert(1, usageSection);
+        // One place for the button: the Account heading is a plain heading again.
+        var slot = (RefreshSlot)account.Children[0];
+        var heading = slot.Children[0];
+        slot.Children.Clear();
+        account.Children.RemoveAt(0);
+        account.Children.Insert(0, heading);
     }
 
     // The program runs in ACP's host, off this thread. What is shown stays until the answer, and an answer for a tab that was replaced is dropped.
