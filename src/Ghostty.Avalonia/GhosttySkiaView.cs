@@ -434,6 +434,8 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
             x = end;
         }
         var drawnThrough = -1;
+        // A ligature breaks at the cursor, as in Ghostty, and stays broken while the cursor blinks off.
+        var shapingBreak = frame.CursorVisible != 0 ? frame.CursorY * frame.Columns + frame.CursorX : -1;
         for (var x = 0; x < frame.Columns; x++)
         {
             var index = y * frame.Columns + x;
@@ -456,15 +458,16 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
                     var bold = (cell.Flags & CellFlags.Bold) != 0;
                     var italic = (cell.Flags & CellFlags.Italic) != 0;
                     SKTextBlob? blob;
-                    if (span == 1 && cell.Length == 1 && grapheme[0] is >= 32 and <= 126 && index != cursorCell)
+                    // A word of ASCII is shaped as one run; spaces end it, which also lets words share cached blobs.
+                    if (span == 1 && cell.Length == 1 && grapheme[0] is > 32 and <= 126 && index != shapingBreak)
                     {
                         var end = x + 1;
                         while (end < frame.Columns)
                         {
                             var next = frame.Cells[y * frame.Columns + end];
                             if (next.Length != 1 || next.Wide != 0 || next.Flags != cell.Flags ||
-                                frame.Text[next.Text] is < 32 or > 126 || Resolve(frame, next).Foreground != fg ||
-                                y * frame.Columns + end == cursorCell) break;
+                                frame.Text[next.Text] is <= 32 or > 126 || Resolve(frame, next).Foreground != fg ||
+                                y * frame.Columns + end == shapingBreak) break;
                             end++;
                         }
                         if (end == x + 1) blob = cells.AsciiBlob((char)grapheme[0], bold, italic);

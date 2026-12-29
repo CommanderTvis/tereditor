@@ -216,9 +216,12 @@ input line into the arrow keys that move its cursor there, only between OSC 133 
 
 ## Limits and verification
 
-The Skia path does not reproduce every feature of Ghostty's native renderer:
-image protocols, cross-cell ligatures, OSC 66 text sizing (libghostty-vt parses it but does not implement it) and an accessibility
-text provider are not implemented. Physical macOS IME behavior and font raster
+The Skia path shapes a word of ASCII as one run, so the font's ligatures form across cells; they
+break at the cursor and at a change of style or color. Text in a fallback font is shaped cell by
+cell, so a script that joins its letters (such as Arabic) is not joined across cells. Ghostty does
+not implement OSC 66 text sizing at the pinned commit, in either renderer: the sized text is not
+shown. Image protocols and an accessibility text provider are not implemented.
+Physical macOS IME behavior and font raster
 parity require native validation; headless input does not establish those.
 Windows and Linux build only the Skia control's library. The Android library, touch
 and soft-keyboard paths are built and covered by headless checks here, and have run in

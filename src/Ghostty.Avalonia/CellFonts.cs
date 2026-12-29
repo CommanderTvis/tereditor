@@ -102,6 +102,7 @@ internal sealed class CellFonts : IDisposable
 
     private SKTextBlob? BuildBlob(string text, bool bold, bool italic, int span, bool asciiRun)
     {
+        if (asciiRun && text.Length > 1 && ShapedRun(text, (bold ? 1 : 0) | (italic ? 2 : 0)) is { } shaped) return shaped;
         var parts = asciiRun
             ? text.Select(character => Glyphs(character.ToString(), bold, italic, 1)).ToArray()
             : [Glyphs(text, bold, italic, span)];
@@ -123,6 +124,32 @@ internal sealed class CellFonts : IDisposable
                     run.Positions[offset + g] = new SKPoint(part.Positions[g].X + i * CellWidth, part.Positions[g].Y);
                 offset += part.Glyphs.Length;
             }
+        }
+        return builder.Build();
+    }
+
+    // Cells of ASCII text shaped together, so a font's ligatures form across them. Each glyph stays at the cell of the
+    // character it came from, which keeps the grid; null when the face cannot be shaped or lacks a character.
+    private SKTextBlob? ShapedRun(string text, int style)
+    {
+        var font = fonts[style];
+        if (Shaper(font.Typeface) is not { } shaper) return null;
+        using var buffer = new HarfBuzzSharp.Buffer();
+        buffer.AddUtf16(text);
+        buffer.GuessSegmentProperties();
+        shaper.Shape(buffer);
+        var infos = buffer.GlyphInfos; var positions = buffer.GlyphPositions;
+        if (infos.Length == 0 || infos.Any(info => info.Codepoint == 0)) return null;
+        var unit = font.Size / ShapeScale;
+        using var builder = new SKTextBlobBuilder();
+        var run = builder.AllocatePositionedRun(font, infos.Length);
+        float pen = 0;
+        for (var i = 0; i < infos.Length; i++)
+        {
+            if (i == 0 || infos[i].Cluster != infos[i - 1].Cluster) pen = infos[i].Cluster * CellWidth;
+            run.Glyphs[i] = (ushort)infos[i].Codepoint;
+            run.Positions[i] = new SKPoint(pen + positions[i].XOffset * unit, -positions[i].YOffset * unit);
+            pen += positions[i].XAdvance * unit;
         }
         return builder.Build();
     }

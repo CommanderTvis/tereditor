@@ -57,6 +57,7 @@ internal static class GhosttySkiaChecks
         CheckOnlyRenderer(root);
         if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux()) { Console.WriteLine("SKIP Skia terminal renderer"); return; }
         CheckClusters();
+        CheckLigatures();
         CheckScrollbackLimit();
         CheckPlaceholderCells();
         CheckUrls();
@@ -95,6 +96,45 @@ internal static class GhosttySkiaChecks
         Require(lines.Length is > 10_500 and < written, $"the byte limit kept {lines.Length} lines.");
         Require(lines[^1].TrimEnd() == $"line {written - 1}" && lines[0] != "line 0", "the newest lines must stay and the oldest go.");
         Console.WriteLine($"PASS Skia scrollback limit: {GhosttySkiaView.DefaultScrollbackBytes / 1_000_000} MB holds {lines.Length} short lines of 80 columns");
+    }
+
+    // The terminal font's ligatures form across cells, keep the grid, and break at the cursor and at a change of color.
+    private static void CheckLigatures()
+    {
+        using var view = new GhosttySkiaView { Typeface = TerminalTheme.Typeface.Value, FontSize = 16 };
+        var window = new Window { Width = 320, Height = 120, Content = view };
+        window.Show(); Pump();
+        try
+        {
+            // Which pixels of the first row hold ink, whatever its color.
+            bool[] Ink(string output)
+            {
+                view.Write(Encoding.UTF8.GetBytes("\ec\e[?25l" + output)); Pump();
+                using var frame = window.CaptureRenderedFrame()!;
+                var pixels = Pixels(frame);
+                var background = pixels[^1];
+                var row = frame.PixelSize.Width * (int)(view.Padding.Top + view.CellCenter(0, 0)!.Value.Y);
+                return [.. pixels.Take(row).Select(pixel => pixel != background)];
+            }
+            // The same characters, shaped apart because each has its own color.
+            bool[] Apart(string text) => Ink(string.Concat(text.Select((character, i) => $"\e[{(i % 2 == 0 ? 97 : 93)}m{character}")));
+            foreach (var ligature in new[] { "->", "!=", "===", "=>" })
+                Require(!Ink(ligature).SequenceEqual(Apart(ligature)), $"'{ligature}' drew no ligature.");
+            Require(Ink("plain").Count(set => set) is > 0 and var plain && Math.Abs(plain - Apart("plain").Count(set => set)) < plain / 10,
+                "shaping a word moved its letters.");
+            // The cursor inside a ligature shows its characters as typed.
+            view.Write("\ec->\e[1G"u8); Pump();
+            using var broken = window.CaptureRenderedFrame()!;
+            view.Write("\ec->\e[10G"u8); Pump();
+            using var joined = window.CaptureRenderedFrame()!;
+            var second = view.CellCenter(1, 0)!.Value;
+            var half = (int)((view.CellCenter(1, 0)!.Value.X - view.CellCenter(0, 0)!.Value.X) / 2);
+            Color[] Cell(Bitmap frame) => [.. Enumerable.Range(-half + 1, half * 2 - 2).SelectMany(dx =>
+                Enumerable.Range(-6, 13).Select(dy => Pixels(frame)[((int)second.Y + dy) * frame.PixelSize.Width + (int)second.X + dx]))];
+            Require(!Cell(broken).SequenceEqual(Cell(joined)), "the cursor did not break the ligature.");
+        }
+        finally { window.Close(); Pump(); }
+        Console.WriteLine("PASS Skia ligatures: the terminal font's ligatures form across cells and break at the cursor and at a color change");
     }
 
     // An agent's empty prompt draws its hint faint, with its own cursor as an inverse cell on the hint's first glyph. The
