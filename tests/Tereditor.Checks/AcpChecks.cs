@@ -1532,6 +1532,7 @@ internal static class AcpChecks
         // The page's subscription to children coming and going, and the child serving each agent in the list it reads.
         internal static Action<AcpNoParams>? ChildrenChanged;
         internal static Dictionary<string, (string Plugin, string Label)> Served = [];
+        internal static IReadOnlyList<AcpChildRegistration> Registrations = [];
 
         // What the next registry read does: it waits for the gate when there is one, then returns or throws.
         internal static TaskCompletionSource? RegistryGate;
@@ -1540,7 +1541,7 @@ internal static class AcpChecks
         internal static Avalonia.Controls.Control Create(out AcpSettingsViewHandle handle)
         {
             Requests = [];
-            (RegistryGate, RegistryFailure, Served) = (null, null, []);
+            (RegistryGate, RegistryFailure, Served, Registrations) = (null, null, [], []);
             Gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
             current = new([
                 new AcpAgentEntry("junie", "Junie", "npx") { Origin = "registry", Version = "4020.10.0" },
@@ -1557,6 +1558,7 @@ internal static class AcpChecks
             Gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
             current = new([.. entries]);
             Served = [];
+            Registrations = [];
             registryView = registry;
             return new Tereditor.Plugins.Acp.UI.AcpSettingsView(Create<IPluginUIContext, UpdateHost>());
         }
@@ -1586,7 +1588,12 @@ internal static class AcpChecks
                         switch (name)
                         {
                             case "agents":
-                                result = current with { Children = Served.ToDictionary(pair => pair.Key, pair => pair.Value.Label), ChildPlugins = Served.ToDictionary(pair => pair.Key, pair => pair.Value.Plugin) };
+                                result = current with
+                                {
+                                    Children = Served.ToDictionary(pair => pair.Key, pair => pair.Value.Label),
+                                    ChildPlugins = Served.ToDictionary(pair => pair.Key, pair => pair.Value.Plugin),
+                                    ChildRegistrations = Registrations
+                                };
                                 break;
                             case "registry":
                                 lock (Requests) if (((AcpRegistryParams)args[1]!).Refresh) Requests.Add("registry");
@@ -1851,12 +1858,31 @@ internal static class AcpChecks
         finally { SynchronizationContext.SetSynchronizationContext(previousContext); }
     }
 
+    // Settings > ACP: an agent a child plugin serves collapses to at most one handoff row that says where to configure it and links to that
+    // plugin's own Settings page; turning the plugin off brings back the generic ACP settings and Remove… at once.
     private static void ServedAgentRounds(List<Avalonia.Controls.ContextMenu> opened)
     {
-        const string Why = "The Freehand plugin uses this agent. Turn the plugin off to remove it.";
+        var registry = new AcpRegistryView([
+            new("antigravity-acp", "Google Antigravity", "1.6.4", "Antigravity agent") { Installable = true, Kinds = ["binary"] }
+        ], "built-in");
         var view = (Tereditor.Plugins.Acp.UI.AcpSettingsView)UpdateHost.CreateWith(
-            [new AcpAgentEntry("freehand", "Freehand", "/x/freehand") { Args = ["acp"] }, new AcpAgentEntry("plain", "Plain", "/x/plain")], new AcpRegistryView([], "built-in"));
-        UpdateHost.Served = new() { ["freehand"] = ("freehand-plugin", "Freehand") };
+            [
+                new AcpAgentEntry("freehand", "Freehand", "/x/freehand") { Args = ["acp"] },
+                new AcpAgentEntry("agy-one", "Antigravity One", "/x/agy1") { Args = ["acp"] },
+                new AcpAgentEntry("agy-two", "Antigravity Two", "/x/agy2") { Args = ["acp"] },
+                new AcpAgentEntry("plain", "Plain", "/x/plain")
+            ], registry);
+        UpdateHost.Served = new()
+        {
+            ["freehand"] = ("freehand", "Freehand"),
+            ["agy-one"] = (AntigravityManifest.Id, "Google Antigravity"),
+            ["agy-two"] = (AntigravityManifest.Id, "Google Antigravity")
+        };
+        UpdateHost.Registrations =
+        [
+            new("freehand", "Freehand", ["freehand"]),
+            new(AntigravityManifest.Id, "Google Antigravity", ["antigravity-acp"])
+        ];
         var window = new Avalonia.Controls.Window { Width = 900, Height = 900, Content = view };
         window.Show();
         T? Named<T>(string name) where T : Avalonia.Controls.Control => view.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name);
@@ -1874,41 +1900,61 @@ internal static class AcpChecks
             window.MouseUp(at, mouse);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         }
-        Avalonia.Controls.MenuItem RemoveItem(string id)
+        Avalonia.Controls.ContextMenu RowMenuOf(string rowId)
         {
             foreach (var menu in opened) menu.Close();
             opened.Clear();
-            Click(Named<Avalonia.Controls.Control>("MasterRow_" + id)!, Avalonia.Input.MouseButton.Right);
-            return opened.Single().Items.OfType<Avalonia.Controls.MenuItem>().Single(item => item.Name == "AcpMenuRemove");
+            Click(Named<Avalonia.Controls.Control>("MasterRow_" + rowId)!, Avalonia.Input.MouseButton.Right);
+            return opened.Single();
         }
         void Pane(string id) => Until(() => Named<Avalonia.Controls.Control>("AcpAgentDetail_" + id) is not null, "the pane of " + id);
         try
         {
-            Until(() => Named<Avalonia.Controls.Control>("MasterRow_freehand") is not null, "the installed agents are listed");
-            Click(Named<Avalonia.Controls.Control>("MasterRow_freehand")!);
-            Pane("freehand");
-            var remove = Named<Avalonia.Controls.Button>("AcpRemove")!;
-            Require(!remove.IsEnabled && (remove.Content as Avalonia.Controls.TextBlock)?.Text == "Remove…" && Named<Avalonia.Controls.TextBlock>("AcpRemoveRefusal")?.Text == Why, "Remove… shows disabled with the reason under it");
-            Require(Named<Avalonia.Controls.CheckBox>("AcpEnabled")!.IsEnabled && Named<Avalonia.Controls.TextBox>("AcpCommand")!.IsEnabled, "the offer switch and the settings stay usable");
+            Until(() => Named<Avalonia.Controls.Control>("MasterRow_child:freehand") is not null && Named<Avalonia.Controls.Control>("MasterRow_child:antigravity") is not null, "active child plugins appear as handoff rows");
+            // At most one row per child plugin, even with two configured entries AND an uninstalled registry entry.
+            Require(Named<Avalonia.Controls.Control>("MasterRow_freehand") is null && Named<Avalonia.Controls.Control>("MasterRow_agy-one") is null
+                && Named<Avalonia.Controls.Control>("MasterRow_agy-two") is null && Named<Avalonia.Controls.Control>("MasterRow_registry:antigravity-acp") is null,
+                "child-served agents do not duplicate as generic installed or registry rows");
+            Require(view.GetVisualDescendants().OfType<Avalonia.Controls.Control>().Count(control => control.Name == "MasterRow_child:antigravity") == 1,
+                "Settings › ACP keeps at most one row for Antigravity");
+
+            Click(Named<Avalonia.Controls.Control>("MasterRow_child:freehand")!);
+            Until(() => Named<Avalonia.Controls.Control>("AcpChildSettingsPane_freehand") is not null, "the handoff pane of Freehand");
+            Require(Named<Avalonia.Controls.Control>("AcpEnabled") is null && Named<Avalonia.Controls.Control>("AcpCommand") is null && Named<Avalonia.Controls.Control>("AcpRemove") is null,
+                "Settings › ACP shows no generic configuration controls for a child-served agent");
+            Click(Named<Avalonia.Controls.Button>("AcpOpenChildSettings")!);
+            lock (UpdateHost.Requests) Require(UpdateHost.Requests.Contains("open plugin:freehand:freehand"), "the button opens Settings › Freehand: " + string.Join(", ", UpdateHost.Requests));
             Click(Named<Avalonia.Controls.Button>("AcpOpenPlugin")!);
-            lock (UpdateHost.Requests) Require(UpdateHost.Requests.Contains("open Plugins/freehand-plugin"), "the link opens that plugin in Settings > Plugins: " + string.Join(", ", UpdateHost.Requests));
-            var item = RemoveItem("freehand");
-            Require(!item.IsEnabled && item.Header as string == "Remove…" && Avalonia.Controls.ToolTip.GetTip(item) as string == Why && Avalonia.Controls.ToolTip.GetShowOnDisabled(item), "the row's Remove… is disabled and says why");
+            lock (UpdateHost.Requests) Require(UpdateHost.Requests.Contains("open Plugins/freehand"), "the link opens that plugin in Settings > Plugins: " + string.Join(", ", UpdateHost.Requests));
+            var childMenu = RowMenuOf("child:freehand").Items.OfType<Avalonia.Controls.MenuItem>().Select(item => item.Name).ToArray();
+            Require(childMenu.SequenceEqual(["AcpMenuOpenSettings", "AcpMenuOpenPlugin"]), "the child row's menu opens its settings or plugin card: " + string.Join(", ", childMenu));
 
             foreach (var menu in opened) menu.Close();
             Click(Named<Avalonia.Controls.Control>("MasterRow_plain")!);
             Pane("plain");
-            Require(Named<Avalonia.Controls.Button>("AcpRemove")!.IsEnabled && Named<Avalonia.Controls.Control>("AcpRemoveRefusal") is null && RemoveItem("plain").IsEnabled, "an agent no plugin serves can be removed");
+            Require(Named<Avalonia.Controls.Button>("AcpRemove")!.IsEnabled && RowMenuOf("plain").Items.OfType<Avalonia.Controls.MenuItem>().Single(item => item.Name == "AcpMenuRemove").IsEnabled, "an agent no plugin serves keeps full generic ACP settings and Remove…");
             foreach (var menu in opened) menu.Close();
+
+            // Turning Freehand off returns its entry to generic ACP settings immediately.
+            UpdateHost.Served.Remove("freehand");
+            UpdateHost.Registrations = [new(AntigravityManifest.Id, "Google Antigravity", ["antigravity-acp"])];
+            _ = Task.Run(() => UpdateHost.ChildrenChanged!(new AcpNoParams()));
+            Until(() => Named<Avalonia.Controls.Control>("MasterRow_freehand") is not null && Named<Avalonia.Controls.Control>("MasterRow_child:freehand") is null, "turning the plugin off returns its agent to generic ACP");
             Click(Named<Avalonia.Controls.Control>("MasterRow_freehand")!);
             Pane("freehand");
-
-            UpdateHost.Served = [];
-            // A child's change arrives on the host's thread.
-            _ = Task.Run(() => UpdateHost.ChildrenChanged!(new AcpNoParams()));
-            Until(() => Named<Avalonia.Controls.Button>("AcpRemove")?.IsEnabled == true && Named<Avalonia.Controls.Control>("AcpRemoveRefusal") is null && Named<Avalonia.Controls.Control>("AcpOpenPlugin") is null, "the page follows at once when the plugin is off");
-            var free = RemoveItem("freehand");
+            Require(Named<Avalonia.Controls.CheckBox>("AcpEnabled")!.IsEnabled && Named<Avalonia.Controls.TextBox>("AcpCommand")!.IsEnabled && Named<Avalonia.Controls.Button>("AcpRemove")!.IsEnabled,
+                "with the plugin off, generic ACP settings and Remove… work as today");
+            var free = RowMenuOf("freehand").Items.OfType<Avalonia.Controls.MenuItem>().Single(item => item.Name == "AcpMenuRemove");
             Require(free.IsEnabled && Avalonia.Controls.ToolTip.GetTip(free) is null, "the row's menu follows too");
+
+            // An active child plugin with zero installed entries and an uninstalled registry agent still shows at most one handoff row in Registry (no Install button in Settings › ACP).
+            foreach (var menu in opened) menu.Close();
+            var regOnly = (Tereditor.Plugins.Acp.UI.AcpSettingsView)UpdateHost.CreateWith([], registry);
+            UpdateHost.Registrations = [new(AntigravityManifest.Id, "Google Antigravity", ["antigravity-acp"])];
+            window.Content = regOnly;
+            E2E.E2eWorkspace.Until(() => { window.UpdateLayout(); return regOnly.GetVisualDescendants().OfType<Avalonia.Controls.Control>().Any(control => control.Name == "MasterRow_child:antigravity"); }, "uninstalled registry child appears as one handoff row");
+            Require(regOnly.GetVisualDescendants().OfType<Avalonia.Controls.Control>().All(control => control.Name != "AcpInstall_antigravity-acp" && control.Name != "MasterRow_registry:antigravity-acp"),
+                "Settings › ACP offers no generic Install row for a registry agent owned by an active child plugin");
         }
         finally
         {

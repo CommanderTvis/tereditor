@@ -298,6 +298,7 @@ internal static partial class AcpChildrenChecks
             window.Content = off;
             Dispatcher.UIThread.RunJobs();
             lock (requests) Require(requests.Count == 0, "No child, no request: the Context tab reads memory only.");
+            ChildSettingsUi(window);
             Console.WriteLine("PASS ACP children UI: every tab draws what the child says with the shared parts, and asks nothing without a child");
         }
         finally { window.Content = null; window.Close(); }
