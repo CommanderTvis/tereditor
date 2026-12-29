@@ -11,7 +11,7 @@
     <fact>Run focused modes while you work and format-check the files you touched. Run the argument-free gate once per batch of related changes, after the modes pass. Never rerun on a byte-identical slice, also after a rebase.</fact>
     <fact>A failed check is a bug in the check or the code. Fix the cause. Never add retries, sleeps or skip lists.</fact>
     <fact>The suite runs from build output: do not build, format, check out or rebase that tree while it runs. Check <c>pgrep -fl Tereditor.Checks</c> first.</fact>
-    <fact>Set <c>TEREDITOR_TEST_GIT_SOURCE</c> to a local clone to include the Git fixtures.</fact>
+    <fact>Set <c>TEREDITOR_TEST_GIT_SOURCE</c> to a local clone to include the Git fixtures. The cases <c>projects</c> and <c>GitUiChecks</c> run without it too, on a small generated repository.</fact>
     <fact>Modes that open a real window take focus, so developers must not run them locally. The dispatch-only <c>slow.yml</c> runs <c>--native-terminal</c> and <c>--native-texture</c>; the other <c>--native-*</c> modes are run by hand on a spare macOS.</fact>
     <fact>A UI check never runs inside an async check that <c>Program.cs</c> blocks on with <c>GetResult()</c>, or the run hangs. Call UI checks from the mode branch in <c>Program.cs</c>, after the headless setup.</fact>
   </topic>

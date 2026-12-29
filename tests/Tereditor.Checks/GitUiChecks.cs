@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -39,6 +40,9 @@ internal static class GitUiChecks
 
     private static void Click(Window window, Button button)
     {
+        // A dialog's card is shown in its owner's overlay, so the window to press in is the one that holds the button.
+        Pump(() => TopLevel.GetTopLevel(button) is Window);
+        window = (Window)TopLevel.GetTopLevel(button)!;
         button.BringIntoView();
         Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -48,13 +52,28 @@ internal static class GitUiChecks
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Opens the changed-file list as a user does: the Files tab, then its Changed switch. A new window starts in All.</summary>
+    private static void ShowChanges(WorkbenchWindow window)
+    {
+        ToggleButton? Toggle(string name) => window.GetLogicalDescendants().OfType<ToggleButton>().FirstOrDefault(button => button.Name == name && button.IsEffectivelyVisible);
+        Pump(() => window.WorkspaceMounted && Toggle("Tab_files") is not null);
+        if (Toggle("Tab_files")!.IsChecked != true) Click(window, Toggle("Tab_files")!);
+        Pump(() => Toggle("FilesModeChanged") is not null);
+        Click(window, Toggle("FilesModeChanged")!);
+        Pump(() => window.FilesShowChanged && Buttons(window).Any(button => button.Name == "ChangesBranch"));
+    }
+
     internal static void Run(string root)
     {
-        if (!Directory.Exists(root + "/.git")) return;
+        E2E.GitCloneFixture.Clone(root);
+        E2E.GitCloneFixture.AddNestedBranches(root, "HEAD^");
+        E2E.IsolatedGit.Run(root, "worktree", "add", "-b", "tereditor-fork", root + "-fork", "HEAD^");
+        File.WriteAllText(Path.Combine(root, E2E.GitCloneFixture.UnusualFile), "Untracked content\n");
         var profile = DockFrames.Profile(root + "-ui-profile");
         var state = profile.OpenState();
         var window = new WorkbenchWindow(new ProjectServices(root, state), root, profile, E2E.E2eTerminals.Plain, state: state);
-        window.Show(); Pump(() => window.WorkspaceMounted && Buttons(window).Any(button => button.Name == "ChangesBranch"));
+        window.Show();
+        ShowChanges(window);
         Button Change() => Buttons(window).Single(button => ToolTip.GetTip(button) is string tip &&
             tip.StartsWith("space ü\tfile.txt", StringComparison.Ordinal) &&
             button.ContextMenu?.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Stage file")) == true);
@@ -86,6 +105,15 @@ internal static class GitUiChecks
         basename.Text = originalName;
         window.UpdateLayout();
         Button Named(string name) => Buttons(window).Single(button => button.Name == name);
+        // The scope menu reads its commit rows on a click and opens once it has them.
+        void ReadCommits()
+        {
+            var scope = Named("ChangesScope");
+            Click(window, scope);
+            Pump(() => scope.ContextMenu!.IsOpen && Named("ChangesScope").ContextMenu!.Items.OfType<MenuItem>().Any(item => item.Name?.StartsWith("ChangesCommit_", StringComparison.Ordinal) == true));
+            scope.ContextMenu!.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
         Require(Named("ChangesBranch").ContextMenu!.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Local") && item.Items.Count > 0),
             "Comparison branches must be grouped under Local.");
         var localGroup = Action(Named("ChangesBranch"), "Local");
@@ -150,11 +178,8 @@ internal static class GitUiChecks
         Require(!Action(Named("ChangesBranch"), "tree/remote/feature/tree/local").IsChecked,
             "Identical local and remote leaf names must select independent full references.");
         Invoke(Action(Named("ChangesBranch"), "tereditor-fork"));
-        // Commit rows are read when the scope menu opens.
         Pump(() => Action(Named("ChangesBranch"), "tereditor-fork").IsChecked);
-        Named("ChangesScope").ContextMenu!.Open(Named("ChangesScope"));
-        Pump(() => Named("ChangesScope").ContextMenu!.Items.OfType<MenuItem>().Any(item => item.Name?.StartsWith("ChangesCommit_", StringComparison.Ordinal) == true));
-        Named("ChangesScope").ContextMenu!.Close();
+        ReadCommits();
         MenuItem Commit() => Named("ChangesScope").ContextMenu!.Items.OfType<MenuItem>().Single(item => item.Name?.StartsWith("ChangesCommit_", StringComparison.Ordinal) == true);
         var commitId = Commit().Name!["ChangesCommit_".Length..];
         var subject = ToolTip.GetTip(Commit());
@@ -184,27 +209,29 @@ internal static class GitUiChecks
         var worktree = window.WorkspaceRoot;
         Require(Path.GetDirectoryName(Path.GetDirectoryName(worktree)) == Path.Combine(window.Workbench.Profile.DirectoryPath, "worktrees"),
             "A new workspace must be created under the host's worktrees directory.");
-        Pump(() => window.WorkspaceRoot == worktree && window.WorkspaceMounted &&
-            Buttons(window).Any(button => Equals(ToolTip.GetTip(button), root) && button.ContextMenu is not null));
-        var main = Buttons(window).Single(button => Equals(ToolTip.GetTip(button), root) && button.ContextMenu is not null);
+        IEnumerable<Button> Rows(string path) => Buttons(window).Where(button => button.Name == "WorkspaceSelect" && Equals(button.Tag, path));
+        Pump(() => window.WorkspaceRoot == worktree && window.WorkspaceMounted && Rows(root).Any());
+        var main = Rows(root).Single();
         Pump(() => Action(Named("ChangesScope"), "All changes").IsChecked);
         Require(!Named("ChangesScope").ContextMenu!.Items.OfType<MenuItem>().Any(item => item.Name?.StartsWith("ChangesCommit_", StringComparison.Ordinal) == true),
             "A new workspace inherited the previous workspace's commit selection or catalog.");
-        Require(!main.ContextMenu!.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Remove worktree…")), "Main worktree removal was offered.");
-        Click(window, main); Pump(() => window.WorkspaceRoot == root && window.WorkspaceMounted &&
-            Buttons(window).Any(button => Equals(ToolTip.GetTip(button), worktree)));
-        Button Linked() => Buttons(window).Single(button => Equals(ToolTip.GetTip(button), worktree));
+        Require(!main.ContextMenu!.Items.OfType<MenuItem>().Any(item => item.Name == "WorkspaceRemove"), "Main worktree removal was offered.");
+        Click(window, main); Pump(() => window.WorkspaceRoot == root && window.WorkspaceMounted && Rows(worktree).Any());
+        // Opening the menu puts the measured size into this item's text, so it is found by name.
+        MenuItem Remove() => Rows(worktree).Single().ContextMenu!.Items.OfType<MenuItem>().Single(item => item.Name == "WorkspaceRemove");
+        Window[] Confirmations() => [.. Tereditor.Plugins.UI.Kit.DialogWindow.On(window).Where(item => item.Title == "Remove worktree?")];
         Pump(() => Named("ChangesScope").ContextMenu!.Items.OfType<MenuItem>().Any(item =>
             item.Name == "ChangesCommit_" + commitId && item.IsChecked));
         Require(Action(Named("ChangesBranch"), "tereditor-fork").IsChecked, "Returning to a workspace lost its target and commit selection.");
-        Invoke(Action(Linked(), "Remove worktree…"));
-        var confirmation = Tereditor.Plugins.UI.Kit.DialogWindow.On(window).Single(item => item.Title == "Remove worktree?");
-        confirmation.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-        Dispatcher.UIThread.RunJobs(); Require(Directory.Exists(worktree), "Canceling removal deleted the worktree.");
-        Invoke(Action(Linked(), "Remove worktree…"));
-        confirmation = Tereditor.Plugins.UI.Kit.DialogWindow.On(window).Single(item => item.Title == "Remove worktree?");
-        Click(confirmation, Buttons(confirmation).Single(button => button.Content is TextBlock { Text: "Remove worktree" }));
-        Pump(() => !Directory.Exists(worktree) && !Buttons(window).Any(button => Equals(ToolTip.GetTip(button), worktree)));
+        Invoke(Remove());
+        Pump(() => Confirmations().Length == 1);
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Pump(() => Confirmations().Length == 0);
+        Require(Directory.Exists(worktree), "Canceling removal deleted the worktree.");
+        Invoke(Remove());
+        Pump(() => Confirmations().Length == 1);
+        Click(window, Buttons(Confirmations()[0]).Single(button => button.Content is TextBlock { Text: "Remove worktree" }));
+        Pump(() => !Directory.Exists(worktree) && !Rows(worktree).Any());
         window.Close();
         var saved = new ProfileStore(root + "-ui-profile");
         Require(saved.Data.GitSelections[root].Target == "tereditor-fork" && saved.Data.GitSelections[root].Commit?.Sha == commitId,
@@ -212,8 +239,8 @@ internal static class GitUiChecks
         state = saved.OpenState();
         window = new WorkbenchWindow(new ProjectServices(root, state), root, saved, E2E.E2eTerminals.Plain, state: state);
         window.Show();
-        Pump(() => window.WorkspaceMounted && Buttons(window).Any(button => button.Name == "ChangesBranch") &&
-            Named("ChangesScope").ContextMenu!.Items.OfType<MenuItem>().Any(item => item.Name == "ChangesCommit_" + commitId));
+        ShowChanges(window);
+        Pump(() => Named("ChangesScope").ContextMenu!.Items.OfType<MenuItem>().Any(item => item.Name == "ChangesCommit_" + commitId));
         Require(Commit().IsChecked && Equals(ToolTip.GetTip(Named("ChangesScope")), subject) &&
             Action(Named("ChangesBranch"), "tereditor-fork").IsChecked,
             "A reopened window lost the persisted target, commit catalog or selected commit.");

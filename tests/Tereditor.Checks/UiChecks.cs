@@ -199,7 +199,7 @@ internal static class UiChecks
         Gate.Case("MenuLayoutChecks", MenuLayoutChecks.Run);
         Gate.Case("menu-popups", MenuPopupChecks.InOwnProcess);
         Gate.Case("AuxiliaryInputChecks", () => AuxiliaryInputChecks.Run(root));
-        Gate.Case("GitUiChecks", () => GitUiChecks.Run(root + "-git"));
+        Gate.Case("GitUiChecks", () => GitUiChecks.Run(root + "-git-ui"));
         Gate.Case("ChangesBranchSwitchChecks", () => ChangesBranchSwitchChecks.Run(root + "-branch-switch"));
         Gate.Case("TerminalResumeHintChecks", TerminalResumeHintChecks.Run);
         Gate.Case("terminal-chips", TerminalChipChecks.Run);

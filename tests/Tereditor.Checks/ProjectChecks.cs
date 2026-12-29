@@ -227,13 +227,7 @@ internal static class ProjectChecks
         finally { await server.StopAsync(); }
         Console.WriteLine("PASS project/files local and WebSocket RPC parity, traversal and cancellation");
 
-        var source = Environment.GetEnvironmentVariable("TEREDITOR_TEST_GIT_SOURCE");
-        if (string.IsNullOrEmpty(source))
-        {
-            Console.WriteLine("SKIP git/worktree integration: set TEREDITOR_TEST_GIT_SOURCE to an existing repository with a commit.");
-            return;
-        }
-        await CheckGit(source, fixture + "-git");
+        await CheckGit(fixture + "-git");
     }
 
     private static async Task CheckWatching(IProjectServices local, IProjectServices remote, string root)
@@ -292,14 +286,9 @@ internal static class ProjectChecks
 
     private static (string Original, string Modified) Texts(DiffSides sides) => (sides.Original, sides.Modified);
 
-    private static async Task CheckGit(string source, string root)
+    private static async Task CheckGit(string root)
     {
-        var parent = Path.GetDirectoryName(root)!;
-        // Reuse existing commits in a disposable clone. This harness never makes or signs commits.
-        await Git(parent, "clone", "--no-local", "--depth=2", "--no-checkout", new Uri(Path.GetFullPath(source)).AbsoluteUri, root);
-        await Git(root, "sparse-checkout", "init", "--cone");
-        await Git(root, "sparse-checkout", "set", ".tereditor-test-only");
-        await Git(root, "checkout", "HEAD");
+        E2E.GitCloneFixture.Clone(root);
         var host = new ProjectServices(root);
         await host.OpenProjectAsync(root);
         var unusual = "space ü\tfile.txt";
@@ -481,10 +470,7 @@ internal static class ProjectChecks
             "Comparison must include local committed changes since the fork as well as working changes.");
         var behind = root + "-fork";
         await host.ApplyGitActionAsync(new("create-worktree", behind, "tereditor-fork", fork));
-        await Git(root, "branch", "feature/tree/local", fork);
-        await Git(root, "remote", "add", "tree/remote", root);
-        await Git(root, "update-ref", "refs/remotes/tree/remote/feature/tree/local", fork);
-        await Git(root, "symbolic-ref", "refs/remotes/tree/remote/HEAD", "refs/remotes/tree/remote/feature/tree/local");
+        E2E.GitCloneFixture.AddNestedBranches(root, fork);
         var forkHost = new ProjectServices(behind);
         await forkHost.OpenProjectAsync(behind);
         await File.WriteAllTextAsync(Path.Combine(behind, path), "Only local work\n");
