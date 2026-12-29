@@ -283,7 +283,7 @@ counted across queued draw operations. `TerminalFramebuffer` retains pixels on a
 Skia surface (GPU when available, raster otherwise); the render thread draws only
 replaced rows before compositing the image. Font, scale, size, padding and theme
 changes invalidate the relevant cache. ASCII runs use fixed grid positions;
-complex graphemes retain cell-local shaping. Cross-cell ligatures are not added.
+other graphemes are shaped cell by cell.
 Cursor blink and focus changes reuse the last VT snapshot; other VT snapshot
 extraction still traverses the viewport.
 
