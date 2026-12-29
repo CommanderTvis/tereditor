@@ -13,8 +13,23 @@ namespace Tereditor.UI;
 
 public sealed partial class WorkbenchWindow
 {
-    internal sealed record WorkspaceFileDrag(Workbench Owner, string Root, string Path);
+    /// <summary>
+    /// Tracks one live drag started by a real press inside tereditor. Invalidated when the drag is canceled (window
+    /// deactivation, capture loss, Escape, workspace change) or ended on drop/completion, so a stray release cannot move files.
+    /// </summary>
+    internal sealed class FileDragSession(Func<bool> isCanceled)
+    {
+        private bool ended;
+        internal bool IsLive => !ended && !isCanceled();
+        internal void End() => ended = true;
+    }
+
+    internal sealed record WorkspaceFileDrag(Workbench Owner, string Root, string Path, bool IsDirectory = false,
+        FileDragSession? Session = null, WorkbenchWindow? SourceWindow = null);
     internal static readonly DataFormat<WorkspaceFileDrag> WorkspaceFileFormat = DataFormat.CreateInProcessFormat<WorkspaceFileDrag>("Tereditor.WorkspaceFile");
+
+    /// <summary>Starts the platform drag for a Files tree entry; replaceable so checks can drive DragOver, Drop and cancellation without entering a native drag loop.</summary>
+    internal Func<PointerPressedEventArgs, DataTransfer, DragDropEffects, Task<DragDropEffects>>? StartFileDrag { get; set; }
 
     internal static DataTransfer CreateWorkspaceFileData(WorkspaceFileDrag source, IStorageItem? file)
     {
@@ -31,31 +46,55 @@ public sealed partial class WorkbenchWindow
     private static DrawnTreeEntry? DragEntry(object? source) => source is Control control
         ? control.GetVisualAncestors().Prepend(control).OfType<DrawnTreeLabel>().FirstOrDefault()?.Entry : null;
 
+    private bool CanAcceptWorkspaceFileDrag(WorkspaceFileDrag source, string folder) =>
+        WorkspaceMounted && !switchingWorkspace &&
+        ReferenceEquals(source.Owner, workbench) &&
+        source.Root == workspaceRoot &&
+        source.Session is { IsLive: true } &&
+        (!ReferenceEquals(source.SourceWindow, this) || IsActive) &&
+        CanDropPath(source.Path, folder);
+
     private void WireFileDragging(DrawnTree tree, Grid panel)
     {
         var progress = panel.FindControl<FileTransferProgress>("TransferProgress")!;
-        tree.Drag = async (entry, pressed) =>
+        DrawnTreeEntry? highlighted = null;
+        void Clear() { tree.Background = Ui.Sidebar; if (highlighted is not null) { highlighted.DropTarget = false; tree.RefreshRows(); highlighted = null; } }
+        void OnDeactivated(object? sender, EventArgs e) => Clear();
+        tree.AttachedToVisualTree += (_, _) => { Deactivated -= OnDeactivated; Deactivated += OnDeactivated; };
+        tree.DetachedFromVisualTree += (_, _) => { Deactivated -= OnDeactivated; Clear(); };
+        tree.Drag = async drag =>
         {
-            if (entry.Tag is not ProjectFile file || !WorkspaceMounted || switchingWorkspace || progress.Busy) return;
+            if (drag.Entry.Tag is not ProjectFile file || !WorkspaceMounted || switchingWorkspace || progress.Busy || !IsActive) return;
             var root = workspaceRoot;
+            var request = projectRequest;
             try
             {
                 IStorageItem? item = null;
                 if (!remote)
                 {
+                    using var lookup = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, drag.Token);
                     var uri = new Uri(Path.Combine(root, file.Path));
-                    item = await Task.Run<IStorageItem?>(async () => file.IsDirectory ? await StorageProvider.TryGetFolderFromPathAsync(uri) : await StorageProvider.TryGetFileFromPathAsync(uri), lifetime.Token);
+                    item = await Task.Run<IStorageItem?>(async () => file.IsDirectory ? await StorageProvider.TryGetFolderFromPathAsync(uri) : await StorageProvider.TryGetFileFromPathAsync(uri), lookup.Token);
                 }
-                if (root != workspaceRoot || switchingWorkspace) return;
-                using var data = CreateWorkspaceFileData(new(workbench, root, file.Path), item);
-                await DragDrop.DoDragDropAsync(pressed, data, DragDropEffects.Copy | DragDropEffects.Move);
+                if (root != workspaceRoot || request != projectRequest || !WorkspaceMounted || switchingWorkspace || progress.Busy || !IsActive) return;
+                if (!drag.BeginNativeDrag()) return;
+                var session = new FileDragSession(() => drag.IsCanceled || root != workspaceRoot || request != projectRequest || switchingWorkspace);
+                try
+                {
+                    using var data = CreateWorkspaceFileData(new(workbench, root, file.Path, file.IsDirectory, session, this), item);
+                    if (StartFileDrag is { } start) await start(drag.Trigger, data, DragDropEffects.Copy | DragDropEffects.Move);
+                    else await DragDrop.DoDragDropAsync(drag.Trigger, data, DragDropEffects.Copy | DragDropEffects.Move);
+                }
+                finally
+                {
+                    session.End();
+                    Clear();
+                }
             }
             catch (OperationCanceledException) { }
             catch (Exception error) { Report(error); }
         };
         DragDrop.SetAllowDrop(tree, true);
-        DrawnTreeEntry? highlighted = null;
-        void Clear() { tree.Background = Ui.Sidebar; if (highlighted is not null) { highlighted.DropTarget = false; tree.RefreshRows(); highlighted = null; } }
         tree.AddHandler(DragDrop.DragLeaveEvent, (_, _) => Clear());
         tree.AddHandler(DragDrop.DragOverEvent, (_, e) =>
         {
@@ -65,7 +104,7 @@ public sealed partial class WorkbenchWindow
             var source = e.DataTransfer.TryGetValue(WorkspaceFileFormat);
             // A drag from another workbench names a path on its own host, which means nothing here, so it is refused.
             var valid = WorkspaceMounted && !switchingWorkspace && !progress.Busy && (source is null ? e.DataTransfer.Contains(DataFormat.File)
-                : ReferenceEquals(source.Owner, workbench) && source.Root == workspaceRoot && CanDropPath(source.Path, folder));
+                : CanAcceptWorkspaceFileDrag(source, folder));
             var copy = e.KeyModifiers.HasFlag(OperatingSystem.IsMacOS() ? KeyModifiers.Alt : KeyModifiers.Control);
             e.DragEffects = valid ? source is null || copy ? DragDropEffects.Copy : DragDropEffects.Move : DragDropEffects.None;
             if (valid && entry is not null) { highlighted = entry; entry.DropTarget = true; tree.RefreshRows(); }
@@ -85,19 +124,52 @@ public sealed partial class WorkbenchWindow
             if (!WorkspaceMounted || switchingWorkspace || progress.Busy) return;
             try
             {
-                await progress.RunAsync(source is null ? "Copying files…" : copy ? "Copying…" : "Moving…", lifetime.Token, async token =>
+                if (source is not null)
                 {
-                    if (source is not null)
+                    if (!CanAcceptWorkspaceFileDrag(source, folder)) return;
+                    // Consume the drag session before yielding so a stray or duplicate release cannot replay the drop.
+                    source.Session!.End();
+                    var name = Path.GetFileName(source.Path);
+                    var target = HostPaths.Join(folder, name);
+                    if (!copy && source.IsDirectory)
                     {
-                        if (!ReferenceEquals(source.Owner, workbench) || source.Root != workspace || !CanDropPath(source.Path, folder)) return;
-                        await Task.Run(async () => await at.Host.ApplyFileActionAsync(new(copy ? "copy" : "rename", source.Path, Path.Combine(folder, Path.GetFileName(source.Path))) { WorkspaceRoot = workspace }, token), token);
+                        var destination = folder.Length == 0 ? "the workspace root" : folder;
+                        if (!await Dialogs.Confirm(this, $"Move {name}?",
+                            $"Move {source.Path} into {destination}?",
+                            "Move", "FileDropMoveFolderConfirm", at.Removed)) return;
+                        if (workspace != workspaceRoot || request != projectRequest || !WorkspaceMounted || switchingWorkspace || progress.Busy) return;
                     }
-                    else if (files.Length > 0)
+                    var completed = false;
+                    await progress.RunAsync(copy ? "Copying…" : "Moving…", lifetime.Token, async token =>
                     {
-                        var entries = await ReadDroppedFilesAsync(files, token);
-                        if (workspace != workspaceRoot || request != projectRequest) return;
-                        await Task.Run(async () => await at.Host.ImportFilesAsync(new(workspace, folder, entries), token), token);
+                        await Task.Run(async () => await at.Host.ApplyFileActionAsync(new(copy ? "copy" : "rename", source.Path, target) { WorkspaceRoot = workspace }, token), token);
+                        completed = true;
+                    });
+                    if (!completed) return;
+                    if (!copy) FollowRename(workspace, source.Path, target);
+                    if (workspace != workspaceRoot || request != projectRequest) return;
+                    if (entry is { CanExpand: true }) tree.Expand(entry, true);
+                    await RefreshFilesAsync(request);
+                    if (!copy && source.IsDirectory && workspace == workspaceRoot && request == projectRequest)
+                    {
+                        var destination = folder.Length == 0 ? "the workspace root" : folder;
+                        Toasts.Push(State.ToastVariant.Info, $"Moved {name} into {destination}", duration: TimeSpan.FromSeconds(15), countdown: true,
+                            action: State.ToastAction.Async("Undo", async () =>
+                            {
+                                if (at.Removed.IsCancellationRequested) return;
+                                await Task.Run(async () => await at.Host.ApplyFileActionAsync(new("rename", target, source.Path) { WorkspaceRoot = workspace }, lifetime.Token), lifetime.Token);
+                                FollowRename(workspace, target, source.Path);
+                                if (workspace == workspaceRoot) await RefreshFilesAsync(projectRequest);
+                            }));
                     }
+                    return;
+                }
+                if (files.Length == 0) return;
+                await progress.RunAsync("Copying files…", lifetime.Token, async token =>
+                {
+                    var entries = await ReadDroppedFilesAsync(files, token);
+                    if (workspace != workspaceRoot || request != projectRequest) return;
+                    await Task.Run(async () => await at.Host.ImportFilesAsync(new(workspace, folder, entries), token), token);
                 });
                 if (workspace != workspaceRoot || request != projectRequest) return;
                 if (entry is { CanExpand: true }) tree.Expand(entry, true);

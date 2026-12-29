@@ -554,6 +554,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         var timeline = switchTimeline = SwitchTimeline.Begin();
         gitRefresh?.Cancel(); StopWatching(); CancelDocumentRequests();
         switchingWorkspace = true; placeholderShown = false;
+        if (toolContent.GetValueOrDefault("files") is Grid filesPanel) filesPanel.FindControl<DrawnTree>("FilesTree")?.CancelDrag();
         foreach (var (id, control) in toolContent)
             if (id != "projects") control.IsHitTestVisible = false;
         SyncStatusBusy();

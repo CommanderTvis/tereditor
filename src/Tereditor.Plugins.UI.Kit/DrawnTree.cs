@@ -41,12 +41,79 @@ internal sealed class DrawnTreeEntry(string id, string text)
     internal Func<ContextMenu>? Menu { get; set; }
 }
 
+/// <summary>
+/// One in-flight tree drag, canceled if the window loses activation, pointer capture is lost before the native drag
+/// starts, Escape is pressed, the button is released, or the tree detaches. Call <see cref="BeginNativeDrag"/> right
+/// before entering <c>DragDrop.DoDragDropAsync</c> so pointer capture is handed off only while the gesture is still valid.
+/// </summary>
+internal sealed class DrawnTreeDrag
+{
+    private readonly DrawnTree tree;
+    private readonly DrawnTreeLabel label;
+    private readonly CancellationTokenSource cancellation = new();
+    private bool canceled;
+    private bool disposed;
+
+    internal DrawnTreeDrag(DrawnTree tree, DrawnTreeLabel label, DrawnTreeEntry entry, PointerPressedEventArgs trigger)
+    {
+        this.tree = tree; this.label = label; Entry = entry; Trigger = trigger;
+    }
+
+    internal DrawnTreeEntry Entry { get; }
+    internal PointerPressedEventArgs Trigger { get; }
+    internal CancellationToken Token => cancellation.Token;
+    internal bool InNativeDrag { get; private set; }
+    internal bool IsCanceled => canceled;
+    internal DrawnTreeLabel Label => label;
+
+    internal bool BeginNativeDrag()
+    {
+        if (canceled || !tree.CanEnterNativeDrag(this)) { Cancel(); return false; }
+        InNativeDrag = true;
+        if (ReferenceEquals(Trigger.Pointer.Captured, label)) Trigger.Pointer.Capture(null);
+        return true;
+    }
+
+    internal void Cancel()
+    {
+        if (canceled) return;
+        canceled = true;
+        if (!disposed) cancellation.Cancel();
+    }
+
+    internal void Finish()
+    {
+        if (disposed) return;
+        disposed = true;
+        if (!InNativeDrag && ReferenceEquals(Trigger.Pointer.Captured, label)) Trigger.Pointer.Capture(null);
+        cancellation.Dispose();
+    }
+}
+
 internal sealed class DrawnTree : ListBox
 {
+    private const double DragThreshold = 6;
+
+    private sealed class PendingDrag(DrawnTreeLabel label, DrawnTreeEntry entry, PointerPressedEventArgs pressed, Point start)
+    {
+        internal DrawnTreeLabel Label { get; } = label;
+        internal DrawnTreeEntry Entry { get; } = entry;
+        internal PointerPressedEventArgs Pressed { get; } = pressed;
+        internal Point Start { get; } = start;
+        internal IPointer Pointer => Pressed.Pointer;
+    }
+
     private readonly AvaloniaList<DrawnTreeEntry> rows = [];
+    private PendingDrag? pending;
+    private DrawnTreeDrag? activeDrag;
+    private TopLevel? attachedTopLevel;
+    private WindowBase? attachedWindow;
+
     internal IReadOnlyList<DrawnTreeEntry> Roots { get; private set; } = [];
     internal IReadOnlyList<DrawnTreeEntry> Rows => rows;
-    internal Func<DrawnTreeEntry, PointerPressedEventArgs, Task>? Drag { get; set; }
+    internal Func<DrawnTreeDrag, Task>? Drag { get; set; }
+    internal bool IsDragPending => pending is not null;
+    internal bool IsDragging => activeDrag is not null;
 
     internal DrawnTree()
     {
@@ -56,6 +123,133 @@ internal sealed class DrawnTree : ListBox
         GotFocus += (_, _) => RefreshRows();
         LostFocus += (_, _) => RefreshRows();
         AddHandler(KeyDownEvent, TreeKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        UnhookTopLevel();
+        attachedTopLevel = TopLevel.GetTopLevel(this);
+        attachedTopLevel?.AddHandler(KeyDownEvent, TopLevelKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
+        attachedWindow = attachedTopLevel as WindowBase;
+        if (attachedWindow is not null) attachedWindow.Deactivated += OnWindowDeactivated;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        CancelDrag();
+        UnhookTopLevel();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void UnhookTopLevel()
+    {
+        attachedTopLevel?.RemoveHandler(KeyDownEvent, TopLevelKeyDown);
+        if (attachedWindow is not null) attachedWindow.Deactivated -= OnWindowDeactivated;
+        attachedTopLevel = null;
+        attachedWindow = null;
+    }
+
+    private void OnWindowDeactivated(object? sender, EventArgs e) => CancelDrag();
+
+    private void TopLevelKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || (pending is null && activeDrag is null)) return;
+        CancelDrag();
+        e.Handled = true;
+    }
+
+    internal bool IsWindowActive() => attachedWindow is not { IsActive: false } && TopLevel.GetTopLevel(this) is not WindowBase { IsActive: false };
+
+    internal bool IsGestureActive(DrawnTreeLabel label) => ReferenceEquals(pending?.Label, label) || ReferenceEquals(activeDrag?.Label, label);
+
+    internal bool CanEnterNativeDrag(DrawnTreeDrag drag) =>
+        ReferenceEquals(activeDrag, drag) && !drag.IsCanceled && IsWindowActive() &&
+        ReferenceEquals(drag.Label.Entry, drag.Entry) && ReferenceEquals(drag.Trigger.Pointer.Captured, drag.Label) &&
+        this.IsAttachedToVisualTree() && drag.Label.IsAttachedToVisualTree();
+
+    internal void CancelDrag()
+    {
+        if (pending is { } current)
+        {
+            pending = null;
+            if (ReferenceEquals(current.Pointer.Captured, current.Label)) current.Pointer.Capture(null);
+        }
+        if (activeDrag is { } inFlight)
+        {
+            inFlight.Cancel();
+            if (!inFlight.InNativeDrag && ReferenceEquals(inFlight.Trigger.Pointer.Captured, inFlight.Label))
+                inFlight.Trigger.Pointer.Capture(null);
+        }
+    }
+
+    internal void LabelPressed(DrawnTreeLabel label, PointerPressedEventArgs e, double activationX)
+    {
+        if (pending is not null || activeDrag is { InNativeDrag: false }) CancelDrag();
+        if (Drag is null || e.Pointer.Type == PointerType.Touch || !IsWindowActive() || activationX < label.Entry.Depth * 12 + 20) return;
+        var properties = e.GetCurrentPoint(label).Properties;
+        if (properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed || !properties.IsLeftButtonPressed) return;
+        e.Pointer.Capture(label);
+        if (ReferenceEquals(e.Pointer.Captured, label))
+            pending = new PendingDrag(label, label.Entry, e, e.GetPosition(label));
+    }
+
+    internal async Task LabelMovedAsync(DrawnTreeLabel label, PointerEventArgs e)
+    {
+        if (activeDrag is { InNativeDrag: false } inFlight && ReferenceEquals(inFlight.Label, label) && ReferenceEquals(inFlight.Trigger.Pointer, e.Pointer))
+        {
+            if (!IsWindowActive() || !ReferenceEquals(inFlight.Entry, label.Entry) ||
+                !ReferenceEquals(e.Pointer.Captured, label) || !e.GetCurrentPoint(label).Properties.IsLeftButtonPressed)
+                CancelDrag();
+            return;
+        }
+        if (pending is not { } current || !ReferenceEquals(current.Label, label) || !ReferenceEquals(e.Pointer, current.Pointer)) return;
+        if (Drag is null || !IsWindowActive() || !ReferenceEquals(current.Entry, label.Entry) ||
+            !ReferenceEquals(e.Pointer.Captured, label) || !e.GetCurrentPoint(label).Properties.IsLeftButtonPressed)
+        {
+            CancelDrag();
+            return;
+        }
+        var at = e.GetPosition(label);
+        if (Math.Abs(at.X - current.Start.X) + Math.Abs(at.Y - current.Start.Y) < DragThreshold) return;
+        pending = null;
+        var drag = new DrawnTreeDrag(this, label, current.Entry, current.Pressed);
+        activeDrag = drag;
+        try { await Drag(drag); }
+        finally
+        {
+            if (ReferenceEquals(activeDrag, drag)) activeDrag = null;
+            drag.Finish();
+        }
+    }
+
+    internal void LabelReleased(DrawnTreeLabel label, PointerReleasedEventArgs e)
+    {
+        if (pending is { } current && ReferenceEquals(current.Label, label) && ReferenceEquals(current.Pointer, e.Pointer))
+        {
+            pending = null;
+            var activate = e.InitialPressMouseButton == MouseButton.Left && ReferenceEquals(current.Entry, label.Entry) && IsWindowActive();
+            if (ReferenceEquals(e.Pointer.Captured, label)) e.Pointer.Capture(null);
+            if (activate) current.Entry.Activate?.Invoke(current.Pressed.ClickCount);
+            return;
+        }
+        if (activeDrag is { InNativeDrag: false } inFlight && ReferenceEquals(inFlight.Label, label) && ReferenceEquals(inFlight.Trigger.Pointer, e.Pointer))
+            CancelDrag();
+        if (ReferenceEquals(e.Pointer.Captured, label)) e.Pointer.Capture(null);
+    }
+
+    internal void LabelCaptureLost(DrawnTreeLabel label, PointerCaptureLostEventArgs e)
+    {
+        if (pending is { } current && ReferenceEquals(current.Label, label) && ReferenceEquals(current.Pointer, e.Pointer))
+            CancelDrag();
+        else if (activeDrag is { InNativeDrag: false } inFlight && ReferenceEquals(inFlight.Label, label) && ReferenceEquals(inFlight.Trigger.Pointer, e.Pointer))
+            CancelDrag();
+    }
+
+    internal void LabelChanged(DrawnTreeLabel label)
+    {
+        if (pending is { } current && ReferenceEquals(current.Label, label)) CancelDrag();
+        else if (activeDrag is { InNativeDrag: false } inFlight && ReferenceEquals(inFlight.Label, label)) CancelDrag();
     }
 
     protected override Type StyleKeyOverride => typeof(ListBox);
@@ -132,6 +326,8 @@ internal sealed class DrawnTree : ListBox
         var focused = GetRealizedContainers().OfType<ListBoxItem>().FirstOrDefault(item => item.IsKeyboardFocusWithin)?.Content as DrawnTreeEntry;
         var changed = !rows.SequenceEqual(desired);
         var keep = desired.ToHashSet();
+        if (pending is { } current && !keep.Contains(current.Entry) ||
+            activeDrag is { InNativeDrag: false } inFlight && !keep.Contains(inFlight.Entry)) CancelDrag();
         for (var index = rows.Count - 1; index >= 0; index--)
             if (!keep.Contains(rows[index])) rows.RemoveAt(index);
         for (var index = 0; index < desired.Count; index++)
