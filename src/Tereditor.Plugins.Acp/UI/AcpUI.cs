@@ -22,7 +22,10 @@ public sealed class AcpUI : PluginUIModule
         // The agent edits files through the client methods the host serves, so the diff of a proposal has no file to read here.
         AcpTabIcons tabIcons = null!;
         tabIcons = new AcpTabIcons { AskAgents = workspace => _ = LoadTabIconsAsync(context, tabIcons, workspace) };
-        var selections = ChatDocuments.Register(context, client, AcpChat.For(new AcpChipChoices(context, tabIcons)), (_, _) => Task.FromResult(""), request => AcpSignInSection.ChatRequestAsync(context, request));
+        var selections = ChatDocuments.Register(context, client, AcpChat.For(new AcpChipChoices(context, tabIcons)) with
+        {
+            CanStart = async (workspace, chat, agent) => (agent ?? tabIcons.AgentOf(workspace, chat)) is not { } id || !await RefusedAsync(context, id)
+        }, (_, _) => Task.FromResult(""), request => AcpSignInSection.ChatRequestAsync(context, request));
         var activity = new ChatActivityTracker(context);
         context.TabDecoration(tab => tabIcons.Decorate(tab) is { } icon
             ? activity.Decorate(tab, AcpContract.DocumentScheme) is { } mark ? icon with { Adornment = mark.Adornment } : icon
@@ -288,8 +291,20 @@ public sealed class AcpUI : PluginUIModule
         else await StartAsync(context, workspace, agent, tabIcons, session);
     }
 
+    // The one gate of every ACP chat start: the button, both menus, the picker, a child plugin's start and an earlier conversation.
+    private static async Task<bool> RefusedAsync(IPluginUIContext context, string agentId)
+    {
+        AcpStartCheck check;
+        try { check = await Task.Run(() => context.RequestAsync(AcpContract.StartCheck, new AcpStartCheckParams(agentId)).AsTask()); }
+        catch (Exception error) when (error is not OperationCanceledException) { return false; }
+        if (check.Reason is not { } reason) return false;
+        ChatDocuments.Refuse(context, check.Name, reason, check.PluginId ?? AcpManifest.Id);
+        return true;
+    }
+
     private static async Task ContinueAsync(IPluginUIContext context, string workspace, AcpAgentEntry agent, AcpTabIcons tabIcons)
     {
+        if (await RefusedAsync(context, agent.Id)) return;
         if (await SessionsOfAsync(context, workspace, agent) is not { } found) return;
         if (found.Count == 0) { context.Notify(PluginNotificationKind.Info, agent.Name + " has no earlier conversation in this folder."); return; }
         await OpenSessionAsync(context, workspace, agent, tabIcons, found[0]);
@@ -297,6 +312,7 @@ public sealed class AcpUI : PluginUIModule
 
     private static async Task ResumeAsync(IPluginUIContext context, Control anchor, string workspace, AcpAgentEntry agent, AcpTabIcons tabIcons)
     {
+        if (await RefusedAsync(context, agent.Id)) return;
         if (await SessionsOfAsync(context, workspace, agent) is not { } found) return;
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
@@ -313,6 +329,7 @@ public sealed class AcpUI : PluginUIModule
 
     private static async Task StartAsync(IPluginUIContext context, string workspace, AcpAgentEntry agent, AcpTabIcons tabIcons, ChatSessionInfo? resume = null, AgentChatStart? start = null)
     {
+        if (await RefusedAsync(context, agent.Id)) return;
         var id = ChatDocuments.NewId();
         try { await Task.Run(() => context.RequestAsync(AcpContract.Choose, new AcpChooseParams(workspace, id, agent.Id)).AsTask()); }
         catch (Exception error) when (error is not OperationCanceledException)

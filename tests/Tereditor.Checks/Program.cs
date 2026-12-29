@@ -2036,6 +2036,13 @@ internal static class Program
             AntigravityChecks.RunUi(Path.Combine(root, "antigravity-ui"));
             return;
         }
+        if (args.SequenceEqual(["--chat-start"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            ChatStartChecks.RunUi(Path.Combine(root, "chat-start"));
+            return;
+        }
         if (args.SequenceEqual(["--omp-extensions"]))
         {
             OmpExtensionsChecks.RunHost(Path.Combine(root, "omp-extensions")).GetAwaiter().GetResult();
@@ -2542,6 +2549,7 @@ internal static class Program
         Gate.Case("global-tabs", () => Task.Run(() => GlobalTabsChecks.RunHost(Path.Combine(root, "global-tabs"))).GetAwaiter().GetResult());
         Gate.Case("global-tabs-ui", () => GlobalTabsChecks.RunUi(Path.Combine(root, "global-tabs-ui")));
         Gate.Case("memory-log", () => MemoryLogChecks.Run(root));
+        Gate.Case("chat-start", () => ChatStartChecks.RunUi(Path.Combine(root, "chat-start")));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

@@ -60,6 +60,8 @@ public sealed class FreehandHost : PluginHostModule
         var prepare = new SemaphoreSlim(1, 1);
         // Ends with the plugin: ACP still takes calls from a stopped plugin, so a write left running would bring back an agent the user removed.
         var stop = new CancellationTokenSource();
+        // What ACP was last told about the program (AcpChildProfile.Missing).
+        var told = "";
 
         // The real program in use (not tereditor's script), or null with the reason.
         async Task<(string? Program, string Detail, string Version)> FindAsync(FreehandSettings settings, CancellationToken token)
@@ -68,6 +70,8 @@ public sealed class FreehandHost : PluginHostModule
             if (settings.Source == FreehandSources.Managed)
                 return managed.InstalledVersion() is { Length: > 0 } version ? (managed.ProgramPath, "", version)
                     : (null, "Freehand is not downloaded yet. Open Settings, choose Freehand and press Download.", "");
+            // At startup the user's PATH may still be resolving: a miss before then is not one.
+            await ExecutableSearch.WhenResolvedAsync(token);
             var command = settings.Command.Trim() is { Length: > 0 } typed ? typed : FreehandLaunch.Executable;
             var read = await FreehandProcess.RunAsync(command, ["--version"], new Dictionary<string, string>(), TimeSpan.FromSeconds(10), token, 400);
             return read is { ExitCode: 0 } ? (command, "", read.Output.Trim().Split('\n')[0].Replace("freehand ", "", StringComparison.Ordinal).Trim())
@@ -104,6 +108,13 @@ public sealed class FreehandHost : PluginHostModule
                     Progress = progress,
                     Error = error
                 };
+                // Told before the return: tereditor's script exists whether Freehand does or not, so ACP cannot see this itself.
+                var missing = program is null ? detail : "";
+                if (missing != told)
+                {
+                    await acp.RequestAsync(AcpContract.ChildRegister, Profile with { Missing = missing }, token);
+                    told = missing;
+                }
                 if (windows) return status;
                 var problem = await home.WriteAsync(program, detail, AcpMcpBridge.CurrentCommand(), Instructions(), token);
                 if (problem is not null) context.Log.Warn(problem);
@@ -118,6 +129,8 @@ public sealed class FreehandHost : PluginHostModule
             finally { prepare.Release(); }
         }
 
+        // A download that ends with Settings closed still reaches ACP.
+        managed.Finished = () => _ = Task.Run(() => PrepareAsync(CancellationToken.None));
         context.Method(FreehandContract.Status, async (_, _, token) => await PrepareAsync(token));
         context.Method(FreehandContract.Install, async (_, _, token) =>
         {
@@ -162,7 +175,9 @@ public sealed class FreehandHost : PluginHostModule
                 catch (PluginCallException problem) { context.Log.Debug("ACP did not take the answer: " + problem.Message); }
             });
         });
-        await acp.RequestAsync(AcpContract.ChildRegister, Profile);
+        await prepare.WaitAsync();
+        try { await acp.RequestAsync(AcpContract.ChildRegister, Profile with { Missing = told }); }
+        finally { prepare.Release(); }
         // The folder and the ACP agent are written in the background, so activation never waits on Freehand. The Model source can change at any time
         // and nothing tells this plugin, so the contributions (in memory) are compared every few seconds and the ACP agent follows a change.
         _ = Task.Run(async () =>

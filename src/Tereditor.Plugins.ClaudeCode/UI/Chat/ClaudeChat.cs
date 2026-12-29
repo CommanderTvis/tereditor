@@ -32,6 +32,7 @@ internal static class ClaudeChat
     /// <summary>The agent description; the plugin context asks the host for the CLI's permission modes.</summary>
     public static ChatAgent Agent(IPluginUIContext context) => Agent(() => PermissionModeSource.RefreshAsync(context)) with
     {
+        CanStart = async (_, _, _) => !await ChatLauncher.RefusedAsync(context),
         DebugModeOn = () => context.Settings<ClaudeCodeSettings>().DebugMode,
         WatchDebugMode = changed => context.OnSettings<ClaudeCodeSettings>(_ => changed()),
         ChipChoices = ChatChipChoices.InSettings<ClaudeCodeSettings>(context, ChatChips.SettingsMember, settings => settings.ChatHiddenChips, (settings, hidden) => settings with { ChatHiddenChips = hidden })

@@ -18,6 +18,11 @@ internal sealed record ChatAgent(string Name, string Short, string Scheme, strin
     public IReadOnlyList<string> EffortLevels { get; init; } = [];
     /// <summary>Whether the model and permission pickers show only once the agent has listed something to pick from, instead of a placeholder chip from the start (ACP agents list what they offer; they may offer neither).</summary>
     public bool PickersWhenOffered { get; init; }
+    /// <summary>
+    /// Asked before an open chat starts another conversation: workspace, this chat's id and the picked conversation's agent id, or null. False,
+    /// after telling the user (<see cref="ChatDocuments.Refuse"/>), when the agent's program is not there. Null always starts.
+    /// </summary>
+    public Func<string, string, string?, Task<bool>>? CanStart { get; init; }
     /// <summary>The modes to offer when the host sent none, with the machine's own list when it has one.</summary>
     public Func<Task<IReadOnlyList<ChatMode>>> Modes { get; init; } = () => Task.FromResult<IReadOnlyList<ChatMode>>([]);
     /// <summary>The words for one mode id; an unknown id keeps itself as its label.</summary>

@@ -11,6 +11,12 @@ to sign in". Children mark their account values (`AcpSignInState`); the settings
 was found while a login exists, and it checks again when shown. Checked headless on Linux (`--acp`, pictures); not seen on macOS or
 with a real Antigravity.
 
+## 2026-12-29 — No chat for an agent that is not downloaded or on PATH
+
+ACP (Freehand too, through `AcpChildProfile.Missing`), Claude Code and Pi chat starts look for the program first
+(`ChatDocuments.Refuse`): a toast says why and the agent's settings page opens. Restored tabs still show the start's error.
+Checked headless on macOS (`--chat-start`); not seen in the running app.
+
 ## 2026-12-29 — Files tree: screenshot drags no longer move folders
 
 `DrawnTree` and `DrawnTreeLabel` now start drags only from a real left-button press in an active window past the 6 px threshold, clear pending drags on missed releases (`!IsLeftButtonPressed`), capture loss, Escape, window deactivation, detach or recycle, and re-verify before `DoDragDropAsync`. `FileDragging` requires a live drag session on drop, updates open tabs on move, confirms folder moves with `Dialogs.Confirm` (Cancel focused) and offers a 15 s Undo toast. `PathDragging`, `DockDragging` and `RemoteSurface` cancel on deactivation too. Checked headless on Linux (`--file-drop`, `--path-drop`, `--dock-input`, `--file-transfer-actions`, plus 359/367 gate cases passing; 8 external-plugin cases blocked by missing Linux Landlock LSM). Not verified on a real Mac (`Cmd+Shift+4` `screencaptureui`), Windows, Android or Browser.

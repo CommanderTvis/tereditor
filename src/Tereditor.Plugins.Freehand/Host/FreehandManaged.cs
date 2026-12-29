@@ -54,6 +54,9 @@ internal sealed class FreehandManaged(string root, Func<string, CancellationToke
     private CancellationTokenSource? cancel;
     private string progress = "", error = "";
 
+    /// <summary>Runs on the download's thread when it ends, however it ended.</summary>
+    public Action? Finished { get; set; }
+
     private string VersionDirectory => Path.Combine(root, FreehandLaunch.PinnedVersion);
     public string ProgramPath => Path.Combine(VersionDirectory, "bin", FreehandLaunch.Executable);
     private string MarkerPath => Path.Combine(VersionDirectory, MarkerFile);
@@ -162,6 +165,10 @@ internal sealed class FreehandManaged(string root, Func<string, CancellationToke
             lock (gate) error = problem is OperationCanceledException ? "The download was canceled." : "Freehand could not be downloaded. " + problem.Message;
             try { PluginDownloads.Purge([VersionDirectory]); } catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
         }
-        finally { Say(""); }
+        finally
+        {
+            Say("");
+            Finished?.Invoke();
+        }
     }
 }

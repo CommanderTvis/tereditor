@@ -58,6 +58,7 @@ public sealed class PiUI : PluginUIModule
     {
         var settings = context.Settings<PiSettings>();
         var missing = status is { Installed: false, Source: PiSources.System } ? "Pi is not installed; see " + PiLaunch.InstallUrl : null;
+        if (!PiPresentations.InTerminal(settings, status) && status is { Installed: false, Source: PiSources.Managed }) return new(false, NotDownloaded, false);
         if (!PiPresentations.InTerminal(settings, status)) return missing is null ? new(true, null, status?.Installed) : new(false, missing, false);
         if (settings.Source == PiSources.Managed && status is not { Source: PiSources.Managed, LaunchCommand.Length: > 0 }) return new(false, "Pi is still being checked.");
         var contributions = context.AgentLaunchContributions(PiManifest.Id);
@@ -73,7 +74,7 @@ public sealed class PiUI : PluginUIModule
         PiStatus? status = null;
         var client = new PluginChatClient(context);
         // Pi edits files itself and proposes nothing to diff, so there is no file to read for a proposal.
-        var selections = ChatDocuments.Register(context, client, PiChat.For(context), (_, _) => Task.FromResult(""));
+        var selections = ChatDocuments.Register(context, client, PiChat.For(context) with { CanStart = async (_, _, _) => !await RefusedAsync() }, (_, _) => Task.FromResult(""));
         var activity = new ChatActivityTracker(context);
         // A chat tab shows its activity; a terminal that runs Pi wears Pi's mark, as other agents' terminals wear theirs.
         context.TabDecoration(tab => activity.Decorate(tab, PiContract.DocumentScheme)
@@ -105,6 +106,13 @@ public sealed class PiUI : PluginUIModule
             }
             return current;
         }
+        // Before a chat: a Pi that is neither downloaded nor on PATH gets no tab.
+        async Task<bool> RefusedAsync()
+        {
+            if ((await Probe() ?? status) is not { Installed: false } current) return false;
+            ChatDocuments.Refuse(context, "Pi", current.Source == PiSources.Managed ? NotDownloaded : "Pi is not installed; see " + PiLaunch.InstallUrl, PiManifest.Id);
+            return true;
+        }
         void OpenChat(string workspace, ChatOpenParams open, string? prompt = null, IReadOnlyList<string>? images = null, string title = "Pi") =>
             ChatDocuments.Open(context, PiChat.Agent, workspace, open.ChatId, title, open, prompt, images ?? []);
         bool InTerminal() => PiPresentations.InTerminal(context.Settings<PiSettings>(), status);
@@ -126,6 +134,7 @@ public sealed class PiUI : PluginUIModule
             }
             if (!InTerminal())
             {
+                if (await RefusedAsync()) return;
                 OpenChat(workspace, new ChatOpenParams(workspace, ChatDocuments.NewId()) { ResumeSessionId = session.SessionId }, title: session.Title);
                 return;
             }
@@ -143,6 +152,7 @@ public sealed class PiUI : PluginUIModule
             }
             if (!InTerminal())
             {
+                if (await RefusedAsync()) return;
                 string? resume = null;
                 if (preset?.Id == AgentLaunchMenu.Continue.Id)
                 {
@@ -170,6 +180,7 @@ public sealed class PiUI : PluginUIModule
             {
                 if (!InTerminal())
                 {
+                    if (await RefusedAsync()) return true;
                     OpenChat(workspace, new ChatOpenParams(workspace, ChatDocuments.NewId()) { Model = options.Model, ResumeSessionId = options.ResumeSessionId }, options.InitialPrompt, options.Images);
                     return true;
                 }

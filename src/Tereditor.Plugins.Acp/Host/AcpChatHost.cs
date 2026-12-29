@@ -171,6 +171,22 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         return WithChildren(list) with { Problems = problems };
     }
 
+    /// <summary>
+    /// Whether the agent's program is there, so a chat of it may open. Only a certain miss says no: a registry <c>npx</c> or <c>uvx</c> agent is
+    /// <see cref="LaunchAsync"/>'s to resolve (it offers to turn a runtime on), and a relative path or the entry's own <c>PATH</c> is left to the start.
+    /// </summary>
+    public async Task<AcpStartCheck> StartCheckAsync(string agentId, CancellationToken cancellationToken)
+    {
+        if (ListAgents().Agents.FirstOrDefault(agent => agent.Id == agentId) is not { } entry) return new(agentId, null, null);
+        if (Children.Of(entry) is { Missing.Length: > 0 } child && child.AgentIds.Contains(entry.Id)) return new(entry.Name, child.Missing, child.PluginId);
+        var program = entry.LaunchCommand();
+        if (Path.IsPathRooted(program)) return new(entry.Name, await Task.Run(() => File.Exists(program), cancellationToken) ? null : "The program is missing: " + program, null);
+        var undecided = entry.Origin == "registry" && entry.CommandOverride.Length == 0 && program is "npx" or "uvx"
+            || program.Contains('/') || program.Contains('\\') || entry.Env.Keys.Any(name => name.Equals("PATH", StringComparison.OrdinalIgnoreCase));
+        var found = undecided || await Task.Run(() => ExecutableSearch.FindAsync(program, cancellationToken), cancellationToken) is not null;
+        return new(entry.Name, found ? null : program + " was not found on PATH.", null);
+    }
+
     public AcpAgentList AddAgent(AcpAgentEntry entry)
     {
         if (entry.Id.Length == 0 || entry.Command.Trim().Length == 0) throw new ArgumentException("An agent needs an id and a command.");
@@ -415,6 +431,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         RegisterChildren();
         signIns = new McpSignIns(new McpTokenStore(StateRoot), () => context.Publish(AcpContract.McpSignInsChanged, new AcpNoParams()), McpSignInEnded, message => context.Log.Warn(message)) { BrowserLimit = McpBrowserLimit, Clock = Clock };
         context.Method(AcpContract.Agents, (_, _, _) => ValueTask.FromResult(WithProblems(ListAgents())));
+        context.Method(AcpContract.StartCheck, async (p, _, ct) => await StartCheckAsync(p.AgentId, ct));
         context.Method(AcpContract.AddAgent, (p, _, _) => ValueTask.FromResult(WithProblems(AddAgent(p))));
         context.Method(AcpContract.McpServers, (p, _, _) => ValueTask.FromResult(WithSignIns(ListMcpServers()) with { Transports = ListAgents().Agents.FirstOrDefault(agent => agent.Id == p.AgentId)?.McpTransports }));
         context.Method(AcpContract.SaveMcpServer, async (p, _, _) => WithSignIns(await DroppingSignInsAsync(() => SaveMcpServer(p))));

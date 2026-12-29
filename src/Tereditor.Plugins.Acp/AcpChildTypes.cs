@@ -9,6 +9,11 @@ namespace Tereditor.Plugins.Acp;
 /// <param name="Label">The child's name as the Plugins page shows it.</param>
 public sealed record AcpChildProfile(string PluginId, string Label)
 {
+    /// <summary>
+    /// Why the program behind the child's own agents (<see cref="AgentIds"/>) is neither downloaded nor on PATH, so no chat of them opens;
+    /// empty when it is there or not yet known. For a child whose configured command is its own script, which exists either way.
+    /// </summary>
+    public string Missing { get; init; } = "";
     /// <summary>Registry ids the child serves: an installed registry agent with one of these ids matches.</summary>
     public IReadOnlyList<string> AgentIds { get; init; } = [];
     /// <summary><c>agentInfo.name</c> values the child serves (compared without case): a custom agent that answers with one matches after its first start.</summary>

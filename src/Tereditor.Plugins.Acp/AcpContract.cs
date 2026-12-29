@@ -84,6 +84,15 @@ public sealed record AcpAgentList(IReadOnlyList<AcpAgentEntry> Agents)
     public IReadOnlyList<AcpChildRegistration> ChildRegistrations { get; init; } = [];
 }
 
+/// <summary>Asks whether an agent's program is there, before a chat of it opens.</summary>
+public sealed record AcpStartCheckParams(string AgentId);
+
+/// <summary>Why a chat of <paramref name="Name"/> cannot start, or a null <paramref name="Reason"/> when it may.</summary>
+/// <param name="Name">The agent's name.</param>
+/// <param name="Reason">The program is neither downloaded nor on PATH; one plain sentence.</param>
+/// <param name="PluginId">The child plugin whose settings page gets the program; null for ACP's own page.</param>
+public sealed record AcpStartCheck(string Name, string? Reason, string? PluginId);
+
 /// <summary>Chooses which agent a chat talks to; sent before the chat is opened.</summary>
 public sealed record AcpChooseParams(string WorkspaceId, string ChatId, string AgentId);
 
@@ -165,7 +174,7 @@ public sealed record AcpBufferReply(string Id, string? Text);
 
 public static class AcpContract
 {
-    public const int WireVersion = 12;
+    public const int WireVersion = 13;
 
     public const string DocumentScheme = "acp-chat";
 
@@ -198,6 +207,8 @@ public static class AcpContract
     public static readonly PluginChannel<AcpNoParams> McpSignInsChanged = PluginChannel<AcpNoParams>.Event("mcpSignInsChanged");
     /// <summary>Which agent each chat of a workspace talks to.</summary>
     public static readonly PluginMethod<AcpChatAgentsParams, AcpChatAgents> ChatAgents = new("chatAgents");
+    /// <summary>Looks for an agent's program without starting it (<see cref="AcpStartCheck"/>).</summary>
+    public static readonly PluginMethod<AcpStartCheckParams, AcpStartCheck> StartCheck = new("startCheck");
     /// <summary>Where an agent's sign-in comes from: names and accounts the host detected, never a secret.</summary>
     public static readonly PluginMethod<AcpSignInParams, AcpSignInInfo> SignIn = new("signIn");
     /// <summary>Runs the agent's own protocol sign-in (<c>authenticate</c>) for one method it offered. The user finishes it in the agent's own tool; no secret passes here.</summary>
@@ -232,7 +243,7 @@ public static class AcpContract
 
     /// <summary>The chat contract is shared with the other chat plugins: ACP serves its methods and its updates channel.</summary>
     public static readonly PluginContract Contract = PluginContract.Create<AcpSettings>(AcpManifest.Id, WireVersion,
-        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, AgentToolsContract.Tools, .. AgentSkillsContract.Methods, McpServers, SaveMcpServer, RemoveMcpServer, StartMcpSignIn, CancelMcpSignIn, SignOutMcp, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply, ChildRegister, ChildWithdraw, ChildAnswer, Child, ChildCreate, ChildUsage], [ChatContract.Updates, ChatContract.Activity, Buffer, ChildAsk, ChildrenChanged, McpSignInsChanged, AgentToolsContract.Changed, AgentSkillsContract.Progress],
+        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, StartCheck, AgentToolsContract.Tools, .. AgentSkillsContract.Methods, McpServers, SaveMcpServer, RemoveMcpServer, StartMcpSignIn, CancelMcpSignIn, SignOutMcp, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply, ChildRegister, ChildWithdraw, ChildAnswer, Child, ChildCreate, ChildUsage], [ChatContract.Updates, ChatContract.Activity, Buffer, ChildAsk, ChildrenChanged, McpSignInsChanged, AgentToolsContract.Changed, AgentSkillsContract.Progress],
         AcpJson.Default, ChatContract.Json, AgentToolsContract.Json, AgentSkillsContract.Json);
 }
 
@@ -259,6 +270,8 @@ public static class AcpContract
 [JsonSerializable(typeof(AcpMcpRemoveParams))]
 [JsonSerializable(typeof(AcpMcpSignInParams))]
 [JsonSerializable(typeof(AcpMcpSignInStart))]
+[JsonSerializable(typeof(AcpStartCheckParams))]
+[JsonSerializable(typeof(AcpStartCheck))]
 [JsonSerializable(typeof(AcpSignInParams))]
 [JsonSerializable(typeof(AcpSignInInfo))]
 [JsonSerializable(typeof(AcpAuthenticateParams))]

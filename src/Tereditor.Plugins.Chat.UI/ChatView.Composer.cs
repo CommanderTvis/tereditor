@@ -1915,7 +1915,7 @@ internal sealed partial class ChatView
         }
         Action("Context", "Attach file\u2026", "Upload a file to include in conversation", () => _ = AttachFromPicker());
         if (header.NoResume != true) Action("Context", "Resume conversation", "Continue a previous conversation", () => _ = ShowSessions());
-        Action("Context", "New conversation", "Open a new conversation in a new tab or the sidebar", () => env.OpenChat("chat-" + Guid.NewGuid().ToString("N")[..12], env.Agent.Name, null));
+        Action("Context", "New conversation", "Open a new conversation in a new tab or the sidebar", () => _ = StartAnother(env.Agent.Name, null));
         Action("Model", "Switch model\u2026", header.Model is { } model ? ModelLabel(model, header) : "", () => chips.Children.OfType<Button>().FirstOrDefault(chip => chip.Name == "TerminalAgentFact_model")?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)));
         if (env.Agent.HelpUrl is { } helpUrl) Action("Support", "View help docs", "", () => OpenUrl(helpUrl));
         foreach (var command in header.Commands.Where(command => Matches(command.Name)).OrderBy(command => !command.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase)))

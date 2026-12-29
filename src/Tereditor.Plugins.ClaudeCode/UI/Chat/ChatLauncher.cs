@@ -31,18 +31,32 @@ internal static class ChatLauncher
         };
     }
 
+    /// <summary>Looks for the program now, not at the last probe; an answer that cannot decide lets the chat start.</summary>
+    public static async Task<bool> RefusedAsync(IPluginUIContext context)
+    {
+        AgentInstall install;
+        try { install = await Task.Run(async () => await context.RequestAsync(ClaudeCodeContract.Installed, new NoParams())); }
+        catch (Exception error) when (error is not OperationCanceledException) { return false; }
+        if (install.Reason("Claude Code") is not { } reason) return false;
+        ChatDocuments.Refuse(context, "Claude Code", reason, ClaudeCodeContract.Id);
+        return true;
+    }
+
     /// <summary>The launcher's <c>Open</c>: Create-workspace and Project Home starts, in Chat mode, open a chat tab with the opening prompt.</summary>
-    public static ValueTask<bool> OpenFromLauncher(IPluginUIContext context, string workspaceId, LauncherCommandOptions options)
+    public static async ValueTask<bool> OpenFromLauncher(IPluginUIContext context, string workspaceId, LauncherCommandOptions options)
     {
         var settings = context.Settings<ClaudeCodeSettings>();
-        if (settings.Mode != ClaudeCodeMode.Chat) return ValueTask.FromResult(false);
+        if (settings.Mode != ClaudeCodeMode.Chat) return false;
+        // Handled even when refused: the caller would otherwise start a terminal.
+        if (await RefusedAsync(context)) return true;
         var open = Params(workspaceId, ChatDocuments.NewId(), settings, options.Model is { } model ? "--model " + model : "", settings.PermissionMode) with { ResumeSessionId = options.ResumeSessionId };
         ChatDocuments.Open(context, ClaudeChat.Agent(context), workspaceId, open.ChatId, "Claude Code", open, options.InitialPrompt, options.Images);
-        return ValueTask.FromResult(true);
+        return true;
     }
 
     public static async Task StartAsync(IPluginUIContext context, IChatClient client, string workspaceId, string args, string? permissionMode, Control anchor, bool? chrome = null, bool? codeMode = null)
     {
+        if (await RefusedAsync(context)) return;
         var settings = context.Settings<ClaudeCodeSettings>();
         var open = Params(workspaceId, ChatDocuments.NewId(), settings, args, permissionMode, chrome, codeMode);
         if (args.StartsWith("--continue", StringComparison.Ordinal) || args.StartsWith("--resume", StringComparison.Ordinal))

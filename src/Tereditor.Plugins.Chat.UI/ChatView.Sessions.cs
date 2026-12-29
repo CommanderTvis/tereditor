@@ -146,7 +146,14 @@ internal sealed partial class ChatView
     {
         if (session.SessionId == transcript.Header?.SessionId) return;
         if (session.ChatId is { } running && running != chatId) { env.OpenChat(running, session.Title, null); return; }
-        env.OpenChat("chat-" + Guid.NewGuid().ToString("N")[..12], session.Title, new ChatOpenParams(workspaceId, "") { ResumeSessionId = session.SessionId, AgentId = session.AgentId });
+        _ = StartAnother(session.Title, new ChatOpenParams(workspaceId, "") { ResumeSessionId = session.SessionId, AgentId = session.AgentId });
+    }
+
+    // Another conversation from this view starts only when the agent's program is there (ChatAgent.CanStart).
+    private async Task StartAnother(string title, ChatOpenParams? open)
+    {
+        if (env.Agent.CanStart is { } check && !await check(workspaceId, chatId, open?.AgentId)) return;
+        env.OpenChat("chat-" + Guid.NewGuid().ToString("N")[..12], title, open);
     }
 
     // Past conversations: a flyout with a search box over the sessions the host lists, newest first, in date buckets.

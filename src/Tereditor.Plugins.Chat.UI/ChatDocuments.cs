@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Threading;
 
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
@@ -187,6 +188,21 @@ internal static class ChatDocuments
         {
             context.Notify(PluginNotificationKind.Error, "Couldn't open the chat", ChatErrors.Text(error));
         }
+    }
+
+    /// <summary>
+    /// What a start does instead of opening a chat when the agent's program is neither downloaded nor on PATH: it says why and shows the
+    /// agent's settings page, which downloads only on a click. Every agent's chat starts refuse this way; a restored tab shows the start's error.
+    /// </summary>
+    public static void Refuse(IPluginUIContext context, string agent, string reason, string settingsOf)
+    {
+        void Tell()
+        {
+            context.Notify(PluginNotificationKind.Error, agent + " cannot start a chat", reason);
+            context.OpenSettings(UiPages.PluginSection(settingsOf));
+        }
+        if (Dispatcher.UIThread.CheckAccess()) Tell();
+        else Dispatcher.UIThread.Post(Tell);
     }
 
     public static string NewId() => "chat-" + Guid.NewGuid().ToString("N")[..12];
