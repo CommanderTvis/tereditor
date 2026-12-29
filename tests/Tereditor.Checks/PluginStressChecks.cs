@@ -274,7 +274,9 @@ internal static class PluginStressChecks
         var (jobsTook, jobsGcs) = Timed(() => Dispatcher.UIThread.RunJobs());
         Console.WriteLine($"METRIC app input during whole frames: a click and a letter took {typedTook} ms ({typedGcs} full collections), a bare render tick {tickTook} ms ({tickGcs}), a run of queued jobs {jobsTook} ms ({jobsGcs})");
         var repaintSlowest = Responsive(app, runtime, "whole-panel repaints");
-        Require(repaintRate > 5 && repaintRate >= displayRate * 0.6, $"Whole-panel repaints keep up with the app's renderer: {repaintRate:0.0} frames a second for its {displayRate:0.0}.");
+        // The app's frames come as fast as this harness pumps them (105 a second on an Apple silicon Mac), while the plugin's process paints on
+        // its own 60 Hz clock (RemotePlatform.Initialize): it can keep up with the renderer only up to that clock.
+        Require(repaintRate > 5 && repaintRate >= Math.Min(displayRate, 60) * 0.6, $"Whole-panel repaints keep up with the app's renderer: {repaintRate:0.0} frames a second for its {displayRate:0.0}.");
         Console.WriteLine($"METRIC whole frames: {repaintRate:0.0} per second, with the app's renderer at {displayRate:0.0} frames a second, of {stress.Bounds.Width * window.RenderScaling:0}x{stress.Bounds.Height * window.RenderScaling:0}; gap median {Percentile(gaps, 0.5)} ms, p95 {Percentile(gaps, 0.95)} ms; " +
             $"ack wait for the draw before median {Percentile(drawWaits, 0.5)} ms; {stress.DrawnAcks} acks after that draw, {stress.UndrawnAcks} without; app UI thread answered within {repaintSlowest} ms; copied into bitmaps {stress.PresentedPixels} pixels; the app allocated {perFrame / 1024} KiB a frame and made {fullCollections} full collections");
         Require(stress.SharedShown && stress.PresentedPixels == 0, "Whole frames are drawn straight from shared memory, not copied.");
