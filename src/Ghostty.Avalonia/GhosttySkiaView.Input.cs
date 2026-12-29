@@ -294,7 +294,8 @@ public sealed partial class GhosttySkiaView
         selecting = 0;
         promptClick = e.KeyModifiers == KeyModifiers.None && pressedHighlight is null;
         vt.TripleClickSelectsOutput = e.KeyModifiers == (MacKeyboard ? KeyModifiers.Meta : KeyModifiers.Control);
-        vt.Select(0, point.X, point.Y, Now());
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if (vt.Select(0, point.X, point.Y, Now(), shift ? SelectFlags.Extend : 0)) selecting = 1;
         Redraw();
     }
 

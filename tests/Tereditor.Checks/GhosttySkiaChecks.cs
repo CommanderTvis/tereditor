@@ -72,6 +72,7 @@ internal static class GhosttySkiaChecks
         if (OperatingSystem.IsMacOS()) Osc52Checks.RunSkia();
         CheckView();
         CheckSelectionAutoscroll();
+        CheckShiftClickExtends();
         CheckResizeSettles();
         CheckTouchAndSoftKeyboard();
         CheckIncrementalRendering();
@@ -873,6 +874,46 @@ internal static class GhosttySkiaChecks
             Require(sizes.Count == 1 && sizes[0].Columns < 60, "shrinking the control did not resize the grid.");
         }
         finally { window.Close(); }
+    }
+
+    // A later Shift-click moves the selection's end there, even while the program tracks the mouse.
+    private static void CheckShiftClickExtends()
+    {
+        var input = new List<byte>();
+        using var view = new GhosttySkiaView { Typeface = EditorChecks.Font, FontSize = 14 };
+        view.Input += (_, data) => input.AddRange(data.ToArray());
+        var window = new Window { Width = 640, Height = 320, Content = view };
+        window.Show(); Pump();
+        try
+        {
+            view.Write("alpha bravo charlie\r\ndelta echo foxtrot\e[?1000h\e[?1006h"u8); Pump();
+            // Right of a cell's middle, so an end there takes the cell, as Ghostty's selection threshold decides.
+            Point At(int column, int row) => view.CellCenter(column, row)!.Value + new Vector((view.CellCenter(1, 0)!.Value.X - view.CellCenter(0, 0)!.Value.X) * .3, 0);
+            void Drag(int from, int to, RawInputModifiers modifiers)
+            {
+                window.MouseDown(view.CellCenter(from, 0)!.Value, MouseButton.Left, modifiers);
+                window.MouseMove(At(to, 0), modifiers | RawInputModifiers.LeftMouseButton);
+                window.MouseUp(At(to, 0), MouseButton.Left, modifiers); Pump();
+            }
+            void Click(int column, int row)
+            {
+                window.MouseDown(At(column, row), MouseButton.Left, RawInputModifiers.Shift);
+                window.MouseUp(At(column, row), MouseButton.Left, RawInputModifiers.Shift); Pump();
+            }
+            Drag(0, 4, RawInputModifiers.Shift);
+            var first = view.SelectedText;
+            Require(first == "alpha", $"Shift-drag selected '{first}'.");
+            // A click within the double-click interval counts toward a double click, so wait past it.
+            var after = Awake.Now.AddMilliseconds(600);
+            Until(() => Awake.Now > after, "the double-click interval to pass");
+            Click(10, 0);
+            Require(view.SelectedText == "alpha bravo", $"Shift-click on the same row selected '{view.SelectedText}'.");
+            Click(9, 1);
+            Require(view.SelectedText.ReplaceLineEndings("\n") == "alpha bravo charlie\ndelta echo", $"Shift-click below selected '{view.SelectedText}'.");
+            Require(input.Count == 0, "the Shift-clicks reached the program.");
+        }
+        finally { window.Close(); Pump(); }
+        Console.WriteLine("PASS Skia Shift-click: it extends the selection to the clicked cell, on its row and across rows, with mouse tracking on");
     }
 
     // Dragging a selection past the top edge scrolls the history and keeps extending it, until the button is released.

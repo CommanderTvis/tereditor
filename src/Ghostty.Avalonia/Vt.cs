@@ -13,6 +13,10 @@ internal enum CellFlags : ushort
     LinkHover = 1 << 9, Hyperlink = 1 << 10
 }
 
+// Mirrors GAV_SELECT_* in Native/GhosttyVt.c.
+[Flags]
+internal enum SelectFlags { Extend = 1, Rectangle = 2 }
+
 // Mirrors gav_vt_cell and gav_vt_frame in Native/GhosttyVt.c.
 [StructLayout(LayoutKind.Sequential)]
 internal struct Cell
@@ -93,7 +97,8 @@ internal sealed unsafe class Vt : IDisposable
     internal bool OptionAsAlt { set => gav_vt_set_option_as_alt(handle, value); }
     internal bool Snapshot(out Frame frame) { fixed (Frame* pointer = &frame) return gav_vt_snapshot(handle, pointer); }
     internal void Scroll(long rows) => gav_vt_scroll(handle, rows);
-    internal void Select(int kind, double x, double y, ulong nanoseconds) => gav_vt_select(handle, kind, x, y, nanoseconds);
+    /// <summary>A selection press, drag or release. True when a press extended the selection instead of starting one.</summary>
+    internal bool Select(int kind, double x, double y, ulong nanoseconds, SelectFlags flags = 0) => gav_vt_select(handle, kind, x, y, nanoseconds, (int)flags);
     internal void SelectAll() => gav_vt_select_all(handle);
     internal bool JumpToPrompt(int delta) => gav_vt_jump_to_prompt(handle, delta);
     // The arrow keys that move the shell's cursor to a clicked input cell, or nothing when the click is not at a prompt.
@@ -218,7 +223,7 @@ internal sealed unsafe class Vt : IDisposable
     [DllImport(Library)] private static extern nuint gav_vt_paste(nint vt, byte* text, nuint length, byte* output, nuint capacity);
     [DllImport(Library)] private static extern nuint gav_vt_focus(nint vt, [MarshalAs(UnmanagedType.I1)] bool gained, byte* output, nuint capacity);
     [DllImport(Library)] private static extern void gav_vt_scroll(nint vt, long delta);
-    [DllImport(Library)] private static extern void gav_vt_select(nint vt, int kind, double x, double y, ulong nanoseconds);
+    [DllImport(Library)][return: MarshalAs(UnmanagedType.I1)] private static extern bool gav_vt_select(nint vt, int kind, double x, double y, ulong nanoseconds, int flags);
     [DllImport(Library)] private static extern void gav_vt_select_all(nint vt);
     [DllImport(Library)][return: MarshalAs(UnmanagedType.I1)] private static extern bool gav_vt_jump_to_prompt(nint vt, int delta);
     [DllImport(Library)] private static extern nuint gav_vt_failed_rows(nint vt, ushort* rows, nuint capacity);

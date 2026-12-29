@@ -96,6 +96,8 @@ typedef struct {
     size_t text_capacity;
     bool option_as_alt;
     bool triple_output;
+    // When the last selection press happened; zero before the first one.
+    uint64_t pressed_ns;
     // OSC 133: the command line being typed, the command running, and the command lines of commands that failed.
     GhosttyTrackedGridRef input_line, running_line;
     GhosttyTrackedGridRef failed[GAV_FAILED_COMMANDS];
@@ -463,18 +465,32 @@ GAV_API void gav_vt_scroll(gav_vt *vt, int64_t delta) {
     ghostty_terminal_scroll_viewport(vt->terminal, scroll);
 }
 
-// kind: 0 press, 1 drag, 2 release, at a pixel position inside the grid.
-GAV_API void gav_vt_select(gav_vt *vt, int32_t kind, double x, double y, uint64_t time_ns) {
+enum { GAV_SELECT_EXTEND = 1, GAV_SELECT_RECTANGLE = 2 };
+
+// kind: 0 press, 1 drag, 2 release, at a pixel position inside the grid. A press that asks to extend drags the selection
+// there from where the last press put its anchor, as Ghostty's Shift-click does, and returns true.
+GAV_API bool gav_vt_select(gav_vt *vt, int32_t kind, double x, double y, uint64_t time_ns, int32_t flags) {
     uint16_t columns = 0, rows = 0;
     ghostty_terminal_get(vt->terminal, GHOSTTY_TERMINAL_DATA_COLS, &columns);
     ghostty_terminal_get(vt->terminal, GHOSTTY_TERMINAL_DATA_ROWS, &rows);
-    if (!columns || !rows) return;
+    if (!columns || !rows) return false;
+    // Repeat clicks within half a second and a cell of the last one count, as Ghostty's default click-repeat-interval does.
+    uint64_t interval = 500000000ull;
+    bool extend = false;
+    if (kind == 0) {
+        GhosttySelection current = { 0 };
+        // A quicker second click still counts toward a double click instead.
+        extend = (flags & GAV_SELECT_EXTEND) && vt->pressed_ns && time_ns - vt->pressed_ns > interval &&
+            ghostty_terminal_get(vt->terminal, GHOSTTY_TERMINAL_DATA_SELECTION, &current) == GHOSTTY_SUCCESS;
+        if (extend) kind = 1;
+        else vt->pressed_ns = time_ns;
+    }
     double column = x / vt->cell_width, row = y / vt->cell_height;
     GhosttyPoint point = { .tag = GHOSTTY_POINT_TAG_VIEWPORT, .value = { .coordinate = {
         .x = (uint16_t)(column < 0 ? 0 : column >= columns ? columns - 1 : column),
         .y = (uint32_t)(row < 0 ? 0 : row >= rows ? rows - 1 : row) } } };
     GhosttyGridRef ref = { 0 };
-    if (ghostty_terminal_grid_ref(vt->terminal, point, &ref) != GHOSTTY_SUCCESS) return;
+    if (ghostty_terminal_grid_ref(vt->terminal, point, &ref) != GHOSTTY_SUCCESS) return false;
     GhosttySelectionGestureEvent event = vt->gesture_events[kind];
     GhosttySurfacePosition position = { .x = x, .y = y };
     GhosttySelectionGestureGeometry geometry = { .columns = columns, .cell_width = vt->cell_width, .screen_height = rows * vt->cell_height };
@@ -485,18 +501,21 @@ GAV_API void gav_vt_select(gav_vt *vt, int32_t kind, double x, double y, uint64_
     // Ghostty's Cmd/Ctrl+triple-click selects the command output under the pointer instead of the line.
     GhosttySelectionGestureBehaviors behaviors = { GHOSTTY_SELECTION_GESTURE_BEHAVIOR_CELL, GHOSTTY_SELECTION_GESTURE_BEHAVIOR_WORD,
         vt->triple_output ? GHOSTTY_SELECTION_GESTURE_BEHAVIOR_OUTPUT : GHOSTTY_SELECTION_GESTURE_BEHAVIOR_LINE };
-    // Repeat clicks within half a second and a cell of the last one count, as Ghostty's default click-repeat-interval does.
-    uint64_t interval = 500000000ull;
     double distance = vt->cell_width;
     if (kind == 0) {
         ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_BEHAVIORS, &behaviors);
         ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REPEAT_INTERVAL_NS, &interval);
         ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REPEAT_DISTANCE, &distance);
     }
+    if (kind == 1) {
+        bool rectangle = (flags & GAV_SELECT_RECTANGLE) != 0;
+        ghostty_selection_gesture_event_set(event, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_RECTANGLE, &rectangle);
+    }
     GhosttySelection selection = { 0 };
     GhosttyResult result = ghostty_selection_gesture_event(vt->gesture, vt->terminal, event, &selection);
     if (result == GHOSTTY_SUCCESS) ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_SELECTION, &selection);
     else if (kind == 0) ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_SELECTION, NULL);
+    return extend;
 }
 
 // Rows in screen coordinates: 0 is the oldest scrollback row; the scrollbar's offset is the viewport's top row.
