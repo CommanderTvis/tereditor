@@ -62,16 +62,6 @@ The agent opens a diagram, a comparison or an <a href="https://a2ui.org">A2UI</a
 <img src="website/docs/images/agent-visualization.png" alt="A view an agent drew beside its terminal: tabs, formatted text, a table, code and a diagram" width="100%">
 </td>
 </tr>
-<tr>
-<td width="38%" valign="top">
-<b>Language servers for cloud Claude Code</b><br><br>
-Definitions, references and diagnostics on <a href="https://claude.ai/code">claude.ai/code</a>, instead of grep. Paste one setup script.<br><br>
-<a href="https://commandertvis.github.io/tereditor/docs/#headless-cloud">Docs →</a>
-</td>
-<td width="62%">
-<img src="website/docs/images/cloud-environment.png" alt="The cloud environment editor on claude.ai/code, named Tereditor, with a limited network list of 9 domains and a setup script of 136 lines" width="100%">
-</td>
-</tr>
 </table>
 
 ### Agents
