@@ -85,7 +85,7 @@ internal static class WorkspaceResponsivenessE2E
             Until(() => Active(app, other));
             var switched = Stopwatch.GetElapsedTime(switching);
             var removing = Directory.Exists(path);
-            Until(() => !WorktreePaths(app).Contains(path) && !Directory.Exists(path));
+            Removed(app, path, "bin", "obj", ".tools");
             Settle(300);
             Console.WriteLine($"MEASURE delete other workspace max UI stall {worst.TotalMilliseconds:0} ms, switch during removal {switched.TotalMilliseconds:0} ms (removal still running: {removing})");
             Require(stillMounted, "Deleting another workspace unmounted or reloaded the open one.");
@@ -94,6 +94,31 @@ internal static class WorkspaceResponsivenessE2E
         }
         finally { beat.Stop(); }
         Console.WriteLine("PASS deleting another dirty workspace keeps the open one mounted, the UI thread responsive and switching prompt");
+    }
+
+    // Git deletes tens of thousands of files at the disk's speed, which other lanes share, so the bound is on progress, not on the whole
+    // deletion: folders must keep going away. They are counted off the UI thread, whose stalls the caller measures.
+    private static void Removed(E2eWorkspace app, string path, params string[] trees)
+    {
+        Task<int> Count() => Task.Run(() => trees.Sum(tree =>
+        {
+            try { return Directory.GetDirectories(Path.Combine(path, tree)).Length; }
+            catch (DirectoryNotFoundException) { return 0; }
+        }));
+        var counting = Count();
+        for (var left = int.MaxValue; left > 0;)
+        {
+            var before = left;
+            Until(() =>
+            {
+                if (!counting.IsCompleted) return false;
+                left = counting.GetAwaiter().GetResult();
+                if (left < before) return true;
+                counting = Count();
+                return false;
+            }, "the workspace's folders to keep going away");
+        }
+        Until(() => !WorktreePaths(app).Contains(path) && !Directory.Exists(path));
     }
 
     private static void CreateAndDelete(string directory)
@@ -136,7 +161,7 @@ internal static class WorkspaceResponsivenessE2E
             var created = worst;
             worst = TimeSpan.Zero;
             RemoveWorkspace(app, path);
-            Until(() => !WorktreePaths(app).Contains(path) && !Directory.Exists(path));
+            Removed(app, path, "cache");
             Settle(300);
             var removed = worst;
             Console.WriteLine($"MEASURE workspace create max UI stall {created.TotalMilliseconds:0} ms, delete {removed.TotalMilliseconds:0} ms");
