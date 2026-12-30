@@ -96,6 +96,7 @@ public sealed class TerminalRpc(ITerminalService terminals, IHostApplicationLife
                 TabKey = attach.TabKey,
                 Yield = attach.Yield,
                 Watch = attach.Watch,
+                Resumable = true,
                 Program = attach.Program is { Length: > 0 } program ? program : null,
                 DirectoryFrom = attach.DirectoryFrom.Length > 0 ? attach.DirectoryFrom : null
             }, cancellationToken);

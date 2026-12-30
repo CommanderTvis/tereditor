@@ -238,7 +238,7 @@ internal static partial class TerminalHostChecks
             catch (IOException) { }
             var (session, screen) = await Open(second, id, workspace);
             Require(session.Created, "A revived tab starts a new shell.");
-            var text = Encoding.UTF8.GetString(session.Replay.Span);
+            var text = screen.Replay;
             Require(text.Contains("MARK_ONE", StringComparison.Ordinal) && text.Contains("MARK_TWO", StringComparison.Ordinal), "The revived replay lacks the recorded output: " + text);
             Require(!text.Contains("\x1b[6n", StringComparison.Ordinal) && !text.Contains("\x1b]10;?", StringComparison.Ordinal) &&
                 !text.Contains("\x1b[?u", StringComparison.Ordinal) && !text.Contains("\x1b[c", StringComparison.Ordinal), "Revival must not query a new shell on behalf of the old process.");
@@ -257,7 +257,7 @@ internal static partial class TerminalHostChecks
             var session = await third.AttachAsync(new(id, workspace, "client", 100, 30) { TabKey = "revived-agent" });
             var screen = new Screen(session);
             Require(session.Created && session.Prefill is null, "A program revival hands the client nothing to type.");
-            Require(Encoding.UTF8.GetString(session.Replay.Span).Contains("NEW_SHELL", StringComparison.Ordinal), "The revived program's terminal shows the recorded screen first.");
+            Require(screen.Replay.Contains("NEW_SHELL", StringComparison.Ordinal), "The revived program's terminal shows the recorded screen first.");
             await screen.WaitFor("REVIVED_agent_", "program revival");
             await screen.Run($"[ \"$PWD\" -ef '{workspace}' ] && printf 'BACK_%s_\\n' SHELL");
             await screen.WaitFor("BACK_SHELL_", "program revival leaves a shell in the directory");
@@ -299,8 +299,8 @@ internal static partial class TerminalHostChecks
         {
             using var remote = new RemoteTerminalAdapter(Address(app), "revive-token");
             var (session, screen) = await Open(remote, id, workspace);
-            Require(session.Created && Encoding.UTF8.GetString(session.Replay.Span).Contains("REMOTE_MARK", StringComparison.Ordinal), "A restarted host must revive the recorded screen.");
-            var replay = Encoding.UTF8.GetString(session.Replay.Span);
+            Require(session.Created && screen.Replay.Contains("REMOTE_MARK", StringComparison.Ordinal), "A restarted host must revive the recorded screen.");
+            var replay = screen.Replay;
             Require(!replay.Contains("\x1b[6n", StringComparison.Ordinal) && !replay.Contains("\x1b]11;?", StringComparison.Ordinal),
                 "Remote revival must remove historical cursor and color queries.");
             await screen.Run("printf 'AGAIN_%s\\n' OK");
@@ -334,7 +334,22 @@ internal static partial class TerminalHostChecks
     private static void ResumeRingGrows()
     {
         const int capacity = 64 * 1024;
-        var recorder = new TerminalRecorder(resumeBytes: capacity);
+        // A terminal only the host's own process shows is never resumed: it keeps no ring, whatever it prints.
+        var local = new TerminalRecorder(snapshotBytes: 0, resumeBytes: capacity);
+        local.Push(new byte[3 * capacity]);
+        Require(local.RetainedBytes < 64 && local.From(local.Position) is { Length: 0 } && local.From(local.Position - 1) is null,
+            "A recorder nobody can resume must keep nothing to resume from: " + local.RetainedBytes);
+        // A client that can resume arrives later: output counts from there, across growth and wrap, and not from before.
+        local.Resumable = true;
+        var from = local.Position;
+        var later = new byte[capacity + 5000];
+        new Random(3).NextBytes(later);
+        foreach (var piece in later.Chunk(7001)) local.Push(piece);
+        Require(local.From(from) is null && local.From(local.Position - capacity) is { } kept && kept.AsSpan().SequenceEqual(later.AsSpan(5000)),
+            "A ring started late must resume the exact bytes since.");
+        local.Resumable = false;
+        Require(local.From(local.Position - 1) is null, "A recorder that stopped keeping output must drop what it had.");
+        var recorder = new TerminalRecorder(resumeBytes: capacity) { Resumable = true };
         Require(recorder.RetainedBytes < TerminalRecorder.MinResumeBytes + 64, "A recorder with no output must not hold a resume ring: " + recorder.RetainedBytes);
         var all = new List<byte>();
         var random = new Random(7);
@@ -536,7 +551,7 @@ internal static partial class TerminalHostChecks
     private static async Task Watching(ITerminalService terminals, string workspace, string mode)
     {
         const string size = "echo \"SIZE_$(stty size | tr ' ' x)_{0}\"";
-        var watch = new TerminalAttachRequest("", workspace, "", 61, 17) { Yield = true, Watch = true };
+        var watch = new TerminalAttachRequest("", workspace, "", 61, 17) { Yield = true, Watch = true, Resumable = true };
         var id = mode + "-watch-" + Guid.NewGuid().ToString("N");
         var holder = await terminals.AttachAsync(new(id, workspace, "window-a", 100, 30));
         var a = new Screen(holder);
@@ -733,7 +748,7 @@ internal static partial class TerminalHostChecks
         var a = new Screen(first);
         await a.Run("printf '\\033[?1049h\\033[?1000;1006h\\033[?1007hFULL_%s\\n' SCREEN; read -r _; printf 'UPDATE_%s\\n' SCREEN; read -r _; printf '\\033[?1049lBACK_%s\\n' NORMAL");
         await a.WaitFor("FULL_SCREEN", mode);
-        await using var watcher = await terminals.AttachAsync(new(id, workspace, "watcher", 61, 17) { Yield = true, Watch = true });
+        await using var watcher = await terminals.AttachAsync(new(id, workspace, "watcher", 61, 17) { Yield = true, Watch = true, Resumable = true });
         Require(watcher.Watching && watcher.Grid == (100, 30) && !first.Detached.IsCompleted &&
             Encoding.UTF8.GetString(watcher.Replay.Span).Contains("FULL_SCREEN", StringComparison.Ordinal),
             $"{mode}: a read-only alternate-screen attach must show existing content without resizing or displacing its holder.");
@@ -803,12 +818,15 @@ internal static partial class TerminalHostChecks
         private readonly StringBuilder text = new();
         private readonly ITerminalSession session;
         public Task Completed { get; }
+        /// <summary>What the attach replayed, kept here: the session lets go of it once it is read.</summary>
+        public string Replay { get; }
         public string Text { get { lock (text) return text.ToString(); } }
 
         public Screen(ITerminalSession session)
         {
             this.session = session;
-            text.Append(Encoding.UTF8.GetString(session.Replay.Span));
+            Replay = Encoding.UTF8.GetString(session.Replay.Span);
+            text.Append(Replay);
             Completed = Task.Run(async () =>
             {
                 try { await foreach (var chunk in session.ReadAsync()) lock (text) text.Append(Encoding.UTF8.GetString(chunk.Span)); }

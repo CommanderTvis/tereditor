@@ -123,6 +123,7 @@ internal sealed class RemoteTerminalSession(RemoteTerminalAdapter adapter, Termi
     public bool Watching { get; private set; }
     public (int Columns, int Rows) Grid { get; private set; } = (request.Columns, request.Rows);
     public long Position => Interlocked.Read(ref position);
+    // Read before ReadAsync, which releases it.
     public ReadOnlyMemory<byte> Replay { get; private set; }
     public Task<int> Exit => exit.Task;
     public Task Detached => detached.Task;
@@ -205,6 +206,7 @@ internal sealed class RemoteTerminalSession(RemoteTerminalAdapter adapter, Termi
     public async IAsyncEnumerable<ReadOnlyMemory<byte>> ReadAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         if (Interlocked.Exchange(ref reading, 1) != 0) throw new InvalidOperationException("A terminal session has a single reader.");
+        Replay = default;
         using var registration = cancellationToken.Register(lifetime.Cancel);
         while (true)
         {

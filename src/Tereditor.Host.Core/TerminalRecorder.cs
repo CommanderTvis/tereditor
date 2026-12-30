@@ -29,16 +29,34 @@ internal sealed class TerminalRecorder(int snapshotBytes = TerminalRecorder.Snap
     private int? alternate;
     private readonly SortedSet<int> input = [];
     // The resume ring grows with the output, from MinResumeBytes up to resumeBytes, so a quiet terminal does not hold a full ring.
-    // Until it first wraps its bytes sit at [0, Position), so growing is one copy; ring arithmetic starts once it has grown to
+    // Until it first wraps its bytes sit at [0, Position - origin), so growing is one copy; ring arithmetic starts once it has grown to
     // resumeBytes, the same as a ring allocated full size.
     internal const int MinResumeBytes = 16 * 1024;
+    // It is kept only for clients that can resume (Resumable): a view in the host's own process never loses its connection, and
+    // every terminal open there would otherwise hold a full ring that nothing reads.
     private byte[] resume = [];
+    private bool resumable;
+    // The output position the ring starts at; earlier output was not kept.
+    private long origin;
 
     // Bytes this recorder holds in its buffers, for memory diagnostics.
     internal long RetainedBytes => resume.Length + recorded.Length + alternateOutput.Length + joined.Length + carry.Length;
 
     // Total bytes of output ever pushed.
     internal long Position { get; private set; }
+
+    /// <summary>Whether the output is kept for <see cref="From"/>. Turning it on keeps output from here on; turning it off drops what was kept.</summary>
+    internal bool Resumable
+    {
+        get => resumable;
+        set
+        {
+            if (resumable == value) return;
+            resumable = value;
+            resume = [];
+            origin = Position;
+        }
+    }
 
     internal void Push(ReadOnlySpan<byte> chunk)
     {
@@ -69,9 +87,10 @@ internal sealed class TerminalRecorder(int snapshotBytes = TerminalRecorder.Snap
     {
         if (position > Position) return null;
         var count = Position - position;
-        if (count > resume.Length || count > Position) return null;
+        if (count == 0) return [];
+        if (position < origin || count > resume.Length) return null;
         var result = new byte[count];
-        var start = (int)(position % resume.Length);
+        var start = (int)((position - origin) % resume.Length);
         var first = (int)Math.Min(count, resume.Length - start);
         resume.AsSpan(start, first).CopyTo(result);
         resume.AsSpan(0, (int)count - first).CopyTo(result.AsSpan(first));
@@ -114,9 +133,10 @@ internal sealed class TerminalRecorder(int snapshotBytes = TerminalRecorder.Snap
 
     private void Retain(ReadOnlySpan<byte> chunk)
     {
-        if (resume.Length < resumeBytes) Grow(Position + chunk.Length);
+        if (!resumable) return;
+        if (resume.Length < resumeBytes) Grow(Position - origin + chunk.Length);
         if (resume.Length == 0) return;
-        var position = Position;
+        var position = Position - origin;
         if (chunk.Length > resume.Length) { position += chunk.Length - resume.Length; chunk = chunk[^resume.Length..]; }
         var start = (int)(position % resume.Length);
         var first = Math.Min(chunk.Length, resume.Length - start);
@@ -129,7 +149,7 @@ internal sealed class TerminalRecorder(int snapshotBytes = TerminalRecorder.Snap
         if (needed <= resume.Length) return;
         var size = needed >= resumeBytes ? resumeBytes : (int)Math.Min(resumeBytes, Math.Max(MinResumeBytes, (long)System.Numerics.BitOperations.RoundUpToPowerOf2((ulong)needed)));
         var next = new byte[size];
-        resume.AsSpan(0, (int)Position).CopyTo(next);
+        resume.AsSpan(0, (int)(Position - origin)).CopyTo(next);
         resume = next;
     }
 

@@ -104,7 +104,7 @@ internal static class WindowsChecks
     private static async Task Exercise(ITerminalService terminals, string workspace, string mode)
     {
         var id = "windows-" + mode;
-        await using var first = await terminals.AttachAsync(new(id, workspace, "holder", 120, 40) { TabKey = id });
+        await using var first = await terminals.AttachAsync(new(id, workspace, "holder", 120, 40) { TabKey = id, Resumable = true });
         var screen = new Screen(first);
         await screen.Ready;
         await screen.Command("Write-Output ('READY_' + 'λ😀')");
@@ -274,9 +274,12 @@ internal static class WindowsChecks
             }
         }
 
+        private readonly int replayed;
+
         internal Screen(ITerminalSession session)
         {
             this.session = session;
+            replayed = session.Replay.Length;
             _ = Task.Run(async () =>
             {
                 var replies = new List<byte[]>();
@@ -317,7 +320,7 @@ internal static class WindowsChecks
 
         // Whether output stopped because the stream ended, the shell exited or another client took the session.
         private string State() =>
-            $"Session: created={session.Created}, watching={session.Watching}, position={session.Position}, replay={session.Replay.Length} bytes, chunks={chunks}, " +
+            $"Session: created={session.Created}, watching={session.Watching}, position={session.Position}, replay={replayed} bytes, chunks={chunks}, " +
             $"bytes={received}, reader={(readerEnded ? "ended" : "reading")}, exit={session.Exit.Status}, detached={session.Detached.IsCompleted}\n" + Timeline();
 
         internal Task Command(string value) => session.WriteAsync(Encoding.UTF8.GetBytes(value + "\r")).AsTask();

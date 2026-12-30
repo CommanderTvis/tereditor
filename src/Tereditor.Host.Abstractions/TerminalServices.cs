@@ -15,6 +15,9 @@ public record TerminalAttachRequest(string SessionId, string WorkspaceRoot, stri
     // A yielding attach that finds the session held watches it instead of returning detached, and a resume
     // keeps watching. A host that predates watching ignores it.
     public bool Watch { get; init; }
+    // The client may lose its connection and attach again with an offset, so the host keeps recent output for it. A client in
+    // the host's own process leaves it off.
+    public bool Resumable { get; init; }
     // A command line the new shell runs as its program, through the user's login shell, before dropping into an
     // interactive shell in the same directory. Only an attach that starts the session uses it; nothing is typed.
     public string? Program { get; init; }
@@ -82,6 +85,7 @@ public interface ITerminalSession : IAsyncDisposable
     // True when this attachment started the shell.
     bool Created { get; }
     // Recent output to show before live output: a snapshot for a fresh view, or what a resuming client missed.
+    // Read it before ReadAsync: a session may release it once live output is read.
     ReadOnlyMemory<byte> Replay { get; }
     // The host output position after the replay and every chunk read since; resuming from it replays nothing twice.
     long Position { get; }

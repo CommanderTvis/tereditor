@@ -15,7 +15,7 @@ internal static class TerminalReplayChecks
         var bytes = Encoding.UTF8.GetBytes(visible + probes);
         for (var split = 0; split <= bytes.Length; split++)
         {
-            var recorder = new TerminalRecorder();
+            var recorder = new TerminalRecorder { Resumable = true };
             recorder.Push(bytes.AsSpan(0, split));
             var partial = recorder.Snapshot();
             recorder.Push(bytes.AsSpan(split));

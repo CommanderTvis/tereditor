@@ -149,6 +149,7 @@ internal sealed class HostedTerminal
     {
         lock (gate)
         {
+            if (request.Resumable || request.Resume) recorder.Resumable = true;
             // A yielding attach leaves the session with the client that holds it, and its grid with it. The same
             // client's own attachment does not count, so a retried attach lands.
             var held = request.Yield && current is not null && client != request.ClientId;
@@ -161,6 +162,8 @@ internal sealed class HostedTerminal
             }
             // A resuming client that lost the session to another client must not take it back.
             if (held || request.Resume && client != request.ClientId) return Attachment.Displaced(this, Process.Id, recorder.Position, grid);
+            // The session moves to a client that never resumes and nobody watches: a client that comes back later starts from a snapshot.
+            if (!request.Resumable && !request.Resume && watchers.Count == 0) recorder.Resumable = false;
             var replay = request.Resume ? recorder.From(request.Offset) ?? Fresh() : Fresh();
             var attachment = new Attachment(this, Process.Id, created, replay, recorder.Position, grid) { Prefill = prefill };
             var previous = current;
@@ -301,7 +304,8 @@ internal sealed class Attachment : ITerminalSession
     public (int Columns, int Rows) Grid => ((int)(Interlocked.Read(ref grid) >> 32), (int)Interlocked.Read(ref grid));
     // Set and cleared under the terminal's output lock: nothing is queued until the reader resynchronises.
     internal bool Behind { get; set; }
-    public ReadOnlyMemory<byte> Replay { get; }
+    // Read before ReadAsync, which releases it: an open terminal would otherwise hold its first screen for as long as it runs.
+    public ReadOnlyMemory<byte> Replay { get; private set; }
     public long Position => Interlocked.Read(ref position);
     public Task<int> Exit => exit.Task;
     public Task Detached => detached.Task;
@@ -361,6 +365,7 @@ internal sealed class Attachment : ITerminalSession
     public async IAsyncEnumerable<ReadOnlyMemory<byte>> ReadAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         if (Interlocked.Exchange(ref reading, 1) != 0) throw new InvalidOperationException("A terminal session has a single reader.");
+        Replay = default;
         // A yielded chunk stays valid until the reader asks for the next one; then its reference is released.
         TerminalChunk? held = null;
         byte[]? batch = null;

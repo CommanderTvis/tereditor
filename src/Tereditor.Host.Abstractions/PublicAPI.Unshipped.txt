@@ -1752,6 +1752,8 @@ Tereditor.Host.Abstractions.LanguageServerState.IdleSeconds.get -> long
 Tereditor.Host.Abstractions.LanguageServerState.IdleSeconds.init -> void
 Tereditor.Host.Abstractions.TerminalAttachRequest.Program.get -> string?
 Tereditor.Host.Abstractions.TerminalAttachRequest.Program.init -> void
+Tereditor.Host.Abstractions.TerminalAttachRequest.Resumable.get -> bool
+Tereditor.Host.Abstractions.TerminalAttachRequest.Resumable.init -> void
 Tereditor.Host.Abstractions.TerminalPrefill.Program.get -> bool
 Tereditor.Host.Abstractions.TerminalPrefill.Program.init -> void
 Tereditor.Host.Abstractions.HostSettings.TerminalUndoCloseSeconds.get -> int
