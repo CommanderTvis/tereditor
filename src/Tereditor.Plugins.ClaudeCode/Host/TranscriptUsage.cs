@@ -5,17 +5,41 @@ namespace Tereditor.Plugins.ClaudeCode.Host;
 /// <summary>
 /// A session's token spending, read forward from its own transcript. Claude Code writes one assistant line per content
 /// block, every line of a message sharing its id with a usage that grows while it streams, so usage is kept per message
-/// id, last line wins, and the session total is the sum, subagent transcripts beside it included.
+/// id, last line wins, and the session total is the sum, subagent transcripts beside it included. A message's lines are
+/// written close together, so only the latest messages keep their id: a long session's older ones are one running sum.
 /// </summary>
 internal sealed class TranscriptUsage
 {
     private sealed class FileState
     {
         public long Offset;
-        public readonly Dictionary<string, AgentTokenUsage> ByMessage = [];
+        // The messages a later line may still replace, and the sum of every message, theirs included.
+        private readonly Dictionary<string, AgentTokenUsage> recent = [];
+        private readonly Queue<string> order = [];
+        public AgentTokenUsage Total { get; private set; } = new(0, 0, 0, 0);
+        public int Remembered => recent.Count;
+
+        public void Set(string id, AgentTokenUsage counted)
+        {
+            var known = recent.TryGetValue(id, out var before);
+            if (!known)
+            {
+                if (order.Count == RecentMessages) recent.Remove(order.Dequeue());
+                order.Enqueue(id);
+                before = new(0, 0, 0, 0);
+            }
+            recent[id] = counted;
+            Total = new(Total.Input - before!.Input + counted.Input, Total.Output - before.Output + counted.Output,
+                Total.CacheRead - before.CacheRead + counted.CacheRead, Total.CacheWrite - before.CacheWrite + counted.CacheWrite);
+        }
+
         // The context the latest assistant line sent: what the window holds now.
         public long? LastContext;
     }
+
+    // How many of a transcript's latest messages keep their own usage. Parallel subagents write their own files, so lines of
+    // one message are apart only by the few entries (tool results, attachments) that Claude Code writes between its blocks.
+    internal const int RecentMessages = 64;
 
     private readonly Lock gate = new();
     private readonly Dictionary<string, FileState> files = [];
@@ -76,7 +100,7 @@ internal sealed class TranscriptUsage
             if (!message.TryGetProperty("usage", out var usage) || usage.ValueKind != JsonValueKind.Object) return;
             var counted = new AgentTokenUsage(Count(usage, "input_tokens"), Count(usage, "output_tokens"),
                 Count(usage, "cache_read_input_tokens"), Count(usage, "cache_creation_input_tokens"));
-            state.ByMessage[id.GetString()!] = counted;
+            state.Set(id.GetString()!, counted);
             state.LastContext = counted.Input + counted.CacheRead + counted.CacheWrite;
         }
         catch (JsonException) { }
@@ -90,12 +114,18 @@ internal sealed class TranscriptUsage
             long input = 0, output = 0, cacheRead = 0, cacheWrite = 0;
             var context = Advance(transcript).LastContext;
             foreach (var path in SubagentTranscripts(transcript).Prepend(transcript))
-                foreach (var usage in Advance(path).ByMessage.Values)
-                {
-                    input += usage.Input; output += usage.Output; cacheRead += usage.CacheRead; cacheWrite += usage.CacheWrite;
-                }
+            {
+                var total = Advance(path).Total;
+                input += total.Input; output += total.Output; cacheRead += total.CacheRead; cacheWrite += total.CacheWrite;
+            }
             return new(input, output, cacheRead, cacheWrite) { Context = context };
         }
+    }
+
+    /// <summary>The transcripts read so far and the messages they still hold one by one, for the memory checks.</summary>
+    internal (int Files, int Messages) Held
+    {
+        get { lock (gate) return (files.Count, files.Values.Sum(state => state.Remembered)); }
     }
 
     public void Forget(string transcript)

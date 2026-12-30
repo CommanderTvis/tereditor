@@ -3100,6 +3100,16 @@ internal static class ClaudeCodeChecks
         Directory.CreateDirectory(subagents);
         File.WriteAllText(Path.Combine(subagents, "agent-one.jsonl"), Turn("child", 7, 6));
         Require(usage.Read(path) == new AgentTokenUsage(21, 11, 0, 0) { Context = 4 }, "Appended turns and subagent spending are included without recounting prior messages.");
+        // A long session keeps its sum, not a record per message: only the latest messages can still get another line.
+        var many = Path.Combine(directory, "many.jsonl");
+        File.WriteAllText(many, string.Concat(Enumerable.Range(0, 5000).Select(index => Turn("m" + index, 2, 1) + Turn("m" + index, 2, 3))));
+        var session = new TranscriptUsage();
+        Require(session.Read(many) is { Input: 10_000, Output: 15_000 } && session.Held is { Files: 1, Messages: TranscriptUsage.RecentMessages },
+            $"A session of 5000 messages keeps its sum and only its latest messages: {session.Read(many)}, {session.Held}.");
+        File.AppendAllText(many, Turn("m4990", 2, 10));
+        Require(session.Read(many).Output == 15_007, "A late line of a recent message still replaces its usage.");
+        session.Forget(many);
+        Require(session.Held == (0, 0), "A transcript no terminal shows any more holds nothing.");
         // A long transcript is read in chunks: the first read never holds the file, its text and its lines at once.
         var large = MemoryWorkloadMeasure.WriteTranscript(Path.Combine(directory, "large.jsonl"), 8 * 1024 * 1024);
         var allocated = GC.GetAllocatedBytesForCurrentThread();

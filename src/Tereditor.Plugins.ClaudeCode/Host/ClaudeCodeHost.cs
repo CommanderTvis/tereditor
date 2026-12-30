@@ -609,10 +609,15 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
 
     private void ForgetTab(TerminalRef terminal)
     {
-        if (transcriptOfTab.TryRemove(terminal, out var transcript) && !transcriptOfTab.Values.Contains(transcript)) usage.Forget(transcript);
+        if (transcriptOfTab.TryRemove(terminal, out var transcript)) Unwatch(transcript);
         interrupts.Stop(Key(terminal));
         claudePidOfTab.TryRemove(terminal, out _);
         statuses.Forget(terminal.WorkspaceId, terminal.TabKey);
+    }
+
+    private void Unwatch(string transcript)
+    {
+        if (!transcriptOfTab.Values.Contains(transcript)) usage.Forget(transcript);
     }
 
     private static string Key(TerminalRef terminal) => terminal.WorkspaceId + "\0" + terminal.TabKey;
@@ -653,7 +658,13 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
         var sessionId = report.SessionId is { Length: > 0 } session ? session : null;
         string? Locate() => report.TranscriptPath is { Length: > 0 } reported ? reported : sessionId is null ? null : AgentResume.TranscriptPath(report.Cwd ?? "", sessionId);
         var transcript = Locate();
-        if (transcript is not null) transcriptOfTab[owner] = transcript;
+        if (transcript is not null)
+        {
+            var replaced = transcriptOfTab.GetValueOrDefault(owner);
+            transcriptOfTab[owner] = transcript;
+            // The tab moved to another session (/clear, /resume): nothing shows the old one's spending any more.
+            if (replaced is not null && replaced != transcript) Unwatch(replaced);
+        }
         var push = new ClaudeCodeStatusPush(owner.WorkspaceId, owner.TabKey, report, delivery.Status) { Usage = transcript is null ? null : usage.Read(transcript) };
         PublishStatus(push);
 
