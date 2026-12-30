@@ -511,8 +511,10 @@ internal static class OmpChecks
                 "the menu items: " + string.Join(", ", entries.Select(item => item.Header)));
             ActionIconChecks.RequireLauncherMenu(startButton.ContextMenu, "omp", "OmpLaunch_continue", "OmpLaunch_resume");
             startButton = RenderMenu(app, startButton);
+            HashSet<string> Recorded() => [.. app.Workbench.State.Current.TerminalAgents.Where(agent => agent.Record.Kind == OmpManifest.Id).Select(agent => agent.Terminal.TabKey)];
             foreach (var (item, expected) in new[] { ("OmpLaunch_continue", "-c") })
             {
+                var earlier = Recorded();
                 File.Delete(argv);
                 // A started terminal remounts the strip, so the button is found again.
                 startButton = LiveStart(app);
@@ -524,6 +526,8 @@ internal static class OmpChecks
                 Require(resumed.Take(9).SequenceEqual(["--profile", "tereditor", expected, "--model", "@smol", "--approval-mode", "write", "--advisor", "--no-lsp"]) &&
                     resumed.Length == 11 && resumed[9] == "--extension" && resumed[10].EndsWith("tereditor-ide.mjs", StringComparison.Ordinal),
                     item + " argv: " + string.Join(" ", resumed));
+                // The terminal's agent record rebuilds the tab strip, which closes a list open at the start button. The program runs before the record arrives.
+                E2eWorkspace.Until(() => !Recorded().IsSubsetOf(earlier));
             }
             // "Resume a session…" lists this workspace's sessions from omp's store; choosing one runs -r on its file, and starts nothing before that.
             var picked = Path.Combine(home, ".omp", "agent", "sessions", "-workspace", "picked.jsonl");
