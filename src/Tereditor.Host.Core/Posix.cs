@@ -127,9 +127,16 @@ internal static class Posix
             ? IoctlStack(fd, request, 0, 0, 0, 0, 0, 0, ref size)
             : IoctlRegister(fd, request, ref size);
 
-    internal static int SetWindowSize(int fd, int columns, int rows)
+    // The pixel fields (0: unknown) are what ioctl(TIOCGWINSZ) tells programs that size images; the grid in cells is not enough for them.
+    internal static int SetWindowSize(int fd, int columns, int rows, int pixelWidth = 0, int pixelHeight = 0)
     {
-        var size = new WinSize { Columns = (ushort)Math.Clamp(columns, 1, ushort.MaxValue), Rows = (ushort)Math.Clamp(rows, 1, ushort.MaxValue) };
+        var size = new WinSize
+        {
+            Columns = (ushort)Math.Clamp(columns, 1, ushort.MaxValue),
+            Rows = (ushort)Math.Clamp(rows, 1, ushort.MaxValue),
+            Width = (ushort)Math.Clamp(pixelWidth, 0, ushort.MaxValue),
+            Height = (ushort)Math.Clamp(pixelHeight, 0, ushort.MaxValue)
+        };
         return Ioctl(fd, Tiocswinsz, ref size);
     }
 

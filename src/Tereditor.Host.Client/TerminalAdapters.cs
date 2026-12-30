@@ -258,11 +258,13 @@ internal sealed class RemoteTerminalSession(RemoteTerminalAdapter adapter, Termi
     public ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default)
         => Send(new() { Kind = TerminalInputKind.Data, Data = data.ToArray() });
 
-    public ValueTask ResizeAsync(int columns, int rows, CancellationToken cancellationToken = default)
+    public ValueTask ResizeAsync(int columns, int rows, CancellationToken cancellationToken = default) => ResizeWithPixelsAsync(columns, rows, 0, 0, cancellationToken);
+
+    public ValueTask ResizeWithPixelsAsync(int columns, int rows, int pixelWidth, int pixelHeight, CancellationToken cancellationToken = default)
     {
         TerminalGrid.Require(columns, rows);
         size = (columns, rows);
-        return Send(new() { Kind = TerminalInputKind.Resize, Columns = columns, Rows = rows });
+        return Send(new() { Kind = TerminalInputKind.Resize, Columns = columns, Rows = rows, PixelWidth = pixelWidth, PixelHeight = pixelHeight });
     }
 
     public ValueTask KillAsync(CancellationToken cancellationToken = default) => Send(new() { Kind = TerminalInputKind.Kill });

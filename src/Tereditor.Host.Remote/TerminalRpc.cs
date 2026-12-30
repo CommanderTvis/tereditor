@@ -116,7 +116,7 @@ public sealed class TerminalRpc(ITerminalService terminals, IHostApplicationLife
                 case TerminalInputKind.Data: await session.WriteAsync(message.Data, cancellationToken); break;
                 // A client that bypasses its adapter's own grid check is ignored rather than ending the call.
                 case TerminalInputKind.Resize when message.Columns is >= 1 and <= TerminalGrid.Max && message.Rows is >= 1 and <= TerminalGrid.Max:
-                    await session.ResizeAsync(message.Columns, message.Rows, cancellationToken); break;
+                    await session.ResizeWithPixelsAsync(message.Columns, message.Rows, message.PixelWidth, message.PixelHeight, cancellationToken); break;
                 case TerminalInputKind.Kill: await session.KillAsync(cancellationToken); break;
             }
         }

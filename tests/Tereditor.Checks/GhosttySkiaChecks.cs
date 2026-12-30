@@ -1229,6 +1229,30 @@ internal static class GhosttySkiaChecks
             Until(() => View().ReadScreen().Contains($"SKIA_42_{size.Rows}x{size.Columns}_", StringComparison.Ordinal), "shell output at the grid's size");
             var pid = PidOf(View().ReadScreen());
 
+            // The shell's window size carries the grid's pixels, at the start and after a zoom: image programs read it.
+            var request = OperatingSystem.IsMacOS() ? "0x40087468" : "0x5413";
+            // The resize reaches the host after the zoom settles, so the question repeats until the answers agree.
+            void ShellPixels(string tag)
+            {
+                for (var attempt = 0; ; attempt++)
+                {
+                    var mark = tag + attempt;
+                    window.KeyTextInput($"perl -e 'ioctl(STDIN,{request},$b=pack(q(x8)));@s=unpack(q(S4),$b);print qq({mark}_$s[2]x$s[3]_\\n)'"); Pump();
+                    Press(window, Key.Enter, PhysicalKey.Enter, "\r");
+                    var pattern = new System.Text.RegularExpressions.Regex($@"{mark}_(\d+)x(\d+)_");
+                    Until(() => pattern.IsMatch(View().ReadScreen()), "the shell's window size");
+                    var match = pattern.Match(View().ReadScreen());
+                    var (width, height) = View().PixelSize;
+                    if (match.Groups[1].Value == width.ToString() && match.Groups[2].Value == height.ToString()) return;
+                    Require(attempt < 20, $"the shell's window size {match.Value} never matched the view's {width}x{height} pixels.");
+                }
+            }
+            ShellPixels("PXA");
+            var unzoomed = View().PixelSize;
+            ((SkiaTerminal)first).SetFontSizeOffset(4); Pump();
+            Until(() => View().PixelSize != unzoomed, "the zoomed grid");
+            ShellPixels("PXB");
+
             terminal.Restart(); Pump();
             Until(() => terminal.Backend is { } next && next != first && next.Started.IsCompletedSuccessfully, "the restarted renderer attached");
             var second = terminal.Backend!;

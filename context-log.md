@@ -10,6 +10,15 @@ Rules for adding to it: one short entry per landed task (heading `## 2026-12-29 
 button under the list. It now subtracts what sits above, and the floor is 300 (was 360) so the smallest card fits.
 Checked headless on macOS (`--providers-ui`, `--acp`); not seen in the running app.
 
+## 2026-12-30 — Skia terminal declares itself like Ghostty did
+
+The Skia terminal answered XTVERSION `libghostty`, DA1 `62;22`, DA2 `1;0;0` and no XTGETTCAP TN or color scheme, and the shell's window
+size had no pixel fields. Now XTVERSION is `ghostty <version>`, DA1 adds 52 where OSC 52 reaches a clipboard, DA2 is `1;10;0`, TN is
+`xterm-256color` (the TERM every host shell gets), `CSI ? 996 n` follows the theme, and the grid's pixels reach the PTY (`ResizeWithPixelsAsync`,
+`TerminalInput.PixelWidth/Height`). Already right: the Kitty graphics probe is answered before DA1, `CSI ? u`, 14t/16t/18t; replays
+filter all of them. Checked on macOS (`--terminal-replay`, `--ghostty-skia`, `--terminals`, `--rpc-codec`). `TERM_PROGRAM` is still not set
+for host shells (the Metal surface did not set it either). Not seen in the running app, not run on Linux or Windows.
+
 ## 2026-12-29 — Agent settings trim long values
 
 Agent settings values show at most 2 lines per entry and 5 list entries, with "Show N more" / "Show more" to expand. Edit, copy and the

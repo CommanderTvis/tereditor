@@ -22,6 +22,9 @@ public sealed class TerminalInput
     [ProtoMember(12)] public string Program { get; set; } = "";
     // The session whose reported working directory a new shell starts in; empty for the workspace root.
     [ProtoMember(13)] public string DirectoryFrom { get; set; } = "";
+    // The grid in pixels, on a Resize; zero when the client does not know it.
+    [ProtoMember(14)] public int PixelWidth { get; set; }
+    [ProtoMember(15)] public int PixelHeight { get; set; }
 }
 
 // One Attached message, then output chunks with the host position after each, then Exited with the exit

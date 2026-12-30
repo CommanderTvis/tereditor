@@ -385,6 +385,13 @@ internal static partial class TerminalHostChecks
             await session.ResizeAsync(120, 40);
             await screen.Run("printf 'RESIZED_%s\\n' \"$(stty size | tr ' ' x)\"");
             await screen.WaitFor("RESIZED_40x120", mode);
+            if (!OperatingSystem.IsWindows())
+            {
+                // The grid's pixels reach the window size programs read to size images, locally and over the wire.
+                await session.ResizeWithPixelsAsync(120, 40, 1080, 800);
+                await screen.Run($"perl -e 'ioctl(STDIN,{(OperatingSystem.IsMacOS() ? "0x40087468" : "0x5413")},$b=pack(q(x8)));@s=unpack(q(S4),$b);print qq(PIXELS_$s[2]x$s[3]_\\n)'");
+                await screen.WaitFor("PIXELS_1080x800_", mode);
+            }
             await screen.Run("printf 'TOKEN_%s\\n' \"${TEREDITOR_TOKEN-unset}\"");
             await screen.WaitFor("TOKEN_unset", mode);
             await screen.Run("printf 'USER_%s_%s\\n' \"$LOGNAME\" \"$USER\"");

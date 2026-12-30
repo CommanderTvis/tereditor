@@ -606,6 +606,7 @@ Tereditor.Host.Abstractions.ITerminalSession.Prefill.get -> Tereditor.Host.Abstr
 Tereditor.Host.Abstractions.ITerminalSession.ReadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<System.ReadOnlyMemory<byte>>!
 Tereditor.Host.Abstractions.ITerminalSession.Replay.get -> System.ReadOnlyMemory<byte>
 Tereditor.Host.Abstractions.ITerminalSession.ResizeAsync(int columns, int rows, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Tereditor.Host.Abstractions.ITerminalSession.ResizeWithPixelsAsync(int columns, int rows, int pixelWidth, int pixelHeight, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Tereditor.Host.Abstractions.ITerminalSession.Watching.get -> bool
 Tereditor.Host.Abstractions.ITerminalSession.WriteAsync(System.ReadOnlyMemory<byte> data, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Tereditor.Host.Abstractions.IWorkspaceHost

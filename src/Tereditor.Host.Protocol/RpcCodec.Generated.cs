@@ -4803,6 +4803,8 @@ internal static class RpcCodec
         if (value.Watch) writer.Bool(11, value.Watch);
         if (value.Program is { } field12) writer.String(12, field12);
         if (value.DirectoryFrom is { } field13) writer.String(13, field13);
+        if (value.PixelWidth != 0) writer.Int32(14, value.PixelWidth);
+        if (value.PixelHeight != 0) writer.Int32(15, value.PixelHeight);
     }
 
     private static TerminalInput ReadTerminalInput(ref ProtoReader reader, TerminalInput? value)
@@ -4825,6 +4827,8 @@ internal static class RpcCodec
                 case 11: value.Watch = reader.Bool(); break;
                 case 12: value.Program = reader.String(); break;
                 case 13: value.DirectoryFrom = reader.String(); break;
+                case 14: value.PixelWidth = reader.Int32(); break;
+                case 15: value.PixelHeight = reader.Int32(); break;
                 default: reader.Skip(); break;
             }
         }

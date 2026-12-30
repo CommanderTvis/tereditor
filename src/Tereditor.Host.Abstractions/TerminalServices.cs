@@ -100,6 +100,10 @@ public interface ITerminalSession : IAsyncDisposable
     // Input and resizes from a detached or watching client are ignored. A grid outside 1–32,767 is refused.
     ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default);
     ValueTask ResizeAsync(int columns, int rows, CancellationToken cancellationToken = default);
+    // The same with the grid's size in pixels (0: unknown), which the shell's window size reports to programs that size
+    // images. A session that cannot carry it ignores the pixels.
+    ValueTask ResizeWithPixelsAsync(int columns, int rows, int pixelWidth, int pixelHeight, CancellationToken cancellationToken = default) =>
+        ResizeAsync(columns, rows, cancellationToken);
     ValueTask KillAsync(CancellationToken cancellationToken = default);
     // The shell's exit code, or 128 plus the signal that ended it; completes after output ends.
     Task<int> Exit { get; }

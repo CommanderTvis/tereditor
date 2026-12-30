@@ -13,5 +13,8 @@ internal interface ITerminalProcess : IAsyncDisposable
     IAsyncEnumerable<TerminalChunk> ReadAsync(CancellationToken cancellationToken = default);
     ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default);
     ValueTask ResizeAsync(int columns, int rows, CancellationToken cancellationToken = default);
+    // The grid's size in pixels too (0: unknown), for the window size programs read to size images. Processes without one ignore it.
+    ValueTask ResizeWithPixelsAsync(int columns, int rows, int pixelWidth, int pixelHeight, CancellationToken cancellationToken = default) =>
+        ResizeAsync(columns, rows, cancellationToken);
     ValueTask KillAsync(CancellationToken cancellationToken = default);
 }

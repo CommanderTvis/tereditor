@@ -288,11 +288,18 @@ public sealed partial class GhosttySkiaView : Control, IDisposable
             vt.Resize(size.Columns, size.Rows, pixels.Width, pixels.Height);
             Redraw();
             if (resized) GridResized?.Invoke(this, size);
+            else CellSizeChanged?.Invoke(this, EventArgs.Empty);
         }
         return finalSize;
     }
 
     private (int Width, int Height) cellPixels;
+
+    /// <summary>The grid's size in pixels, which the program learns with the grid: the window size it reads to size images.</summary>
+    public (int Width, int Height) PixelSize => (Size.Columns * cellPixels.Width, Size.Rows * cellPixels.Height);
+
+    /// <summary>Raised when a font size or scale change moves the pixel size and the grid stays.</summary>
+    public event EventHandler? CellSizeChanged;
     private readonly ResizeSettle<TerminalSize> settle;
     private TopLevel? stateWatched;
 

@@ -60,6 +60,7 @@ internal sealed class SkiaTerminal : Border, ITerminalBackend, ITerminalResumeHi
         terminal.Input += (_, data) => { if (!Watching) input.Writer.TryWrite(data); };
         terminal.UserInput += (_, _) => ResumeHint.Dismiss();
         terminal.GridResized += (_, size) => { if (session is { Watching: false } attached) _ = Resize(attached, size); };
+        terminal.CellSizeChanged += (_, _) => { if (session is { Watching: false } attached) _ = Resize(attached, terminal.Size); };
         terminal.LayoutUpdated += Arranged;
         if (OperatingSystem.IsAndroid())
         {
@@ -124,7 +125,8 @@ internal sealed class SkiaTerminal : Border, ITerminalBackend, ITerminalResumeHi
             }
         }, lifetime.Token);
         lifetime.Token.ThrowIfCancellationRequested();
-        if (!Watching && terminal.Size != size) _ = Resize(attached, terminal.Size);
+        // Also when the grid is as asked: the shell does not know the pixel size yet, and nothing is signaled when it already does.
+        if (!Watching) _ = Resize(attached, terminal.Size);
         _ = Task.Run(() => Pump(attached));
         _ = Task.Run(() => Send(attached));
     }
@@ -234,7 +236,12 @@ internal sealed class SkiaTerminal : Border, ITerminalBackend, ITerminalResumeHi
 
     private async Task Resize(ITerminalSession attached, TerminalSize size)
     {
-        try { await attached.ResizeAsync(size.Columns, size.Rows, lifetime.Token); }
+        try
+        {
+            // The pixel size goes with the grid: programs that size images read it from the shell's window size.
+            var (width, height) = terminal.PixelSize;
+            await attached.ResizeWithPixelsAsync(size.Columns, size.Rows, width, height, lifetime.Token);
+        }
         catch (Exception) when (lifetime.IsCancellationRequested) { }
         catch (Exception error) { exited.TrySetException(new TerminalStartException("Terminal resize failed: " + error.Message)); }
     }

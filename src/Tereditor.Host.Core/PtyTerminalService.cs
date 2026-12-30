@@ -1205,10 +1205,12 @@ internal sealed class PtySession : ITerminalProcess
         return ValueTask.CompletedTask;
     }
 
-    public ValueTask ResizeAsync(int columns, int rows, CancellationToken cancellationToken = default)
+    public ValueTask ResizeAsync(int columns, int rows, CancellationToken cancellationToken = default) => ResizeWithPixelsAsync(columns, rows, 0, 0, cancellationToken);
+
+    public ValueTask ResizeWithPixelsAsync(int columns, int rows, int pixelWidth, int pixelHeight, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Volatile.Read(ref disposed) == 0 && !exited.Task.IsCompleted && Posix.SetWindowSize(master, columns, rows) != 0)
+        if (Volatile.Read(ref disposed) == 0 && !exited.Task.IsCompleted && Posix.SetWindowSize(master, columns, rows, pixelWidth, pixelHeight) != 0)
             throw new IOException("Couldn't resize the terminal: " + Posix.LastError());
         return ValueTask.CompletedTask;
     }

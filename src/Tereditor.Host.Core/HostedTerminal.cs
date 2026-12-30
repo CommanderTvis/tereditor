@@ -23,6 +23,8 @@ internal sealed class HostedTerminal
     private string? client;
     private int? exitCode;
     private (int Columns, int Rows) grid;
+    // The grid in pixels as the holder last reported it (0: never), which the shell's window size carries to programs that size images.
+    private (int Width, int Height) pixels;
 
     internal ITerminalProcess Process { get; }
 
@@ -205,7 +207,7 @@ internal sealed class HostedTerminal
 
     private void Resize(int columns, int rows, bool track = true)
     {
-        try { Process.ResizeAsync(columns, rows).AsTask().GetAwaiter().GetResult(); }
+        try { Process.ResizeWithPixelsAsync(columns, rows, pixels.Width, pixels.Height).AsTask().GetAwaiter().GetResult(); }
         catch (Exception error) when (error is IOException or ObjectDisposedException) { return; }
         // Watchers learn of a real resize through an empty chunk; the redraw nudge is not one.
         if (!track) return;
@@ -231,10 +233,17 @@ internal sealed class HostedTerminal
         await Process.WriteAsync(data, cancellationToken);
     }
 
-    internal void Resize(Attachment attachment, int columns, int rows)
+    // Without pixels the last reported ones stay; a change of pixels alone reaches the shell too, since a zoom changes the cell size.
+    internal void Resize(Attachment attachment, int columns, int rows, (int Width, int Height)? size = null)
     {
         if (!Drives(attachment)) return;
-        lock (gate) if (grid != (columns, rows) && exitCode is null) Resize(columns, rows);
+        lock (gate)
+        {
+            var next = size is { } given ? (Math.Clamp(given.Width, 0, ushort.MaxValue), Math.Clamp(given.Height, 0, ushort.MaxValue)) : pixels;
+            if ((grid == (columns, rows) && pixels == next) || exitCode is not null) return;
+            pixels = next;
+            Resize(columns, rows);
+        }
     }
 
     internal async ValueTask KillAsync(Attachment attachment, CancellationToken cancellationToken)
@@ -415,12 +424,17 @@ internal sealed class Attachment : ITerminalSession
         return terminal.WriteAsync(this, data, cancellationToken);
     }
 
-    public ValueTask ResizeAsync(int columns, int rows, CancellationToken cancellationToken = default)
+    public ValueTask ResizeAsync(int columns, int rows, CancellationToken cancellationToken = default) => Resize(columns, rows, null, cancellationToken);
+
+    public ValueTask ResizeWithPixelsAsync(int columns, int rows, int pixelWidth, int pixelHeight, CancellationToken cancellationToken = default) =>
+        Resize(columns, rows, (pixelWidth, pixelHeight), cancellationToken);
+
+    private ValueTask Resize(int columns, int rows, (int Width, int Height)? pixels, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
         TerminalGrid.Require(columns, rows);
-        terminal.Resize(this, columns, rows);
+        terminal.Resize(this, columns, rows, pixels);
         return ValueTask.CompletedTask;
     }
 
