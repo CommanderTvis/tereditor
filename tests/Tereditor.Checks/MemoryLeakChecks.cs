@@ -20,7 +20,8 @@ namespace Tereditor.Checks;
 /// The leaks the memory soak found, each held to a count rather than a heap size: a closed overlay dialog lets go of its
 /// never-shown window (which otherwise stays subscribed app-wide with its whole card), a closed tab leaves no tab tail behind
 /// (which kept the strip it was drawn in), and chats opened and closed leave no plugin subscription behind (the
-/// environment chips kept every closed chat view).
+/// environment chips kept every closed chat view). Settings with every page visited, and closed documents, leave none of
+/// their controls alive: an app-wide style that named an ancestor by class kept each whole Settings page that held a check box.
 /// </summary>
 internal static class MemoryLeakChecks
 {
@@ -55,6 +56,68 @@ internal static class MemoryLeakChecks
         Dialogs(app);
         Tails(app);
         Chats(app, fake);
+        SettingsPages(app);
+        Documents(app);
+    }
+
+    // Surfaces are visited and closed in methods of their own: nothing left on this frame's stack may name one of their controls.
+    private static void Released(string what, ViewCensus census)
+    {
+        var alive = census.Alive();
+        // The retention path is in the heap dump, when one is asked for (TEREDITOR_SOAK_DUMPS, scripts/README.md).
+        if (alive.Count > 0) MemorySoak.Dump("alive-" + what.Replace(' ', '-'));
+        Require(alive.Count == 0, $"Closing {what} leaves {alive.Count} of its {census.Count} controls alive: {ViewCensus.Summary(alive)}");
+    }
+
+    private static void SettingsPages(E2eWorkspace app)
+    {
+        var census = new ViewCensus();
+        VisitSettings(app, census);
+        app.UntilDialogsGone();
+        Settle(300);
+        Released("settings", census);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void VisitSettings(E2eWorkspace app, ViewCensus census)
+    {
+        app.OpenSettings();
+        Until(() => app.Window.OpenSettingsViews.Any());
+        var settings = app.Window.OpenSettingsViews.Single();
+        foreach (var section in settings.Sections)
+        {
+            settings.ShowSection(section);
+            Settle(150);
+            census.Take(settings);
+        }
+        settings.Close();
+        Until(() => !app.Window.OpenSettingsViews.Any());
+    }
+
+    private static void Documents(E2eWorkspace app)
+    {
+        var census = new ViewCensus();
+        VisitDocuments(app, census);
+        Settle(300);
+        Released("documents", census);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void VisitDocuments(E2eWorkspace app, ViewCensus census)
+    {
+        app.ShowTool("files");
+        string[] Open() => [.. app.Window.Layout.State.Groups.SelectMany(group => app.Window.Layout.Tabs(group.Id)).Select(tab => tab.Id)];
+        var before = Open().ToHashSet();
+        foreach (var path in new[] { "README.md", "notes.txt", "LARGE.md", "DIAGRAM.md", "LINKS.md" })
+        {
+            app.Open(path, keep: true);
+            Settle(300);
+            var shown = app.Window.OpenDocumentControls().ToArray();
+            foreach (var control in shown) census.Take(control);
+        }
+        foreach (var group in app.Window.Layout.State.Groups.Select(item => item.Id).ToArray())
+            foreach (var tab in app.Window.Layout.Tabs(group).Where(tab => !before.Contains(tab.Id)).ToArray()) app.Window.Layout.Close(group, tab.Id);
+        Until(() => Open().All(before.Contains));
     }
 
     private static void Require(bool condition, string message)

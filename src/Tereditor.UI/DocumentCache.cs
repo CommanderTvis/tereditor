@@ -45,6 +45,9 @@ public sealed partial class WorkbenchWindow
                 (image.Source as Bitmap)?.Dispose();
     }
 
+    /// <summary>The controls kept for open documents, shown or not; a check counts them after a close.</summary>
+    internal IReadOnlyCollection<Control> OpenDocumentControls() => [.. documentContent.Values];
+
     private void ReleaseProjectDocuments(string project)
     {
         var roots = documentWorkspaces.GetValueOrDefault(project) ?? [];

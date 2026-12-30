@@ -17,6 +17,7 @@ namespace Tereditor.Plugins.Vertex.UI;
 internal sealed class VertexView : StackPanel
 {
     private readonly IPluginUIContext context;
+    private IDisposable? watch;
     private readonly TextBox project = new() { PlaceholderText = "Google Cloud project id", MinWidth = 220 };
     private readonly TextBox region = new() { PlaceholderText = "Region, such as global or us-east5", MinWidth = 220 };
     private readonly TextBlock state = Ui.Text("", Ui.Muted, 12);
@@ -49,7 +50,9 @@ internal sealed class VertexView : StackPanel
         Children.Add(row);
         Children.Add(state);
         Load(context.Settings<VertexSettings>());
-        context.OnSettings<VertexSettings>(Load);
+        // Watched only while shown: the host outlives this view, and Settings makes a new one each time it opens.
+        AttachedToVisualTree += (_, _) => { if (watch is null) { watch = context.OnSettings<VertexSettings>(Load); Load(context.Settings<VertexSettings>()); } };
+        DetachedFromVisualTree += (_, _) => { watch?.Dispose(); watch = null; };
     }
 
     private void Load(VertexSettings settings)

@@ -42,9 +42,6 @@
       <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
       <Setter Property="BorderBrush" Value="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}}" />
     </Style>
-    <Style Selector="Grid.touch-projects :is(Control)">
-      <Setter Property="ToolTip.ServiceEnabled" Value="False" />
-    </Style>
     <Style Selector="Button.change-actions">
       <Setter Property="Opacity" Value="0" />
     </Style>

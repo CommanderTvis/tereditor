@@ -17,6 +17,7 @@ namespace Tereditor.Plugins.Bedrock.UI;
 internal sealed class BedrockView : StackPanel
 {
     private readonly IPluginUIContext context;
+    private IDisposable? watch;
     private readonly TextBox region = new() { PlaceholderText = "AWS Region, such as us-east-1", MinWidth = 220 };
     private readonly TextBox profile = new() { PlaceholderText = "AWS profile (optional)", MinWidth = 220 };
     private readonly TextBlock state = Ui.Text("", Ui.Muted, 12);
@@ -49,7 +50,9 @@ internal sealed class BedrockView : StackPanel
         Children.Add(row);
         Children.Add(state);
         Load(context.Settings<BedrockSettings>());
-        context.OnSettings<BedrockSettings>(Load);
+        // Watched only while shown: the host outlives this view, and Settings makes a new one each time it opens.
+        AttachedToVisualTree += (_, _) => { if (watch is null) { watch = context.OnSettings<BedrockSettings>(Load); Load(context.Settings<BedrockSettings>()); } };
+        DetachedFromVisualTree += (_, _) => { watch?.Dispose(); watch = null; };
     }
 
     private void Load(BedrockSettings settings)

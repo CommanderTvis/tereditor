@@ -544,7 +544,7 @@ internal static class MemorySoak
     }
 
     // gcdump (types and sizes) and optionally a heap dump (retention paths with dotnet-dump's gcroot) of this process.
-    private static void Dump(string name)
+    internal static void Dump(string name)
     {
         if (Environment.GetEnvironmentVariable("TEREDITOR_SOAK_DUMPS") is not { Length: > 0 } directory) return;
         Directory.CreateDirectory(directory);

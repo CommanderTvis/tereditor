@@ -111,6 +111,9 @@ public sealed partial class SettingsView : UserControl
 
     public string Section => section;
 
+    /// <summary>The keys of every page the navigation lists, plugin pages included; a check visits them all.</summary>
+    internal IReadOnlyList<string> Sections => [.. navigation.Keys];
+
     private const double CardMaxWidth = 1600, CardMaxHeight = 1200, CardMinWidth = 560, CardMinHeight = 440, CardGap = 16;
 
     /// <summary>The card's default size in a window of <paramref name="available"/> size: 90% of it up to 1600 by 1200, never under 832 by 440, never past the window.</summary>
