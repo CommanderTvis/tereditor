@@ -429,9 +429,13 @@ internal static class AntigravityChecks
             E2eWorkspace.Until(() => (list = ChatPopup.Shown.Where(flyout => flyout.IsOpen).Select(flyout => flyout.Content).OfType<Border>()
                 .SelectMany(panel => panel.GetLogicalDescendants().OfType<ListBox>()).FirstOrDefault(found => found.Name == "ChatSessionMenu")) is not null && Row("Fix the build") is not null && Row("Second talk") is not null);
             Require(!File.Exists(argv), "the list opens before anything starts");
+            HashSet<string> Recorded() => [.. app.Workbench.State.Current.TerminalAgents.Where(item => item.Record.Kind == AntigravityManifest.Id).Select(item => item.Terminal.TabKey)];
+            var earlier = Recorded();
             app.Click(Row("Fix the build")!, freshGesture: false);
             words = Started("picking a conversation to resume");
             Require(words.Skip(5).Take(2).SequenceEqual(["--conversation", First]), "a picked conversation resumes by its id: " + string.Join(" ", words));
+            // The terminal's agent record rebuilds the tab strip, which closes a menu open at the start button. The program runs before the record arrives.
+            E2eWorkspace.Until(() => !Recorded().IsSubsetOf(earlier));
             Menu("continue");
             words = Started("Continue in the menu");
             Require(words.Contains("--continue") && !words.Contains("--conversation"), "continue leaves the choice to agy: " + string.Join(" ", words));
