@@ -1162,8 +1162,10 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps) : ICh
         foreach (var other in others) await SendAsync(other.Text, other.Attachments);
     }
 
-    public string? ItemDetail(string itemId)
+    public string? ItemDetail(string itemId, string? part = null, int? eval = null)
     {
+        if (part is not null)
+            lock (gate) return folder.ScriptPart(itemId, part, eval);
         lock (gate) return folder.FullText(itemId) ?? (folder.Item(itemId) switch
         {
             ChatToolItem tool => tool.Output,

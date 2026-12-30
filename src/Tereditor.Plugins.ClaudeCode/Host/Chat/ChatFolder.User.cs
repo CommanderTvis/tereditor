@@ -382,7 +382,7 @@ internal sealed partial class ChatFolder
     public void PutSide(string id, string question, string answer, bool running, bool failed)
     {
         var shown = Cut(answer, out var cut);
-        if (cut) fullText[id] = answer;
+        if (cut) fullText.Set(id, answer);
         else fullText.Remove(id);
         PutNotice(id, failed ? ChatNoticeLevel.Error : ChatNoticeLevel.Info, shown, ChatNoticeKinds.SideAnswer, label: question, running: running);
     }

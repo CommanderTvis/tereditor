@@ -14,6 +14,9 @@ internal static class ChatSyntax
     // Longer texts are drawn plain: the chat shows a preview of them, and a pass over a large block is not worth the work.
     internal const int Limit = 60_000;
     private const int Kept = 256;
+    // Characters of text the cache holds on to: a few screens of the largest blocks.
+    private const int KeptCharacters = 1_000_000;
+    private static long characters;
     private static readonly Dictionary<(string Text, string Language), IReadOnlyList<SyntaxRun>?> Known = [];
     private static readonly Queue<(string, string)> Order = new();
 
@@ -30,7 +33,13 @@ internal static class ChatSyntax
             if (Known.TryGetValue(key, out var runs)) return runs;
             Known[key] = null;
             Order.Enqueue(key);
-            while (Order.Count > Kept) Known.Remove(Order.Dequeue());
+            characters += text.Length;
+            while (Order.Count > 1 && (Order.Count > Kept || characters > KeptCharacters))
+            {
+                var oldest = Order.Dequeue();
+                characters -= oldest.Item1.Length;
+                Known.Remove(oldest);
+            }
         }
         _ = Task.Run(() =>
         {

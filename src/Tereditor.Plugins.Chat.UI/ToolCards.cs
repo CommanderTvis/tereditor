@@ -346,8 +346,8 @@ internal static class ToolCards
         static string? Line(string? text) => text?.Split('\n').Select(line => line.Trim()).FirstOrDefault(line => line.Length > 0);
         if (output.Error is { } error) return "Failed: " + Cut(Line(error) ?? "error", 160);
         var parts = new List<string>();
-        if (output.Value is { Length: > 0 } value) parts.Add(Lines(value) > 1 ? $"Returned {Plural(Lines(value))}" : "Returned " + Cut(value.Trim(), 80));
-        if (output.Logs is { Length: > 0 } logs) parts.Add("logged " + Plural(Lines(logs)));
+        if (output.Value is { Length: > 0 } value) parts.Add((output.ValueLines ?? Lines(value)) > 1 ? $"Returned {Plural(output.ValueLines ?? Lines(value))}" : "Returned " + Cut(value.Trim(), 80));
+        if (output.Logs is { Length: > 0 } logs) parts.Add("logged " + Plural(output.LogsLines ?? Lines(logs)));
         if (output.Tools is { Count: > 0 } tools) parts.Add(tools.Count == 1 ? "1 tool" : $"{tools.Count} tools");
         if (parts.Count == 0) return output.Settled ? "Finished" : "Finished, no result";
         var line = string.Join(", ", parts);

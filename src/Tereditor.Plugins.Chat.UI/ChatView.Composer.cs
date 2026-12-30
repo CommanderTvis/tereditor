@@ -31,8 +31,9 @@ internal sealed partial class ChatView
     private static readonly Dictionary<(string, string), PastedImages> ImagePastes = [];
     // The draft's own images while a recalled message is in the box; Esc or Down past the newest entry puts them back.
     private static readonly Dictionary<(string, string), PastedImages?> DraftImageStash = [];
-    // Bytes of images kept for recall across all chats; the oldest go first (a check sets it).
-    internal static long RecalledImageBudget = 64L * 1024 * 1024;
+    // Bytes of pasted images kept for recall across all chats; the oldest go first (a check sets it). An image that came from a file
+    // keeps its path alone and is read again when it is recalled.
+    internal static long RecalledImageBudget = 16L * 1024 * 1024;
     private static long sentOrder;
 
     private static readonly ComposerMemory Measured = ComposerMemory.Register();
@@ -1155,7 +1156,7 @@ internal sealed partial class ChatView
         }
         // An image still being read from disk is waited for, so it goes out with the message.
         if (attachmentLoads.Count > 0) { await Task.WhenAll(attachmentLoads.ToArray()); attachmentLoads.Clear(); }
-        var pictures = LiveImages().ToList();
+        var pictures = LiveImages().Select(image => image.Item.Path.Length > 0 ? (image.Number, image.Item with { Data = null }) : image).ToList();
         var sent = Attachments.ToList();
         text = WithEditorContext(text, sent);
         await FlushDraft();
@@ -1313,7 +1314,23 @@ internal sealed partial class ChatView
             return;
         }
         DraftImageStash.TryAdd(key, ImagePastes.GetValueOrDefault(key));
-        ImagePastes[key] = PastedImages.Recalled(prompts[move.Index].Images);
+        var images = ImagePastes[key] = PastedImages.Recalled(prompts[move.Index].Images);
+        foreach (var (number, item) in prompts[move.Index].Images)
+            if (item.Data is null && item.Path.Length > 0) attachmentLoads.Add(ReloadImage(images, number, item));
+    }
+
+    // A recalled image that came from a file: its bytes are read again, and a send waits for them. One whose file is gone is no longer kept.
+    private async Task ReloadImage(PastedImages images, int number, ChatAttachment item)
+    {
+        byte[]? data = null;
+        try { data = await Task.Run(() => new FileInfo(item.Path).Length <= MaxAttachmentBytes ? File.ReadAllBytes(item.Path) : null); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        if (data is null) images.Remove(number);
+        else images.Set(number, item with { Data = data });
+        // Another message may have been recalled meanwhile: the box then shows that one's images.
+        if (!ReferenceEquals(PastedPictures, images)) return;
+        RebuildAttachmentChips();
+        if (data is null) NoteMissingImages();
     }
 
     // A recalled pointer whose image is gone is plain text, and the composer says so; a recall that has none clears that note.

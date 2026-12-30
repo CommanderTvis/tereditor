@@ -83,6 +83,45 @@ internal static class ClaudeChatCodeModeChecks
         Require(CodeModeOutput.DisplayOf("Bash") == ChatToolDisplay.Card && CodeModeOutput.DisplayOf("Workflow") == ChatToolDisplay.Card, "Other tools keep their cards.");
     }
 
+    // A script that logs and returns more than the wire takes: the item holds the start of each part and how many lines it has, the host
+    // gives each part whole when asked, and the whole output it reads them from is held packed.
+    internal static void LargeParts()
+    {
+        var folder = new ChatFolder();
+        var logs = string.Join("\n", Enumerable.Range(0, 60_000).Select(i => "log line " + i));
+        var value = string.Join("\n", Enumerable.Range(0, 20_000).Select(i => "value line " + i));
+        void Apply(object line)
+        {
+            using var document = JsonDocument.Parse(JsonSerializer.Serialize(line));
+            folder.Apply(document.RootElement.Clone());
+        }
+        void Call(string id, string name) => Apply(new { type = "assistant", message = new { id = "m-" + id, content = new object[] { new { type = "tool_use", id, name, input = new { code = "x()" } } } } });
+        void Result(string id, string text) => Apply(new { type = "user", message = new { role = "user", content = new object[] { new { type = "tool_result", tool_use_id = id, content = text } } } });
+        ChatToolItem Tool(string id) => folder.Items.OfType<ChatToolItem>().Single(item => item.Id == id);
+
+        Call("direct", "REPL");
+        Result("direct", $"<repl-output eval=\"1\"><log>{logs}</log><result>{value}</result></repl-output>");
+        var direct = Tool("direct").Script!;
+        Require(direct.Logs!.Length == ChatContract.OutputLimit && direct.LogsLines == 60_000 && direct.Value!.Length == ChatContract.OutputLimit && direct.ValueLines == 20_000,
+            $"A long log and value are cut and say how long they are ({direct.Logs.Length}, {direct.LogsLines}, {direct.Value!.Length}, {direct.ValueLines}).");
+        Require(folder.ScriptPart("direct", ChatContract.LogsPart, null) == logs && folder.ScriptPart("direct", ChatContract.ValuePart, null) == value, "The host gives each part whole.");
+
+        // A dispatched script's result comes with a wait: both rows find the parts there.
+        Call("sent", "REPL");
+        Result("sent", "(dispatched #2)");
+        Call("wait", "Poll");
+        Result("wait", $"<event nonce=\"n\" kind=\"repl-eval\" eval=\"2\"><log>{logs}</log><result>ok</result></event nonce=\"n\">");
+        Require(Tool("sent").Script is { Settled: true, LogsLines: 60_000, Value: "ok", ValueLines: null } && Tool("wait").Events is [{ Output.LogsLines: 60_000 }], "Both rows of a dispatched script hold the start of its log.");
+        Require(folder.ScriptPart("sent", ChatContract.LogsPart, null) == logs && folder.ScriptPart("wait", ChatContract.LogsPart, 2) == logs, "Both rows give the log whole.");
+
+        // An ordinary output after them leaves one plain text at most: the earlier ones are packed and still come back unchanged.
+        Call("read", "Read");
+        Result("read", new string('r', 20_000));
+        var characters = 2 * (logs.Length + value.Length) + 20_000;
+        Require(folder.FullText("direct")!.Contains(value, StringComparison.Ordinal) && folder.FullText("read")!.Length == 20_000 && folder.FullTextBytes < characters / 2,
+            $"Whole outputs are held packed: {folder.FullTextBytes} bytes for {characters} characters.");
+    }
+
     /// <summary>The rows these items draw, headless: script cards and wait rows read well, fit a narrow pane, and their text is searchable and copied.</summary>
     internal static void Layout()
     {
@@ -116,6 +155,12 @@ internal static class ClaudeChatCodeModeChecks
         var deep = error with { Script = error.Script! with { Stack = string.Join("\n", Enumerable.Range(0, 9).Select(i => "    at frame" + i)) } };
         using (var open = Build(deep, true))
             Require(open.SelectableText().Contains("6 more stack lines", StringComparison.Ordinal) && !open.SelectableText().Contains("frame8", StringComparison.Ordinal), "A long stack is folded after three lines.");
+        // A part the wire cut names its real length, and its button and link fetch it.
+        var partial = json with { Script = json.Script! with { Logs = string.Join("\n", Enumerable.Range(0, 900).Select(i => "l" + i)), LogsLines = 5000, Value = "short", ValueIsJson = false } };
+        using (var open = Build(partial, true))
+            Require(open.OwnHits.Any(hit => hit is { Kind: ChatHitKind.CopyPart, Arg: "logs" }) && open.OwnHits.Any(hit => hit is { Kind: ChatHitKind.OpenText, Arg: "logs" })
+                && ToolCards.Secondary(partial)!.Contains("logged 5000 lines", StringComparison.Ordinal),
+                $"A cut log says its whole length and fetches the rest (got {ToolCards.Secondary(partial)}).");
         using (var open = Build(Tool("toolu_repl_cut"), true))
             Require(open.SelectableText().Contains("<title>A &amp; B</title> ... [4000 chars elided] ...", StringComparison.Ordinal) && open.SelectableText().Contains("1 tool call: Bash", StringComparison.Ordinal),
                 "Decoded text and the cut marker show plainly, with the tools line.");

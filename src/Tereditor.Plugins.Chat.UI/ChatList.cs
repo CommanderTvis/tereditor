@@ -174,6 +174,8 @@ internal sealed partial class ChatList : ScrollViewer
 
     internal int CachedHeights => measured.Count;
 
+    internal int CachedTexts => rowTexts.Count;
+
     /// <summary>Frames drawn, and those drawn while the surface was already arranged at another width than the rows were laid out for; the second must stay zero.</summary>
     internal int Frames { get; private set; }
 
@@ -244,9 +246,10 @@ internal sealed partial class ChatList : ScrollViewer
                 break;
             case NotifyCollectionChangedAction.Remove:
                 current.RemoveRange(e.OldStartingIndex, e.OldItems!.Count);
-                foreach (var gone in e.OldItems.OfType<ChatRow>()) inline?.Drop(gone.Id, surface);
+                foreach (var gone in e.OldItems.OfType<ChatRow>()) { inline?.Drop(gone.Id, surface); ForgetRevision(gone); }
                 break;
             case NotifyCollectionChangedAction.Replace:
+                foreach (var replaced in e.OldItems!.OfType<ChatRow>()) ForgetRevision(replaced);
                 for (var k = 0; k < e.NewItems!.Count; k++) current[e.NewStartingIndex + k] = HeightFor((ChatRow)e.NewItems[k]!);
                 break;
             default:
@@ -260,6 +263,13 @@ internal sealed partial class ChatList : ScrollViewer
         }
         topsDirty = true;
         SchedulePass();
+    }
+
+    // A revision never comes back: a streaming reply makes a new one per update, and each would otherwise leave its height and its text here.
+    private void ForgetRevision(ChatRow row)
+    {
+        measured.Remove((row.Id, row.Revision, (int)Math.Round(width)));
+        rowTexts.Remove((row.Id, row.Revision));
     }
 
     private void EnsureTops()
@@ -500,8 +510,9 @@ internal sealed partial class ChatList : ScrollViewer
     {
         ChatInlineRenderers.Changed -= RenderersChanged;
         remembered = ReadingPosition();
-        // A hidden tab keeps no text layouts; they are laid out again when it is shown.
+        // A hidden tab keeps no text layouts and no row texts; they are made again when it is shown.
         DropLayouts();
+        rowTexts.Clear();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -570,7 +581,7 @@ internal sealed partial class ChatList : ScrollViewer
             using (context.PushTransform(Matrix.CreateTranslation(0, tops[i])))
             {
                 // A folded row's whole line is its Toggle target; once the row wears the selection ring that line is not washed as well, so a selected row is the ring alone.
-                layout.Draw(context, ActionsShown(i) || focusStop is { Kind: ChatHitKind.CopyCode } && row.Id == selectedId, from - tops[i], to - tops[i], MarksFor(i, layout), hoverHit is { } washed && washed.RowId == row.Id && !(washed.Hit.Kind == ChatHitKind.Toggle && row.Id == selectedId && surface.IsFocused) ? washed.Hit.Kind == ChatHitKind.Link ? washed.Hit.Bounds : washed.Hit.Kind == ChatHitKind.Toggle ? washed.Hit.Bounds.Inflate(new Thickness(4, 2)) : washed.Hit.Bounds.Inflate(2) : null, copiedCode);
+                layout.Draw(context, ActionsShown(i) || focusStop is { Kind: ChatHitKind.CopyCode or ChatHitKind.CopyPart } && row.Id == selectedId, from - tops[i], to - tops[i], MarksFor(i, layout), hoverHit is { } washed && washed.RowId == row.Id && !(washed.Hit.Kind == ChatHitKind.Toggle && row.Id == selectedId && surface.IsFocused) ? washed.Hit.Kind == ChatHitKind.Link ? washed.Hit.Bounds : washed.Hit.Kind == ChatHitKind.Toggle ? washed.Hit.Bounds.Inflate(new Thickness(4, 2)) : washed.Hit.Bounds.Inflate(2) : null, copiedCode);
                 marksDrawn += DrawFound(context, row, layout, key);
                 if (hoverHit is { } over && over.RowId == row.Id) DrawHover(context, over.Hit);
                 if (focusStop is { } stop && row.Id == selectedId && surface.IsFocused)
@@ -641,7 +652,7 @@ internal sealed partial class ChatList : ScrollViewer
     private void DrawHover(DrawingContext context, ChatHit hit)
     {
         HoverPaints++;
-        if (hit.Kind is not (ChatHitKind.Toggle or ChatHitKind.CopyCode or ChatHitKind.Tip)) context.DrawLine(new Pen(Ui.Accent, 1), new Point(hit.Bounds.Left, hit.Bounds.Bottom), new Point(hit.Bounds.Right, hit.Bounds.Bottom));
+        if (hit.Kind is not (ChatHitKind.Toggle or ChatHitKind.CopyCode or ChatHitKind.CopyPart or ChatHitKind.Tip)) context.DrawLine(new Pen(Ui.Accent, 1), new Point(hit.Bounds.Left, hit.Bounds.Bottom), new Point(hit.Bounds.Right, hit.Bounds.Bottom));
     }
 
     private (string Text, ToolTip Tip)? codeTip;
@@ -675,7 +686,7 @@ internal sealed partial class ChatList : ScrollViewer
         }
         var overText = next is null && index >= 0 && point.Y <= tops[^1] && OverText(index, point);
         // A path or command is code: its tooltip is monospaced and bounded, built once per text.
-        object? tip = next?.Item2.Kind switch { ChatHitKind.CopyCode => copiedCode == next?.Item2.Arg ? "Copied" : "Copy code", ChatHitKind.Tip => CodeTipFor(next?.Item2.Arg), ChatHitKind.NoticeAction => CodeTipFor("Opens a terminal and runs: " + next?.Item2.Arg), _ => null };
+        object? tip = next?.Item2.Kind switch { ChatHitKind.CopyCode or ChatHitKind.CopyPart => copiedCode == next?.Item2.Arg ? "Copied" : "Copy code", ChatHitKind.Tip => CodeTipFor(next?.Item2.Arg), ChatHitKind.NoticeAction => CodeTipFor("Opens a terminal and runs: " + next?.Item2.Arg), _ => null };
         ToolTip.SetTip(surface, tip);
         surface.Cursor = next is not null && next.Value.Item2.Kind != ChatHitKind.Tip ? Hand : selecting || overText ? TextCursor : null;
         if (next?.Item1 == hoverHit?.RowId && next?.Item2 == hoverHit?.Hit) return;
@@ -915,12 +926,12 @@ internal sealed partial class ChatList : ScrollViewer
     private string? copiedCode;
     private DispatcherTimer? copiedTimer;
 
-    /// <summary>Puts a fenced block's code on the clipboard and shows a check on its button for a moment.</summary>
-    internal async Task CopyCodeAsync(string code)
+    /// <summary>Puts a block's text on the clipboard and shows a check on its button for a moment; <paramref name="button"/> names the button of a text that was fetched.</summary>
+    internal async Task CopyCodeAsync(string code, string? button = null)
     {
         if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
         await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, code);
-        copiedCode = code;
+        copiedCode = button ?? code;
         surface.Redraw();
         copiedTimer?.Stop();
         copiedTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };

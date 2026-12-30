@@ -13,7 +13,7 @@ internal sealed partial class AcpFolder
 {
     private readonly List<ChatItem> items = [];
     private readonly Dictionary<string, int> index = [];
-    private readonly Dictionary<string, string> full = [];
+    private readonly ChatFullTexts full = new();
     // Each call's title and kind as the agent sent them, by call id.
     private readonly Dictionary<string, (string Title, string Kind)> calls = [];
 
@@ -21,12 +21,8 @@ internal sealed partial class AcpFolder
     internal void Measure(ref ChatMemoryTally tally)
     {
         foreach (var item in items) tally.Add(item);
-        foreach (var text in full.Values)
-        {
-            var bytes = ChatMemoryTally.Text(text);
-            tally.Bytes += bytes;
-            tally.ToolBytes += bytes;
-        }
+        tally.Bytes += full.RetainedBytes;
+        tally.ToolBytes += full.RetainedBytes;
     }
 
     private readonly HashSet<string> changed = [];
@@ -42,7 +38,7 @@ internal sealed partial class AcpFolder
 
     public IReadOnlyList<ChatItem> Items => items;
 
-    public string? Detail(string id) => full.GetValueOrDefault(id);
+    public string? Detail(string id) => full.Get(id);
 
     public (IReadOnlyList<ChatItem> Items, IReadOnlyList<string> Removed, bool Reset, bool Header) Drain()
     {
@@ -113,7 +109,7 @@ internal sealed partial class AcpFolder
     }
 
     /// <summary>The conversation as it stands, to put back with <see cref="Restore"/> when a replay that cleared it fails.</summary>
-    public (IReadOnlyList<ChatItem> Items, IReadOnlyDictionary<string, string> Full) Save() => ([.. items], new Dictionary<string, string>(full));
+    public (IReadOnlyList<ChatItem> Items, IReadOnlyDictionary<string, string> Full) Save() => ([.. items], full.All());
 
     /// <summary>Replaces whatever a failed replay left with the saved conversation; the chat redraws it from the start.</summary>
     public void Restore((IReadOnlyList<ChatItem> Items, IReadOnlyDictionary<string, string> Full) saved)
@@ -126,7 +122,7 @@ internal sealed partial class AcpFolder
             seq = Math.Max(seq, item.Seq);
             if (item.Id.Length > 1 && char.IsAsciiLetterLower(item.Id[0]) && int.TryParse(item.Id.AsSpan(1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number)) counter = Math.Max(counter, number);
         }
-        foreach (var (id, text) in saved.Full) full[id] = text;
+        foreach (var (id, text) in saved.Full) full.Set(id, text);
     }
 
     private void Put(ChatItem item)
@@ -399,7 +395,7 @@ internal sealed partial class AcpFolder
         }
         var input = update["rawInput"] is { } raw ? AcpLocalJson.Input(raw) : existing?.Input ?? AcpLocalJson.Input(null);
         var truncated = output is { } o && o.Length > ChatContract.OutputLimit;
-        if (truncated) full[id] = output!;
+        if (truncated) full.Set(id, output!);
         var summary = existing?.Summary ?? (subagent is not null && shown is not null ? shown : path is { Length: > 0 } ? path : null);
         Put(new ChatToolItem(id, existing?.Seq ?? Next(), name, input, state) { ParentId = ParentOf(update) ?? existing?.ParentId, Summary = summary, Output = truncated ? output![..ChatContract.OutputLimit] : output, OutputTruncated = truncated, FilePath = path, FileLine = fileLine, A2ui = a2ui ?? ChatA2ui.FromText(output) });
     }

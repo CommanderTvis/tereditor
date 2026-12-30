@@ -10,7 +10,7 @@ using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.Chat.UI;
 
-internal enum ChatHitKind { Toggle, Allow, Deny, Always, Rewind, Fork, OpenDiff, OpenFile, LoadFull, Link, EditInput, OpenThread, OpenText, Pick, OtherText, Submit, CancelAsk, Retry, StopShell, CopyCode, Tip, DismissSide, NoticeAction, NoticeRequest, Jump }
+internal enum ChatHitKind { Toggle, Allow, Deny, Always, Rewind, Fork, OpenDiff, OpenFile, LoadFull, Link, EditInput, OpenThread, OpenText, Pick, OtherText, Submit, CancelAsk, Retry, StopShell, CopyCode, CopyPart, Tip, DismissSide, NoticeAction, NoticeRequest, Jump }
 
 // Group ties the per-line rectangles of one wrapped link together; 0 means the hit is a single rectangle.
 internal readonly record struct ChatHit(Rect Bounds, ChatHitKind Kind, string? Arg = null, int Group = 0);

@@ -19,7 +19,7 @@ internal sealed partial class ChatFolder
     private readonly HashSet<string> dirty = [];
     private readonly List<string> removed = [];
     private readonly Dictionary<string, JsonElement> questionInput = [];
-    private readonly Dictionary<string, string> fullText = [];
+    private readonly ChatFullTexts fullText = new();
     // Per API message: how many blocks of each type have been seen, so the nth streamed block and the nth block of the
     // complete message meet in one item.
     private readonly Dictionary<string, Dictionary<string, int>> started = [];
@@ -34,12 +34,8 @@ internal sealed partial class ChatFolder
     internal void Measure(ref ChatMemoryTally tally)
     {
         foreach (var item in items.Values) tally.Add(item);
-        foreach (var text in fullText.Values)
-        {
-            var bytes = ChatMemoryTally.Text(text);
-            tally.Bytes += bytes;
-            tally.ToolBytes += bytes;
-        }
+        tally.Bytes += fullText.RetainedBytes;
+        tally.ToolBytes += fullText.RetainedBytes;
     }
 
     public ChatHeader Header { get; private set; } = new(ChatStatus.Starting);
@@ -51,7 +47,10 @@ internal sealed partial class ChatFolder
 
     public ChatItem? Item(string id) => items.GetValueOrDefault(id);
 
-    public string? FullText(string id) => fullText.GetValueOrDefault(id);
+    public string? FullText(string id) => fullText.Get(id);
+
+    /// <summary>The bytes the whole outputs take, for the memory checks.</summary>
+    internal long FullTextBytes => fullText.RetainedBytes;
 
     public string? ToolOfRequest(string requestId) => toolOfRequest.GetValueOrDefault(requestId);
 
@@ -167,7 +166,7 @@ internal sealed partial class ChatFolder
     {
         var id = "n:" + (sequence + 1);
         var shown = Cut(text, out var cut);
-        if (cut) fullText[id] = text;
+        if (cut) fullText.Set(id, text);
         var item = new ChatNoticeItem(id, Next(), level, shown) { Category = kind, Subtype = subtype, Retryable = retryable };
         Put(item);
         return item;
@@ -713,13 +712,13 @@ internal sealed partial class ChatFolder
         }
         a2ui ??= ChatA2ui.FromText(all);
         var shown = Cut(all, out var cut);
-        if (cut) fullText[id] = all; else fullText.Remove(id);
+        if (cut) fullText.Set(id, all); else fullText.Remove(id);
         var failed = Flag(block, "is_error");
         SettleQuestion(id, all);
         var done = tool with { FileLine = (failed ? null : FirstChangedLine(message)) ?? tool.FileLine, Output = shown, OutputTruncated = cut, A2ui = a2ui, State = tool.State == ChatToolState.Denied ? ChatToolState.Denied : failed ? ChatToolState.Failed : ChatToolState.Done };
         // Code mode: the whole text is read before it is cut, so a long result keeps its closing tags.
-        if (tool.Display == ChatToolDisplay.Script) done = done with { Script = ScriptResult(id, CodeModeOutput.Script(all, failed)) };
-        else if (tool.Display == ChatToolDisplay.Wait) done = done with { Events = SettleScripts(id, CodeModeOutput.Events(all)) };
+        if (tool.Display == ChatToolDisplay.Script) done = done with { Script = ScriptResult(id, CutParts(CodeModeOutput.Script(all, failed))) };
+        else if (tool.Display == ChatToolDisplay.Wait) done = done with { Events = SettleScripts(id, CutParts(CodeModeOutput.Events(all))) };
         Put(done);
     }
 

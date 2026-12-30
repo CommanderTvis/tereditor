@@ -140,7 +140,7 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
         context.Method(ChatContract.RewindPreview, (_, _, _) => throw Unsupported("Pi cannot rewind here yet."));
         context.Method(ChatContract.Fork, (_, _, _) => throw Unsupported("Pi cannot fork here yet."));
         context.Method(ChatContract.StopTask, (_, _, _) => throw Unsupported("Pi has no background tasks."));
-        context.Method(ChatContract.ItemDetail, (p, _, _) => ValueTask.FromResult(new ChatDetail(Session(p.WorkspaceId, p.ChatId).ItemDetail(p.ItemId) ?? "")));
+        context.Method(ChatContract.ItemDetail, (p, _, ct) => new ValueTask<ChatDetail>(Task.Run(() => new ChatDetail(Session(p.WorkspaceId, p.ChatId).ItemDetail(p.ItemId) ?? ""), ct)));
         context.Method(ChatContract.Sessions, (p, _, ct) => new ValueTask<ChatSessionList>(Task.Run(async () => ListSessions(await RootOf(p.WorkspaceId, ct), ct), ct)));
         context.Method(ChatContract.Files, async (p, _, ct) => await FindFilesAsync(p, ct));
         context.Method(ChatContract.CompletePath, async (p, _, ct) => await CompletePathAsync(p, ct));

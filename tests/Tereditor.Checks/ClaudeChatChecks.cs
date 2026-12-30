@@ -247,6 +247,7 @@ internal static partial class ClaudeChatChecks
     {
         ClaudeChatSemanticsChecks.Run();
         ClaudeChatCodeModeChecks.Run();
+        ClaudeChatCodeModeChecks.LargeParts();
         if (OperatingSystem.IsWindows()) return;
         var directory = Path.Combine(root, "claude-chat");
         var previous = new Dictionary<string, string?>();

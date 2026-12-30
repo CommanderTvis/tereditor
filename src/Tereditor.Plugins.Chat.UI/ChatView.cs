@@ -983,6 +983,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
             case ChatHitKind.Link when arg is not null && Markdown.SafeLink(arg): OpenUrl(arg); break;
             case ChatHitKind.Link when arg is not null && arg.StartsWith("file:", StringComparison.Ordinal): _ = OpenFileLink(arg[5..]); break;
             case ChatHitKind.LoadFull: _ = LoadFull(row); break;
+            case ChatHitKind.CopyPart when arg is not null: _ = CopyPart(row, arg); break;
             case ChatHitKind.OpenText when arg is not null: _ = OpenText(row, arg); break;
             case ChatHitKind.Rewind when row.Item.Uuid is { } uuid: ShowRewind(uuid, row); break;
             case ChatHitKind.Fork when row.Item.Uuid is { } uuid: _ = Fork(uuid); break;
@@ -1154,12 +1155,39 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         catch (Exception error) when (error is not OperationCanceledException) { env.Notify(PluginNotificationKind.Error, "Couldn't load the full output", ChatErrors.Text(error)); }
     }
 
+    // One part of a script's output, whole: "logs", "value", or either with the number of the script a wait row brought ("logs#3").
+    private async Task<string?> FetchPart(ChatRow row, string arg)
+    {
+        var at = arg.IndexOf('#');
+        try
+        {
+            var detail = await env.Client.RequestAsync(ChatContract.ItemDetail, new ChatDetailParams(workspaceId, chatId, row.Id)
+            { Part = at < 0 ? arg : arg[..at], Eval = at < 0 ? null : int.Parse(arg.AsSpan(at + 1), System.Globalization.CultureInfo.InvariantCulture) });
+            return detail.Text;
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            env.Notify(PluginNotificationKind.Error, "Couldn't load the full output", ChatErrors.Text(error));
+            return null;
+        }
+    }
+
+    private async Task CopyPart(ChatRow row, string arg)
+    {
+        if (await FetchPart(row, arg) is { } text) await list.CopyCodeAsync(text, arg);
+    }
+
     // A clipped IN or OUT row opens its whole text in a dialog; an output the wire cut is fetched first.
     private async Task OpenText(ChatRow row, string which)
     {
         if (row.Item is not ChatToolItem tool) return;
         var text = which == "in" ? ToolCards.InText(tool) : row.Full ?? tool.Output ?? "";
-        if (which != "in" && tool.OutputTruncated && row.Full is null)
+        if (which is not ("in" or "out"))
+        {
+            if (await FetchPart(row, which) is not { } part) return;
+            text = part;
+        }
+        else if (which != "in" && tool.OutputTruncated && row.Full is null)
         {
             await LoadFull(row);
             text = transcript.Row(row.Id)?.Full ?? text;

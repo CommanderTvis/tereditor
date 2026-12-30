@@ -180,9 +180,13 @@ public sealed record ChatScriptOutput
     public string? SettledIn { get; init; }
     /// <summary>The lines the script logged, joined by newlines.</summary>
     public string? Logs { get; init; }
+    /// <summary>How many lines <see cref="Logs"/> has in full when the wire cut it at <see cref="ChatContract.OutputLimit"/>; null when it is whole.</summary>
+    public int? LogsLines { get; init; }
     /// <summary>The returned value as text; JSON is indented when <see cref="ValueIsJson"/> is set.</summary>
     public string? Value { get; init; }
     public bool ValueIsJson { get; init; }
+    /// <summary>As <see cref="LogsLines"/>, for <see cref="Value"/>.</summary>
+    public int? ValueLines { get; init; }
     /// <summary>The error the script threw, its first line first; the stack trace apart.</summary>
     public string? Error { get; init; }
     public string? Stack { get; init; }
@@ -686,7 +690,13 @@ public sealed record ChatRewindParams(string WorkspaceId, string ChatId, string 
 
 public sealed record ChatTaskParams(string WorkspaceId, string ChatId, string TaskId);
 
-public sealed record ChatDetailParams(string WorkspaceId, string ChatId, string ItemId);
+public sealed record ChatDetailParams(string WorkspaceId, string ChatId, string ItemId)
+{
+    /// <summary>Asks for one part of a script's output (<see cref="ChatContract.LogsPart"/>, <see cref="ChatContract.ValuePart"/>) instead of the item's whole text.</summary>
+    public string? Part { get; init; }
+    /// <summary>The script's number, for a row that waited for several.</summary>
+    public int? Eval { get; init; }
+}
 
 public sealed record ChatDetail(string Text);
 
@@ -863,6 +873,9 @@ public static class ChatContract
 
     /// <summary>The wire cut for a tool's output and a notice's text; the rest is fetched with <see cref="ItemDetail"/>.</summary>
     public const int OutputLimit = 16 * 1024;
+
+    /// <summary>The parts of a script's output that <see cref="ItemDetail"/> gives whole.</summary>
+    public const string LogsPart = "logs", ValuePart = "value";
 
     /// <summary>The question of a <c>/btw</c> side question (empty when none was typed); null when the text is not one.</summary>
     public static string? SideQuestion(string text)

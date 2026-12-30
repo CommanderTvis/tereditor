@@ -14,18 +14,14 @@ internal sealed class PiFolder
 {
     private readonly List<ChatItem> items = [];
     private readonly Dictionary<string, int> index = [];
-    private readonly Dictionary<string, string> full = [];
+    private readonly ChatFullTexts full = new();
 
     /// <summary>Under the session's gate: what this conversation keeps, for the memory log.</summary>
     internal void Measure(ref ChatMemoryTally tally)
     {
         foreach (var item in items) tally.Add(item);
-        foreach (var text in full.Values)
-        {
-            var bytes = ChatMemoryTally.Text(text);
-            tally.Bytes += bytes;
-            tally.ToolBytes += bytes;
-        }
+        tally.Bytes += full.RetainedBytes;
+        tally.ToolBytes += full.RetainedBytes;
     }
 
     private readonly HashSet<string> changed = [];
@@ -42,7 +38,7 @@ internal sealed class PiFolder
 
     public IReadOnlyList<ChatItem> Items => items;
 
-    public string? Detail(string id) => full.GetValueOrDefault(id);
+    public string? Detail(string id) => full.Get(id);
 
     /// <summary>What changed since the last call: the items to publish, the ids to drop, whether to start over and whether the header moved.</summary>
     public (IReadOnlyList<ChatItem> Items, IReadOnlyList<string> Removed, bool Reset, bool Header) Drain()
@@ -320,7 +316,7 @@ internal sealed class PiFolder
             if (existing is null) return;
         }
         var cut = output is { Length: > ChatContract.OutputLimit };
-        if (output is not null && cut) full[id] = output;
+        if (output is not null && cut) full.Set(id, output);
         Put(existing with { State = state, Output = cut ? output![..ChatContract.OutputLimit] : output ?? existing.Output, OutputTruncated = cut, A2ui = a2ui ?? existing.A2ui, FileLine = (line.TryGetProperty("result", out var result) ? FirstChangedLine(result) : null) ?? existing.FileLine });
     }
 
@@ -360,7 +356,7 @@ internal sealed class PiFolder
                 {
                     var output = ResultText(message);
                     Put(tool with { State = Bool(message, "isError") ? ChatToolState.Failed : ChatToolState.Done, Output = output.Length > ChatContract.OutputLimit ? output[..ChatContract.OutputLimit] : output, OutputTruncated = output.Length > ChatContract.OutputLimit, A2ui = ResultA2ui(message), FileLine = FirstChangedLine(message) ?? tool.FileLine });
-                    if (output.Length > ChatContract.OutputLimit) full[id] = output;
+                    if (output.Length > ChatContract.OutputLimit) full.Set(id, output);
                 }
                 break;
         }

@@ -195,8 +195,9 @@ internal sealed class ClaudeChatHost
             await Session(p.WorkspaceId, p.ChatId).StopTaskAsync(p.TaskId);
             return new Ack();
         });
-        context.Method(ChatContract.ItemDetail, (p, _, _) =>
-            ValueTask.FromResult(new ChatDetail(Session(p.WorkspaceId, p.ChatId).ItemDetail(p.ItemId) ?? "")));
+        // A whole output is unpacked and a script's part is read out of it: work for a pool thread, not the caller's.
+        context.Method(ChatContract.ItemDetail, (p, _, ct) =>
+            Task.Run(() => new ChatDetail(Session(p.WorkspaceId, p.ChatId).ItemDetail(p.ItemId, p.Part, p.Eval) ?? ""), ct).ToValueTask());
         context.Method(ChatContract.Sessions, (p, _, ct) => Task.Run(() => ListSessions(p.WorkspaceId, ct), ct).ToValueTask());
         context.Method(ChatContract.Files, async (p, _, ct) => await FindFilesAsync(p, ct));
         context.Method(ChatContract.CompletePath, (p, _, ct) => Task.Run(() => CompletePath(p, ct), ct).ToValueTask());

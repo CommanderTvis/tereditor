@@ -11,6 +11,40 @@ internal sealed partial class ChatFolder
     private readonly Dictionary<int, string> scriptCalls = [];
     private readonly Dictionary<int, (ChatScriptOutput Output, string Deliverer)> lateScripts = [];
 
+    // The chat draws a part's first lines and fetches the rest (ScriptPart), so an item never holds a megabyte of log.
+    private static ChatScriptOutput CutParts(ChatScriptOutput output)
+    {
+        var logs = Cut(output.Logs ?? "", out var cutLogs);
+        var value = Cut(output.Value ?? "", out var cutValue);
+        return output with
+        {
+            Logs = output.Logs is null ? null : logs,
+            LogsLines = cutLogs ? Lines(output.Logs!) : null,
+            Value = output.Value is null ? null : value,
+            ValueLines = cutValue ? Lines(output.Value!) : null,
+            Error = output.Error is null ? null : Cut(output.Error, out _),
+            Stack = output.Stack is null ? null : Cut(output.Stack, out _),
+            Notes = output.Notes is null ? null : Cut(output.Notes, out _)
+        };
+    }
+
+    private static IReadOnlyList<ChatScriptEvent> CutParts(IReadOnlyList<ChatScriptEvent> events) =>
+        [.. events.Select(item => item with { Text = item.Text is null ? null : Cut(item.Text, out _), Output = item.Output is null ? null : CutParts(item.Output) })];
+
+    private static int Lines(string text) => text.AsSpan(0, text.Length - 1).Count('\n') + 1;
+
+    /// <summary>A script's whole logs or value, read again from the row's own output, or from the row that delivered a dispatched script's result.</summary>
+    internal string? ScriptPart(string id, string part, int? eval)
+    {
+        if (items.GetValueOrDefault(id) is not ChatToolItem tool) return null;
+        var source = tool.Script is { Settled: true, SettledIn: { } deliverer } && items.GetValueOrDefault(deliverer) is ChatToolItem delivered ? delivered : tool;
+        if ((FullText(source.Id) ?? source.Output) is not { } text) return null;
+        var output = source.Display == ChatToolDisplay.Wait
+            ? CodeModeOutput.Events(text).FirstOrDefault(item => item.Output is not null && item.Eval == (eval ?? tool.Script?.Eval))?.Output
+            : CodeModeOutput.Script(text, source.State == ChatToolState.Failed);
+        return part switch { ChatContract.LogsPart => output?.Logs, ChatContract.ValuePart => output?.Value, _ => null };
+    }
+
     private ChatScriptOutput ScriptResult(string callId, ChatScriptOutput output)
     {
         if (!output.Dispatched || output.Eval is not { } eval) return output;
@@ -50,10 +84,10 @@ internal sealed partial class ChatFolder
         Put(new ChatToolItem(id, existing?.Seq ?? Next(), "Events", ClaudeJson.EmptyObject(), ChatToolState.Done)
         {
             Display = ChatToolDisplay.Wait,
-            Events = SettleScripts(id, CodeModeOutput.Events(text)),
+            Events = SettleScripts(id, CutParts(CodeModeOutput.Events(text))),
             Output = Cut(text, out var cut),
             OutputTruncated = cut
         });
-        if (cut) fullText[id] = text; else fullText.Remove(id);
+        if (cut) fullText.Set(id, text); else fullText.Remove(id);
     }
 }

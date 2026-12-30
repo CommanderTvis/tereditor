@@ -10,7 +10,8 @@ namespace Tereditor.Plugins.Chat.UI;
 /// <summary>
 /// Code mode rows: a script card's code as a highlighted block with its result read into parts (logs, the returned value, the
 /// error with its stack folded, notes), and the quiet one-line row of a call that only waits for events. A block longer than
-/// <see cref="ScriptLines"/> lines shows its head and opens in full on a click; the rest of the text is still copied whole.
+/// <see cref="ScriptLines"/> lines shows its head and opens in full on a click; the rest of the text is still copied whole. A part the
+/// wire cut is fetched for both.
 /// </summary>
 internal sealed partial class ChatRowLayout
 {
@@ -25,10 +26,12 @@ internal sealed partial class ChatRowLayout
 
     private void ScriptParts(ChatScriptOutput output, string? which)
     {
+        // A wait row holds several scripts' parts, so its argument names the script too.
+        string Part(string name) => which is null && output.Eval is { } eval ? name + "#" + eval : name;
         if (output.Dispatched && !output.Settled) Block("Still running. Its result comes with a later wait.", Ui.Muted, 11, italic: true);
         if (output.Tools is { Count: > 0 } tools) Block((tools.Count == 1 ? "1 tool call: " : $"{tools.Count} tool calls: ") + string.Join(", ", tools), Ui.Muted, 11);
-        if (output.Logs is { Length: > 0 } logs) { PartLabel("Logs"); CodeBox(logs, null, Ui.Elevated, which); }
-        if (output.Value is { Length: > 0 } value) { PartLabel("Result"); CodeBox(value, output.ValueIsJson ? "json" : null, Ui.Hover, which); }
+        if (output.Logs is { Length: > 0 } logs) { PartLabel("Logs"); CodeBox(logs, null, Ui.Elevated, which, output.LogsLines, Part(ChatContract.LogsPart)); }
+        if (output.Value is { Length: > 0 } value) { PartLabel("Result"); CodeBox(value, output.ValueIsJson ? "json" : null, Ui.Hover, which, output.ValueLines, Part(ChatContract.ValuePart)); }
         if (output.Error is { Length: > 0 } error)
         {
             var stack = output.Stack is { Length: > 0 } trace ? trace.Split('\n') : [];
@@ -48,23 +51,25 @@ internal sealed partial class ChatRowLayout
     private void PartLabel(string text) => Block(text, Ui.Hint, 11, maxLines: 1);
 
     // A monospace block on a fill with a copy button at its top-right corner; code in a known language is colored once its runs are ready.
-    private void CodeBox(string text, string? language, IBrush background, string? which)
+    // With wireLines the text is only the start the host sent of a part that has so many lines, and part is the argument that fetches it.
+    private void CodeBox(string text, string? language, IBrush background, string? which, int? wireLines = null, string? part = null)
     {
-        var lines = ToolCards.Lines(text);
+        var lines = wireLines ?? ToolCards.Lines(text);
         var shown = lines > ScriptLines ? Head(text, ScriptLines, out _) : text;
         if (shown.Length > ChatSyntax.Limit) shown = shown[..ChatSyntax.Limit];
-        var cut = shown.Length < text.Length;
+        var cut = shown.Length < text.Length || wireLines is not null;
+        if (wireLines is not null) which = part;
         var top = y;
         var layout = Make(shown.Length == 0 ? " " : shown, Ui.TextBrush, 12, inner - 16 - 24, mono: true, spans: language is null ? null : Colored(shown, language));
         fills.Add(new(new Rect(left, y, inner, layout.Height + 12), background, 4, null));
         Place(layout, left + 8, y + 6);
         var button = new Rect(left + inner - 26, top + 4, 20, 20);
-        hits.Add(new(button, ChatHitKind.CopyCode, text));
-        copies.Add((button, text));
+        hits.Add(wireLines is null ? new(button, ChatHitKind.CopyCode, text) : new(button, ChatHitKind.CopyPart, part));
+        copies.Add((button, wireLines is null ? text : part!));
         y += layout.Height + 12 + 2;
         if (cut && which is not null)
         {
-            var more = Make($"Show all {Units.Count(lines, "line")}", Ui.Accent, 11, 200, maxLines: 1);
+            var more = Make(lines == 1 ? "Show all" : $"Show all {Units.Count(lines, "line")}", Ui.Accent, 11, 200, maxLines: 1);
             var box = Place(more, left + 4, y, selectable: false);
             hits.Add(new(box.Inflate(2), ChatHitKind.OpenText, which));
             y += more.Height + 4;

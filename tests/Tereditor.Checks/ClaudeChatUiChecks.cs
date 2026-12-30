@@ -1747,6 +1747,8 @@ internal static partial class ClaudeChatUiChecks
         void PressUp() => view.Input.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Up });
         void PressEsc() => view.Input.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
         var budget = ChatView.RecalledImageBudget;
+        var file = Path.Combine(Path.GetTempPath(), "tereditor-recall-" + Guid.NewGuid().ToString("N")[..8] + ".png");
+        File.WriteAllBytes(file, png);
         try
         {
             Frame(window); Frame(window);
@@ -1778,6 +1780,21 @@ internal static partial class ClaudeChatUiChecks
             PressEsc();
             Require(view.Input.Text == "[Image #1] " && view.Attachments is [{ Name: "Image #1", Data.Length: > 0 }], $"Esc puts the draft back with its own image ('{view.Input.Text}').");
 
+            // An image that came from a file is not kept: the file is read again for the recall, and one that is gone is plain text.
+            ChatView.ForgetLocalDrafts();
+            view.Input.Text = "";
+            view.AddAttachment(file);
+            Await(view.Submit());
+            Require(chat.SendParams.Last() is { Attachments: [{ Data.Length: > 0 }] }, "A picked image goes out with its bytes.");
+            Require(ChatView.Histories[(Workspace, Chat)][^1].Images is [{ Item: { Data: null, Path.Length: > 0 } }], "The history keeps a picked image's path, not its bytes.");
+            PressUp();
+            Await(view.Submit());
+            Require(chat.SendParams.Last() is { Attachments: [{ Name: "Image #1", Data.Length: > 0 }] }, "A recalled message reads its picked image again before it goes out.");
+            File.Delete(file);
+            PressUp();
+            E2eWorkspace.Until(() => view.Attachments.Count == 0 && view.DraftNote is not null);
+            Require(view.Input.Text!.Contains("[Image #1]", StringComparison.Ordinal), "A picked image whose file is gone recalls as plain text.");
+
             // Over the budget the images are dropped: the pointer recalls as plain text, the composer says so, and nothing is sent for it.
             ChatView.ForgetLocalDrafts();
             ChatView.RecalledImageBudget = 0;
@@ -1792,7 +1809,7 @@ internal static partial class ClaudeChatUiChecks
             Require(chat.SendParams.Last() is { Text: "[Image #1] dropped", Attachments: null or [] }, "A send of a dropped pointer carries no image.");
         }
         catch (Exception error) { Console.WriteLine("FAILED " + error); throw; }
-        finally { window.Close(); ChatView.RecalledImageBudget = budget; ChatView.Histories.Remove((Workspace, Chat)); ChatView.ForgetLocalDrafts(); }
+        finally { window.Close(); File.Delete(file); ChatView.RecalledImageBudget = budget; ChatView.Histories.Remove((Workspace, Chat)); ChatView.ForgetLocalDrafts(); }
     }
 
     // A long file name and a pasted image in a narrow composer: every chip stays inside the composer (trimmed or wrapped, never cut off at its edge)
@@ -3045,6 +3062,7 @@ internal static partial class ClaudeChatUiChecks
             var text = "";
             string[] pieces = ["Here is the plan.\n\n", "- first item\n", "- second item with more words to wrap around the line a bit\n\n", "```cs\n", "var a = 1;\n", "var b = 2;\n", "```\n\n", "| a | b |\n|---|---|\n| 1 | 2 |\n\n", "And a closing paragraph that is long enough to wrap onto a second line of the view, repeated. And a closing paragraph that is long enough to wrap onto a second line."];
             var passes = view.List.Passes;
+            var heights = view.List.CachedHeights;
             for (var step = 0; step < pieces.Length; step++)
             {
                 text += pieces[step];
@@ -3058,6 +3076,7 @@ internal static partial class ClaudeChatUiChecks
                 Require(seen[at].Extent >= seen[at - 1].Extent - 0.5, $"The extent never shrinks while text only grows (step {at}: {seen[at - 1].Extent} then {seen[at].Extent}).");
                 Require(seen[at].Offset >= seen[at - 1].Offset - 0.5, $"The pinned offset never steps back while text only grows (step {at}: {seen[at - 1].Offset} then {seen[at].Offset}).");
             }
+            Require(view.List.CachedHeights <= heights + 1, $"A streamed reply keeps one height, not one for each of its {pieces.Length} states ({heights} then {view.List.CachedHeights}).");
             Require(view.List.Stuck && scroller.Offset.Y >= scroller.Extent.Height - scroller.Viewport.Height - 4, "The stream keeps following the end.");
         }
         finally { window.Close(); }
