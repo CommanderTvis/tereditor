@@ -10,6 +10,13 @@ Rules for adding to it: one short entry per landed task (heading `## 2026-12-29 
 button under the list. It now subtracts what sits above, and the floor is 300 (was 360) so the smallest card fits.
 Checked headless on macOS (`--providers-ui`, `--acp`); not seen in the running app.
 
+## 2026-12-29 — Memory the live app keeps
+
+Closing Settings frees its controls (a class-based style on every control pinned them), Claude Code usage keeps sums instead of a record
+per message, only network clients make a terminal keep its resume ring (`TerminalAttachRequest.Resumable`), and chats hold long outputs
+compressed (`ChatFullTexts`) and script parts cut (`ChatDetailParams.Part`). Linux soak, 8 rounds: live heap 59.0 to 45.5 MB.
+`ConserveMemory` stays 5: 6 and 7 add half-second blocking collections. Numbers: `performance/memory-budget.md`. Not measured on macOS.
+
 ## 2026-12-30 — Skia terminal declares itself like Ghostty did
 
 The Skia terminal answered XTVERSION `libghostty`, DA1 `62;22`, DA2 `1;0;0` and no XTGETTCAP TN or color scheme, and the shell's window

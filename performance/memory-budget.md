@@ -226,6 +226,45 @@ was compiled. On the Mac:
 5. Close hidden terminal tabs one at a time and count the 4096K regions after each; then A/B the Metal and Skia terminal
    renderers.
 
+## What the 17 h Mac session kept (2026-12-29)
+
+The Mac figures are the user's: footprint 1207 MB, committed 575 MB, live 330 MB. Everything below was measured on Linux with
+`--memory-soak 8`, before and after, one run each. Heaps are after full collections.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Live heap after round 8 | 59.0 MB | 45.5 MB |
+| Committed after round 8 | 81.8 MB | 62.6 MB |
+| Strings in the end dump | 17.7 MB | 11.2 MB |
+| Byte arrays in the end dump | 8.0 MB | 6.0 MB |
+| Terminal replay and resume buffers | 2.3 MB | 0.3 MB |
+| Settings controls alive after closing it (`--memory-leaks`) | 3395 of 3646 | 0 |
+
+- Settings: `Grid.touch-projects :is(Control)` made every control listen to its ancestors' classes. A `Viewbox` inside a
+  check box never detaches its inner container's styles, so one check box kept the whole page it was on. The style repeated an
+  inherited property and is gone. The Bedrock and Vertex views also watched their settings for life. Never add a style whose
+  target is any control and whose ancestor is matched by a class.
+- Claude Code usage: 64 messages per transcript keep their own record and the rest are one sum. The Mac had 125,600 records.
+- Terminals: only a client that can reconnect (over the network) makes the host keep the 1 MB resume ring.
+- Chat: whole outputs over 16 KB are held compressed, script logs and values are cut at 16 KB and fetched on demand, sent
+  images that came from a file are read again on recall, and pasted ones share 16 MB instead of 64 MB.
+
+The soak still grows about 0.8 MB a round. Most of that is the chat it keeps open: tool rows hold up to 16 KB of output each.
+Find in chat searches that text, so a lower limit would make Find miss more.
+
+`ConserveMemory` was tried on a synthetic heap (about 240 MB live, random replacement of small objects, strings and large
+buffers, no forced collections, 25 s, two runs each):
+
+| Value | Average committed | Blocking full collections, longest |
+| --- | ---: | --- |
+| 5 (shipped) | 538 MB | none |
+| 6 | 456 MB | 1, 433 to 488 ms |
+| 7 | 379 MB | 3, 689 to 698 ms |
+
+6 and 7 buy memory with half-second freezes, so 5 stays. The compaction `IdleMemoryTrim` already runs brought every value back to
+the live size (237 to 241 MB) in 0.5 to 0.6 s, when nobody is typing. How much of the Mac's 245 MB goes away with less garbage
+from the changes above is for the next Mac run to say.
+
 ## The next Mac measurement
 
 The app now draws every terminal with Skia, so the Metal numbers above describe the renderer it no longer starts, and the
