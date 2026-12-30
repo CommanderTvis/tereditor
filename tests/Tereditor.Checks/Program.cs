@@ -775,6 +775,7 @@ internal static class Program
         if (args.SequenceEqual(["--terminal-replay"]))
         {
             TerminalReplayChecks.Run();
+            TerminalDeclarationChecks.Run();
             return;
         }
         if (args.SequenceEqual(["--terminal-watch-replay"]))

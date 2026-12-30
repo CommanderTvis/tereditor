@@ -181,7 +181,7 @@
         <row><cell><c>--ghostty-skia</c></cell><cell>Skia input, pixels and PTY, and that the app offers no other terminal renderer.</cell></row>
         <row><cell><c>--shared-terminals</c></cell><cell>Two-client terminal sharing, watching, take-over.</cell></row>
         <row><cell><c>--notifications</c></cell><cell>Away notifications with a recording notifier; none posts a real one.</cell></row>
-        <row><cell><c>--terminal-replay</c></cell><cell>Filtering of terminal queries in recorded screens.</cell></row>
+        <row><cell><c>--terminal-replay</c></cell><cell>Filtering of terminal queries in recorded screens, and what the terminal answers about itself (Kitty graphics probe before DA1, XTVERSION, device attributes, XTGETTCAP, sizes, color scheme, Kitty keyboard).</cell></row>
         <row><cell><c>--terminal-links</c></cell><cell>Terminal file and web links: lookup, Skia underlines and OSC 8 hyperlinks, failed-command badges, workbench navigation; the native renderers on macOS.</cell></row>
         <row><cell><c>--terminal-wrapped-links</c></cell><cell>Wrapped file links: the host parser (a path a program wrapped itself, folder prefix not linked), a headless Skia view with soft-wrapped and hard-wrapped paths at every wrap position, wide characters, punctuation and width changes, and the open route to a host file outside the workspace (local and remote host, missing file toast). Gate case <c>terminal-wrapped-links</c>.</cell></row>
         <row><cell><c>--terminal-badges</c></cell><cell>Skia failed-command badges follow their line, skip the alternate screen and go with erased lines.</cell></row>

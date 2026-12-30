@@ -59,6 +59,7 @@ internal static class GhosttySkiaChecks
         CheckClusters();
         CheckLigatures();
         CheckImages();
+        TerminalDeclarationChecks.Run();
         CheckScrollbackLimit();
         CheckPlaceholderCells();
         CheckUrls();

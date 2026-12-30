@@ -36,7 +36,7 @@ internal static class TerminalReplayChecks
         var restored = new TerminalRecorder();
         restored.Restore(bytes);
         Require(Encoding.UTF8.GetString(restored.Snapshot()) == "\x1b[0m" + visible, "Old recordings must be filtered on restore too.");
-        var otherQueries = "\x1bZ\x1b[>0c\x1b[?6n\x1b[?2026$p\x1b[>q\x1b[14t\x1b[18t\x1bP$qm\x1b\\\x1bP+q544e\x1b\\\x1b]4;0;?\x07\x1b]52;c;?\x07";
+        var otherQueries = "\x1bZ\x1b[>0c\x1b[?6n\x1b[?2026$p\x1b[>q\x1b[14t\x1b[18t\x1bP$qm\x1b\\\x1bP+q544e\x1b\\\x1b]4;0;?\x07\x1b]52;c;?\x07\x1b[=c\x1b[?996n\x1b[16t\x1b[?u\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\";
         Require(TerminalReplay.WithoutQueries(Encoding.UTF8.GetBytes(otherQueries)).Length == 0, "Capability, mode, geometry and clipboard queries must not replay.");
         KittyGraphicsRevive();
         AlternateReplay();

@@ -2,6 +2,7 @@
 // sized structs and opaque iterators that change between unreleased revisions; this file is the only
 // code that tracks them. The managed side holds one lock around every call: writes come from the parsing thread,
 // everything else from the UI thread.
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <ghostty/vt.h>
@@ -113,6 +114,9 @@ typedef struct {
     size_t image_capacity;
     bool option_as_alt;
     bool triple_output;
+    // Whether the theme's background is light, for the color scheme report (CSI ? 996 n).
+    bool light_background;
+    char xtversion[64];
     // When the last selection press happened; zero before the first one.
     uint64_t pressed_ns;
     // OSC 133: the command line being typed, the command running, and the command lines of commands that failed.
@@ -152,6 +156,39 @@ static bool report_size(GhosttyTerminal terminal, void *userdata, GhosttySizeRep
     ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_ROWS, &size->rows);
     size->cell_width = vt->cell_width;
     size->cell_height = vt->cell_height;
+    return true;
+}
+
+// What programs read to tell this terminal from others. The Ghostty app answered the same, so a program that
+// recognizes Ghostty (Kitty graphics and keyboard, synchronized output) recognizes this terminal.
+static GhosttyString report_xtversion(GhosttyTerminal terminal, void *userdata) {
+    (void)terminal;
+    gav_vt *vt = userdata;
+    int length = snprintf(vt->xtversion, sizeof vt->xtversion, "ghostty %s", ghostty_version());
+    return (GhosttyString){ (const uint8_t *)vt->xtversion, length > 0 && (size_t)length < sizeof vt->xtversion ? (size_t)length : 0 };
+}
+
+// A VT220 with color, and clipboard access where a program's OSC 52 reaches one, as the Ghostty app reported itself
+// (CSI ? 62 ; 22 ; 52 c, CSI > 1 ; 10 ; 0 c).
+static bool report_attributes(GhosttyTerminal terminal, void *userdata, GhosttyDeviceAttributes *attributes) {
+    (void)terminal;
+#ifdef __APPLE__
+    bool clipboard = true;
+#else
+    bool clipboard = ((gav_vt *)userdata)->copy != NULL;
+#endif
+    attributes->primary.conformance_level = GHOSTTY_DA_CONFORMANCE_VT220;
+    attributes->primary.features[attributes->primary.num_features++] = GHOSTTY_DA_FEATURE_ANSI_COLOR;
+    if (clipboard) attributes->primary.features[attributes->primary.num_features++] = GHOSTTY_DA_FEATURE_CLIPBOARD;
+    attributes->secondary.device_type = GHOSTTY_DA_DEVICE_TYPE_VT220;
+    attributes->secondary.firmware_version = 10;
+    (void)userdata;
+    return true;
+}
+
+static bool report_color_scheme(GhosttyTerminal terminal, void *userdata, GhosttyColorScheme *scheme) {
+    (void)terminal;
+    *scheme = ((gav_vt *)userdata)->light_background ? GHOSTTY_COLOR_SCHEME_LIGHT : GHOSTTY_COLOR_SCHEME_DARK;
     return true;
 }
 
@@ -338,6 +375,12 @@ GAV_API gav_vt *gav_vt_new(uint16_t columns, uint16_t rows, size_t scrollback_by
     ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_WRITE_PTY, (const void *)write_pty);
     ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_SEMANTIC_PROMPT, (const void *)on_semantic_prompt);
     ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_SIZE, (const void *)report_size);
+    ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_XTVERSION, (const void *)report_xtversion);
+    ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_DEVICE_ATTRIBUTES, (const void *)report_attributes);
+    ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_COLOR_SCHEME, (const void *)report_color_scheme);
+    // The TERM the host gives every shell (PtyTerminalService); XTGETTCAP TN must agree with it.
+    GhosttyString name = { (const uint8_t *)"xterm-256color", 14 };
+    ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_TERMINFO_NAME, &name);
 #ifdef __APPLE__
     gav_vt_install_clipboard(vt->terminal);
 #endif
@@ -391,6 +434,7 @@ GAV_API void gav_vt_resize(gav_vt *vt, uint16_t columns, uint16_t rows, uint32_t
 // colors: background, foreground, cursor (zero alpha: unset), then the 16 ANSI colors.
 GAV_API void gav_vt_set_colors(gav_vt *vt, const uint32_t *colors) {
     GhosttyColorRgb background = rgb(colors[0]), foreground = rgb(colors[1]), cursor = rgb(colors[2]);
+    vt->light_background = (background.r * 299 + background.g * 587 + background.b * 114) / 1000 >= 128;
     ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_COLOR_BACKGROUND, &background);
     ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_COLOR_FOREGROUND, &foreground);
     ghostty_terminal_set(vt->terminal, GHOSTTY_TERMINAL_OPT_COLOR_CURSOR, colors[2] >> 24 ? &cursor : NULL);
