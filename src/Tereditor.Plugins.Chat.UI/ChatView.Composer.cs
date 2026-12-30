@@ -605,7 +605,9 @@ internal sealed partial class ChatView
         pie.IsVisible = (remaining is not null || statsText.Length > 0) && env.Agent.Chips.Contains(ChatChips.Context) && (ChipShown(ChatChips.Context) || remaining is < 50);
         if (remaining is not { } left) { ToolTip.SetTip(pie, "Session usage"); return; }
         var percent = (int)Math.Round(left);
-        ToolTip.SetTip(pie, left < 50 ? $"{percent}% of context remaining until auto-compact.\nClick for usage, or to compact now." : $"{percent}% of context remaining. Click for usage.");
+        // A remaining share exists only when both token counts do.
+        var tokens = $"{TerminalFacts.FormatTokens(usage.ContextTokens!.Value)} of {TerminalFacts.FormatTokens(usage.ContextWindow!.Value)} tokens used.";
+        ToolTip.SetTip(pie, left < 50 ? $"{percent}% of context remaining until auto-compact.\n{tokens}\nClick for usage, or to compact now." : $"{percent}% of context remaining.\n{tokens}\nClick for usage.");
         Avalonia.Automation.AutomationProperties.SetName(pie, $"{(int)Math.Round(100 - left)}% context used \u2014 click for usage");
         if (pie.Content is PieGlyph glyph) glyph.Fraction = 1 - left / 100;
     }

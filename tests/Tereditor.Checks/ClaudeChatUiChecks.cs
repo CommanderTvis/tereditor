@@ -730,7 +730,7 @@ internal static partial class ClaudeChatUiChecks
             chat.Push(new ChatHeaderPush(Workspace, Chat, chat.Header with { Usage = new ChatUsage { ContextTokens = 50_000, ContextWindow = 200_000, MaxOutputTokens = 64_000 } })); Frame(window);
             Require(view.ContextPie.IsVisible && !(ToolTip.GetTip(view.ContextPie) as string)!.Contains("until auto-compact", StringComparison.Ordinal), "With most of the context left the usage chip does not warn.");
             chat.Push(new ChatHeaderPush(Workspace, Chat, chat.Header with { Usage = new ChatUsage { ContextTokens = 120_000, ContextWindow = 200_000, MaxOutputTokens = 64_000 } })); Frame(window);
-            Require(view.ContextPie.IsVisible && (ToolTip.GetTip(view.ContextPie) as string)!.StartsWith("28% of context remaining until auto-compact.", StringComparison.Ordinal), $"Under half the context left the pie says so (tip '{ToolTip.GetTip(view.ContextPie)}').");
+            Require(view.ContextPie.IsVisible && (ToolTip.GetTip(view.ContextPie) as string)!.StartsWith("28% of context remaining until auto-compact.\n" + Tereditor.Plugins.Agent.UI.TerminalFacts.FormatTokens(120_000) + " of " + Tereditor.Plugins.Agent.UI.TerminalFacts.FormatTokens(200_000) + " tokens used.", StringComparison.Ordinal), $"Under half the context left the pie says so (tip '{ToolTip.GetTip(view.ContextPie)}').");
             var sends = chat.Calls.Count(call => call == ChatContract.Send.Name);
             // The chip opens a popover with the stats, the meter and Compact now; that button compacts.
             var usagePanel = view.BuildUsagePanel();
