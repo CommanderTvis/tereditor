@@ -512,7 +512,8 @@ internal static class SyntaxHighlightChecks
         for (var count = 1; count <= lines.Length; count++)
         {
             var prefix = string.Join('\n', lines.Take(count));
-            Require(highlighter.Highlight(prefix, "mise.toml", null, default).SequenceEqual(new TextMateHighlighter().Highlight(prefix, "mise.toml", null, default)),
+            // Styles depend only on the text above, so a fresh pass over the prefix is the start of the whole file's. A pass per prefix took ten minutes.
+            Require(highlighter.Highlight(prefix, "mise.toml", null, default).AsSpan().SequenceEqual(fresh.AsSpan(0, Encoding.UTF8.GetByteCount(prefix))),
                 $"Incremental TOML tokenizing diverges from a fresh pass at line {count}.");
         }
         var middle = text.IndexOf(">&2", StringComparison.Ordinal);
