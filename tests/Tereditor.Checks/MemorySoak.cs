@@ -160,8 +160,9 @@ internal static class MemorySoak
             var opened = app.Window.OpenPluginTerminalAsync(where, new() { Command = registry.LauncherList.Single(launcher => launcher.Id == agent).TerminalCommand(new()) });
             Until(() => opened.IsCompleted && app.Terminals.Views.Count > count);
             var key = opened.GetAwaiter().GetResult();
-            if (agent == "claude")
-                Until(() => app.State!.Current.TerminalAgents.Any(item => item.Terminal.TabKey == key && item.Record.Kind == "claude"), "the Claude fake's hook reports give its terminal an agent record");
+            // A record that arrives late rebuilds the tab strip, which can take a start button away in the middle of a click.
+            if (agent is "claude" or "codex")
+                Until(() => app.State!.Current.TerminalAgents.Any(item => item.Terminal.TabKey == key && item.Record.Kind == agent), "the fake's hook reports give its terminal an agent record");
             return (key, app.Terminals.Views[^1]);
         }
 
@@ -210,6 +211,9 @@ internal static class MemorySoak
         {
             Switch(app.Root);
             Settings("claude-code", new { enabled = true, command = fakes["claude"], mode = "Chat" });
+            // The host takes the write before the window hears of it. A start button clicked before that opens a terminal, not a chat.
+            Until(() => app.Workbench.State.Current.PluginSettings.GetValueOrDefault("claude-code") is { ValueKind: JsonValueKind.Object } heard &&
+                heard.TryGetProperty("mode", out var mode) && string.Equals(mode.GetString(), "chat", StringComparison.OrdinalIgnoreCase));
             Until(() => app.Window.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "NewClaude" && button.IsEffectivelyVisible));
             Settle(300);
             app.UntilDialogsGone();
