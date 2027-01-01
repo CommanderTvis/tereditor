@@ -984,6 +984,10 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         foreach (var key in variables.Keys.Where(IsTerminalIdentityVariable).ToArray()) variables.Remove(key);
         variables["TERM"] = "xterm-256color";
         variables["COLORTERM"] = "truecolor";
+        // The terminal is libghostty-vt, and some programs learn that from this variable alone. A version inherited from
+        // the app's own launcher describes another terminal.
+        variables["TERM_PROGRAM"] = "ghostty";
+        variables.Remove("TERM_PROGRAM_VERSION");
         // The PTY registers no utmpx record, so a login shell without LOGNAME asks getlogin(), which reads
         // whatever stale record the reused device carries. The name comes from the uid instead.
         variables["USER"] = variables["LOGNAME"] = Environment.UserName;

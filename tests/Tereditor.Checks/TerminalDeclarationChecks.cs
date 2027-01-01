@@ -42,6 +42,7 @@ internal static class TerminalDeclarationChecks
 
         // The terminfo name a program reads with XTGETTCAP is the TERM it was started under.
         var term = PtyTerminalService.ShellEnvironment().Single(entry => entry?.StartsWith("TERM=", StringComparison.Ordinal) == true)!["TERM=".Length..];
+        Require(PtyTerminalService.ShellEnvironment().Contains("TERM_PROGRAM=ghostty"), "a shell was not told TERM_PROGRAM=ghostty.");
         var name = Ask("\eP+q544e\e\\");
         Require(name == $"\eP1+r544E={Convert.ToHexString(Encoding.ASCII.GetBytes(term))}\e\\", $"XTGETTCAP TN was {Show(name)} for TERM={term}.");
         Require(Ask("\eP+q524742\e\\") == "\eP1+r524742=38\e\\", "XTGETTCAP RGB (truecolor) was not reported.");
