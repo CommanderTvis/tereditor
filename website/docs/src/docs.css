@@ -18,6 +18,10 @@ button:focus-visible, .slider input:focus-visible { outline: 3px solid currentCo
 .slider i { position: absolute; z-index: 1; left: calc(var(--thumb) / 2 + var(--level) * var(--notch) - 4px); top: calc(50% - 4px); box-sizing: border-box; width: 8px; height: 8px; border: 2px solid var(--rule); border-radius: 50%; background: var(--bg); }
 .slider i[data-passed] { border-color: var(--button); }
 .slider input { z-index: 2; }
+/* Says what the slider is for: without it, its marks do not tell that they fold the page back up. */
+.less { flex: none; margin-right: 12px; padding: 3px 8px; border: 1px solid var(--rule); border-radius: 4px; background: none; font-size: .875rem; white-space: nowrap; }
+.less:hover:enabled { border-color: var(--fg); }
+.less:disabled { color: var(--muted); cursor: default; }
 /* Where the reader is: the headlines above the top of the window. */
 .place { display: flex; min-width: 0; margin-left: 20px; overflow: hidden; font-size: .875rem; white-space: nowrap; }
 .place button { flex: 0 1 auto; min-width: 0; padding: 6px 0; overflow: hidden; border: 0; background: none; color: var(--muted); text-overflow: ellipsis; }

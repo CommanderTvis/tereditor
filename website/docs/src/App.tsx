@@ -272,6 +272,7 @@ function Slider({ names, at, hold, release }: { names: string[]; at: number; hol
     return () => element.removeEventListener("change", commit);
   }, []);
   return <>
+    <button type="button" className="less" title="Show less detail. Drag the slider to skip several levels." disabled={at === 0} onClick={() => release(at - 1)}>Less detail</button>
     <div className="slider" style={{ "--at": at, "--deep": deep } as React.CSSProperties}>
       {names.map((name, level) => <i key={level} style={{ "--level": level } as React.CSSProperties} data-passed={level <= at || undefined} title={name} />)}
       <input ref={input} type="range" aria-label="Level of detail" min={0} max={deep} step={1} value={at} aria-valuetext={names[at]}
