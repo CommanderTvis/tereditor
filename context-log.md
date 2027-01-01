@@ -4,7 +4,12 @@ Recent task outcomes that a later session may need to continue: what landed, wha
 Durable facts belong in a comment at the code they protect or in `website/docs`, and open work is in [STATUS.md](STATUS.md).
 Code is the source of truth.
 
-Rules for adding to it: one short entry per landed task (heading `## 2026-12-29 — "Add a custom provider" is whole in the Settings card
+Rules for adding to it: one short entry per landed task (heading `## 2027-01-01 — Files: create from blank space
+
+Only rows had a menu. A right-click on the blank space of Files now offers New file… and New folder… at the workspace root.
+Checked headless on macOS (`--files`); not seen in the running app.
+
+## 2026-12-29 — "Add a custom provider" is whole in the Settings card
 
 `SettingsBody.FillHeight` ignored the section heading above the page, so Model providers and ACP ran past the card and cut the
 button under the list. It now subtracts what sits above, and the floor is 300 (was 360) so the smallest card fits.
@@ -23,8 +28,8 @@ The Skia terminal answered XTVERSION `libghostty`, DA1 `62;22`, DA2 `1;0;0` and 
 size had no pixel fields. Now XTVERSION is `ghostty <version>`, DA1 adds 52 where OSC 52 reaches a clipboard, DA2 is `1;10;0`, TN is
 `xterm-256color` (the TERM every host shell gets), `CSI ? 996 n` follows the theme, and the grid's pixels reach the PTY (`ResizeWithPixelsAsync`,
 `TerminalInput.PixelWidth/Height`). Already right: the Kitty graphics probe is answered before DA1, `CSI ? u`, 14t/16t/18t; replays
-filter all of them. Checked on macOS (`--terminal-replay`, `--ghostty-skia`, `--terminals`, `--rpc-codec`). `TERM_PROGRAM` is still not set
-for host shells (the Metal surface did not set it either). Not seen in the running app, not run on Linux or Windows.
+filter all of them. Checked on macOS (`--terminal-replay`, `--ghostty-skia`, `--terminals`, `--rpc-codec`). Host shells get
+`TERM_PROGRAM=ghostty` since 2027-01-01. Not seen in the running app, not run on Linux or Windows.
 
 ## 2026-12-29 — Agent settings trim long values
 
