@@ -96,6 +96,9 @@ code.short { white-space: nowrap; }
 .copy-bar span { padding-left: 6px; color: var(--muted); font-size: .875rem; }
 .figure { display: block; width: fit-content; max-width: min(100%, 402px); margin: 10px 0 16px; padding: 0; border: 1px solid var(--rule); background: var(--bg); cursor: zoom-in; }
 .figure:hover { border-color: var(--fg); }
+/* The zoom cursor shows only once the pointer is on the picture; this says it before, and on touch screens. Under the picture, so it covers nothing. */
+.figure::after { content: "⤢ Enlarge"; display: block; padding: 2px 8px; border-top: 1px solid var(--rule); color: var(--muted); font-size: .875rem; text-align: right; }
+.figure:hover::after { color: var(--fg); }
 .figure img, .figure .drawing svg { display: block; width: auto; height: auto; max-width: 100%; max-height: 240px; }
 /* The size is known before the picture is there, so nothing moves when it arrives. */
 .figure img { width: var(--shown); }
