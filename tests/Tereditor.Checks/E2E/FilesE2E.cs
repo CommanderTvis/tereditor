@@ -104,6 +104,8 @@ internal static class FilesE2E
         File.WriteAllText(Path.Combine(workspace, "compact", "only", "here", "leaf.txt"), "leaf\n");
         app.ShowTool("files");
         app.FileRow("README.md");
+        // Before the tree grows past its pane, so there is blank space under the last row.
+        CreateFromBlankSpace(app, workspace);
         DrawnTreeEntry? Node(string name, bool directory) => app.Find<DrawnTree>("FilesTree").Rows
             .SingleOrDefault(node => node.Tag is ProjectFile file && file.Name == name && file.IsDirectory == directory);
         Until(() => Node("compact/only/here", true) is not null);
@@ -414,6 +416,26 @@ internal static class FilesE2E
         Until(() => copied.IsCompleted);
         Require(copied.Result == Path.Combine(workspace, "README.md"), "Copy absolute path must copy the file's host path.");
         Console.WriteLine("PASS fork files.spec.ts: file and compacted folder menus copy their host absolute paths (file row)");
+    }
+
+    private static void CreateFromBlankSpace(E2eWorkspace app, string workspace)
+    {
+        var tree = app.Find<DrawnTree>("FilesTree");
+        app.Window.UpdateLayout();
+        var blank = tree.TranslatePoint(new(20, tree.Bounds.Height - 8), app.Window)!.Value;
+        E2eWorkspace.StampedClick(app.Window, blank, E2eWorkspace.HeadlessTimestamp(app.Window) + 1000, Avalonia.Input.MouseButton.Right);
+        Until(() => tree.ContextMenu is { IsOpen: true });
+        app.Click(Entry(tree.ContextMenu!, "FileNodeNewFile"), freshGesture: false);
+        var dialog = Dialog(app);
+        Named<TextBox>(dialog, "PathNameInput").Text = "from-blank.txt";
+        app.Click(Named<Button>(dialog, "PathNameConfirm"));
+        Until(() => !Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).Any());
+        Require(File.Exists(Path.Combine(workspace, "from-blank.txt")), "New file from the blank space must create it at the workspace root.");
+        var first = tree.ContextMenu;
+        E2eWorkspace.StampedClick(app.Window, blank, E2eWorkspace.HeadlessTimestamp(app.Window) + 1000, Avalonia.Input.MouseButton.Right);
+        Until(() => tree.ContextMenu is { IsOpen: true } && !ReferenceEquals(tree.ContextMenu, first));
+        tree.ContextMenu!.Close();
+        Console.WriteLine("PASS tereditor: a right-click on the blank space of Files creates a file at the root");
     }
 
     private static void CreateInsideFolder(E2eWorkspace app, string workspace)

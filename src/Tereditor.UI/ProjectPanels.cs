@@ -124,6 +124,15 @@ public sealed partial class WorkbenchWindow
         // The remove key runs the row menu's Move to Trash, confirmation included.
         tree.Remove = rows => _ = TrashPathsAsync(Target(), rows.Select(row => row.Tag).OfType<ProjectFile>().ToArray());
         tree.SetRoots(FileEntries([], folderCache.GetValueOrDefault("") ?? [], tree));
+        // Rows open their own menu and handle the request; what reaches here is the blank space under them.
+        tree.ContextRequested += (_, e) =>
+        {
+            if (e.Handled || !WorkspaceMounted) return;
+            tree.ContextMenu?.Close();
+            tree.ContextMenu = RootActions();
+            tree.ContextMenu.Open(tree);
+            e.Handled = true;
+        };
         Ui.Place(panel, FilesHeader(), 1);
         Ui.Place(panel, tree, 3);
         WireFilesFind(panel);
@@ -255,6 +264,19 @@ public sealed partial class WorkbenchWindow
             menu.Items.Add(new Separator());
             foreach (var item in offered) menu.Items.Add(item);
         }
+        return menu;
+    }
+
+    private ContextMenu RootActions()
+    {
+        var menu = new ContextMenu { Name = "FilesRootActions", Placement = PlacementMode.Pointer };
+        var at = Target();
+        var file = Ui.IconMenu("New file…", () => _ = CreatePathAsync(at, "", false, () => { }), ActionIcon.NewFile);
+        file.Name = "FileNodeNewFile";
+        var folder = Ui.IconMenu("New folder…", () => _ = CreatePathAsync(at, "", true, () => { }), ActionIcon.NewFolder);
+        folder.Name = "FileNodeNewFolder";
+        menu.Items.Add(file);
+        menu.Items.Add(folder);
         return menu;
     }
 
