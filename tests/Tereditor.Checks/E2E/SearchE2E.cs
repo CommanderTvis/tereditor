@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -19,6 +20,33 @@ internal static class SearchE2E
         OpensHitAtLine(Path.Combine(root, "search"));
         NoMatches(Path.Combine(root, "search-empty"));
         InFolder(Path.Combine(root, "search-folder"));
+        MarkdownHit(Path.Combine(root, "search-markdown"));
+    }
+
+    private static void MarkdownHit(string directory)
+    {
+        using var app = OpenFixtureProject(directory);
+        var workspace = CreateWorkspaceViaDialog(app);
+        // Long paragraphs wrap to many rows, so a source line sits far below the same row number.
+        var long_ = string.Concat(Enumerable.Repeat("filler words that wrap ", 30));
+        var lines = Enumerable.Range(1, 200).Select(index => (index == 150 ? "needle " : "") + long_);
+        File.WriteAllText(Path.Combine(workspace, "story.md"), string.Join("\n\n", lines) + "\n");
+        var dialog = Open(app);
+        Named<TextBox>(dialog, "SearchQuery").Text = "needle";
+        Until(() => Hits(dialog).Length == 1);
+        app.Click(Hits(dialog)[0]);
+        Until(() => !dialog.IsShown() && app.Window.GetLogicalDescendants().OfType<Tereditor.Plugins.UI.Kit.Markdown.MarkdownPreview>().Any());
+        bool Shown()
+        {
+            app.Window.UpdateLayout();
+            foreach (var preview in app.Window.GetLogicalDescendants().OfType<Tereditor.Plugins.UI.Kit.Markdown.MarkdownPreview>())
+                foreach (var block in preview.TextBlocks())
+                    if ((block.Inlines?.Text ?? block.Text)?.StartsWith("needle", StringComparison.Ordinal) == true && block.TranslatePoint(default, preview) is { } at)
+                        return at.Y >= -1 && at.Y < preview.Bounds.Height / 2;
+            return false;
+        }
+        Until(Shown);
+        Console.WriteLine("PASS tereditor: a search hit in Markdown opens its preview at that line");
     }
 
     private static void InFolder(string directory)

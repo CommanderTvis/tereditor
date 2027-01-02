@@ -32,6 +32,14 @@ internal sealed class MarkdownPreviewBody : Decorator, IResourceBody, IDisposabl
 
     internal void Refresh(MarkdownContext context) => _ = document.RefreshPreviewAsync(text, context);
 
+    /// <summary>Brings a one-based source line into view; true when the preview is all there is to move.</summary>
+    internal bool RevealLine(int line)
+    {
+        if (document.View == MarkdownDocumentView.Mode.Source) return false;
+        document.Preview.ScrollToLine(line);
+        return document.View == MarkdownDocumentView.Mode.Preview;
+    }
+
     internal void ScrollToAnchor(string id)
     {
         document.Show(MarkdownDocumentView.Mode.Preview);

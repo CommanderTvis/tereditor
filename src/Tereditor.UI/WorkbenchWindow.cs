@@ -954,6 +954,9 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
             if (workspaceRoot != workspace) return;
             var content = documentContent.GetValueOrDefault(key);
             if (content is null) { pendingReveals[key] = (line, column); return; }
+            // A search hit names a line and no column: rendered Markdown shows it where it is, without turning into source.
+            if (column == 0 && (content as Tereditor.UI.Resources.ResourcePane)?.Find<Tereditor.UI.Resources.MarkdownPreviewBody>() is { } markdown &&
+                markdown.RevealLine(line)) return;
             if (EditableDocument(content) is null && content is Tereditor.UI.Resources.ResourcePane pane &&
                 pane.Candidates.Contains(Tereditor.UI.Resources.ResourceRegistry.Code)) pane.Select(Tereditor.UI.Resources.ResourceRegistry.Code);
             if (EditableDocument(content) is not { } code) return;
@@ -975,7 +978,8 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
             else
             {
                 code.Editor.SelectRange(LineOffset(code.Editor.Text, line), 0);
-                code.Editor.ScrollToLine(Math.Max(0, line - 4));
+                // By document line: a wrapped line above takes several rows.
+                code.Editor.ScrollToDocumentPosition(Math.Max(0, line - 4), 0);
             }
         }, DispatcherPriority.Loaded);
     }
