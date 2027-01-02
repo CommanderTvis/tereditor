@@ -4,7 +4,12 @@ Recent task outcomes that a later session may need to continue: what landed, wha
 Durable facts belong in a comment at the code they protect or in `website/docs`, and open work is in [STATUS.md](STATUS.md).
 Code is the source of truth.
 
-Rules for adding to it: one short entry per landed task (heading `## 2027-01-01 — Files: create from blank space
+Rules for adding to it: one short entry per landed task (heading `## 2027-01-02 — Search in folder
+
+A folder's menu searches only that folder, an ignored one included (host protocol 38). Checked headless on macOS
+(`--case SearchE2E`, `--lsp-ui`, `--files`, `--rpc-codec`). `--case SyntaxHighlightChecks` times out on this Mac.
+
+## 2027-01-01 — Files: create from blank space
 
 Only rows had a menu. A right-click on the blank space of Files now offers New file… and New folder… at the workspace root.
 Checked headless on macOS (`--files`); not seen in the running app.
