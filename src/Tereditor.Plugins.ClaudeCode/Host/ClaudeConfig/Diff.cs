@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 using Tereditor.Plugins.Agent.Host;
+using Tereditor.Plugins.Api;
 
 namespace Tereditor.Plugins.ClaudeCode.Host.ClaudeConfig;
 

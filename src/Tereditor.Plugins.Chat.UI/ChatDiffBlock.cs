@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 
+using Tereditor.Plugins.Api;
 using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.Chat.UI;

@@ -5,6 +5,13 @@
     None of the three API projects references a host project or Tereditor.UI: plugins outside this repository build against them.
   -->
   <PropertyGroup><GenerateDocumentationFile>true</GenerateDocumentationFile></PropertyGroup>
+  <!-- The line diff the agent plugins share: their hosts and the chat view show the same one. Not part of the plugin API. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tereditor.Plugins.Agent.Host" />
+    <InternalsVisibleTo Include="Tereditor.Plugins.ClaudeCode.Host" />
+    <InternalsVisibleTo Include="Tereditor.Plugins.Chat.UI" />
+    <InternalsVisibleTo Include="Tereditor.Checks" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
   </ItemGroup>

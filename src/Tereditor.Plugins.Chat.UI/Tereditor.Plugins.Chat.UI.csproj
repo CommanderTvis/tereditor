@@ -13,10 +13,4 @@
     <InternalsVisibleTo Include="Tereditor.Plugins.Acp.UI" />
     <InternalsVisibleTo Include="Tereditor.Plugins.Omp.UI" />
   </ItemGroup>
-  <PropertyGroup>
-    <DefineConstants>$(DefineConstants);CHAT_UI</DefineConstants>
-  </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="../Tereditor.Plugins.Agent.Host/AgentLineDiff.cs" Link="AgentLineDiff.cs" />
-  </ItemGroup>
 </Project>
