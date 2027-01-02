@@ -4,7 +4,12 @@ Recent task outcomes that a later session may need to continue: what landed, wha
 Durable facts belong in a comment at the code they protect or in `website/docs`, and open work is in [STATUS.md](STATUS.md).
 Code is the source of truth.
 
-Rules for adding to it: one short entry per landed task (heading `## 2027-01-02 — Search in folder
+Rules for adding to it: one short entry per landed task (heading `## 2027-01-02 — Drag a file tab out
+
+A tab drag that leaves the window becomes a copy-only file drag (local host only). Checked headless on macOS
+(`--files`, dock and tab cases); the drop into Finder or another app is not tried.
+
+## 2027-01-02 — Search in folder
 
 A folder's menu searches only that folder, an ignored one included (host protocol 38). Checked headless on macOS
 (`--case SearchE2E`, `--lsp-ui`, `--files`, `--rpc-codec`). `--case SyntaxHighlightChecks` times out on this Mac.
