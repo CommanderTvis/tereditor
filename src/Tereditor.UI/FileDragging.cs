@@ -43,6 +43,34 @@ public sealed partial class WorkbenchWindow
         return data;
     }
 
+    /// <summary>
+    /// A document tab dragged out of the window becomes a drag of its file, for other apps. Copy only: a drop must never
+    /// move a file away from under its open tab.
+    /// </summary>
+    private async Task DragTabOutAsync(Docking.DockTab tab, PointerPressedEventArgs trigger, Func<bool> claim)
+    {
+        // A remote host's files are not on this computer, so there is nothing to hand to another app.
+        if (remote || !WorkspaceMounted || switchingWorkspace || tab.IsTool || tab.Path.Length == 0) return;
+        var root = workspaceRoot;
+        var request = projectRequest;
+        try
+        {
+            // A tab whose path names no file (a terminal, a page) finds nothing here and stays a docking drag.
+            var item = await Task.Run(async () => await StorageProvider.TryGetFileFromPathAsync(new Uri(Path.GetFullPath(tab.Path, root))), lifetime.Token);
+            if (item is null || root != workspaceRoot || request != projectRequest || switchingWorkspace || !claim()) return;
+            var session = new FileDragSession(() => root != workspaceRoot || request != projectRequest || switchingWorkspace);
+            try
+            {
+                using var data = CreateWorkspaceFileData(new(workbench, root, tab.Path, false, session, this), item);
+                if (StartFileDrag is { } start) await start(trigger, data, DragDropEffects.Copy);
+                else await DragDrop.DoDragDropAsync(trigger, data, DragDropEffects.Copy);
+            }
+            finally { session.End(); }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error) { Report(error); }
+    }
+
     private static DrawnTreeEntry? DragEntry(object? source) => source is Control control
         ? control.GetVisualAncestors().Prepend(control).OfType<DrawnTreeLabel>().FirstOrDefault()?.Entry : null;
 

@@ -155,6 +155,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         Layout.SelectionChanged += _ => UpdateActiveChangeRows();
         Layout.Focused += UpdateActiveChangeRows;
         surface = new DockSurface(Layout, RenderContent, build: false) { NewTerminals = workbench.HasTerminals, CloseAlwaysShown = workbench.Touch, ExplicitProjectTabOpen = workbench.Touch, NestedHoverEnabled = !OperatingSystem.IsAndroid(), NestedTrailingInset = RailDotInset };
+        surface.DragOut = (tab, trigger, claim) => _ = DragTabOutAsync(tab, trigger, claim);
         if (workbench.Compact) WireDrawers();
         if (unified) WireUnifiedChrome();
         AttachButtons = OperatingSystem.IsAndroid() || workbench.Compact;

@@ -197,6 +197,7 @@ internal static class FilesE2E
         Require(!app.Find<TextBlock>("WorkspaceError").IsVisible, "Opening a byte-only file is a card in its tab, not a window error.");
         Console.WriteLine("PASS tereditor: a byte-only file opens as a card with its size instead of failing");
 
+        TabDraggedOut(app);
         RowMenu(app, workspace);
         CreateInsideFolder(app, workspace);
         CreateBesideAndRename(app, workspace);
@@ -395,6 +396,30 @@ internal static class FilesE2E
     {
         var menu = OpenMenu(app, path);
         app.Click(Entry(menu, entry), freshGesture: false);
+    }
+
+    private static void TabDraggedOut(E2eWorkspace app)
+    {
+        app.Open("README.md", keep: true);
+        var id = app.Tabs.Single(tab => tab.Path == "README.md").Id;
+        var header = app.Find<Control>("DockTab_" + id.Replace(':', '_').Replace('/', '_'));
+        string[]? dragged = null;
+        app.Window.StartFileDrag = (_, data, effects) =>
+        {
+            dragged = Avalonia.Input.DataTransferExtensions.TryGetFiles(data)?.Select(item => item.Path.LocalPath).ToArray();
+            Require(effects == Avalonia.Input.DragDropEffects.Copy, "A tab's file is only ever copied.");
+            return Task.FromResult(Avalonia.Input.DragDropEffects.Copy);
+        };
+        app.Window.UpdateLayout();
+        var start = header.TranslatePoint(new(header.Bounds.Width / 2, header.Bounds.Height / 2), app.Window)!.Value;
+        app.Window.MouseDown(start, Avalonia.Input.MouseButton.Left);
+        app.Window.MouseMove(start + new Avalonia.Point(20, 20), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+        app.Window.MouseMove(new(-40, -40), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+        Until(() => dragged is not null);
+        app.Window.MouseUp(new(-40, -40), Avalonia.Input.MouseButton.Left);
+        app.Window.StartFileDrag = null;
+        Require(dragged!.Length == 1 && Path.GetFileName(dragged[0]) == "README.md", "A tab dragged out of the window must carry its file.");
+        Console.WriteLine("PASS tereditor: a file tab dragged out of the window drags its file");
     }
 
     private static void RowMenu(E2eWorkspace app, string workspace)

@@ -10,7 +10,12 @@ namespace Tereditor.UI.Docking;
 
 public sealed partial class DockSurface
 {
-    private sealed record DragDraft(string Tab, string Source, Point Origin, long Epoch, IPointer Pointer, long ReadyAt);
+    private sealed record DragDraft(string Tab, string Source, Point Origin, long Epoch, PointerPressedEventArgs Trigger, long ReadyAt)
+    {
+        public IPointer Pointer => Trigger.Pointer;
+        /// <summary>Whether <see cref="DragOut"/> was already asked about this drag.</summary>
+        public bool OfferedOut { get; set; }
+    }
     /// <summary>A drop: an insertion, a new group at an edge, a hidden region, or (with <see cref="PaneWith"/>) sharing a pane with that tab.</summary>
     private sealed record DropTarget(string Group, int Index, string Edge, Rect Bounds, string Region = "", string PaneWith = "", string Direction = "", int Boundary = -1);
     private sealed record DropSite(DropTarget Target, Action<bool> Paint, bool Priority = false);
@@ -24,6 +29,11 @@ public sealed partial class DockSurface
     public bool IsDragging => dragging;
     /// <summary>Raised when a tab drag starts or ends.</summary>
     public event Action? DraggingChanged;
+    /// <summary>
+    /// A tab drag left the window. The handler may turn it into a platform drag: it calls the claim when it is ready,
+    /// which ends the docking drag and returns false when that drag is already over.
+    /// </summary>
+    internal Action<DockTab, PointerPressedEventArgs, Func<bool>>? DragOut { get; set; }
 
     private bool IsWindowActive() => dragWindow is not { IsActive: false } && TopLevel.GetTopLevel(this) is not WindowBase { IsActive: false };
 
@@ -59,6 +69,7 @@ public sealed partial class DockSurface
             PaintTargets(position);
             PaintPreview(position);
             e.Handled = true;
+            OfferDragOut(e);
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerReleasedEvent, (_, e) =>
         {
@@ -105,8 +116,22 @@ public sealed partial class DockSurface
         if (e.Pointer.Type == PointerType.Mouse && e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed) return;
         dropValidity.Clear();
         // A touch must be held first: one that moves earlier drops the draft, so a finger can still scroll Projects.
-        draft = new(tab, source, e.GetPosition(this), Session.Epoch, e.Pointer,
+        draft = new(tab, source, e.GetPosition(this), Session.Epoch, e,
             e.Pointer.Type == PointerType.Touch ? Environment.TickCount64 + 500 : 0);
+    }
+
+    private void OfferDragOut(PointerEventArgs e)
+    {
+        if (draft is not { OfferedOut: false } current || DragOut is null || TopLevel.GetTopLevel(this) is not { } top) return;
+        if (new Rect(top.ClientSize).Contains(e.GetPosition(top))) return;
+        if (Session.Tabs(current.Source).FirstOrDefault(item => item.Id == current.Tab) is not { } tab) return;
+        current.OfferedOut = true;
+        DragOut(tab, current.Trigger, () =>
+        {
+            if (!ReferenceEquals(draft, current) || !dragging) return false;
+            CancelDrag();
+            return true;
+        });
     }
 
     private void CancelDrag()
