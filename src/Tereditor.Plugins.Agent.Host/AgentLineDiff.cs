@@ -1,4 +1,9 @@
+// Chat.UI compiles this file too: a UI project does not reference an agent host.
+#if CHAT_UI
+namespace Tereditor.Plugins.Chat.UI;
+#else
 namespace Tereditor.Plugins.Agent.Host;
+#endif
 
 /// <summary>A line diff, so a change can be read before it is written: every review of an agent plugin shows this one.</summary>
 internal static class AgentLineDiff

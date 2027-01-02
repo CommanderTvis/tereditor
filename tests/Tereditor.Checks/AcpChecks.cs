@@ -797,7 +797,6 @@ internal static class AcpChecks
                 Require(Items(session).OfType<ChatAssistantItem>().Last().Text == "outcome cancelled", $"allow={allow} without an option picked a lasting one: " + Items(session).OfType<ChatAssistantItem>().Last().Text);
             }
         }
-        Require(Tereditor.Plugins.Chat.UI.PermissionFacts.Unified(null, "a\nb") == "+ a\n+ b" && Tereditor.Plugins.Chat.UI.PermissionFacts.Unified("a\nb\nc\nd", "a\nb\nX\nd") == "  a\n  b\n- c\n+ X\n  d", "A short diff shows only the changed lines and their neighbors.");
     }
 
     // The agent's file and terminal calls through a session whose workspace is a temporary directory: reads and writes stay inside it.

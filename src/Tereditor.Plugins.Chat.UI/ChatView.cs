@@ -20,6 +20,9 @@ internal sealed record ChatEnvironment(IChatClient Client, ChatAgent Agent)
 {
     /// <summary>Opens tereditor's own diff view for a file: of the proposed change, or of what the call already changed.</summary>
     public Func<ChatDiffRequest, Task> OpenDiff { get; init; } = _ => Task.CompletedTask;
+
+    /// <summary>Reads a workspace file, for the card of a call that would overwrite it.</summary>
+    public Func<string, Task<string>>? ReadFile { get; init; }
     public Func<string, Task> OpenFile { get; init; } = _ => Task.CompletedTask;
     /// <summary>Follows a link that passed the safe-scheme check.</summary>
     /// <summary>Opens a workspace file at a one-based line and column (0 for none).</summary>
@@ -252,6 +255,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         content.SizeChanged += (_, _) =>
         {
             ApplyTaskCap();
+            ApplyDiffCap();
             if (densityPosted) return;
             densityPosted = true;
             Dispatcher.UIThread.Post(() => { densityPosted = false; ApplyDensity(); }, DispatcherPriority.Render);

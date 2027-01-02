@@ -149,6 +149,7 @@ internal sealed partial class ChatView
                     var open = Ui.Button("Open diff", () => _ = OpenDiff(item));
                     open.Name = "ChatPermDiff";
                     root.Children.Add(Ui.Text(Str("file_path"), Ui.Muted, 12));
+                    root.Children.Add(DiffArea(item));
                     root.Children.Add(open);
                     break;
                 case "ExitPlanMode":
@@ -238,14 +239,16 @@ internal sealed partial class ChatView
     private void AcpDetails(StackPanel root, ChatPermissionItem item)
     {
         if (item.ToolKind is { Length: > 0 } kind) root.Children.Add(Ui.Text(kind, Ui.Muted, 11));
-        if (item.Locations.Count > 0)
+        // A file the diff names below is not listed twice.
+        var locations = item.Locations.Where(location => !item.Diffs.Any(diff => location == diff.Path || location.StartsWith(diff.Path + ":", StringComparison.Ordinal))).ToArray();
+        if (locations.Length > 0)
         {
-            var files = new SelectableTextBlock { Name = "ChatPermFiles", Text = string.Join("\n", item.Locations), TextWrapping = TextWrapping.Wrap, FontFamily = Ui.CodeFont, FontSize = 12, Foreground = Ui.Muted };
+            var files = new SelectableTextBlock { Name = "ChatPermFiles", Text = string.Join("\n", locations), TextWrapping = TextWrapping.Wrap, FontFamily = Ui.CodeFont, FontSize = 12, Foreground = Ui.Muted };
             root.Children.Add(files);
         }
         if (item.Description is { Length: > 0 } detail) root.Children.Add(new SelectableTextBlock { Name = "ChatPermNote", Text = detail, TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Ui.Muted });
-        var facts = PermissionFacts.Of(item.Input);
-        if (facts.Count > 0)
+        var facts = PermissionFacts.Of(item.Input).Where(fact => fact.Name != "Path" || !item.Diffs.Any(diff => diff.Path == fact.Value)).ToArray();
+        if (facts.Length > 0)
         {
             var box = new StackPanel { Name = "ChatPermFacts", Spacing = 2 };
             foreach (var (name, value) in facts)
@@ -255,15 +258,12 @@ internal sealed partial class ChatView
             }
             root.Children.Add(box);
         }
+        if (item.Diffs.Count > 0) root.Children.Add(DiffArea(item));
         for (var at = 0; at < item.Diffs.Count; at++)
         {
             var diff = item.Diffs[at];
             var open = Ui.Button("Open diff", () => _ = env.OpenDiff(new ChatDiffRequest(Relative(diff.Path), _ => diff.NewText)));
             open.Name = "ChatPermDiff" + (at == 0 ? "" : "_" + at);
-            root.Children.Add(new PathText { Path = diff.Path, Foreground = Ui.Muted });
-            if (diff.OldText is null) root.Children.Add(Ui.Text("New file", Ui.Muted, 12));
-            var lines = new SelectableTextBlock { Name = "ChatPermDiffText", Text = PermissionFacts.Unified(diff.OldText, diff.NewText), FontFamily = Ui.CodeFont, FontSize = 11, Foreground = Ui.TextBrush };
-            root.Children.Add(new ScrollViewer { MaxHeight = 160, Content = lines, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto });
             root.Children.Add(open);
         }
         // The whole raw input stays one fold away, selectable so it can be copied; it is folded because it can be long.
@@ -271,6 +271,53 @@ internal sealed partial class ChatView
         {
             var json = JsonSerializer.Serialize(item.Input, ChatUIJson.Indented.JsonElement);
             root.Children.Add(new Expander { Name = "ChatPermRaw", Header = "Details", Content = new ScrollViewer { MaxHeight = 200, Content = new SelectableTextBlock { Text = json, FontFamily = Ui.CodeFont, FontSize = 11, TextWrapping = TextWrapping.Wrap, Foreground = Ui.Muted } }, IsExpanded = false });
+        }
+    }
+
+    private (string Request, Task<IReadOnlyList<ChatDiffPart>> Parts)? permissionDiff;
+    private ScrollViewer? diffScroller;
+
+    // The card is rebuilt on a fold or a new destination: the comparison runs once per request, off the UI thread.
+    private Control DiffArea(ChatPermissionItem item)
+    {
+        if (permissionDiff?.Request != item.RequestId)
+        {
+            var path = item.Input.ValueKind == JsonValueKind.Object && item.Input.TryGetProperty("file_path", out var value) ? value.GetString() ?? "" : "";
+            var relative = Relative(path);
+            var read = env.ReadFile;
+            permissionDiff = (item.RequestId, Task.Run(() => DiffParts(item, relative, read)));
+        }
+        diffScroller = new ScrollViewer { Name = "ChatPermDiffScroll", Content = new ChatDiffBlock(permissionDiff.Value.Parts), HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        ApplyDiffCap();
+        return diffScroller;
+    }
+
+    // Tall enough to read, short enough to leave the answers on screen.
+    private void ApplyDiffCap()
+    {
+        if (diffScroller is not null) diffScroller.MaxHeight = Math.Clamp(Math.Min(Bounds.Height * 0.5, Bounds.Height - 380), 80, 560);
+    }
+
+    private static async Task<IReadOnlyList<ChatDiffPart>> DiffParts(ChatPermissionItem item, string file, Func<string, Task<string>>? read)
+    {
+        if (item.Diffs.Count > 0)
+            return [.. item.Diffs.Select(diff => new ChatDiffPart(diff.Path, diff.OldText is null ? "New file" : "", [ChatDiffBlock.Lines(diff.OldText, diff.NewText)]))];
+        var input = item.Input;
+        switch (item.ToolName)
+        {
+            case "Edit":
+                return [new("", "", [ChatDiffBlock.Lines(Str(input, "old_string"), Str(input, "new_string"))])];
+            case "MultiEdit" when input.ValueKind == JsonValueKind.Object && input.TryGetProperty("edits", out var edits) && edits.ValueKind == JsonValueKind.Array:
+                return [new("", "", [.. edits.EnumerateArray().Select(edit => ChatDiffBlock.Lines(Str(edit, "old_string"), Str(edit, "new_string")))])];
+            case "NotebookEdit":
+                return [new("", "New cell source", [ChatDiffBlock.Lines("", Str(input, "new_source"))])];
+            case "Write":
+                string? current = null;
+                try { if (read is not null && file.Length > 0) current = await read(file).ConfigureAwait(false); }
+                catch (Exception error) when (error is PluginCallException or IOException) { }
+                return [new("", current is null ? "No current file was read. Every line shows as new." : "", [ChatDiffBlock.Lines(current, Str(input, "content"))])];
+            default:
+                return [];
         }
     }
 
@@ -655,22 +702,5 @@ internal static class PermissionFacts
             }
         }
         return facts;
-    }
-
-    /// <summary>The lines that differ, with two lines of context: the text both sides share at the start and the end is cut, so a one-line change in a long file stays short.</summary>
-    internal static string Unified(string? oldText, string newText, int limit = 80)
-    {
-        var before = string.IsNullOrEmpty(oldText) ? [] : oldText.Split('\n');
-        var after = newText.Split('\n');
-        var start = 0;
-        while (start < before.Length && start < after.Length && before[start] == after[start]) start++;
-        var end = 0;
-        while (end < before.Length - start && end < after.Length - start && before[^(end + 1)] == after[^(end + 1)]) end++;
-        var lines = new List<string>();
-        lines.AddRange(before[Math.Max(0, start - 2)..start].Select(line => "  " + line));
-        lines.AddRange(before[start..(before.Length - end)].Select(line => "- " + line));
-        lines.AddRange(after[start..(after.Length - end)].Select(line => "+ " + line));
-        lines.AddRange(after[(after.Length - end)..Math.Min(after.Length, after.Length - end + 2)].Select(line => "  " + line));
-        return lines.Count <= limit ? string.Join("\n", lines) : string.Join("\n", lines.Take(limit)) + $"\n\u2026 {lines.Count - limit} more lines";
     }
 }

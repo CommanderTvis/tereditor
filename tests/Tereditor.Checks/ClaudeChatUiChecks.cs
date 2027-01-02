@@ -4584,10 +4584,12 @@ internal static partial class ClaudeChatUiChecks
             chat.Push(Item(Ask())); Frame(window); Frame(window);
             var panel = view.RequestPanel;
             string Text() => string.Join("\n", panel.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
+            E2eWorkspace.Until(() => Text().Contains("+ one", StringComparison.Ordinal));
+            Frame(window);
             var buttons = panel.GetVisualDescendants().OfType<Button>().Where(button => button.Name?.StartsWith("ChatPermOption_", StringComparison.Ordinal) == true).ToList();
             Require(view.RequestPrompt == "Allow \"Create file\"?" && buttons.Count == 4 && string.Join("|", buttons.Select(button => string.Concat(button.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text + " ")).Trim())) == "1 Yes, once|2 Yes, always|3 No|4 Never",
                 "The card shows the agent's own answers, in its order.");
-            Require(Text().Contains("/work/a.txt:3", StringComparison.Ordinal) && Text().Contains("echo hi", StringComparison.Ordinal) && Text().Contains("+ one", StringComparison.Ordinal) && Text().Contains("New file", StringComparison.Ordinal) && Text().Contains("edit", StringComparison.Ordinal),
+            Require(panel.GetVisualDescendants().OfType<PathText>().Any(shown => shown.Path == "/work/a.txt") && !Text().Contains("/work/a.txt:3", StringComparison.Ordinal) && Text().Contains("echo hi", StringComparison.Ordinal) && Text().Contains("+ one", StringComparison.Ordinal) && Text().Contains("New file", StringComparison.Ordinal) && Text().Contains("edit", StringComparison.Ordinal),
                 "The card shows the kind, the file, the command and the new file's lines.");
             var warning = panel.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name?.StartsWith("ChatPermOptionWarning_", StringComparison.Ordinal) == true);
             var card = panel.GetVisualDescendants().OfType<StackPanel>().First(item => item.Name == "ChatPermission");
@@ -4597,6 +4599,28 @@ internal static partial class ClaudeChatUiChecks
             PressKey(panel.GetVisualDescendants().OfType<StackPanel>().First(item => item.Name == "ChatPermission"), Key.D4);
             E2eWorkspace.Until(() => chat.Answers.Count == 1);
             Require(chat.Answers[0] is { Allow: false, OptionId: "never" }, "Key 4 sends the fourth option's id, and a reject kind is a denial.");
+
+            // Two edits far apart read in place: each removed line beside what replaces it, a gap between them, long lines wrapped.
+            var before = Enumerable.Range(0, 600).Select(line => $"line {line} " + string.Concat(Enumerable.Repeat("word ", 40))).ToArray();
+            var after = before.Select((line, at) => at is 2 or 300 ? "changed " + at : line).ToArray();
+            chat.Push(Item(Ask() with { Id = "diff", RequestId = "req-diff", Locations = ["/work/a.txt"], Diffs = [new("/work/a.txt", string.Join('\n', before), string.Join('\n', after))] }));
+            List<SelectableTextBlock> Runs() => [.. panel.GetVisualDescendants().OfType<SelectableTextBlock>().Where(text => text.Name == "ChatPermDiffText")];
+            E2eWorkspace.Until(() => Runs().Any(run => run.Text!.Contains("+ changed 300", StringComparison.Ordinal)));
+            Frame(window); Frame(window);
+            var marks = string.Concat(Runs().Select(run => run.Text![0] == ' ' && run.Text.Contains('…') ? '~' : run.Text[0]));
+            Require(marks == " -+ ~ -+ ~", "Each edit shows removed then added lines in place, with the unchanged rest folded: " + marks);
+            Require(Runs()[1].TextLayout.TextLines.Count > 1, "A long line wraps.");
+            Require(!panel.GetVisualDescendants().OfType<SelectableTextBlock>().Any(text => text.Name == "ChatPermFiles"), "The file the diff names is listed once.");
+            Require(panel.Bounds.Bottom <= view.Bounds.Height && panel.GetVisualDescendants().OfType<Button>().Last(button => button.Name?.StartsWith("ChatPermOption_", StringComparison.Ordinal) == true).TranslatePoint(default, view) is { } last && last.Y < view.Bounds.Height,
+                "The answers stay on screen under a long diff.");
+            // The first request waiting is the one shown, so each is settled before the next.
+            chat.Push(Item(Ask() with { Id = "diff", RequestId = "req-diff", Decision = ChatPermissionDecision.Denied }));
+            chat.Push(Item(Ask() with { Id = "huge", RequestId = "req-huge", Diffs = [new("/work/a.txt", null, string.Join('\n', before))] }));
+            E2eWorkspace.Until(() => panel.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "ChatPermDiffAll"));
+            panel.GetVisualDescendants().OfType<Button>().First(button => button.Name == "ChatPermDiffAll").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Frame(window);
+            Require(Runs().Any(run => run.Text!.Contains("line 599 ", StringComparison.Ordinal)), "The whole of a long diff is reachable in the card.");
+            chat.Push(Item(Ask() with { Id = "huge", RequestId = "req-huge", Decision = ChatPermissionDecision.Denied }));
 
             // A request titled with a whole script: the question stays short and bold, the script is monospaced at normal weight inside a box that scrolls.
             var script = string.Join("\n", Enumerable.Range(0, 80).Select(line => $"print('step {line}')"));
@@ -4859,6 +4883,7 @@ internal static partial class ClaudeChatUiChecks
         var view = new ChatView(new ChatEnvironment(chat, TestAgent)
         {
             OpenDiff = request => { diffs.Add(request); return Task.CompletedTask; },
+            ReadFile = path => Task.FromResult("kept\nold body\n"),
             ActiveSelection = () => selected,
             ComposerPreference = composerPreference,
             OpenFileAt = (path, line, _) => { opened.Add((path, line)); return Task.CompletedTask; },
@@ -4900,6 +4925,16 @@ internal static partial class ClaudeChatUiChecks
             var write = ChatView.Proposal("Write", JsonSerializer.SerializeToElement(new { file_path = "w.cs", content = "new" }));
             var multi = ChatView.Proposal("MultiEdit", JsonSerializer.SerializeToElement(new { file_path = "m.cs", edits = new[] { new { old_string = "a", new_string = "b" }, new { old_string = "b", new_string = "c" } } }));
             Require(write?.Invoke("old") == "new" && multi?.Invoke("a") == "c", "Write and MultiEdit propose the whole file from their input.");
+
+            List<string> Shown() => [.. view.RequestPanel.GetVisualDescendants().OfType<SelectableTextBlock>().Where(text => text.Name == "ChatPermDiffText").Select(text => text.Text!)];
+            E2eWorkspace.Until(() => Shown().SequenceEqual(["- a", "+ b"]));
+            chat.Push(Item(new ChatPermissionItem("perm2", 8, "req-2", "Edit", JsonSerializer.SerializeToElement(new { })) { Decision = ChatPermissionDecision.Denied }));
+            Frame(window);
+            chat.Push(Item(new ChatPermissionItem("perm2", 8, "req-2w", "Write", JsonSerializer.SerializeToElement(new { file_path = "/work/project/src/C.cs", content = "kept\nnew body\n" }))));
+            E2eWorkspace.Until(() => Shown().Contains("- old body") && Shown().Contains("+ new body"));
+            Require(Shown().Contains("  kept"), "A Write over a file shows what it replaces, not the whole file as new.");
+            chat.Push(Item(new ChatPermissionItem("perm2", 8, "req-2", "Edit", JsonSerializer.SerializeToElement(new { file_path = "/work/project/src/C.cs", old_string = "a", new_string = "b" }))));
+            Frame(window);
 
             // The pending edit is answered; the next request is a Bash command whose text can be changed in the panel before it is allowed.
             Await(view.Answer((ChatPermissionItem)transcript.Item("perm2")!, ChatHitKind.Deny));
