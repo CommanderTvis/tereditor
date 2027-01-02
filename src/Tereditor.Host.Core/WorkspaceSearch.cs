@@ -11,13 +11,23 @@ public sealed partial class ProjectServices
     /// <summary>
     /// A plain case-insensitive substring sweep of the worktree: Git-ignored files, <c>.git</c>, files over 512 KB
     /// and anything carrying a NUL byte are skipped, and the sweep stops at <see cref="SearchHitLimit"/> hits.
+    /// A <paramref name="folder"/> limits the sweep to it. One that Git lists nothing in is ignored, and is swept whole:
+    /// the user asked for that folder by name.
     /// </summary>
-    public async ValueTask<SearchHits> SearchAsync(string query, CancellationToken cancellationToken = default)
+    public async ValueTask<SearchHits> SearchAsync(string query, string folder = "", CancellationToken cancellationToken = default)
     {
         var currentRoot = root;
+        // Refuses a folder outside the workspace, Git's own directory and a path through a link.
+        var start = folder.Length == 0 ? currentRoot : Resolve(currentRoot, folder);
         var hits = new List<SearchHit>();
         if (query.Length == 0) return new(hits, false);
-        foreach (var path in await SearchablePathsAsync(currentRoot, cancellationToken))
+        var paths = await SearchablePathsAsync(currentRoot, cancellationToken);
+        if (folder.Length > 0)
+        {
+            var inside = paths.Where(path => path.StartsWith(folder + "/", StringComparison.Ordinal)).ToArray();
+            paths = inside.Length > 0 ? inside : Walk(currentRoot, start, cancellationToken);
+        }
+        foreach (var path in paths)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var file = new FileInfo(Path.Combine(currentRoot, path));
@@ -66,23 +76,26 @@ public sealed partial class ProjectServices
     internal static async Task<IEnumerable<string>> SearchablePathsAsync(string currentRoot, CancellationToken cancellationToken)
     {
         try { return await GitPathsAsync(currentRoot, cancellationToken); }
-        catch (IOException)
+        catch (IOException) { return Walk(currentRoot, currentRoot, cancellationToken); }
+    }
+
+    private static IEnumerable<string> Walk(string currentRoot, string start, CancellationToken cancellationToken)
+    {
+        var options = new EnumerationOptions { RecurseSubdirectories = false, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        var found = new List<string>();
+        var pending = new Stack<string>([start]);
+        while (pending.Count > 0)
         {
-            var options = new EnumerationOptions { RecurseSubdirectories = false, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
-            var found = new List<string>();
-            var pending = new Stack<string>([currentRoot]);
-            while (pending.Count > 0)
+            cancellationToken.ThrowIfCancellationRequested();
+            var directory = pending.Pop();
+            foreach (var entry in Directory.EnumerateFileSystemEntries(directory, "*", options))
             {
-                var directory = pending.Pop();
-                foreach (var entry in Directory.EnumerateFileSystemEntries(directory, "*", options))
-                {
-                    if (Hidden(Path.GetFileName(entry))) continue;
-                    if (Directory.Exists(entry)) pending.Push(entry);
-                    else found.Add(Path.GetRelativePath(currentRoot, entry).Replace(Path.DirectorySeparatorChar, '/'));
-                }
+                if (Hidden(Path.GetFileName(entry))) continue;
+                if (Directory.Exists(entry)) pending.Push(entry);
+                else found.Add(Path.GetRelativePath(currentRoot, entry).Replace(Path.DirectorySeparatorChar, '/'));
             }
-            return found.Order(StringComparer.Ordinal);
         }
+        return found.Order(StringComparer.Ordinal);
     }
 
     /// <summary>

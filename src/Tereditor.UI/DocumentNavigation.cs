@@ -66,16 +66,16 @@ public sealed partial class WorkbenchWindow
         return tabs.Any(tab => tab.Id == id) ? id + "#" + Guid.NewGuid().ToString("N")[..8] : id;
     }
 
-    /// <summary>Mod+Shift+F: one query over the active worktree; a hit opens its file at that line.</summary>
-    private async Task SearchWorkspaceAsync()
+    /// <summary>Mod+Shift+F or a folder's menu: one query over the active worktree or that folder; a hit opens its file at that line.</summary>
+    private async Task SearchWorkspaceAsync(string folder = "")
     {
         if (OwnedWindows.Any(window => Equals(window.Tag, "SearchDialog"))) return;
         var request = projectRequest; var at = Target();
         var dialog = new Panels.SearchDialog(async (query, token) =>
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
-            return await Task.Run(async () => await at.Host.SearchAsync(query, linked.Token), linked.Token);
-        }, !FileIconsHidden);
+            return await Task.Run(async () => await at.Host.SearchAsync(query, folder, linked.Token), linked.Token);
+        }, !FileIconsHidden, folder);
         var undim = Dim();
         Host.Abstractions.SearchHit? hit;
         using var dismissal = at.Removed.Register(dialog.Window.Close);

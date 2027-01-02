@@ -249,6 +249,8 @@ public sealed partial class WorkbenchWindow
         Add("New file…", "FileNodeNewFile", () => _ = CreatePathAsync(at, into, false, expand), ActionIcon.NewFile);
         Add("New folder…", "FileNodeNewFolder", () => _ = CreatePathAsync(at, into, true, expand), ActionIcon.NewFolder);
         menu.Items.Add(new Separator());
+        if (file.IsDirectory && state.Supports(HostProtocol.FolderSearch))
+            Add("Search in folder…", "FileNodeSearch", () => _ = SearchWorkspaceAsync(file.Path), ActionIcon.Search);
         // The file lives on the host's machine, so a remote host has no file manager to show it in.
         if (FileRevealLabel is { } revealLabel) Add(revealLabel, "FileNodeReveal", () => _ = RevealOnDiskAsync(at, file.Path));
         Add("Copy relative path", "FileNodeCopyRelativePath", () => _ = CopyTextAsync(file.Path), ActionIcon.CopyPath);

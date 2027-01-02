@@ -10,7 +10,10 @@ namespace Tereditor.Host.Abstractions;
 /// </summary>
 public static class HostProtocol
 {
-    public const int Current = 37;
+    public const int Current = 38;
+
+    /// <summary>A content search limited to one folder (<c>IProjectRpc.SearchAsync</c>'s scope). A host below it would search the whole workspace, so a client does not offer it there.</summary>
+    public const int FolderSearch = 38;
 
     /// <summary>The <c>global-tabs</c> setting and the state's global chats, with their changes: terminals and agent chats above all projects. A host below it rejects the keys, so a client offers no global tabs there.</summary>
     public const int GlobalTabs = 37;

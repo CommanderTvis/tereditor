@@ -9,7 +9,7 @@ namespace Tereditor.Plugins.UI.Kit;
 /// </summary>
 public enum ActionIcon
 {
-    Delete, NewFile, NewFolder, CopyPath, Add, Close, OpenFolder, Home, Branch, Check, Continue, Resume, EnterPath, Clone, CopyAbsolutePath, Settings, Pin, Unpin, OpenWorktree
+    Delete, NewFile, NewFolder, CopyPath, Add, Close, OpenFolder, Home, Branch, Check, Continue, Resume, EnterPath, Clone, CopyAbsolutePath, Settings, Pin, Unpin, OpenWorktree, Search
 }
 
 /// <summary>The single registry from a menu action's meaning to its icon asset, so no menu picks its own variant.</summary>
@@ -35,7 +35,8 @@ public static class ActionIcons
         (ActionIcon.Settings, "settings"),
         (ActionIcon.Pin, "pushpin"),
         (ActionIcon.Unpin, "pushpinFill"),
-        (ActionIcon.OpenWorktree, "folderTab")
+        (ActionIcon.OpenWorktree, "folderTab"),
+        (ActionIcon.Search, "search")
     ];
 
     /// <summary>Every semantic with its asset name, for checks and documentation.</summary>

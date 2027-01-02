@@ -669,7 +669,7 @@ internal sealed class E2eHost(IProjectServices inner, E2eHost? shared = null) : 
     public ValueTask<ProjectPathKind> InspectProjectPathAsync(string path, CancellationToken ct = default) => inner.InspectProjectPathAsync(path, ct);
     public ValueTask<HostDirectoryListing> ListHostDirectoryAsync(string path, CancellationToken ct = default) => inner.ListHostDirectoryAsync(path, ct);
     public ValueTask PrewarmWorkspaceAsync(string path, CancellationToken ct = default) => inner.PrewarmWorkspaceAsync(path, ct);
-    public ValueTask<SearchHits> SearchAsync(string query, CancellationToken ct = default) => inner.SearchAsync(query, ct);
+    public ValueTask<SearchHits> SearchAsync(string query, string folder = "", CancellationToken ct = default) => inner.SearchAsync(query, folder, ct);
     /// <summary>While set, a Go to file query waits on the gate this returns for it (checks reply out of order with it).</summary>
     internal Func<string, Task?>? FindGate { get; set; }
     /// <summary>The Go to file queries held at their gate, in order.</summary>

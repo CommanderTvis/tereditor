@@ -699,6 +699,7 @@ Tereditor.Plugins.UI.Kit.ActionIcon.Settings = 15 -> Tereditor.Plugins.UI.Kit.Ac
 Tereditor.Plugins.UI.Kit.ActionIcon.Pin = 16 -> Tereditor.Plugins.UI.Kit.ActionIcon
 Tereditor.Plugins.UI.Kit.ActionIcon.Unpin = 17 -> Tereditor.Plugins.UI.Kit.ActionIcon
 Tereditor.Plugins.UI.Kit.ActionIcon.OpenWorktree = 18 -> Tereditor.Plugins.UI.Kit.ActionIcon
+Tereditor.Plugins.UI.Kit.ActionIcon.Search = 19 -> Tereditor.Plugins.UI.Kit.ActionIcon
 static Tereditor.Plugins.UI.Kit.TabNames.Quote(string? title) -> string!
 static Tereditor.Plugins.UI.Kit.TabNames.OneLine(string? title) -> string!
 Tereditor.Plugins.UI.Kit.TabNames

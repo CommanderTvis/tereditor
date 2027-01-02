@@ -578,7 +578,7 @@ Tereditor.Host.Abstractions.IProjectServices.ReadFileAsync(string! relativePath,
 Tereditor.Host.Abstractions.IProjectServices.RevertChangeAsync(string! path, string! scope, string! comparisonBranch, Tereditor.Host.Abstractions.RevertTarget! target, Tereditor.Host.Abstractions.ChangeExpectation! expect, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Tereditor.Host.Abstractions.ChangeReceipt!>
 Tereditor.Host.Abstractions.IProjectServices.SaveFileAsync(Tereditor.Host.Abstractions.FileSaveRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Tereditor.Host.Abstractions.IProjectServices.SavePromptImageAsync(byte[]! data, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string!>
-Tereditor.Host.Abstractions.IProjectServices.SearchAsync(string! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Tereditor.Host.Abstractions.SearchHits!>
+Tereditor.Host.Abstractions.IProjectServices.SearchAsync(string! query, string! folder = "", System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Tereditor.Host.Abstractions.SearchHits!>
 Tereditor.Host.Abstractions.IProjectServices.FindFilesAsync(string! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Tereditor.Host.Abstractions.SearchHits!>
 Tereditor.Host.Abstractions.IProjectServices.UndoChangeAsync(string! receiptId, string? expectModifiedHash, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Tereditor.Host.Abstractions.ChangeReceipt!>
 Tereditor.Host.Abstractions.IProjectServices.WatchFilesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Tereditor.Host.Abstractions.WorkspaceFileChanges!>!
@@ -2636,7 +2636,8 @@ Tereditor.Host.Abstractions.HostState.GlobalChats.get -> System.Collections.Gene
 Tereditor.Host.Abstractions.HostState.GlobalChats.init -> void
 Tereditor.Host.Abstractions.HostState.OnlyGlobal(string! folder) -> bool
 const Tereditor.Host.Abstractions.GlobalChat.Max = 64 -> int
-const Tereditor.Host.Abstractions.HostProtocol.Current = 37 -> int
+const Tereditor.Host.Abstractions.HostProtocol.Current = 38 -> int
+const Tereditor.Host.Abstractions.HostProtocol.FolderSearch = 38 -> int
 const Tereditor.Host.Abstractions.HostProtocol.GlobalTabs = 37 -> int
 override Tereditor.Host.Abstractions.GlobalChat.Equals(object? obj) -> bool
 override Tereditor.Host.Abstractions.GlobalChat.GetHashCode() -> int

@@ -112,7 +112,7 @@ internal static class LanguageProjectChecks
                     var library = (DrawnTreeLabel)app.FileRow("library"); library.OpenMenu();
                     var menu = library.ContextMenu!;
                     Require(menu.Items.OfType<MenuItem>().Count() > 8 && menu.Items.OfType<MenuItem>().Where(item => item.Icon is not null).Select(item => item.Name).Order()
-                        .SequenceEqual(new[] { "FileNodeCopyPath", "FileNodeCopyRelativePath", "FileNodeDelete", "FileNodeNewFile", "FileNodeNewFolder" }), "The Files tree menu icons are not exactly New file, New folder, Copy path, Copy absolute path and Delete.");
+                        .SequenceEqual(new[] { "FileNodeCopyPath", "FileNodeCopyRelativePath", "FileNodeDelete", "FileNodeNewFile", "FileNodeNewFolder", "FileNodeSearch" }), "The Files tree menu icons are not exactly New file, New folder, Search in folder, Copy path, Copy absolute path and Delete.");
                     Require(menu.Items.OfType<MenuItem>().Single(item => item.Name == "FileNodeCopyRelativePath").Icon is Avalonia.Controls.Border { OpacityMask: { } relativeGlyph }
                         && menu.Items.OfType<MenuItem>().Single(item => item.Name == "FileNodeCopyPath").Icon is Avalonia.Controls.Border { OpacityMask: { } absoluteGlyph }
                         && !ReferenceEquals(relativeGlyph, absoluteGlyph), "Copy relative path and Copy absolute path show the same icon.");

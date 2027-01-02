@@ -24,7 +24,7 @@ public sealed partial class LocalProjectAdapter(IProjectServices host) : IProjec
     public ValueTask<WorkspaceInfo> OpenProjectAsync(string path, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.OpenProjectAsync(path, cancellationToken));
     public ValueTask<IReadOnlyList<ProjectFile>> ListFilesAsync(string relativePath, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.ListFilesAsync(relativePath, cancellationToken));
     public ValueTask<FileDocument> ReadFileAsync(string relativePath, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.ReadFileAsync(relativePath, cancellationToken));
-    public ValueTask<SearchHits> SearchAsync(string query, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.SearchAsync(query, cancellationToken));
+    public ValueTask<SearchHits> SearchAsync(string query, string folder = "", CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.SearchAsync(query, folder, cancellationToken));
     public ValueTask<SearchHits> FindFilesAsync(string query, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.FindFilesAsync(query, cancellationToken));
     public ValueTask<GitSnapshot> GetGitAsync(string comparisonBranch = "", CancellationToken cancellationToken = default, string scope = "all") => OffDispatcher.Run(() => host.GetGitAsync(comparisonBranch, cancellationToken, scope));
     public ValueTask<IReadOnlyList<GitCommit>> ListCommitsAsync(string comparisonBranch, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.ListCommitsAsync(comparisonBranch, cancellationToken));
@@ -133,9 +133,9 @@ public sealed partial class RemoteProjectAdapter : IProjectServices, IDisposable
     public async ValueTask<string> CloneProjectAsync(string url, string parentPath, string name, int? depth = null, CancellationToken cancellationToken = default)
         => (await service.CloneProjectAsync(new() { Url = url, Path = parentPath, Branch = name, Depth = depth ?? 0 }, Context(cancellationToken))).Text;
 
-    public async ValueTask<SearchHits> SearchAsync(string query, CancellationToken cancellationToken = default)
+    public async ValueTask<SearchHits> SearchAsync(string query, string folder = "", CancellationToken cancellationToken = default)
     {
-        var reply = await service.SearchAsync(new() { Path = query }, Context(cancellationToken));
+        var reply = await service.SearchAsync(new() { Path = query, Scope = folder }, Context(cancellationToken));
         return new(reply.Hits.Select(hit => new SearchHit(hit.Path, hit.Line, hit.Text)).ToArray(), reply.Truncated);
     }
 

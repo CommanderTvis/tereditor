@@ -28,11 +28,12 @@ public sealed class SearchDialog
     private readonly bool fileIcons;
 
     /// <param name="fileIcons">False with the Hidden file icon choice: file headers carry no glyph.</param>
-    public SearchDialog(Func<string, CancellationToken, Task<SearchHits>> search, bool fileIcons = true)
+    /// <param name="folder">The folder <paramref name="search"/> is limited to, named in the title; empty for the whole workspace.</param>
+    public SearchDialog(Func<string, CancellationToken, Task<SearchHits>> search, bool fileIcons = true, string folder = "")
     {
         this.search = search;
         this.fileIcons = fileIcons;
-        Window = Dialogs.Create("Search in workspace", 640);
+        Window = Dialogs.Create("Search in " + (folder.Length == 0 ? "workspace" : folder), 640);
         Window.Tag = "SearchDialog";
         var fields = Window.FindControl<StackPanel>("DialogFields")!;
         query = new TextBox { Name = "SearchQuery", PlaceholderText = "Find in files…" };

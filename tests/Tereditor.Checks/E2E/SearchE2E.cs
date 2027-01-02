@@ -18,6 +18,33 @@ internal static class SearchE2E
         using var git = new IsolatedGit(Path.Combine(root, "search-git"));
         OpensHitAtLine(Path.Combine(root, "search"));
         NoMatches(Path.Combine(root, "search-empty"));
+        InFolder(Path.Combine(root, "search-folder"));
+    }
+
+    private static void InFolder(string directory)
+    {
+        using var app = OpenFixtureProject(directory);
+        var workspace = CreateWorkspaceViaDialog(app);
+        foreach (var folder in new[] { "inside", "ignored" }) Directory.CreateDirectory(Path.Combine(workspace, folder));
+        File.WriteAllText(Path.Combine(workspace, "inside", "a.txt"), "needle\n");
+        File.WriteAllText(Path.Combine(workspace, "outside.txt"), "needle\n");
+        File.WriteAllText(Path.Combine(workspace, "ignored", "b.txt"), "needle\n");
+        File.AppendAllText(Path.Combine(workspace, ".gitignore"), "\nignored/\n");
+        app.ShowTool("files");
+        foreach (var (folder, expected) in new[] { ("inside", "inside/a.txt"), ("ignored", "ignored/b.txt") })
+        {
+            app.Click(app.FileRow(folder), mouseButton: MouseButton.Right);
+            var menu = app.FileRow(folder).ContextMenu!;
+            Until(() => menu.IsOpen);
+            app.Click(menu.Items.OfType<MenuItem>().Single(item => item.Name == "FileNodeSearch"), freshGesture: false);
+            var dialog = Dialog(app, "SearchDialog");
+            Named<TextBox>(dialog, "SearchQuery").Text = "needle";
+            Until(() => Hits(dialog).Length > 0);
+            Require(Hits(dialog).Select(button => ((SearchHit)button.Tag!).Path).SequenceEqual([expected]), "A folder's search must hit only the files under it.");
+            Press(dialog, Key.Escape);
+            Until(() => !dialog.IsShown());
+        }
+        Console.WriteLine("PASS tereditor: a folder's menu searches only that folder, an ignored one included");
     }
 
     private static Window Open(E2eWorkspace app)

@@ -217,7 +217,8 @@ public partial interface IProjectServices
         => ValueTask.FromException<IReadOnlyList<string>>(new NotSupportedException("This host cannot import files."));
     ValueTask SaveFileAsync(FileSaveRequest request, CancellationToken cancellationToken = default);
     ValueTask<FileDocument> ReadFileAsync(string relativePath, CancellationToken cancellationToken = default);
-    ValueTask<SearchHits> SearchAsync(string query, CancellationToken cancellationToken = default);
+    /// <summary>Lines holding <paramref name="query"/>, in the whole workspace or only under <paramref name="folder"/> (since <see cref="HostProtocol.FolderSearch"/>).</summary>
+    ValueTask<SearchHits> SearchAsync(string query, string folder = "", CancellationToken cancellationToken = default);
     /// <summary>Go to file: files whose path matches <paramref name="query"/> (<see cref="FileNameMatch"/>), best first, at most 200; each hit has line 0 and no text. Since <see cref="HostProtocol.FileNameSearch"/>.</summary>
     ValueTask<SearchHits> FindFilesAsync(string query, CancellationToken cancellationToken = default);
     /// <summary>

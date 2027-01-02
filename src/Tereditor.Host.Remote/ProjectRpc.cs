@@ -70,7 +70,7 @@ public sealed partial class ProjectRpc(ProjectSessions sessions, IHostApplicatio
 
     public ValueTask<SearchReply> SearchAsync(ProjectRequest request, CallContext context = default) => Execute(async () =>
     {
-        var result = await Host(context).SearchAsync(request.Path, context.CancellationToken);
+        var result = await Host(context).SearchAsync(request.Path, request.Scope, context.CancellationToken);
         return new SearchReply { Hits = result.Hits.Select(hit => new SearchHitReply { Path = hit.Path, Line = hit.Line, Text = hit.Text }).ToList(), Truncated = result.Truncated };
     });
 
