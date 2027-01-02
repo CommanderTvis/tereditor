@@ -4,7 +4,12 @@ Recent task outcomes that a later session may need to continue: what landed, wha
 Durable facts belong in a comment at the code they protect or in `website/docs`, and open work is in [STATUS.md](STATUS.md).
 Code is the source of truth.
 
-Rules for adding to it: one short entry per landed task (heading `## 2027-01-02 — Search hit lands on its line
+Rules for adding to it: one short entry per landed task (heading `## 2027-01-02 — Readable diff in the permission card
+
+Removed and added lines now sit in place, colored and wrapped, for Claude Code and ACP alike; a Write is compared with the
+current file. Checked headless (`--claude-chat-ui`, `--acp`) and on one rendered frame. Not tried in the real app.
+
+## 2027-01-02 — Search hit lands on its line
 
 A hit in Markdown switched to source and scrolled by screen row. It now stays in the preview at that block, and the editor
 scrolls by document line. Checked headless (`--case SearchE2E`). `EditorWorkbenchChecks.LargeDiff` and
