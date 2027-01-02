@@ -4,7 +4,13 @@ Recent task outcomes that a later session may need to continue: what landed, wha
 Durable facts belong in a comment at the code they protect or in `website/docs`, and open work is in [STATUS.md](STATUS.md).
 Code is the source of truth.
 
-Rules for adding to it: one short entry per landed task (heading `## 2027-01-02 — Find bar over the searched pane
+Rules for adding to it: one short entry per landed task (heading `## 2027-01-02 — Search hit lands on its line
+
+A hit in Markdown switched to source and scrolled by screen row. It now stays in the preview at that block, and the editor
+scrolls by document line. Checked headless (`--case SearchE2E`). `EditorWorkbenchChecks.LargeDiff` and
+`SyntaxHighlightChecks` time out on this Mac without these changes too.
+
+## 2027-01-02 — Find bar over the searched pane
 
 In Split the Markdown find bar sat over the preview even when it searched the source. It now opens over the searched pane.
 Checked headless (`--markdown-find`); the user's report was from the real app, which was not retried.
