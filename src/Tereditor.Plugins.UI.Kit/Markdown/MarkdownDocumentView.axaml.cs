@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
@@ -80,8 +82,15 @@ public sealed partial class MarkdownDocumentView : UserControl, IDisposable
             RevealSource);
         Paint(outlineButton, false);
         find = new FindBar(() => mode == Mode.Source || mode == Mode.Split && findSource ? source : preview) { ZIndex = 1 };
-        Grid.SetColumnSpan(find, 4);
         body.Children.Add(find);
+        // On the way down, before the bar opens: it searches the pane the chord came from and sits over that pane.
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key != Key.F || (e.KeyModifiers & ~KeyModifiers.Shift) is not (KeyModifiers.Meta or KeyModifiers.Control)) return;
+            if (source?.IsKeyboardFocusWithin == true) findSource = true;
+            else if (preview.IsKeyboardFocusWithin) findSource = false;
+            PlaceFind();
+        }, RoutingStrategies.Tunnel);
         find.Attach(this);
         body.GotFocus += (_, _) =>
         {
@@ -89,6 +98,13 @@ public sealed partial class MarkdownDocumentView : UserControl, IDisposable
             else if (preview.IsKeyboardFocusWithin) findSource = false;
         };
         Show(Mode.Preview);
+    }
+
+    // Split shows two panes, and a bar over the other one reads as searching it.
+    private void PlaceFind()
+    {
+        Grid.SetColumn(find, mode != Mode.Split ? 0 : findSource ? 1 : 3);
+        Grid.SetColumnSpan(find, mode != Mode.Split ? 4 : 1);
     }
 
     private Action<string>? editFrontmatter;
@@ -166,6 +182,7 @@ public sealed partial class MarkdownDocumentView : UserControl, IDisposable
         if (next == Mode.Split && Bounds.Width > 0 && Bounds.Width < 640) next = Mode.Preview;
         if (mode != next) find.Close();
         mode = next;
+        PlaceFind();
         if (next != Mode.Preview && source is null) CreateSource();
         var showSource = next != Mode.Preview;
         var showPreview = next != Mode.Source;

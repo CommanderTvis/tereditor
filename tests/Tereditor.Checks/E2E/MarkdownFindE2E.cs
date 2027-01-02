@@ -50,6 +50,7 @@ internal static class MarkdownFindE2E
         Require(count.Text == "1/2" && editor.Selection.Text == "Needle",
             $"{mode} must search the source buffer, select Unicode-positioned text and count it once; got {count.Text}.");
         Require(!editor.IsModified && editor.Text == text, "Searching must not edit or dirty the source buffer.");
+        Require(mode != MarkdownDocumentView.Mode.Split || Grid.GetColumn((Control)find) == 1, "In Split, Find from the source must sit over the source.");
         var point = input.TranslatePoint(new Point(input.Bounds.Width / 2, input.Bounds.Height / 2), app.Window)!.Value;
         app.Window.MouseDown(point, MouseButton.Left);
         app.Window.MouseUp(point, MouseButton.Left);
@@ -84,6 +85,7 @@ internal static class MarkdownFindE2E
             input.Text = "source-only.md";
             Settle(50);
             Require(count.Text == "0/0", "Find from the preview half must exclude the source buffer.");
+            Require(Grid.GetColumn((Control)find) == 3, "Find from the preview half must sit over the preview.");
             input.Text = "needle";
             Settle(50);
             Require(count.Text == "1/2", $"Split preview find must count rendered matches once; got {count.Text}.");
